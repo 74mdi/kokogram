@@ -27,7 +27,7 @@ export interface Msg {
 export interface OutRow {
   client_id: string;
   chat_id: number;
-  kind: 'msg' | 'edit' | 'delete' | 'read' | 'avatar';
+  kind: 'msg' | 'edit' | 'delete' | 'read' | 'avatar' | 'gkey';
   /** The text the UI shows while the message is pending. */
   content: string;
   image?: Img;
@@ -38,6 +38,8 @@ export interface OutRow {
 }
 
 const VERSION = 1;
+/** Group sender-key state lives in `kv` under this prefix, so adding groups needed no schema change. */
+export const GROUP_KEYS = 'g:';
 const STORES = ['kv', 'pins', 'sessions', 'messages', 'outbox', 'reads', 'processed'] as const;
 type StoreName = (typeof STORES)[number];
 
@@ -228,6 +230,8 @@ export function openStore(name = 'kokogram') {
     await tx(['kv', 'pins', 'sessions', 'outbox', 'processed'], 'readwrite', async (t) => {
       for (const s of ['pins', 'sessions', 'outbox', 'processed'] as const) await wrap(t.objectStore(s).clear());
       for (const k of ['identity', 'published']) await wrap(t.objectStore('kv').delete(k));
+      // Group sender keys belong to the old device identity too.
+      await wrap(t.objectStore('kv').delete(IDBKeyRange.bound(GROUP_KEYS, GROUP_KEYS + '\uffff')));
     });
   }
 

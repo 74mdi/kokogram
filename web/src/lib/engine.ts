@@ -2,7 +2,7 @@
 // code runs under Node against the real server in the tests. The design is kokogram-client-core/src/core.rs.
 import { Api, ApiError, wsUrl, type DeviceKey } from './api';
 import { Connection, type LinkState } from './connection';
-import { E2eError, Identity, hasSession, imgBytes, isImg, open, parsePayload, payloadBytes, seal, type Img, type Payload, type BundleJson } from './e2e';
+import { E2eError, GROUP_PREFIX, Identity, groupAccept, groupKeyGiven, groupKeysNeeded, groupOpen, groupSeal, hasSession, imgBytes, isImg, open, parsePayload, payloadBytes, seal, type GroupKeep, type Img, type Payload, type BundleJson } from './e2e';
 import type { Msg, OutRow, Store } from './idb';
 import type { AppState, InEnvelope, OutEnvelope, ServerMsg } from './protocol';
 import { AVATAR_MAX_BYTES, AVATAR_SIDE, IMAGE_TEXT, MESSAGE_MAX_BYTES } from './rules';
@@ -50,6 +50,7 @@ export class Engine {
   private inbox: Promise<void> = Promise.resolve();
   private flushing: Promise<void> | null = null;
   private flushAgain = false;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private mutex: Promise<unknown> = Promise.resolve();
   private counter = 0;
   private nonce = Math.floor(Math.random() * 2 ** 32).toString(16);
@@ -131,6 +132,8 @@ export class Engine {
   }
 
   stop(): void {
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
     this.conn?.stop();
     this.conn = null;
   }
@@ -302,11 +305,26 @@ export class Engine {
     return run;
   }
 
+  private get groups(): GroupKeep {
+    return { get: (k) => this.db.kvGet(k), set: (k, v) => this.db.kvSet(k, v), del: (k) => this.db.kvDel(k) };
+  }
+
+  /** The usernames in a group chat, you included, or null for any other chat. */
+  private groupMembers(chat: number): string[] | null {
+    const c = this.state?.chats.find((x) => x.id === chat);
+    return c?.kind === 'group' ? (c.members ?? []) : null;
+  }
+
   private chatPeer(chat: number): string | null {
     return this.state?.chats.find((c) => c.id === chat)?.peer ?? null;
   }
 
   private async queue(chat: number, kind: OutRow['kind'], content: string, replyTo: number | null, payload: (clientId: string) => Payload, image?: Img): Promise<string> {
+    if (kind !== 'read' && this.groupMembers(chat)) {
+      // Hand the group key to any device that lacks it first. It sends nothing when everyone already has it.
+      const keyId = `${this.nonce}-${this.counter++}`;
+      await this.db.outboxPut({ client_id: keyId, chat_id: chat, kind: 'gkey', content: '', reply_to: null, payload: '', prepared: null, created: Date.now() * 1000 + (this.counter % 1000) });
+    }
     const clientId = `${this.nonce}-${this.counter++}`;
     await this.db.outboxPut({ client_id: clientId, chat_id: chat, kind, content, ...(image ? { image } : {}), reply_to: replyTo, payload: JSON.stringify(payload(clientId)), prepared: null, created: Date.now() * 1000 + (this.counter % 1000) });
     if (kind === 'msg') this.emit({ t: 'outbox', chat });
@@ -364,6 +382,50 @@ export class Engine {
     return this.username;
   }
 
+  private async deviceTargets(users: string[], own: number, mustHave: string | null): Promise<{ user: string; device: number; identity: string }[]> {
+    const me = this.needSession();
+    const targets: { user: string; device: number; identity: string }[] = [];
+    for (const u of users) {
+      let list: DeviceKey[];
+      try {
+        list = await this.api.deviceKeys(u);
+      } catch (e) {
+        if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) throw new Fail(e.message);
+        throw new Retry();
+      }
+      if (list.length === 0 && u === mustHave) throw new Fail(`${u} has no device that can receive encrypted messages yet`);
+      for (const d of list) if (!(u === me && d.device_id === own)) targets.push({ user: u, device: d.device_id, identity: d.identity_key });
+    }
+    return targets;
+  }
+
+  /** Seals `plaintext` pairwise for each target, fetching a bundle first where there is no session yet. */
+  private async sealEach(targets: { user: string; device: number; identity: string }[], plaintext: Uint8Array): Promise<OutEnvelope[]> {
+    if (!this.identity || !this.key) throw new Retry();
+    const out: OutEnvelope[] = [];
+    for (const t of targets) {
+      let bundle: BundleJson | undefined;
+      if (!(await hasSession(this.db.keep, t.user, t.device))) {
+        try {
+          bundle = await this.api.bundle(t.user, t.device);
+        } catch (e) {
+          if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) throw new Fail(e.message);
+          throw new Retry();
+        }
+      }
+      try {
+        out.push(await seal(this.db.keep, this.key, this.identity, t.user, t.device, t.identity, bundle, plaintext));
+      } catch (e) {
+        if (e instanceof E2eError && e.kind === 'key-changed') {
+          this.emit({ t: 'key-changed', user: e.user });
+          throw new Fail(`${e.user}'s safety number changed. Compare it with them, then accept the new key.`);
+        }
+        throw new Fail('Could not encrypt the message.');
+      }
+    }
+    return out;
+  }
+
   /** Seals one item for every device that should get it. */
   private async prepare(o: OutRow): Promise<OutEnvelope[]> {
     const me = this.needSession();
@@ -375,41 +437,28 @@ export class Engine {
     } catch {
       throw new Retry();
     }
+    const members = o.kind === 'read' ? null : this.groupMembers(o.chat_id);
+    if (members) return this.prepareGroup(o, members, own);
     const users = o.kind === 'read' || peer === me ? [me] : [peer, me];
-    const targets: { user: string; device: number; identity: string }[] = [];
-    for (const u of users) {
-      let list: DeviceKey[];
-      try {
-        list = await this.api.deviceKeys(u);
-      } catch (e) {
-        if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) throw new Fail(e.message);
-        throw new Retry();
-      }
-      if (list.length === 0 && u === peer && peer !== me) throw new Fail(`${peer} has no device that can receive encrypted messages yet`);
-      for (const d of list) if (!(u === me && d.device_id === own)) targets.push({ user: u, device: d.device_id, identity: d.identity_key });
+    const targets = await this.deviceTargets(users, own, peer !== me ? peer : null);
+    return this.sealEach(targets, new TextEncoder().encode(o.payload));
+  }
+
+  /** A group item is either the key hand-out (`gkey`, pairwise, only to devices that lack the key) or a payload
+   *  encrypted once with the group's sender key and copied to every member device. */
+  private async prepareGroup(o: OutRow, members: string[], own: number): Promise<OutEnvelope[]> {
+    if (!this.key) throw new Retry();
+    const all = await this.deviceTargets(members, own, null);
+    const { sid, skey, missing } = await groupKeysNeeded(this.groups, this.key, o.chat_id, all.map((t) => ({ user: t.user, device: t.device })));
+    if (o.kind === 'gkey') {
+      const need = all.filter((t) => missing.some((m) => m.user === t.user && m.device === t.device));
+      const out = await this.sealEach(need, payloadBytes({ kind: 'group_key', session_id: sid, session_key: skey }));
+      await groupKeyGiven(this.groups, o.chat_id, need.map((t) => ({ user: t.user, device: t.device })), sid);
+      return out;
     }
-    const out: OutEnvelope[] = [];
-    for (const t of targets) {
-      let bundle: BundleJson | undefined;
-      if (!(await hasSession(this.db.keep, t.user, t.device))) {
-        try {
-          bundle = await this.api.bundle(t.user, t.device);
-        } catch (e) {
-          if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) throw new Fail(e.message);
-          throw new Retry();
-        }
-      }
-      try {
-        out.push(await seal(this.db.keep, this.key, this.identity, t.user, t.device, t.identity, bundle, new TextEncoder().encode(o.payload)));
-      } catch (e) {
-        if (e instanceof E2eError && e.kind === 'key-changed') {
-          this.emit({ t: 'key-changed', user: e.user });
-          throw new Fail(`${e.user}'s safety number changed. Compare it with them, then accept the new key.`);
-        }
-        throw new Fail('Could not encrypt the message.');
-      }
-    }
-    return out;
+    if (missing.length > 0) throw new Fail('Could not share the group key with every member.');
+    const body = await groupSeal(this.groups, this.key, o.chat_id, new TextEncoder().encode(o.payload));
+    return all.map((t) => ({ device_id: t.device, prekey: false, body }));
   }
 
   /** Seals and sends everything waiting in the outbox, oldest first. Items already sealed are resent as they are. */
@@ -438,6 +487,13 @@ export class Engine {
           if (e instanceof Fail) {
             await this.failOut(o.client_id, e.message);
             continue;
+          }
+          // The server may just have asked us to slow down: look again shortly.
+          if (!this.retryTimer) {
+            this.retryTimer = setTimeout(() => {
+              this.retryTimer = null;
+              void this.flush();
+            }, 3000);
           }
           return;
         }
@@ -486,6 +542,18 @@ export class Engine {
     }
     if (!this.identity || !this.key) await this.ensureKeys();
     if (!this.identity || !this.key) return;
+    if (e.body.startsWith(GROUP_PREFIX)) {
+      try {
+        const p = parsePayload(await groupOpen(this.groups, this.key, e.chat_id, e.sender, e.sender_device, e.body));
+        if (p) await this.apply(e, p);
+        else this.emit({ t: 'decrypt-failed', user: e.sender });
+      } catch {
+        this.emit({ t: 'decrypt-failed', user: e.sender });
+      }
+      await this.db.markProcessed(e.id);
+      this.conn?.send({ t: 'Ack', ids: [e.id] });
+      return;
+    }
     let identityKey: string | undefined;
     let plain: Uint8Array | null = null;
     for (;;) {
@@ -558,6 +626,14 @@ export class Engine {
         }
         return;
       }
+      case 'group_key':
+        if (!this.key) return;
+        try {
+          await groupAccept(this.groups, this.key, chat, e.sender, e.sender_device, p.session_id, p.session_key);
+        } catch {
+          this.emit({ t: 'decrypt-failed', user: e.sender });
+        }
+        return;
       case 'ignored':
         return;
       case 'avatar': {
@@ -613,6 +689,25 @@ export class Engine {
     const r = await this.api.openChat(username);
     await this.refreshState();
     return r.chat_id;
+  }
+
+  /** Makes a group you own with `members` (you are added). Returns the chat id. */
+  async createGroup(name: string, members: string[]): Promise<number> {
+    const r = await this.api.createGroup(name, members);
+    await this.refreshState();
+    return r.chat_id;
+  }
+
+  /** Owner only. */
+  async addGroupMember(chat: number, username: string): Promise<void> {
+    await this.api.addGroupMember(chat, username);
+    await this.refreshState();
+  }
+
+  /** The owner removes `username`, or any member removes themselves to leave. */
+  async removeGroupMember(chat: number, username: string): Promise<void> {
+    await this.api.removeGroupMember(chat, username);
+    await this.refreshState();
   }
 
   // ---- safety numbers ----

@@ -475,7 +475,15 @@ impl Inner {
                         self.cache.outbox_prepared(&o.client_id, &serde_json::to_string(&e).unwrap_or_default());
                         e
                     }
-                    Err(Prep::Retry) => return,
+                    Err(Prep::Retry) => {
+                        // The server may just have asked us to slow down: look again shortly.
+                        let me = self.clone();
+                        self.handle.spawn(async move {
+                            tokio::time::sleep(Duration::from_secs(3)).await;
+                            me.kick_flush();
+                        });
+                        return;
+                    }
                     Err(Prep::Fail(message)) => {
                         self.fail_outbox(&o, &message);
                         continue;

@@ -7,12 +7,15 @@ export const PROTOCOL_VERSION = 3;
 
 export interface ChatInfo {
   id: number;
-  kind: 'self' | 'dm';
-  /** The other user for a dm, your own username for the note to self. */
+  kind: 'self' | 'dm' | 'group';
+  /** The other user for a dm, your own username for the note to self, the name of a group. */
   peer: string;
   pinned: boolean;
   muted: boolean;
   archived: boolean;
+  /** Groups only: who made it, and everyone in it, you included. */
+  owner?: string;
+  members?: string[];
 }
 
 export interface AppState {

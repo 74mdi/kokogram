@@ -1,7 +1,7 @@
 // End-to-end encryption glue for the web client: what goes inside an envelope, and sealing and opening it per
 // device. The same design as kokogram-client-core/src/e2e.rs. All cryptography is the Rust crate over WASM;
 // this file only decides when to open a session, which key to pin and what a payload looks like.
-import init, { Identity, Session, initSync } from './wasm/kokogram_crypto';
+import init, { GroupReceiver, GroupSender, Identity, Session, initSync } from './wasm/kokogram_crypto';
 import type { OutEnvelope } from './protocol';
 import { IMAGE_MAX_BYTES, IMAGE_MAX_SIDE, IMAGE_TYPES } from './rules';
 
@@ -49,6 +49,8 @@ export type Payload =
   | { kind: 'read'; upto: Ref }
   /** The sender's profile picture, or null to remove it. Only ever applies to the sender. */
   | { kind: 'avatar'; image: Img | null; ts: number }
+  /** Sent over the pairwise session: the key to read this device's group messages from now on. */
+  | { kind: 'group_key'; session_id: string; session_key: string }
   /** A well-formed payload of a kind this version does not know. Dropped quietly so newer clients can add kinds. */
   | { kind: 'ignored' };
 
@@ -78,6 +80,8 @@ export function parsePayload(bytes: Uint8Array): Payload | null {
       return isRef(o.upto) ? { kind: 'read', upto: o.upto } : null;
     case 'avatar':
       return num('ts') && (o.image === null || isImg(o.image)) ? { kind: 'avatar', image: o.image as Img | null, ts: o.ts as number } : null;
+    case 'group_key':
+      return str('session_id') && str('session_key') ? { kind: 'group_key', session_id: o.session_id as string, session_key: o.session_key as string } : null;
     default:
       return typeof o.kind === 'string' ? { kind: 'ignored' } : null;
   }
@@ -188,6 +192,106 @@ export async function open(keep: Keep, key: Uint8Array, me: Identity, user: stri
     const session = opened.takeSession();
     const plain = opened.plaintext;
     await save(keep, key, user, device, session);
+    return plain;
+  } catch {
+    throw new E2eError('crypto');
+  }
+}
+
+// ---- groups: one Megolm sender session per group and sending device ----
+
+/** Where group sender-key state lives. The browser's key-value store in the app, a Map in tests. */
+export interface GroupKeep {
+  get<T>(key: string): Promise<T | undefined>;
+  set(key: string, v: unknown): Promise<void>;
+  del(key: string): Promise<void>;
+}
+
+/** Group message bodies start with this. Pairwise bodies are base64 and never contain a dot. */
+export const GROUP_PREFIX = 'g1.';
+
+export interface DeviceRef {
+  user: string;
+  device: number;
+}
+
+const outKey = (chat: number) => `g:out:${chat}`;
+const sharedKey = (chat: number) => `g:shared:${chat}`;
+const inKey = (chat: number, user: string, device: number, sid: string) => `g:in:${chat}:${user}:${device}:${sid}`;
+const ref = (d: DeviceRef, sid: string) => `${d.user}/${d.device}/${sid}`;
+
+async function groupSender(keep: GroupKeep, key: Uint8Array, chat: number): Promise<GroupSender> {
+  const p = await keep.get<string>(outKey(chat));
+  if (p) {
+    try {
+      return GroupSender.fromEncrypted(p, key);
+    } catch {
+      /* unreadable: start a new session below */
+    }
+  }
+  const s = new GroupSender();
+  await keep.set(outKey(chat), s.toEncrypted(key));
+  return s;
+}
+
+/** What a group send needs before the message itself: the sending session's key, and the devices that do not
+ *  hold it yet. If a device that held the key is no longer a target (a member left, a device was revoked), the
+ *  session is replaced first so those devices cannot read what comes next. */
+export async function groupKeysNeeded(keep: GroupKeep, key: Uint8Array, chat: number, targets: DeviceRef[]): Promise<{ sid: string; skey: string; missing: DeviceRef[] }> {
+  let s = await groupSender(keep, key, chat);
+  const prefixed = (sid: string) => (x: string) => x.endsWith(`/${sid}`);
+  const held = ((await keep.get<string[]>(sharedKey(chat))) ?? []).filter(prefixed(s.sessionId()));
+  const wanted = new Set(targets.map((t) => ref(t, s.sessionId())));
+  if (held.some((h) => !wanted.has(h))) {
+    await keep.del(outKey(chat));
+    await keep.del(sharedKey(chat));
+    s = await groupSender(keep, key, chat);
+  }
+  const sid = s.sessionId();
+  const now = new Set(((await keep.get<string[]>(sharedKey(chat))) ?? []).filter(prefixed(sid)));
+  return { sid, skey: s.sessionKey(), missing: targets.filter((t) => !now.has(ref(t, sid))) };
+}
+
+/** The key now counts as handed to these devices. Call it once their sealed copies are stored for sending. */
+export async function groupKeyGiven(keep: GroupKeep, chat: number, to: DeviceRef[], sid: string): Promise<void> {
+  const all = new Set((await keep.get<string[]>(sharedKey(chat))) ?? []);
+  for (const d of to) all.add(ref(d, sid));
+  await keep.set(sharedKey(chat), [...all]);
+}
+
+/** Encrypts once for the whole group. */
+export async function groupSeal(keep: GroupKeep, key: Uint8Array, chat: number, plaintext: Uint8Array): Promise<string> {
+  const s = await groupSender(keep, key, chat);
+  const body = s.encrypt(plaintext);
+  await keep.set(outKey(chat), s.toEncrypted(key));
+  return `${GROUP_PREFIX}${s.sessionId()}.${body}`;
+}
+
+/** Stores a sender key received over a pairwise session. */
+export async function groupAccept(keep: GroupKeep, key: Uint8Array, chat: number, user: string, device: number, sid: string, skey: string): Promise<void> {
+  let r: GroupReceiver;
+  try {
+    r = GroupReceiver.fromSessionKey(skey);
+  } catch {
+    throw new E2eError('crypto');
+  }
+  if (r.sessionId() !== sid) throw new E2eError('crypto');
+  if ((await keep.get(inKey(chat, user, device, sid))) === undefined) await keep.set(inKey(chat, user, device, sid), r.toEncrypted(key));
+}
+
+/** Opens a group message body (`g1.<session>.<ciphertext>`) from `user`'s `device`. */
+export async function groupOpen(keep: GroupKeep, key: Uint8Array, chat: number, user: string, device: number, body: string): Promise<Uint8Array> {
+  if (!body.startsWith(GROUP_PREFIX)) throw new E2eError('crypto');
+  const rest = body.slice(GROUP_PREFIX.length);
+  const cut = rest.indexOf('.');
+  if (cut < 0) throw new E2eError('crypto');
+  const sid = rest.slice(0, cut);
+  const pickle = await keep.get<string>(inKey(chat, user, device, sid));
+  if (pickle === undefined) throw new E2eError('crypto');
+  try {
+    const r = GroupReceiver.fromEncrypted(pickle, key);
+    const plain = r.decrypt(rest.slice(cut + 1));
+    await keep.set(inKey(chat, user, device, sid), r.toEncrypted(key));
     return plain;
   } catch {
     throw new E2eError('crypto');

@@ -29,6 +29,8 @@ fn map_err(e: ureq::Error) -> CoreError {
             let m = r.into_json::<serde_json::Value>().ok().and_then(|v| v["error"].as_str().map(String::from));
             CoreError::Auth(m.unwrap_or_else(|| "not signed in".into()))
         }
+        // Asked to slow down: not the item's fault, so callers retry instead of failing it.
+        ureq::Error::Status(429, _) => CoreError::Network("the server asked to slow down".into()),
         ureq::Error::Status(_, r) => CoreError::Server(r.into_json::<serde_json::Value>().ok().and_then(|v| v["error"].as_str().map(String::from)).unwrap_or_else(|| "request failed".into())),
         ureq::Error::Transport(t) => CoreError::Network(t.to_string()),
     }

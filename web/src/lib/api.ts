@@ -78,6 +78,9 @@ export class Api {
   logout = () => this.call<unknown>('POST', '/api/logout');
   state = () => this.call<AppState>('GET', '/api/state');
   openChat = (username: string) => this.call<{ chat_id: number }>('POST', '/api/chats', { username });
+  createGroup = (name: string, members: string[]) => this.call<{ chat_id: number }>('POST', '/api/groups', { name, members });
+  addGroupMember = (chat: number, username: string) => this.call<unknown>('POST', `/api/groups/${chat}/members`, { username });
+  removeGroupMember = (chat: number, username: string) => this.call<unknown>('DELETE', `/api/groups/${chat}/members/${encodeURIComponent(username)}`);
   chatSettings = (chat: number, b: { pinned?: boolean; muted?: boolean; archived?: boolean }) => this.call<unknown>('POST', `/api/chats/${chat}/settings`, b);
   searchUsers = (q: string) => this.call<string[]>('GET', `/api/users?q=${encodeURIComponent(q)}`);
   devices = () => this.call<DeviceInfo[]>('GET', '/api/devices');

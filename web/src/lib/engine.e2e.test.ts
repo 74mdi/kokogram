@@ -173,4 +173,37 @@ describe('encrypted conversation across devices', () => {
     await expect(erin.send(chat, '   ')).rejects.toThrow(/empty/);
     await expect(erin.send(chat, 'x'.repeat(4001))).rejects.toThrow(/longer/);
   }, 30000);
+
+  it('runs a group: one sender key, a second device, an edit, and a removed member loses what follows', async () => {
+    // Registration is rate limited per address, so earlier users sign in on fresh devices, and the heavy picture senders are avoided: the server limits bytes per user.
+    const erin = await client('erin', false);
+    const carol = await client('carol', false);
+    const dave = await client('dave', false);
+    const group = await erin.createGroup('crew', ['carol', 'dave']);
+    await until('members see the group', async () => {
+      await carol.refreshState();
+      await dave.refreshState();
+      return [carol, dave].every((e) => e.state!.chats.some((c) => c.id === group && c.kind === 'group' && c.peer === 'crew' && c.members?.length === 3));
+    });
+
+    await erin.send(group, 'welcome all');
+    await until('carol and dave read it', async () => (await texts(carol, group)).includes('welcome all') && (await texts(dave, group)).includes('welcome all'));
+
+    const carol2 = await client('carol', false);
+    await until('the new device sees the group', async () => carol2.state!.chats.some((c) => c.id === group));
+    await carol.send(group, 'thanks');
+    await until('everyone reads carol', async () => (await texts(erin, group)).includes('thanks') && (await texts(dave, group)).includes('thanks') && (await texts(carol2, group)).includes('thanks'));
+
+    const mine = (await erin.history(group, null, 50)).find((m) => m.content === 'welcome all')!;
+    await erin.edit(mine.id, 'welcome, everyone');
+    await until('the edit arrives', async () => (await texts(carol, group)).includes('welcome, everyone'));
+
+    await erin.removeGroupMember(group, 'dave');
+    await erin.send(group, 'just us now');
+    await until('carol gets it', async () => (await texts(carol, group)).includes('just us now') && (await texts(carol2, group)).includes('just us now'));
+    await new Promise((r) => setTimeout(r, 500));
+    expect(await texts(dave, group)).not.toContain('just us now');
+    await expect(carol.removeGroupMember(group, 'erin')).rejects.toThrow();
+    for (const e of [erin, carol, dave, carol2]) e.stop();
+  }, 60000);
 });
