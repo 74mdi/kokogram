@@ -142,7 +142,14 @@ its API layer still targets v1 routes and is rewritten in phase 3.
       tested only. The UnifiedPush registration still posts to an
       endpoint the Bun server does not have yet (phase 5). The Gradle job
       in CI is manual-only.
-- [ ] iOS: still the pre-rewrite Swift. Build and verify only, no device.
+- [x] iOS ported the same way: chat list, chat, details with safety
+      numbers, pin/mute/archive and accept-new-key, create account. The
+      unsigned release build runs in the manual `ios` workflow on macOS and
+      passes, including the checks that the app targets iOS 12 and links no
+      Swift concurrency, and that the icon is in the bundle.
+- iOS gaps: never run on a device or simulator, so the UI is build-verified
+      only. There is no push on iOS, so alerts show only while the app runs.
+      The workflow is manual, not on every push.
 
 ## Phases 5-8
 
