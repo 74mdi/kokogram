@@ -403,6 +403,21 @@ net! {
         Ok(self.core.open_chat(&username).await?)
     }
 
+    /// Makes a group you own with these members (you are added). Returns the chat id.
+    fn create_group(&self, name: String, members: Vec<String>) -> Result<i64, FfiError> {
+        Ok(self.core.create_group(&name, &members).await?)
+    }
+
+    /// Owner only.
+    fn add_group_member(&self, chat_id: i64, username: String) -> Result<(), FfiError> {
+        Ok(self.core.add_group_member(chat_id, &username).await?)
+    }
+
+    /// The owner removes `username`, or any member removes themselves to leave.
+    fn remove_group_member(&self, chat_id: i64, username: String) -> Result<(), FfiError> {
+        Ok(self.core.remove_group_member(chat_id, &username).await?)
+    }
+
     /// Per-user flags on one chat. Pass none to leave a flag alone.
     fn set_chat_flags(&self, chat_id: i64, pinned: Option<bool>, muted: Option<bool>, archived: Option<bool>) -> Result<(), FfiError> {
         Ok(self.core.set_chat_flags(chat_id, pinned, muted, archived).await?)
