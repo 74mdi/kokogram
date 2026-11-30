@@ -1,0 +1,56 @@
+name: ios
+# The iPhone app. build.yml calls this for release tags; run it by hand to try an iOS change without a release.
+on:
+  workflow_dispatch:
+  workflow_call:
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: aarch64-apple-ios }
+      - uses: Swatinem/rust-cache@v2
+      - run: brew install xcodegen
+      - name: rust core and swift bindings
+        run: |
+          export IPHONEOS_DEPLOYMENT_TARGET=12.0
+          cargo build --release --locked -p kokogram-ffi --features blocking --target aarch64-apple-ios
+          cargo build -p kokogram-ffi --features bindgen,blocking --locked
+          mkdir -p ios/lib ios/Generated
+          cp target/aarch64-apple-ios/release/libkokogram_ffi.a ios/lib/
+          cargo run -p kokogram-ffi --features bindgen,blocking --bin uniffi-bindgen -- generate --library target/debug/libkokogram_ffi.dylib --language swift --out-dir ios/Generated
+          mv ios/Generated/*.modulemap ios/Generated/module.modulemap; ls ios/Generated
+      - name: build unsigned app
+        working-directory: ios
+        run: |
+          xcodegen generate
+          xcodebuild -project kokogram.xcodeproj -scheme kokogram -sdk iphoneos -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: check the app really targets iOS 12
+        run: |
+          app=ios/build/Build/Products/Release-iphoneos/kokogram.app/kokogram
+          vtool -show-build "$app" | grep -E "platform|minos"
+          test "$(vtool -show-build "$app" | awk '/minos/{print $2}')" = "12.0"
+          if otool -L "$app" | grep -i concurrency; then echo "links Swift concurrency, which needs iOS 13"; exit 1; fi
+      - name: the app carries its icon
+        run: |
+          app=ios/build/Build/Products/Release-iphoneos/kokogram.app
+          test -f "$app/Assets.car"
+          ls "$app" | grep -E '^AppIcon.*\.png$'
+          plutil -extract CFBundleIcons xml1 -o - "$app/Info.plist" | grep -q AppIcon
+      - name: ad-hoc sign with the application-identifier entitlement
+        run: |
+          brew install ldid
+          app=ios/build/Build/Products/Release-iphoneos/kokogram.app
+          ldid -Sios/entitlements.plist "$app/kokogram"
+          ldid -e "$app/kokogram" | tee ents.xml
+          grep -q "<string>app.kokogram.ios</string>" ents.xml
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "app.kokogram.ios"
+      - name: package ipa
+        run: |
+          mkdir -p Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/kokogram.app Payload/
+          zip -qry kokogram-unsigned.ipa Payload
+          ls -l kokogram-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with: { name: kokogram-ipa-unsigned, path: kokogram-unsigned.ipa }
