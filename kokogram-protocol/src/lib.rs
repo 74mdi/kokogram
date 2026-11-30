@@ -9,17 +9,24 @@ pub enum ChatKind {
     #[serde(rename = "self")]
     SelfChat,
     Dm,
+    Group,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ChatInfo {
     pub id: i64,
     pub kind: ChatKind,
-    /// The other user for a dm, your own username for the self chat.
+    /// The other user for a dm, your own username for the self chat, the group's name for a group.
     pub peer: String,
     pub pinned: bool,
     pub muted: bool,
     pub archived: bool,
+    /// Groups only: who made the group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
+    /// Groups only: every member, the owner and you included.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub members: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -114,6 +121,19 @@ pub fn decode<'a, T: Deserialize<'a>>(b: &'a [u8]) -> Result<T, rmp_serde::decod
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn state_reads_groups_and_plain_chats() {
+        let json = r#"{"username":"a","chats":[
+            {"id":1,"kind":"self","peer":"a","pinned":false,"muted":false,"archived":false},
+            {"id":2,"kind":"group","peer":"crew","pinned":false,"muted":false,"archived":false,"owner":"a","members":["a","b"]}]}"#;
+        let s: State = serde_json::from_str(json).unwrap();
+        assert_eq!(s.chats[0].members, Vec::<String>::new());
+        assert_eq!(s.chats[1].kind, ChatKind::Group);
+        assert_eq!(s.chats[1].owner.as_deref(), Some("a"));
+        assert_eq!(s.chats[1].members, ["a", "b"]);
+        assert!(!serde_json::to_string(&s.chats[0]).unwrap().contains("members"));
+    }
+
     #[test]
     fn roundtrip() {
         let m = ClientMsg::Send {

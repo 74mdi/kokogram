@@ -214,6 +214,44 @@ describe("db", () => {
   });
 });
 
+describe("groups in the db", () => {
+  test("membership drives access, peers and state, and leaving clears waiting mail", async () => {
+    const db = new Db(":memory:");
+    for (const n of ["owner", "mem", "other"]) await db.register(n, "correct-horse");
+    const [o, m, x] = ["owner", "mem", "other"].map((n) => db.uidOf(n)!);
+    const g = db.createGroup(o!, "crew", ["mem"]);
+    expect(db.canAccess(m!, g.id)).toBe(true);
+    expect(db.canAccess(x!, g.id)).toBe(false);
+    expect(db.peers(m!).map((p) => p.username)).toEqual(["owner"]);
+    expect(db.state(m!).chats.find((c) => c.kind === "group")).toMatchObject({ kind: "group", peer: "crew", owner: "owner" });
+    const md = db.userForToken(db.newSession("mem"))!.device_id;
+    const od = db.userForToken(db.newSession("owner"))!.device_id;
+    db.insertEnvelopes(o!, od, g.id, "c1", [{ device_id: md, prekey: false, body: "hi" }]);
+    expect(db.mailboxFor(md).length).toBe(1);
+    db.removeGroupMember(m!, g.id, "mem");
+    expect(db.mailboxFor(md)).toEqual([]);
+    expect(db.peers(m!)).toEqual([]);
+    db.deleteAccount(o!, "owner");
+    expect(db.state(m!).chats.map((c) => c.kind)).toEqual(["self"]);
+  });
+
+  test("an old database gains groups without losing its chats or mail", async () => {
+    const path = `${process.env.TMPDIR ?? "/tmp"}/kokogram-mig-${Math.random().toString(36).slice(2)}.db`;
+    const a = new Db(path);
+    await a.register("alice", "correct-horse");
+    const uid = a.uidOf("alice")!;
+    const dev = a.userForToken(a.newSession("alice"))!.device_id;
+    const [cid] = a.openChat(uid, "alice");
+    a.insertEnvelopes(uid, dev, cid, "c1", [{ device_id: dev, prekey: false, body: "kept" }]);
+    a.close();
+    const b = new Db(path);
+    expect(b.state(uid).chats.map((c) => c.kind)).toEqual(["self"]);
+    expect(b.mailboxFor(dev).map((r) => r.body)).toEqual(["kept"]);
+    b.close();
+    for (const s of ["", "-wal", "-shm"]) await Bun.file(path + s).delete().catch(() => {});
+  });
+});
+
 describe("unifiedpush", () => {
   async function setup() {
     const db = new Db(":memory:");

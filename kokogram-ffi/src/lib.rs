@@ -112,13 +112,16 @@ pub struct FfiSafetyNumber {
 #[derive(uniffi::Record)]
 pub struct FfiChat {
     pub id: i64,
-    /// "self" or "dm".
+    /// "self", "dm" or "group".
     pub kind: String,
-    /// The other user for a dm, your own username for the note to self.
+    /// The other user for a dm, your own username for the note to self, the name of a group.
     pub peer: String,
     pub pinned: bool,
     pub muted: bool,
     pub archived: bool,
+    /// Groups only, empty otherwise.
+    pub owner: String,
+    pub members: Vec<String>,
 }
 
 impl From<core::ChatInfo> for FfiChat {
@@ -128,11 +131,14 @@ impl From<core::ChatInfo> for FfiChat {
             kind: match c.kind {
                 core::ChatKind::SelfChat => "self".into(),
                 core::ChatKind::Dm => "dm".into(),
+                core::ChatKind::Group => "group".into(),
             },
             peer: c.peer,
             pinned: c.pinned,
             muted: c.muted,
             archived: c.archived,
+            owner: c.owner.unwrap_or_default(),
+            members: c.members,
         }
     }
 }

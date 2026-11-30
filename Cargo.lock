@@ -2493,6 +2493,7 @@ version = "0.2.1"
 dependencies = [
  "rmp-serde",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -17,8 +17,11 @@ Errors are `{"error": "message"}` with a status code: 400 invalid input, 401 not
 | Call | Body | Reply |
 | --- | --- | --- |
 | `GET /healthz` | | `ok` |
-| `GET /api/state` | | `{"username", "chats": [...]}` your chats, each with id, kind (`"self"` or `"dm"`), peer and your pinned, muted and archived flags. Unread counts are computed on the device; the server cannot see them |
+| `GET /api/state` | | `{"username", "chats": [...]}` your chats, each with id, kind (`"self"`, `"dm"` or `"group"`), peer (the group name for a group) and your pinned, muted and archived flags. A group also has `owner` and `members`. Unread counts are computed on the device; the server cannot see them |
 | `POST /api/chats` | `{"username"}` | `{"chat_id"}` opens the dm with that user, or returns the one you already have |
+| `POST /api/groups` | `{"name", "members": [usernames]}` | `{"chat_id"}` makes a group you own. The name is 1 to 40 characters, the group at most 8 people with you |
+| `POST /api/groups/{id}/members` | `{"username"}` | `{}` owner only, adds a member |
+| `DELETE /api/groups/{id}/members/{username}` | | `{}` owner removes a member, or a member removes themselves. The owner cannot leave |
 | `POST /api/chats/{id}/settings` | any of `{"pinned", "muted", "archived"}` booleans | `{}` sets your own flags on that chat |
 | `GET /api/users?q={prefix}` | | Up to 8 usernames starting with the prefix, case-insensitive, literal match with no wildcards |
 | `POST /api/users/{name}/block` | | `{}` |

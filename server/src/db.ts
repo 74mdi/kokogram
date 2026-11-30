@@ -69,7 +69,20 @@ const MIGRATIONS: string[] = [
   DROP TABLE messages;
   DROP TABLE reads;
   `,
+  `
+  CREATE TABLE chats_new(id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('self','dm','group')), a INTEGER NOT NULL REFERENCES users(id), b INTEGER REFERENCES users(id), name TEXT);
+  INSERT INTO chats_new(id,kind,a,b) SELECT id,kind,a,b FROM chats;
+  DROP TABLE chats;
+  ALTER TABLE chats_new RENAME TO chats;
+  CREATE UNIQUE INDEX chat_pair ON chats(kind,a,b) WHERE kind<>'group';
+  CREATE TABLE group_members(chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(chat_id,user_id));
+  CREATE INDEX group_user ON group_members(user_id);
+  `,
 ];
+
+/** Small groups only: each message is sealed once per member device, so size is the cost. */
+export const MAX_GROUP_MEMBERS = 8;
+const MAX_GROUP_NAME = 40;
 
 const now = () => Date.now();
 
@@ -93,6 +106,8 @@ export class Db {
     this.c.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA cache_size=-2000;");
     this.c.exec("CREATE TABLE IF NOT EXISTS migrations(id INTEGER PRIMARY KEY, applied INTEGER NOT NULL)");
     const have = (this.c.query("SELECT COALESCE(max(id),0) AS v FROM migrations").get() as { v: number }).v;
+    // SQLite cannot rebuild a table other tables point at while foreign keys are on, and the pragma is ignored inside a transaction.
+    this.c.exec("PRAGMA foreign_keys=OFF");
     for (let i = have; i < MIGRATIONS.length; i++) {
       const sql = MIGRATIONS[i] as string;
       this.c.transaction(() => {
@@ -100,6 +115,7 @@ export class Db {
         this.c.query("INSERT INTO migrations(id,applied) VALUES(?,?)").run(i + 1, now());
       })();
     }
+    this.c.exec("PRAGMA foreign_keys=ON");
   }
 
   close(): void {
@@ -218,7 +234,10 @@ export class Db {
     const actual = this.get<{ username: string }>("SELECT username FROM users WHERE id=?", uid)!.username;
     if (actual !== username.toLowerCase()) throw new DbError("invalid", "the username does not match");
     this.tx(() => {
+      // Groups the user owns go with the account; in other groups they just leave.
       const chats = this.all<{ id: number }>("SELECT id FROM chats WHERE a=? OR b=?", uid, uid).map((r) => r.id);
+      this.run("DELETE FROM mailbox WHERE chat_id IN (SELECT id FROM chats WHERE a=?1 OR b=?1)", uid);
+      this.run("DELETE FROM group_members WHERE user_id=?", uid);
       // Mail addressed to the user's devices and sent by them goes with the account; the devices row cascades the rest.
       this.run("DELETE FROM mailbox WHERE sender_id=?", uid);
       for (const c of chats) {
@@ -417,19 +436,22 @@ export class Db {
 
   /** Both members of a chat (one for the note to self). */
   chatUsers(cid: number): number[] {
-    const r = this.get<{ a: number; b: number | null }>("SELECT a,b FROM chats WHERE id=?", cid);
+    const r = this.get<{ kind: ChatKind; a: number; b: number | null }>("SELECT kind,a,b FROM chats WHERE id=?", cid);
     if (!r) return [];
+    if (r.kind === "group") return this.all<{ user_id: number }>("SELECT user_id FROM group_members WHERE chat_id=? ORDER BY user_id", cid).map((m) => m.user_id);
     return r.b === null ? [r.a] : [r.a, r.b];
   }
 
   canAccess(uid: number, cid: number): boolean {
-    return this.get("SELECT 1 AS x FROM chats WHERE id=? AND (a=? OR b=?)", cid, uid, uid) !== null;
+    return this.get("SELECT 1 AS x FROM chats WHERE id=?1 AND (a=?2 OR b=?2 OR EXISTS(SELECT 1 FROM group_members g WHERE g.chat_id=?1 AND g.user_id=?2))", cid, uid) !== null;
   }
 
   /** Everyone who shares a chat with `uid`. They are the audience for presence. */
   peers(uid: number): { id: number; username: string }[] {
     return this.all<{ id: number; username: string }>(
-      "SELECT u.id,u.username FROM users u WHERE u.id<>?1 AND EXISTS(SELECT 1 FROM chats c WHERE (c.a=?1 AND c.b=u.id) OR (c.b=?1 AND c.a=u.id))",
+      `SELECT u.id,u.username FROM users u WHERE u.id<>?1 AND (
+        EXISTS(SELECT 1 FROM chats c WHERE (c.a=?1 AND c.b=u.id) OR (c.b=?1 AND c.a=u.id))
+        OR EXISTS(SELECT 1 FROM group_members m JOIN group_members n ON n.chat_id=m.chat_id WHERE m.user_id=?1 AND n.user_id=u.id))`,
       uid,
     );
   }
@@ -437,22 +459,29 @@ export class Db {
   state(uid: number): State {
     const username = this.usernameOf(uid);
     if (username === null) throw new DbError("internal", "no such user");
-    const rows = this.all<{ id: number; kind: ChatKind; a: number; b: number | null; pinned: number; muted: number; archived: number }>(
-      `SELECT c.id AS id,c.kind AS kind,c.a AS a,c.b AS b,
+    const rows = this.all<{ id: number; kind: ChatKind; a: number; b: number | null; name: string | null; pinned: number; muted: number; archived: number }>(
+      `SELECT c.id AS id,c.kind AS kind,c.a AS a,c.b AS b,c.name AS name,
         COALESCE((SELECT pinned FROM chat_settings s WHERE s.user_id=?1 AND s.chat_id=c.id),0) AS pinned,
         COALESCE((SELECT muted FROM chat_settings s WHERE s.user_id=?1 AND s.chat_id=c.id),0) AS muted,
         COALESCE((SELECT archived FROM chat_settings s WHERE s.user_id=?1 AND s.chat_id=c.id),0) AS archived
-      FROM chats c WHERE c.a=?1 OR c.b=?1 ORDER BY c.id`,
+      FROM chats c WHERE c.a=?1 OR c.b=?1 OR EXISTS(SELECT 1 FROM group_members g WHERE g.chat_id=c.id AND g.user_id=?1) ORDER BY c.id`,
       uid,
     );
-    const chats: ChatInfo[] = rows.map((r) => ({
-      id: r.id,
-      kind: r.kind,
-      peer: r.kind === "self" ? username : (this.usernameOf(r.a === uid ? (r.b as number) : r.a) ?? "?"),
-      pinned: r.pinned !== 0,
-      muted: r.muted !== 0,
-      archived: r.archived !== 0,
-    }));
+    const chats: ChatInfo[] = rows.map((r) => {
+      const info: ChatInfo = {
+        id: r.id,
+        kind: r.kind,
+        peer: r.kind === "group" ? (r.name ?? "") : r.kind === "self" ? username : (this.usernameOf(r.a === uid ? (r.b as number) : r.a) ?? "?"),
+        pinned: r.pinned !== 0,
+        muted: r.muted !== 0,
+        archived: r.archived !== 0,
+      };
+      if (r.kind === "group") {
+        info.owner = this.usernameOf(r.a) ?? "?";
+        info.members = this.chatUsers(r.id).map((m) => this.usernameOf(m) ?? "?");
+      }
+      return info;
+    });
     // Note to self first, then pinned, then the rest, newest chat first.
     chats.sort((x, y) => Number(y.kind === "self") - Number(x.kind === "self") || Number(y.pinned) - Number(x.pinned) || y.id - x.id);
     return { username, chats };
@@ -467,6 +496,63 @@ export class Db {
     );
   }
 
+  // ---- groups: the server knows who is in a group, never what is said ----
+  /** Creates a group owned by `uid` with the named members (the owner is added). Returns the chat id and every member's user id. */
+  createGroup(uid: number, name: string, members: string[]): { id: number; users: number[] } {
+    const title = name.trim();
+    if (title === "" || [...title].length > MAX_GROUP_NAME) throw new DbError("invalid", "bad group name");
+    const users = new Set<number>([uid]);
+    for (const m of members) users.add(this.groupCandidate(uid, m));
+    if (users.size < 2) throw new DbError("invalid", "a group needs at least one other member");
+    if (users.size > MAX_GROUP_MEMBERS) throw new DbError("invalid", `at most ${MAX_GROUP_MEMBERS} members`);
+    return this.tx(() => {
+      const id = this.run("INSERT INTO chats(kind,a,b,name) VALUES('group',?,NULL,?)", uid, title).lastInsertRowid;
+      for (const u of users) this.run("INSERT INTO group_members(chat_id,user_id) VALUES(?,?)", id, u);
+      return { id, users: [...users] };
+    });
+  }
+
+  private groupCandidate(owner: number, name: string): number {
+    const u = this.uidOf(name);
+    if (u === null) throw new DbError("not_found", "no such user");
+    if (u !== owner && this.blockedBetween(owner, u)) throw new DbError("forbidden", "blocked");
+    return u;
+  }
+
+  private ownedGroup(uid: number, cid: number): void {
+    const g = this.get<{ a: number }>("SELECT a FROM chats WHERE id=? AND kind='group'", cid);
+    if (!g || !this.canAccess(uid, cid)) throw new DbError("not_found");
+    if (g.a !== uid) throw new DbError("forbidden", "only the group owner can do that");
+  }
+
+  /** The owner adds a member. Returns every member's user id afterwards. */
+  addGroupMember(uid: number, cid: number, username: string): number[] {
+    this.ownedGroup(uid, cid);
+    const u = this.groupCandidate(uid, username);
+    const have = this.chatUsers(cid);
+    if (have.includes(u)) throw new DbError("conflict", "already a member");
+    if (have.length >= MAX_GROUP_MEMBERS) throw new DbError("invalid", `at most ${MAX_GROUP_MEMBERS} members`);
+    this.run("INSERT INTO group_members(chat_id,user_id) VALUES(?,?)", cid, u);
+    return [...have, u];
+  }
+
+  /** The owner removes a member, or a member leaves. Mail still waiting for the leaver in this group is dropped. Returns the users to tell, leaver included. */
+  removeGroupMember(uid: number, cid: number, username: string): number[] {
+    const target = this.uidOf(username);
+    if (target === null || !this.canAccess(uid, cid)) throw new DbError("not_found");
+    const g = this.get<{ a: number }>("SELECT a FROM chats WHERE id=? AND kind='group'", cid);
+    if (!g) throw new DbError("not_found");
+    if (target !== uid) this.ownedGroup(uid, cid);
+    else if (g.a === uid) throw new DbError("forbidden", "the owner cannot leave; delete the account or remove the others first");
+    const before = this.chatUsers(cid);
+    if (!before.includes(target)) throw new DbError("not_found");
+    this.tx(() => {
+      this.run("DELETE FROM group_members WHERE chat_id=? AND user_id=?", cid, target);
+      this.run("DELETE FROM mailbox WHERE chat_id=? AND device_id IN (SELECT id FROM devices WHERE user_id=?)", cid, target);
+    });
+    return before;
+  }
+
   // ---- the mailbox: opaque ciphertext per device ----
   /** Stores one envelope per target device. Idempotent on (sender, client_id): a retry returns the stored ids with `fresh` false. */
   insertEnvelopes(uid: number, senderDevice: number, cid: number, clientId: string, envs: { device_id: number; prekey: boolean; body: string }[]): { id: number; device_id: number; uid: number; fresh: boolean }[] {
@@ -475,7 +561,9 @@ export class Db {
     for (const e of envs) if (utf8Len(e.body) > MAX_ENVELOPE_BYTES) throw new DbError("invalid", "envelope too large");
     if (!this.canAccess(uid, cid)) throw new DbError("forbidden");
     const members = this.chatUsers(cid);
-    if (members.some((o) => o !== uid && this.blockedBetween(uid, o))) throw new DbError("forbidden", "blocked");
+    // A dm is refused when blocked. In a group the blocked pair simply share it; nobody is cut off by one member's block.
+    const isGroup = this.get("SELECT 1 AS x FROM chats WHERE id=? AND kind='group'", cid) !== null;
+    if (!isGroup && members.some((o) => o !== uid && this.blockedBetween(uid, o))) throw new DbError("forbidden", "blocked");
     const seen = new Set<number>();
     const targets: { device_id: number; uid: number }[] = [];
     for (const e of envs) {

@@ -2,6 +2,38 @@
 
 Why things are the way they are. Newest first.
 
+## D8 (2026-11-30) - small groups: server-known membership, Megolm sender keys
+
+Decided with the v0.3.0 slice.
+
+- A group is a chat of kind `group` with a name, an owner and at most 8
+  members. The server stores who is in it, the same way it already knows who
+  is in a dm. It never sees a name for a message, a key or any content. This
+  is new, documented metadata: the server learns the group's name and
+  members.
+- Each device that sends in a group makes one Megolm outbound session per
+  group (`GroupSender` in `kokogram-crypto`). It hands the session key to
+  every other member device inside a normal pairwise payload of kind
+  `group_key`, so the key travels under the existing Olm sessions. Messages are
+  then encrypted once with Megolm and sent as a `group_msg` payload.
+- The wire format did not change. A Send still carries one envelope per target
+  device, so a group message is the same ciphertext repeated per device. This
+  is why groups are small, and why a picture in a group is bounded by the
+  existing 6 MB per-send limit. A shared-body Send would save bandwidth but
+  would change the byte-exact frames on both sides, which is not worth it at
+  this size.
+- Removing a member makes every remaining member device start a new sender
+  session and redistribute its key, so the removed member cannot read what
+  follows. Adding a member sends the current key from its present index, so
+  the new member cannot read earlier messages. The server drops mail still
+  waiting for a member who leaves.
+- Only the owner adds or removes members. A member can leave. The owner
+  cannot leave; deleting the account deletes the groups the owner made.
+- A block does not break a group: the two blocked people share it, but they
+  cannot fetch each other's keys, so they cannot read each other's messages.
+- Clients older than 0.3.0 fail to parse a state that contains a group
+  chat, so they must update before joining one.
+
 ## D7 (2026-11-30) - pictures and profile pictures live inside the sealed payload
 
 Decided with the v0.2.0 slice.

@@ -126,6 +126,28 @@ route("POST", "/api/chats", async ({ app, req }) => {
   return { chat_id: cid };
 });
 
+route("POST", "/api/groups", async ({ app, req }) => {
+  const b = await jsonBody(req);
+  const uid = app.auth(req);
+  const members = b.members;
+  if (!Array.isArray(members) || !members.every((m) => typeof m === "string")) throw bad("invalid field `members`");
+  const g = app.db.createGroup(uid, reqStr(b, "name"), members);
+  app.notify(g.users);
+  return { chat_id: g.id };
+});
+
+route("POST", "/api/groups/:id/members", async ({ app, req, p }) => {
+  const uid = app.auth(req);
+  app.notify(app.db.addGroupMember(uid, pathInt(p[0]!), reqStr(await jsonBody(req), "username")));
+  return {};
+});
+
+route("DELETE", "/api/groups/:id/members/:username", ({ app, req, p }) => {
+  const uid = app.auth(req);
+  app.notify(app.db.removeGroupMember(uid, pathInt(p[0]!), dec(p[1]!)));
+  return {};
+});
+
 route("POST", "/api/chats/:id/settings", async ({ app, req, p }) => {
   const cid = pathInt(p[0]!);
   const b = await jsonBody(req);

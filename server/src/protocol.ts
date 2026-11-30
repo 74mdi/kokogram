@@ -20,9 +20,12 @@ export interface ChatInfo {
   pinned: boolean;
   muted: boolean;
   archived: boolean;
+  /** Groups only: the owner and everyone in it. For a group `peer` is its name. */
+  owner?: string;
+  members?: string[];
 }
 
-export type ChatKind = "self" | "dm";
+export type ChatKind = "self" | "dm" | "group";
 
 export interface State {
   username: string;
