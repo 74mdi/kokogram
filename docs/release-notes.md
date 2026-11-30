@@ -1,12 +1,13 @@
-Kokogram 0.6.0 adds iOS pictures and a background wake for iOS 12, and fixes a missing profile picture on devices that sign in late.
+Kokogram 0.8.0 is a client and operations release focused on calmer navigation, richer media handling, safer image decoding and recoverable updates.
 
 What is new:
 
-- iOS 12 draws pictures under messages and profile pictures beside names.
-- iOS 12 wakes in the background about every 10 minutes to fetch messages, so alerts can arrive when the app is closed, up to about 10 minutes late. There is still no push on iOS.
-- A device that signs in after someone set their profile picture now gets it with the first message it receives from them (the Rust core, used by desktop and Android, had skipped it).
-- The server uses about 32 MB of memory when idle (one measurement, docs/memory.md).
+- Images open at full size across web, Android, iOS and desktop, with download or save actions where the platform supports them.
+- Chat headers now carry profile context and presence, while message rows stay compact; group mentions are highlighted consistently.
+- Web has an animated SVG splash and custom recovery surfaces. Android downloads and verifies newer APKs before asking the user to install them.
+- The server has a GHCR container workflow with a healthcheck and persistent-volume instructions.
+- Native clients accept common raster inputs, normalize them before encryption, and verify received image dimensions before caching.
 
-What was and was not run: the picture fix was run through a real server and fails without the fix. Pictures and profile pictures from the Android app were run on an emulator and received by the web client, and UnifiedPush was run as far as the distributor handing the message to the app (a dead app being woken by it is untested). The iOS drawing and the iOS background wake are built in CI and were never run, because no iPhone or simulator is available. The desktop file dialog and drop are still untried.
+What was and was not run: Rust check, clippy and unit tests pass. Bun-backed end-to-end tests still need Bun in the environment; Android, iOS and Docker runtime flows need device or host verification. The iOS package is unsigned and iOS updates remain distribution-managed.
 
-Files are the same as before: Linux .deb, an Android app signed with a debug key, an unsigned iOS 12 ipa, and SHA256SUMS. The server is not a download: run https://kokogram.pages.dev/install.sh.
+The release workflow publishes Linux .deb, .rpm, AppImage and Flatpak packages, an arm64 Android APK, an unsigned iOS 12 IPA and SHA256SUMS. The server is available as a GHCR image or through https://kokogram.pages.dev/install.sh.

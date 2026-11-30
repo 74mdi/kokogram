@@ -6,6 +6,10 @@ uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+No unreleased changes.
+
+## [0.8.0] - 2026-11-30
+
 ### Changed
 
 - The server now has a published GHCR container workflow (`ghcr.io/74mdi/kokogram-server:edge`), image healthcheck and graceful stop signal; the server README includes a persistent-volume run command.
