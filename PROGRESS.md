@@ -301,11 +301,22 @@ Web suite: 54 tests pass. Screenshots are local development builds, not a deploy
 ## Linux packages (2026-11-30)
 
 Added `.rpm`, AppImage and Flatpak builds next to the `.deb` (packaging/linux/{rpm,appimage,flatpak}.sh,
-release workflow). The download page lists deb, rpm, AppImage, Flatpak, APK and IPA and no longer lists
-the plain tar.gz (it is still built and attached to the release). Run so far: the AppImage script
-built an AppImage and it opened the sign-in window on the test desktop (from a debug binary).
-NOT run: rpm.sh (no rpmbuild here), flatpak.sh (no flatpak-builder here), and the new workflow steps.
-Their first real run is a manual release.yml dispatch. The Flatpak tray permission is a guess.
+release workflow). The plain tar.gz is no longer built or listed. The v0.7.0 release run built all
+three in CI. Run on a machine: only the AppImage script (it opened the sign-in window from a debug
+binary). NOT run: installing the .rpm, the AppImage or the Flatpak from the released files. The Flatpak
+tray permission is a guess.
+
+## Recovery phrase and copied toast (2026-11-30, v0.7.0)
+
+Recovery phrase on web, desktop, Android and iOS (decision D9). Run: Rust and web end-to-end recovery,
+desktop and Android sign-up gate, copy toast and Android settings section. NOT run: the full recover
+sign-in and the "make a new phrase" dialog on desktop and Android; iOS only compiles in CI.
+
+## Audit pass (2026-11-30)
+
+Removed `design/scrap` (a reference from another site, nothing used it) and the leftover files in
+`vendor/iced_tiny_skia` (Cargo.toml.orig, Cargo.lock, .cargo-ok). Ignored `android/.kotlin`. Scanned for
+unused dependencies, TODO/FIXME and stray prints: nothing left but build tooling and generated bindings.
 
 ## Standing constraints
 

@@ -6,6 +6,22 @@ uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-30
+### Added
+
+- Recovery phrase on every client: shown once at sign-up, readable and replaceable in settings, and it signs a lost account back in. It restores access only, never message history.
+- A "copied" toast, top-left, closing after 4 seconds, on every client.
+- Linux packages: .rpm, AppImage and Flatpak.
+
+### Changed
+
+- The web message composer: the image button is an icon the size of Send, and Send is grey until there is something to send.
+- The download page lists the packages above and the server install section.
+
+### Removed
+
+- The plain Linux tar.gz.
+
 ## [0.6.0] - 2026-11-30
 ### Added
 
