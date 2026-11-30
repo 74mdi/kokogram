@@ -42,7 +42,7 @@ describe('recovery phrase', () => {
     const lost = engine('phone');
     // A phrase that is not 12 known words with a good checksum never leaves the device.
     await expect(lost.recoverAccount('dana', 'not twelve words', 'brand new password')).rejects.toThrow(/valid recovery phrase/);
-    await expect(lost.recoverAccount('dana', phrase.split(' ').reverse().join(' '), 'brand new password')).rejects.toThrow(/valid recovery phrase/);
+    await expect(lost.recoverAccount('dana', phrase.replace(/^\S+/, 'zzzz'), 'brand new password')).rejects.toThrow(/valid recovery phrase/);
     await lost.recoverAccount('dana', phrase.toUpperCase(), 'brand new password');
     await until('the recovered device connects', () => lost.online);
     expect(await lost.recoveryPhrase()).toBe(phrase);

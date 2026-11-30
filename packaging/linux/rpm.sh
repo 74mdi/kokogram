@@ -2,6 +2,7 @@
 # Builds kokogram-VERSION-1.x86_64.rpm from a release binary. Needs rpmbuild. usage: rpm.sh BINARY VERSION OUT.rpm
 set -eu
 bin=$1 version=$2 out=$3
+version=$(printf '%s' "$version" | tr - '~')
 here=$(cd "$(dirname "$0")" && pwd)
 top=$(mktemp -d)
 stage=$top/stage
