@@ -48,6 +48,8 @@ export class Engine {
   private present = new Set<string>();
   private foreground: number | null = null;
   private inbox: Promise<void> = Promise.resolve();
+  /** Group messages that came before their key. They stay unacknowledged, so a restart gets them again from the server. */
+  private keyless: InEnvelope[] = [];
   private flushing: Promise<void> | null = null;
   private flushAgain = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -547,7 +549,11 @@ export class Engine {
         const p = parsePayload(await groupOpen(this.groups, this.key, e.chat_id, e.sender, e.sender_device, e.body));
         if (p) await this.apply(e, p);
         else this.emit({ t: 'decrypt-failed', user: e.sender });
-      } catch {
+      } catch (err) {
+        if (err instanceof E2eError && err.kind === 'no-group-key') {
+          if (!this.keyless.some((k) => k.id === e.id)) this.keyless.push(e);
+          return;
+        }
         this.emit({ t: 'decrypt-failed', user: e.sender });
       }
       await this.db.markProcessed(e.id);
@@ -567,7 +573,11 @@ export class Engine {
           try {
             list = await this.api.deviceKeys(e.sender);
           } catch {
-            return; // leave it unacked: the server redelivers on the next connection
+            // Leave it unacked, so a restart gets it again, and look again shortly (the server may just have said 429).
+            setTimeout(() => {
+              this.inbox = this.inbox.then(() => this.exclusive(() => this.handleEnvelope(e))).catch(() => {});
+            }, 3000);
+            return;
           }
           identityKey = list.find((d) => d.device_id === e.sender_device)?.identity_key;
           if (identityKey === undefined) break;
@@ -632,6 +642,11 @@ export class Engine {
           await groupAccept(this.groups, this.key, chat, e.sender, e.sender_device, p.session_id, p.session_key);
         } catch {
           this.emit({ t: 'decrypt-failed', user: e.sender });
+          return;
+        }
+        for (const k of this.keyless.filter((w) => w.chat_id === chat && w.sender === e.sender && w.sender_device === e.sender_device)) {
+          this.keyless = this.keyless.filter((w) => w.id !== k.id);
+          await this.handleEnvelope(k);
         }
         return;
       case 'ignored':

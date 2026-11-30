@@ -6,7 +6,7 @@ import uniffi.kokogram_ffi.FfiChat
 
 class NavLogicTest {
     private fun chat(id: Long, peer: String, pinned: Boolean = false, archived: Boolean = false, kind: String = "dm") =
-        FfiChat(id, kind, peer, pinned, false, archived)
+        FfiChat(id, kind, peer, pinned, false, archived, "", emptyList())
 
     @Test fun twoPanesStartAt600dp() {
         assertEquals(false, twoPanes(599f))

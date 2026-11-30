@@ -113,7 +113,9 @@ export type E2eFailure =
   /** A prekey frame starts a session and we do not know who sent it: look up their identity key. */
   | 'need-identity'
   /** The ciphertext was malformed, replayed or for another session. */
-  | 'crypto';
+  | 'crypto'
+  /** A group message arrived before the sender's key for it. */
+  | 'no-group-key';
 
 export class E2eError extends Error {
   constructor(public kind: E2eFailure, public user = '') {
@@ -287,7 +289,7 @@ export async function groupOpen(keep: GroupKeep, key: Uint8Array, chat: number, 
   if (cut < 0) throw new E2eError('crypto');
   const sid = rest.slice(0, cut);
   const pickle = await keep.get<string>(inKey(chat, user, device, sid));
-  if (pickle === undefined) throw new E2eError('crypto');
+  if (pickle === undefined) throw new E2eError('no-group-key');
   try {
     const r = GroupReceiver.fromEncrypted(pickle, key);
     const plain = r.decrypt(rest.slice(cut + 1));
