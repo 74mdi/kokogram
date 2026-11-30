@@ -73,6 +73,14 @@ fun ChatSheet(m: Model, chat: FfiChat) {
     val group = chat.kind == "group"
     val numbers = remember(chat.peer, m.keyChanged) { if (chat.kind == "dm") m.core.safetyNumbers(chat.peer) else emptyList() }
     Sheet(chatTitle(chat), if (group) "members" else "shield", { m.chatSheetOpen = false }) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(m, chat.peer, size = 56.dp)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Label(chatTitle(chat), KokogramType.mdMedium, c.ink)
+                Label(if (group) "${chat.members.size} members · owner ${chat.owner}" else if (m.userOnline(chat.peer)) "online" else "offline", KokogramType.sm, if (!group && m.userOnline(chat.peer)) c.ok else c.ink3)
+            }
+        }
         if (group) GroupMembers(m, chat)
         if (chat.kind == "dm") {
             Label("safety numbers", KokogramType.mdMedium, c.ink)

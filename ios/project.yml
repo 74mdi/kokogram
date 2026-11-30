@@ -24,6 +24,7 @@ targets:
       properties:
         CFBundleDisplayName: kokogram
         NSHumanReadableCopyright: "7amdi, https://7amdi.is-a.dev"
+        NSPhotoLibraryAddUsageDescription: "Kokogram needs access to save an image you chose to download."
         UILaunchStoryboardName: LaunchScreen
         UIApplicationSceneManifest: {}
         UIBackgroundModes: [voip]

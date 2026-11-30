@@ -8,6 +8,9 @@ uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
+- Images now open in a full-size viewer on web, Android and iOS, with download/save actions; Android uses MediaStore and asks for legacy photo permission only on older devices.
+- Chat rows no longer repeat profile pictures beside every message. The active chat header carries the person’s avatar, while profile/detail surfaces expose presence, encryption context, members and chat controls.
+- Desktop and Android message media can use the larger chat width instead of the previous thumbnail-sized cap.
 - Android's signed-in home now has a compact profile/status header, message previews and a three-action bottom bar; settings is a full-page surface with back handling, and Ctrl/⌘ N plus Ctrl/⌘ , work when a hardware keyboard is attached.
 - Android group messages now highlight an exact mention of the signed-in user, and avatar fallbacks keep profile rows compact when no picture exists.
 - Web and native clients now expose the same compact shortcut vocabulary: Ctrl/⌘ N for a new chat, Ctrl/⌘ , for settings, and chat search on Ctrl/⌘ F where that surface exists.

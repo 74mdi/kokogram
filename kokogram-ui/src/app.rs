@@ -1659,18 +1659,12 @@ impl App {
             }
         };
         let gutter_time = text(hhmm(m.created)).size(TEXT_XS).color(p.ink3);
-        let mut who = row![].spacing(SPACE_1).align_y(iced::Center);
-        if let Some(a) = self.avatar_chip(&m.author) {
-            who = who.push(a);
-        }
+        let who = row![].spacing(SPACE_1).align_y(iced::Center);
         let who = who.push(text(m.author.clone()).size(TEXT_BASE).font(MEDIUM).color(ucol).wrapping(text::Wrapping::None));
         let gutter_user: Element<Msg> = container(who).clip(true).align_x(iced::alignment::Horizontal::Right).width(Fill).into();
         let line: Element<Msg> = if phone {
             let mut c = Column::new().spacing(0);
-            let mut head = row![].spacing(SPACE_1).align_y(iced::Center);
-            if let Some(a) = self.avatar_chip(&m.author) {
-                head = head.push(a);
-            }
+            let head = row![].spacing(SPACE_1).align_y(iced::Center);
             c = c.push(row![head.push(text(m.author.clone()).size(TEXT_BASE).font(MEDIUM).color(ucol)), gutter_time].spacing(SPACE_2).align_y(iced::Center));
             c.push(body_text).into()
         } else {
@@ -1802,7 +1796,11 @@ impl App {
         let group = info.map(|c| c.kind == ChatKind::Group).unwrap_or(false);
         let online = self.core.user_online(&peer);
         let title = if self_chat { format!("{peer} (you)") } else { peer.clone() };
-        let mut t = row![icon(if self_chat { LOCK } else if group { MEMBERS } else { DM }, SIZE_ICON, p.ink2), text(title).size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center);
+        let mut t = row![].spacing(SPACE_2).align_y(iced::Center);
+        if !group {
+            if let Some(a) = self.avatar_chip(&peer) { t = t.push(a); }
+        }
+        t = t.push(icon(if self_chat { LOCK } else if group { MEMBERS } else { DM }, SIZE_ICON, p.ink2)).push(text(title).size(TEXT_MD).font(MEDIUM).color(p.ink));
         if !self_chat && !group {
             t = t.push(container(text(if online { "online" } else { "offline" }).size(TEXT_XS).color(if online { p.ok } else { p.ink3 })).padding([1.0, 6.0]).style(move |_| container::Style { background: flat(p.surface2), border: Border { radius: 8.0.into(), ..Default::default() }, ..Default::default() }));
         }

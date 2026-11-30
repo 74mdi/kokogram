@@ -11,6 +11,8 @@
   import SafetyNumber from './SafetyNumber.svelte';
   import NewChat from './NewChat.svelte';
   import GroupInfo from './GroupInfo.svelte';
+  import ImageViewer from './ImageViewer.svelte';
+  import ProfileInfo from './ProfileInfo.svelte';
   import { setBadge } from './badge';
   import { slot } from './identity';
   import type { ChatInfo } from './protocol';
@@ -36,6 +38,8 @@
   let newChat = $state(false);
   let verify = $state(false);
   let members = $state(false);
+  let image = $state<Img | null>(null);
+  let profile = $state(false);
   let area: HTMLTextAreaElement | undefined = $state();
   let list: HTMLElement | undefined = $state();
   let stick = true;
@@ -182,7 +186,7 @@
   <section class="pane" aria-label="Messages">
     <header class="top">
       <button class="ic tog menu-btn" aria-label="Chats" aria-expanded={drawer} onclick={() => (drawer = !drawer)}><Icon name="menu" /></button>
-      <h1>{chat ? title(chat) : ''}</h1>
+      {#if chat}<button class="top-person" onclick={() => chat.kind === 'dm' && (profile = true)} aria-label={chat.kind === 'dm' ? 'Open profile' : undefined}><Avatar user={title(chat)} size={28} /><h1>{title(chat)}</h1></button>{/if}
       <span class="link" data-state={store.link} title={store.link === 'online' ? 'online' : undefined} role="status" aria-live="polite">
         <i class="dot" aria-hidden="true"></i>{#if store.link === 'connecting'}<span>connecting</span>{:else if store.link === 'offline'}<span>offline, sending later</span>{:else if store.link === 'auth'}<span>sign in again</span>{/if}
       </span>
@@ -197,7 +201,7 @@
     <ol class="msgs" bind:this={list} {onscroll} aria-live="polite" aria-relevant="additions" aria-label="Message list">
       {#each msgs as m (m.id)}
         {@const q = m.reply_to === null ? null : (byId.get(m.reply_to) ?? null)}
-        <Row {m} id={m.id} flash={flash === m.id} quote={q} mention={chat?.kind === 'group' ? store.me : undefined} onquote={() => m.reply_to !== null && jump(m.reply_to)} onreply={() => { replyTo = m.id; editing = null; area?.focus(); }} mine={m.author === store.me} onedit={() => { editing = m.id; replyTo = null; draft = m.content; }} ondelete={() => store.remove(m.id)} />
+        <Row {m} id={m.id} flash={flash === m.id} quote={q} mention={chat?.kind === 'group' ? store.me : undefined} onimage={(v) => (image = v)} onquote={() => m.reply_to !== null && jump(m.reply_to)} onreply={() => { replyTo = m.id; editing = null; area?.focus(); }} mine={m.author === store.me} onedit={() => { editing = m.id; replyTo = null; draft = m.content; }} ondelete={() => store.remove(m.id)} />
       {/each}
       {#each store.pending as p (p.client_id)}
         <Row m={{ author: store.me, content: p.content, image: p.image, created: Math.floor(p.created / 1e6), edited: null, deleted: false }} mention={chat?.kind === 'group' ? store.me : undefined} mine={false} dim />
@@ -223,5 +227,7 @@
   {#if newChat}<NewChat onclose={() => (newChat = false)} />{/if}
   {#if members && chat?.kind === 'group'}<GroupInfo {chat} onclose={() => (members = false)} />{/if}
   {#if verify && chat}<SafetyNumber user={chat.peer} onclose={() => (verify = false)} />{/if}
+  {#if image}<ImageViewer {image} onclose={() => (image = null)} />{/if}
+  {#if profile && chat?.kind === 'dm'}<ProfileInfo user={chat.peer} onclose={() => (profile = false)} />{/if}
   {#if store.keyChanged}<SafetyNumber user={store.keyChanged} changed onclose={() => (store.keyChanged = null)} />{/if}
 </div>

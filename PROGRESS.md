@@ -5,6 +5,13 @@ run, it is marked **untested** or **compile-only**.
 
 Last updated: 2026-11-30 (run 5).
 
+Media/profile pass: web, Android and iOS now have full-size image viewing, and web/iOS
+provide direct download/save actions while Android writes through MediaStore with a
+legacy permission fallback. Profile pictures are kept in the chat header rather than
+repeated on every message row. Android detail sheets and the web profile surface now
+show presence and encryption context. Desktop source changes are compile-checked;
+native Android/iOS rendering and photo-library flows remain **untested** on devices.
+
 Navigation pass, Android slice: the signed-in home has a compact profile/status header,
 last-message previews, unread counters and a three-action bottom bar. Settings is now a
 full-page surface with system back handling. Ctrl/⌘ N and Ctrl/⌘ , are available with a

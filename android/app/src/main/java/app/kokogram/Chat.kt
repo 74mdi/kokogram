@@ -57,9 +57,6 @@ import uniffi.kokogram_ffi.FfiMessage
 
 private const val TIME_W = 38f
 private const val GAP = 8f
-/** Room a 20 dp profile picture and its gap take beside a name. */
-private const val CHIP_DP = 26f
-
 @Composable
 fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
     val c = Kokogram.colors
@@ -86,12 +83,12 @@ fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
     val away by remember { derivedStateOf { listState.firstVisibleItemIndex > 4 } }
 
     Column(Modifier.fillMaxSize().background(c.bg)) {
-        TopBar(name, m.online, onBack = onBack, onSearch = { m.searchOpen = true }, onDetails = { m.chatSheetOpen = true })
+        TopBar(m, name, chat?.kind == "dm", m.online, onBack = onBack, onSearch = { m.searchOpen = true }, onDetails = { m.chatSheetOpen = true })
         (m.notice ?: m.error)?.let { Notice(it) { m.notice = null; m.error = null } }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val fs = LocalDensity.current.fontScale
             val longest = remember(rows) { rows.maxOfOrNull { it.msg.author.length } ?: 4 }
-            val chip = if (remember(rows, m.state) { rows.any { m.avatar(it.msg.author) != null } }) CHIP_DP else 0f
+            val chip = 0f
             val gutter = useGutter(maxWidth.value, fs, longest, chip)
             val whoW = (longest.coerceIn(3, 16) * 8.2f + 4f + chip) * fs
             LazyColumn(Modifier.fillMaxSize(), state = listState, reverseLayout = true, contentPadding = PaddingValues(vertical = 4.dp)) {
@@ -116,10 +113,11 @@ fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
 }
 
 @Composable
-private fun TopBar(title: String, online: Boolean, onBack: (() -> Unit)?, onSearch: () -> Unit, onDetails: () -> Unit) {
+private fun TopBar(m: Model, title: String, showAvatar: Boolean, online: Boolean, onBack: (() -> Unit)?, onSearch: () -> Unit, onDetails: () -> Unit) {
     val c = Kokogram.colors
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) IconBtn("back", "back to chats", onBack) else Spacer(Modifier.width(12.dp))
+        if (showAvatar) Avatar(m, title, size = 28.dp)
         Text(title, KokogramType.mdMedium, c.ink, Modifier.weight(1f), maxLines = 1)
         val state = if (online) "online" else "offline, messages send when you are back"
         Box(Modifier.size(COMPACT).semantics { contentDescription = state }, contentAlignment = Alignment.Center) {
@@ -179,8 +177,6 @@ private fun MessageItem(
                     Box(Modifier.width((TIME_W * fs).dp).padding(top = 2.dp)) { Text(time, KokogramType.xs, c.ink3, maxLines = 1) }
                     Spacer(Modifier.width(GAP.dp))
                     Row(Modifier.width(whoW.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(m, msg.author)
-                        Spacer(Modifier.width(4.dp))
                         Text(msg.author, KokogramType.mdMedium.copy(fontSize = KokogramType.base.fontSize), userColor(c, msg.author), maxLines = 1)
                     }
                     Spacer(Modifier.width(GAP.dp))
@@ -189,8 +185,6 @@ private fun MessageItem(
             } else {
                 Column(Modifier.semantics(mergeDescendants = true) {}) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(m, msg.author)
-                        Spacer(Modifier.width(4.dp))
                         Text(msg.author, KokogramType.mdMedium.copy(fontSize = KokogramType.base.fontSize), userColor(c, msg.author), maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                         Spacer(Modifier.width(GAP.dp))
                         Text(time, KokogramType.xs, c.ink3, maxLines = 1)

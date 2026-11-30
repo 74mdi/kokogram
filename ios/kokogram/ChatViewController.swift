@@ -19,6 +19,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     override func viewDidLoad() {
         super.viewDidLoad()
         table.dataSource = self
+        if let chat = Core.shared.core?.state()?.chats.first(where: { $0.id == chatId }) { navigationItem.titleView = header(for: chat) }
         navigationItem.rightBarButtonItems = [UIBarButtonItem(title: "search", style: .plain, target: self, action: #selector(searchTapped)), UIBarButtonItem(title: "details", style: .plain, target: self, action: #selector(detailsTapped))]
         table.separatorStyle = .none
         table.keyboardDismissMode = .interactive
@@ -120,6 +121,27 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         core.markRead(chatId: chatId)
     }
 
+    private func header(for chat: FfiChat) -> UIView {
+        let title = UILabel()
+        title.text = ChatListViewController.title(chat)
+        title.textColor = Theme.palette.ink
+        title.font = .preferredFont(forTextStyle: .headline)
+        let stack = UIStackView(arrangedSubviews: [])
+        stack.axis = .horizontal
+        stack.spacing = 6
+        if let data = Core.shared.core?.avatar(username: chat.peer).flatMap({ UIImage(data: $0.bytes) }) {
+            let image = UIImageView(image: data)
+            image.layer.cornerRadius = 12
+            image.clipsToBounds = true
+            image.contentMode = .scaleAspectFill
+            image.widthAnchor.constraint(equalToConstant: 24).isActive = true
+            image.heightAnchor.constraint(equalToConstant: 24).isActive = true
+            stack.addArrangedSubview(image)
+        }
+        stack.addArrangedSubview(title)
+        return stack
+    }
+
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { messages.count }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -130,9 +152,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         cell.author.text = m.author
         cell.author.textColor = p.ink2
         let core = Core.shared.core
-        cell.setAvatar(core?.avatar(username: m.author).flatMap { UIImage(data: $0.bytes) })
         let picture = m.deleted || m.id <= 0 ? nil : core?.picture(messageId: m.id).flatMap { p in UIImage(data: p.bytes) }
         cell.setPicture(picture)
+        cell.onPicture = picture.map { image in { [weak self] in self?.present(ImageViewerViewController(image: image), animated: Theme.shouldAnimate) } }
         if m.deleted {
             cell.body.text = "(deleted)"
             cell.body.textColor = p.ink
@@ -191,11 +213,11 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 final class MessageCell: UITableViewCell {
     let author = UILabel()
     let body = UILabel()
-    private let avatar = UIImageView()
     private let picture = UIImageView()
     private let quoteBox = UIView()
     private let quoteLabel = UILabel()
     private var onQuote: (() -> Void)?
+    var onPicture: (() -> Void)?
 
     init() {
         super.init(style: .default, reuseIdentifier: nil)
@@ -214,18 +236,13 @@ final class MessageCell: UITableViewCell {
             quoteLabel.leadingAnchor.constraint(equalTo: quoteBox.leadingAnchor, constant: 6),
             quoteLabel.trailingAnchor.constraint(equalTo: quoteBox.trailingAnchor, constant: -6),
         ])
-        avatar.layer.cornerRadius = 8
-        avatar.clipsToBounds = true
-        avatar.contentMode = .scaleAspectFill
-        avatar.isHidden = true
         picture.layer.cornerRadius = 4
         picture.clipsToBounds = true
         picture.contentMode = .scaleAspectFit
         picture.isHidden = true
-        let who = UIStackView(arrangedSubviews: [avatar, author])
-        who.spacing = 4
-        who.alignment = .center
-        NSLayoutConstraint.activate([avatar.widthAnchor.constraint(equalToConstant: 16), avatar.heightAnchor.constraint(equalToConstant: 16)])
+        picture.isUserInteractionEnabled = true
+        picture.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(pictureTapped)))
+        let who = UIStackView(arrangedSubviews: [author])
         let stack = UIStackView(arrangedSubviews: [who, quoteBox, picture, body])
         stack.axis = .vertical
         stack.alignment = .leading
@@ -251,11 +268,6 @@ final class MessageCell: UITableViewCell {
         onQuote = onTap
     }
 
-    func setAvatar(_ image: UIImage?) {
-        avatar.image = image
-        avatar.isHidden = image == nil
-    }
-
     /// The picture under the message, at most 240 points wide and 240 tall, in its own proportions.
     func setPicture(_ image: UIImage?) {
         picture.image = image
@@ -268,6 +280,7 @@ final class MessageCell: UITableViewCell {
     }
 
     @objc private func quoteTapped() { onQuote?() }
+    @objc private func pictureTapped() { onPicture?() }
 
     /// A small bubble next to the message, the system edit menu, so nothing dims the chat.
     private var menuActions: [String: () -> Void] = [:]
