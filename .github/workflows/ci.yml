@@ -2,9 +2,9 @@ name: ci
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'web/**', 'packaging/**']
+    paths-ignore: ['**.md', 'packaging/**']
   pull_request:
-    paths-ignore: ['**.md', 'web/**', 'packaging/**']
+    paths-ignore: ['**.md', 'packaging/**']
   workflow_dispatch:
 # A newer push cancels the run it replaces, so quick follow-up commits are billed once.
 concurrency:
@@ -43,6 +43,31 @@ jobs:
           bun run check
           bun run test
           bun run conformance
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32-unknown-unknown }
+      - uses: Swatinem/rust-cache@v2
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      # The WASM glue must match the wasm-bindgen version the crate pins.
+      - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - working-directory: web
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+      # Two real browsers against the real server and the built site.
+      - working-directory: web
+        run: |
+          KOKOGRAM_CORS_ORIGIN=http://127.0.0.1:4173 KOKOGRAM_BIND=127.0.0.1:18090 KOKOGRAM_DB=/tmp/e2e.db bun ../server/src/main.ts &
+          npx vite preview --port 4173 &
+          sleep 5
+          node e2e/chat.mjs
   # Gradle plus Robolectric is the slowest job, so it runs by hand (Actions tab, Run workflow), not on every push.
   android-tests:
     if: github.event_name == 'workflow_dispatch'
