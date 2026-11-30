@@ -213,3 +213,36 @@ fn a_group_works_across_members_devices_and_a_removed_member_is_cut_off() {
         assert!(!db.windows(needle.len()).any(|w| w == needle.as_bytes()) && !wal.windows(needle.len()).any(|w| w == needle.as_bytes()), "plaintext {needle:?} found in the server database");
     }
 }
+
+#[test]
+fn pictures_and_profile_pictures_travel_from_one_client_to_another() {
+    let srv = start_server("pictures-and-avatars");
+    let alice = client(&srv, "alicepic", "laptop");
+    let bob = client(&srv, "bobpic", "phone");
+    let chat = alice.block_on(alice.open_chat("bobpic")).unwrap();
+    bob.block_on(bob.open_chat("alicepic")).unwrap();
+
+    let mut file = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(image::RgbImage::from_fn(300, 200, |x, y| image::Rgb([x as u8, y as u8, 99]))).write_to(&mut file, image::ImageFormat::Png).unwrap();
+    let file = file.into_inner();
+
+    alice.send_picture(chat, "", &file, None).unwrap();
+    alice.send_picture(chat, "look", &file, None).unwrap();
+    wait_for("bob gets both pictures", || bob.cached(chat, None, 10).len() == 2);
+    wait_for("alice keeps hers", || alice.cached(chat, None, 10).len() == 2);
+    for side in [&alice, &bob] {
+        let msgs = side.cached(chat, None, 10);
+        assert_eq!(msgs.iter().map(|m| m.content.as_str()).collect::<Vec<_>>(), ["[image]", "look"]);
+        let p = side.picture(msgs[0].id).expect("the picture is kept with its message");
+        assert_eq!((p.w, p.h, p.mime.as_str()), (300, 200, "image/jpeg"));
+    }
+
+    alice.set_avatar(Some(&file)).unwrap();
+    wait_for("bob gets the profile picture", || bob.avatar("alicepic").is_some());
+    let a = bob.avatar("alicepic").unwrap();
+    assert_eq!((a.w, a.h), (128, 128));
+    assert!(alice.avatar("alicepic").is_some(), "my own picture shows here too");
+    alice.set_avatar(None).unwrap();
+    wait_for("bob sees it taken back", || bob.avatar("alicepic").is_none());
+    assert!(alice.send_picture(chat, "", b"not a picture", None).is_err());
+}

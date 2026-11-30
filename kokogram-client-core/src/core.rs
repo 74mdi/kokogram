@@ -1,5 +1,6 @@
 use crate::cache::{Cache, Message, OutRow, OutboxItem, Picture};
-use crate::e2e::{self, E2eError, Payload, Ref};
+use crate::e2e::{self, E2eError, Image, Payload, Ref};
+use crate::prepare;
 use crate::rest;
 use futures_util::{FutureExt, SinkExt, StreamExt};
 use kokogram_crypto::{DeviceIdentity, WireMessage, ONE_TIME_KEY_BATCH};
@@ -284,6 +285,25 @@ impl Inner {
         client_id
     }
 
+    /// Sends my current profile picture, or its removal, to each chat that has not had this version yet. A send that
+    /// failed is tried again on the next refresh. A chat sent an older version first gets the newer one after it.
+    fn sync_avatar(self: &Arc<Self>) {
+        let Some(mine) = self.cache.kv_get("avatar-mine").and_then(|v| serde_json::from_str::<serde_json::Value>(&v).ok()) else { return };
+        let ts = mine["ts"].as_i64().unwrap_or(0);
+        let image: Option<Image> = serde_json::from_value(mine["image"].clone()).ok().flatten();
+        let Some(chats) = lock(&self.state).as_ref().map(|s| s.chats.iter().map(|c| c.id).collect::<Vec<_>>()) else { return };
+        let queued: Vec<OutRow> = chats.iter().flat_map(|c| self.cache.outbox_avatars(*c)).collect();
+        let stamp = ts.to_string();
+        for chat in chats {
+            let sent = self.cache.kv_get(&format!("avatar-sent:{chat}")).as_deref() == Some(stamp.as_str());
+            if sent || queued.iter().any(|o| o.chat_id == chat && o.content == stamp) {
+                continue;
+            }
+            let image = image.clone();
+            self.queue(chat, "avatar", &stamp, None, move |_| Payload::Avatar { image, ts });
+        }
+    }
+
     fn kick_flush(self: &Arc<Self>) {
         if self.online.load(Ordering::SeqCst) {
             let me = self.clone();
@@ -314,6 +334,7 @@ impl Inner {
             Ok(st) => {
                 self.save_state(&st);
                 *lock(&self.state) = Some(st);
+                self.sync_avatar();
                 self.emit(Event::StateChanged);
             }
             Err(CoreError::Auth(_)) => self.sign_out_local("Your session ended. Sign in again."),
@@ -515,8 +536,16 @@ impl Inner {
         if o.kind == "msg" {
             let reply = o.reply_to;
             let m = Message { id: 0, chat_id: o.chat_id, author: self.me(), client_id: o.client_id.clone(), content: o.content.clone(), reply_to: reply, created: now_secs(), edited: None, deleted: false };
-            self.cache.put_message(&m);
+            let local = self.cache.put_message(&m);
+            if let (Some(local), Ok(Payload::Msg { image: Some(i), .. })) = (local, serde_json::from_str::<Payload>(&o.payload)) {
+                if let Some(p) = Picture::from_wire(i) {
+                    self.cache.picture_put(local, &p);
+                }
+            }
             self.emit(Event::MessagesChanged { chat_id: o.chat_id });
+        }
+        if o.kind == "avatar" {
+            self.cache.kv_set(&format!("avatar-sent:{}", o.chat_id), &o.content);
         }
         self.emit(Event::OutboxChanged { chat_id: o.chat_id });
     }
@@ -678,8 +707,14 @@ impl Inner {
                 }
             }
             Payload::Avatar { image, ts } => {
+                let mine = e.sender == me;
+                let wire = image.clone();
                 let p = image.and_then(Picture::from_wire);
                 if self.cache.avatar_put(&e.sender, p.as_ref(), ts) {
+                    if mine {
+                        // Another device of mine changed it: that is now the picture to send to new chats.
+                        self.cache.kv_set("avatar-mine", &serde_json::json!({ "image": wire, "ts": ts }).to_string());
+                    }
                     self.emit(Event::StateChanged);
                 }
             }
@@ -989,6 +1024,34 @@ impl Core {
         let reply = reply_to.and_then(|id| inner.cache.get(id)).filter(|m| m.chat_id == chat_id).map(|m| Ref { author: m.author, id: m.client_id });
         let text = content.to_string();
         Ok(inner.queue(chat_id, "msg", content, reply_to, move |id| Payload::Msg { id: id.to_string(), text, reply, ts: now_secs(), image: None }))
+    }
+
+    /// Sends a picture file with an optional caption. The file is drawn again at a sendable size (no camera
+    /// metadata goes out). Decoding a large photo takes a moment: call this off the UI thread.
+    pub fn send_picture(&self, chat_id: i64, caption: &str, file: &[u8], reply_to: Option<i64>) -> Result<String, CoreError> {
+        let inner = &self.inner;
+        inner.need_session()?;
+        let image = prepare::picture(file).map_err(CoreError::Invalid)?;
+        let text = if caption.trim().is_empty() { prepare::IMAGE_TEXT.to_string() } else { caption.to_string() };
+        Self::check_text(&text)?;
+        let reply = reply_to.and_then(|id| inner.cache.get(id)).filter(|m| m.chat_id == chat_id).map(|m| Ref { author: m.author, id: m.client_id });
+        let content = text.clone();
+        Ok(inner.queue(chat_id, "msg", &content, reply_to, move |id| Payload::Msg { id: id.to_string(), text, reply, ts: now_secs(), image: Some(image) }))
+    }
+
+    /// Sets my profile picture from a picture file, or takes it back with `None`, and sends it to every chat,
+    /// my own other devices included. Call it off the UI thread.
+    pub fn set_avatar(&self, file: Option<&[u8]>) -> Result<(), CoreError> {
+        let inner = &self.inner;
+        inner.need_session()?;
+        let image = file.map(prepare::avatar).transpose().map_err(CoreError::Invalid)?;
+        // Milliseconds, so a change right after another one still wins. The web client counts the same way.
+        let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+        inner.cache.kv_set("avatar-mine", &serde_json::json!({ "image": image, "ts": ts }).to_string());
+        inner.cache.avatar_put(&inner.me(), image.clone().and_then(Picture::from_wire).as_ref(), ts);
+        inner.sync_avatar();
+        inner.emit(Event::StateChanged);
+        Ok(())
     }
 
     fn check_text(content: &str) -> Result<(), CoreError> {

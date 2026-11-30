@@ -4,6 +4,7 @@
 mod cache;
 mod core;
 mod e2e;
+mod prepare;
 pub mod markdown;
 pub mod update;
 mod rest;

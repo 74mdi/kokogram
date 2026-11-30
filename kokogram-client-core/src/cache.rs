@@ -271,6 +271,11 @@ impl Cache {
         self.outbox_rows("WHERE client_id=?1", &client_id).into_iter().next()
     }
 
+    /// The profile picture sends still waiting for a chat.
+    pub fn outbox_avatars(&self, chat_id: i64) -> Vec<OutRow> {
+        self.outbox_rows("WHERE kind='avatar' AND chat_id=?1", &chat_id)
+    }
+
     pub fn outbox_remove(&self, client_id: &str) -> bool {
         self.c().execute("DELETE FROM outbox WHERE client_id=?", [client_id]).map(|n| n > 0).unwrap_or(false)
     }
