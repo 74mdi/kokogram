@@ -10,6 +10,10 @@ malformed verifier input before expensive password verification. The targeted
 server unit tests pass; full device and client recovery flows remain covered
 by the existing compile/test-only notes below.
 
+Web UI follow-up: settings swatches are now flat theme colors, with no
+gradient decoration, and shared form controls have a visible keyboard-focus
+outline. Web checks could not run here because Bun is not installed.
+
 Rust workspace after the chat rewrite: `cargo build --workspace` and
 `cargo test --workspace` green (65 tests, 11 of them the crypto crate's
 end-to-end suite), kokogram-ffi also green with

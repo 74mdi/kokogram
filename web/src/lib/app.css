@@ -8,6 +8,7 @@ label{display:grid;gap:var(--s1);color:var(--ink2)}
 input,textarea{font:inherit;color:var(--ink);background:var(--surface);border:0;border-radius:var(--r-md);padding:0 var(--s3);min-height:var(--sz-touch)}
 textarea{padding:var(--s3);resize:none;field-sizing:content;max-height:30vh;line-height:var(--lh-base)}
 ::placeholder{color:var(--ink3)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .btn{border:0;font:inherit;cursor:pointer;justify-content:center}
 .btn:disabled{opacity:.5}
 .err{color:var(--danger);min-height:1.5em;margin:0}
@@ -80,9 +81,9 @@ textarea{padding:var(--s3);resize:none;field-sizing:content;max-height:30vh;line
 .seg button[aria-pressed=true]{background:var(--highlight);color:var(--ink);box-shadow:inset 0 0 0 1px var(--accent)}
 .swatches{display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap}
 .swatch{width:32px;height:32px;border-radius:var(--r-pill);border:2px solid transparent;cursor:pointer;padding:0}
-.swatch.def{background:linear-gradient(135deg,var(--accent) 50%,var(--surface2) 50%)}
+.swatch.def{background:var(--accent)}
 .swatch[aria-pressed=true]{border-color:var(--ink)}
-.swatch.custom{position:relative;display:inline-block;background:conic-gradient(#d88,#8d8,#88d,#d88)}
+.swatch.custom{position:relative;display:inline-block;background:var(--surface2);color:var(--ink2)}
 .swatch.custom input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;min-height:0;padding:0}
 .shape-demo{width:18px;height:18px;background:var(--ink3);display:inline-block}
 .shape-demo[data-shape=rounded]{border-radius:6px}

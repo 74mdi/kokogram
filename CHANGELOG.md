@@ -11,6 +11,8 @@ uses [semantic versioning](https://semver.org/).
 - The server now rejects overlong login passwords and malformed recovery
   verifiers before running expensive password-hash verification, which keeps
   those unauthenticated inputs from consuming unbounded work.
+- The web settings color choices no longer use gradient swatches, and keyboard
+  focus is visible on the shared form controls.
 
 ## [0.7.0] - 2026-11-30
 ### Added
