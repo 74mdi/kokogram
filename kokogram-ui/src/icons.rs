@@ -14,6 +14,7 @@ icons! {
     CHECK => "check", MORE => "more", REPLY => "reply", EDIT => "edit", TRASH => "trash", SHIELD => "shield",
     KICK => "kick", WIFI => "wifi", WIFI_OFF => "wifi-off", REFRESH => "refresh", ALERT => "alert",
     BACK => "back", MENU => "menu", COPY => "copy", INVITE => "invite", LOCK => "lock", AT => "at", LINK => "link",
+    PIN => "pin", MUTE => "bell-off",
 }
 
 /// A square icon of `size` logical pixels tinted with `color`.

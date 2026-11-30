@@ -1,4 +1,4 @@
-//! Sends messages as an existing user, for live demos: demo_say URL USER CHANNEL_ID TEXT [REPLY_TO_ID] [COUNT]
+//! Sends messages as an existing user, for live demos: demo_say URL USER CHAT_ID TEXT [REPLY_TO_ID] [COUNT]
 //! COUNT sends "TEXT 1" .. "TEXT COUNT"; REPLY_TO_ID makes the last one a reply.
 use kokogram_client_core::Core;
 
@@ -6,7 +6,7 @@ use kokogram_client_core::Core;
 async fn main() {
     let a: Vec<String> = std::env::args().collect();
     let c = Core::open(None, true).unwrap();
-    c.sign_in(a[1].clone(), a[2].clone(), "password123".into(), false).await.unwrap();
+    c.sign_in(a[1].clone(), a[2].clone(), "password123".into(), false, Some("demo".into())).await.unwrap();
     let ch = a[3].parse().unwrap();
     let reply = a.get(5).and_then(|r| r.parse().ok());
     let count: usize = a.get(6).and_then(|n| n.parse().ok()).unwrap_or(1);

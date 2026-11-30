@@ -37,27 +37,10 @@ impl From<core::CoreError> for FfiError {
     }
 }
 
-#[derive(uniffi::Enum)]
-pub enum FfiRole {
-    Owner,
-    Admin,
-    Member,
-}
-
-impl From<core::Role> for FfiRole {
-    fn from(r: core::Role) -> Self {
-        match r {
-            core::Role::Owner => FfiRole::Owner,
-            core::Role::Admin => FfiRole::Admin,
-            core::Role::Member => FfiRole::Member,
-        }
-    }
-}
-
 #[derive(uniffi::Record)]
 pub struct FfiMessage {
     pub id: i64,
-    pub channel_id: i64,
+    pub chat_id: i64,
     pub author: String,
     pub client_id: String,
     pub content: String,
@@ -69,7 +52,7 @@ pub struct FfiMessage {
 
 impl From<core::Message> for FfiMessage {
     fn from(m: core::Message) -> Self {
-        FfiMessage { id: m.id, channel_id: m.channel_id, author: m.author, client_id: m.client_id, content: m.content, reply_to: m.reply_to, created: m.created, edited: m.edited, deleted: m.deleted }
+        FfiMessage { id: m.id, chat_id: m.chat_id, author: m.author, client_id: m.client_id, content: m.content, reply_to: m.reply_to, created: m.created, edited: m.edited, deleted: m.deleted }
     }
 }
 
@@ -121,25 +104,35 @@ pub fn is_rtl(text: String) -> bool {
 }
 
 #[derive(uniffi::Record)]
-pub struct FfiChannel {
+pub struct FfiChat {
     pub id: i64,
-    pub server_id: Option<i64>,
-    pub name: String,
+    /// "self" or "dm".
+    pub kind: String,
+    /// The other user for a dm, your own username for the note to self.
+    pub peer: String,
     pub unread: i64,
     pub last_id: i64,
-    pub category: Option<i64>,
+    pub pinned: bool,
+    pub muted: bool,
+    pub archived: bool,
 }
 
-impl From<core::ChannelInfo> for FfiChannel {
-    fn from(c: core::ChannelInfo) -> Self {
-        FfiChannel { id: c.id, server_id: c.server_id, name: c.name, unread: c.unread, last_id: c.last_id, category: c.category }
+impl From<core::ChatInfo> for FfiChat {
+    fn from(c: core::ChatInfo) -> Self {
+        FfiChat {
+            id: c.id,
+            kind: match c.kind {
+                core::ChatKind::SelfChat => "self".into(),
+                core::ChatKind::Dm => "dm".into(),
+            },
+            peer: c.peer,
+            unread: c.unread,
+            last_id: c.last_id,
+            pinned: c.pinned,
+            muted: c.muted,
+            archived: c.archived,
+        }
     }
-}
-
-#[derive(uniffi::Record)]
-pub struct FfiMember {
-    pub username: String,
-    pub role: FfiRole,
 }
 
 /// The account's synced look: theme name, shape name and an accent as `#rrggbb` or empty.
@@ -150,76 +143,44 @@ pub struct FfiAppearance {
     pub accent: String,
 }
 
-/// A server's rail icon: one letter, a font name (sans, serif, mono, cursive) and `#rrggbb` colors.
-#[derive(uniffi::Record, Clone)]
-pub struct FfiIcon {
-    pub letter: String,
-    pub font: String,
-    pub fg: String,
-    pub bg: String,
-}
-
-/// What the server knows about one member.
 #[derive(uniffi::Record)]
-pub struct FfiMemberInfo {
-    pub username: String,
-    pub role: FfiRole,
-    pub joined: i64,
-    pub account_created: i64,
-    pub messages: i64,
-    pub online: bool,
+pub struct FfiPrivacy {
+    pub presence: bool,
+    pub read_receipts: bool,
+    pub typing: bool,
 }
 
 #[derive(uniffi::Record)]
-pub struct FfiCategory {
+pub struct FfiDevice {
     pub id: i64,
     pub name: String,
+    pub created: i64,
+    pub last_active: i64,
+    pub current: bool,
 }
 
-#[derive(uniffi::Record)]
-pub struct FfiServer {
-    pub id: i64,
-    pub name: String,
-    pub role: FfiRole,
-    pub channels: Vec<FfiChannel>,
-    pub members: Vec<FfiMember>,
-    pub categories: Vec<FfiCategory>,
-    pub icon: Option<FfiIcon>,
+impl From<core::DeviceInfo> for FfiDevice {
+    fn from(d: core::DeviceInfo) -> Self {
+        FfiDevice { id: d.id, name: d.name, created: d.created, last_active: d.last_active, current: d.current }
+    }
 }
 
 #[derive(uniffi::Record)]
 pub struct FfiState {
     pub username: String,
-    pub servers: Vec<FfiServer>,
-    pub dms: Vec<FfiChannel>,
+    pub chats: Vec<FfiChat>,
 }
 
 impl From<core::State> for FfiState {
     fn from(s: core::State) -> Self {
-        FfiState {
-            username: s.username,
-            servers: s
-                .servers
-                .into_iter()
-                .map(|v| FfiServer {
-                    id: v.id,
-                    name: v.name,
-                    role: v.role.into(),
-                    channels: v.channels.into_iter().map(Into::into).collect(),
-                    members: v.members.into_iter().map(|(username, role)| FfiMember { username, role: role.into() }).collect(),
-                    categories: v.categories.into_iter().map(|c| FfiCategory { id: c.id, name: c.name }).collect(),
-                    icon: v.icon.map(|i| FfiIcon { letter: i.letter, font: i.font, fg: i.fg, bg: i.bg }),
-                })
-                .collect(),
-            dms: s.dms.into_iter().map(Into::into).collect(),
-        }
+        FfiState { username: s.username, chats: s.chats.into_iter().map(Into::into).collect() }
     }
 }
 
 #[derive(uniffi::Record)]
 pub struct FfiOutboxItem {
     pub client_id: String,
-    pub channel_id: i64,
+    pub chat_id: i64,
     pub content: String,
     pub reply_to: Option<i64>,
 }
@@ -236,13 +197,13 @@ pub enum FfiEvent {
     Disconnected,
     SignedOut { reason: String },
     StateChanged,
-    MessagesChanged { channel_id: i64 },
-    OutboxChanged { channel_id: i64 },
-    ChannelRead { channel_id: i64 },
-    Typing { channel_id: i64, username: String },
+    MessagesChanged { chat_id: i64 },
+    OutboxChanged { chat_id: i64 },
+    ChatRead { chat_id: i64 },
+    Typing { chat_id: i64, username: String },
     PresenceChanged,
-    SendFailed { client_id: String, channel_id: i64, message: String },
-    Notify { channel_id: i64, message_id: i64, author: String, content: String, mention: bool, direct: bool },
+    SendFailed { client_id: String, chat_id: i64, message: String },
+    Notify { chat_id: i64, message_id: i64, author: String, content: String, mention: bool, direct: bool },
 }
 
 impl From<core::Event> for FfiEvent {
@@ -253,13 +214,13 @@ impl From<core::Event> for FfiEvent {
             E::Disconnected => FfiEvent::Disconnected,
             E::SignedOut { reason } => FfiEvent::SignedOut { reason },
             E::StateChanged => FfiEvent::StateChanged,
-            E::MessagesChanged { channel_id } => FfiEvent::MessagesChanged { channel_id },
-            E::OutboxChanged { channel_id } => FfiEvent::OutboxChanged { channel_id },
-            E::ChannelRead { channel_id } => FfiEvent::ChannelRead { channel_id },
-            E::Typing { channel_id, username } => FfiEvent::Typing { channel_id, username },
+            E::MessagesChanged { chat_id } => FfiEvent::MessagesChanged { chat_id },
+            E::OutboxChanged { chat_id } => FfiEvent::OutboxChanged { chat_id },
+            E::ChatRead { chat_id } => FfiEvent::ChatRead { chat_id },
+            E::Typing { chat_id, username } => FfiEvent::Typing { chat_id, username },
             E::PresenceChanged => FfiEvent::PresenceChanged,
-            E::SendFailed { client_id, channel_id, message } => FfiEvent::SendFailed { client_id, channel_id, message },
-            E::Notify { channel_id, message_id, author, content, mention, direct } => FfiEvent::Notify { channel_id, message_id, author, content, mention, direct },
+            E::SendFailed { client_id, chat_id, message } => FfiEvent::SendFailed { client_id, chat_id, message },
+            E::Notify { chat_id, message_id, author, content, mention, direct } => FfiEvent::Notify { chat_id, message_id, author, content, mention, direct },
         }
     }
 }
@@ -303,7 +264,7 @@ impl KokogramCore {
                 match rx.recv() {
                     core::Recv::Event(e) => listener.on_event(e.into()),
                     core::Recv::Lagged => {
-                        listener.on_event(FfiEvent::MessagesChanged { channel_id: 0 });
+                        listener.on_event(FfiEvent::MessagesChanged { chat_id: 0 });
                         listener.on_event(FfiEvent::StateChanged);
                     }
                     core::Recv::Closed => return,
@@ -340,25 +301,25 @@ impl KokogramCore {
         self.core.network_changed()
     }
 
-    pub fn set_foreground(&self, channel_id: Option<i64>) {
-        self.core.set_foreground(channel_id)
+    pub fn set_foreground(&self, chat_id: Option<i64>) {
+        self.core.set_foreground(chat_id)
     }
 
-    pub fn mark_read(&self, channel_id: i64) {
-        self.core.mark_read(channel_id)
+    pub fn mark_read(&self, chat_id: i64) {
+        self.core.mark_read(chat_id)
     }
 
-    pub fn cached(&self, channel_id: i64, before: Option<i64>, limit: u32) -> Vec<FfiMessage> {
-        self.core.cached(channel_id, before, limit as usize).into_iter().map(Into::into).collect()
+    pub fn cached(&self, chat_id: i64, before: Option<i64>, limit: u32) -> Vec<FfiMessage> {
+        self.core.cached(chat_id, before, limit as usize).into_iter().map(Into::into).collect()
     }
 
-    pub fn outbox(&self, channel_id: Option<i64>) -> Vec<FfiOutboxItem> {
-        self.core.outbox(channel_id).into_iter().map(|o| FfiOutboxItem { client_id: o.client_id, channel_id: o.channel_id, content: o.content, reply_to: o.reply_to }).collect()
+    pub fn outbox(&self, chat_id: Option<i64>) -> Vec<FfiOutboxItem> {
+        self.core.outbox(chat_id).into_iter().map(|o| FfiOutboxItem { client_id: o.client_id, chat_id: o.chat_id, content: o.content, reply_to: o.reply_to }).collect()
     }
 
     /// Queues the message and returns its client id. Delivery is retried until the server accepts or refuses it.
-    pub fn send(&self, channel_id: i64, content: String, reply_to: Option<i64>) -> Result<String, FfiError> {
-        Ok(self.core.send(channel_id, &content, reply_to)?)
+    pub fn send(&self, chat_id: i64, content: String, reply_to: Option<i64>) -> Result<String, FfiError> {
+        Ok(self.core.send(chat_id, &content, reply_to)?)
     }
 
     pub fn edit(&self, id: i64, content: String) -> Result<(), FfiError> {
@@ -369,12 +330,12 @@ impl KokogramCore {
         Ok(self.core.delete(id)?)
     }
 
-    pub fn typing(&self, channel_id: i64) {
-        self.core.typing(channel_id)
+    pub fn typing(&self, chat_id: i64) {
+        self.core.typing(chat_id)
     }
 
-    pub fn search(&self, query: String, channel_id: Option<i64>, server_id: Option<i64>, limit: u32) -> Vec<FfiMessage> {
-        self.core.search(&query, channel_id, server_id, limit as usize).into_iter().map(Into::into).collect()
+    pub fn search(&self, query: String, chat_id: Option<i64>, limit: u32) -> Vec<FfiMessage> {
+        self.core.search(&query, chat_id, limit as usize).into_iter().map(Into::into).collect()
     }
 }
 
@@ -401,101 +362,74 @@ macro_rules! net {
 }
 
 net! {
-    fn sign_in(&self, server: String, username: String, password: String, register: bool) -> Result<(), FfiError> {
-        Ok(self.core.sign_in(server, username, password, register).await?)
+    fn sign_in(&self, server: String, username: String, password: String, register: bool, device: Option<String>) -> Result<(), FfiError> {
+        Ok(self.core.sign_in(server, username, password, register, device).await?)
     }
 
     fn sign_out(&self) -> Result<(), FfiError> {
         Ok(self.core.sign_out().await?)
     }
 
-    fn page(&self, channel_id: i64, before: Option<i64>, limit: u32) -> Result<Vec<FfiMessage>, FfiError> {
-        Ok(self.core.page(channel_id, before, limit as usize).await?.into_iter().map(Into::into).collect())
+    fn page(&self, chat_id: i64, before: Option<i64>, limit: u32) -> Result<Vec<FfiMessage>, FfiError> {
+        Ok(self.core.page(chat_id, before, limit as usize).await?.into_iter().map(Into::into).collect())
     }
 
-    /// Renames the server and sets its icon. Admins only; the server rejects anyone else.
-    fn update_server(&self, server_id: i64, name: Option<String>, icon: Option<FfiIcon>) -> Result<(), FfiError> {
-        let icon = icon.map(|i| Some(core::ServerIcon { letter: i.letter, font: i.font, fg: i.fg, bg: i.bg }));
-        Ok(self.core.update_server(server_id, name, icon).await?)
+    /// Opens the dm with `username` (or the note to self for your own name). Idempotent.
+    fn open_chat(&self, username: String) -> Result<i64, FfiError> {
+        Ok(self.core.open_chat(&username).await?)
     }
 
-    fn clear_server_icon(&self, server_id: i64) -> Result<(), FfiError> {
-        Ok(self.core.update_server(server_id, None, Some(None)).await?)
+    /// Per-user flags on one chat. Pass none to leave a flag alone.
+    fn set_chat_flags(&self, chat_id: i64, pinned: Option<bool>, muted: Option<bool>, archived: Option<bool>) -> Result<(), FfiError> {
+        Ok(self.core.set_chat_flags(chat_id, pinned, muted, archived).await?)
     }
 
-    fn rename_channel(&self, channel_id: i64, name: String) -> Result<(), FfiError> {
-        Ok(self.core.rename_channel(channel_id, &name).await?)
-    }
-
-    fn delete_server(&self, server_id: i64, name: String) -> Result<(), FfiError> {
-        Ok(self.core.delete_server(server_id, &name).await?)
-    }
-
-    fn delete_channel(&self, channel_id: i64) -> Result<(), FfiError> {
-        Ok(self.core.delete_channel(channel_id).await?)
-    }
-
-    fn rename_category(&self, id: i64, name: String) -> Result<(), FfiError> {
-        Ok(self.core.rename_category(id, &name).await?)
-    }
-
-    fn delete_category(&self, id: i64) -> Result<(), FfiError> {
-        Ok(self.core.delete_category(id).await?)
-    }
-
-    fn member_info(&self, server_id: i64, username: String) -> Result<FfiMemberInfo, FfiError> {
-        let i = self.core.member_info(server_id, &username).await?;
-        let role = match i.role.as_str() { "owner" => FfiRole::Owner, "admin" => FfiRole::Admin, _ => FfiRole::Member };
-        Ok(FfiMemberInfo { username: i.username, role, joined: i.joined, account_created: i.account_created, messages: i.messages, online: i.online })
-    }
-
-    /// Usernames starting with the text, for the new message search. Empty when offline.
+    /// Usernames starting with the text, for the new chat search. Empty when offline.
     fn search_users(&self, query: String) -> Vec<String> {
         self.core.search_users(&query).await
     }
 
-    fn create_server(&self, name: String) -> Result<i64, FfiError> {
-        Ok(self.core.create_server(&name).await?)
+    fn block(&self, username: String) -> Result<(), FfiError> {
+        Ok(self.core.block(&username).await?)
     }
 
-    fn create_channel(&self, server_id: i64, name: String) -> Result<i64, FfiError> {
-        Ok(self.core.create_channel(server_id, &name).await?)
+    fn unblock(&self, username: String) -> Result<(), FfiError> {
+        Ok(self.core.unblock(&username).await?)
     }
 
-    fn create_category(&self, server_id: i64, name: String) -> Result<(), FfiError> {
-        Ok(self.core.create_category(server_id, &name).await?)
+    fn blocked(&self) -> Vec<String> {
+        self.core.blocked().await
     }
 
-    fn set_channel_category(&self, channel_id: i64, category: Option<i64>) -> Result<(), FfiError> {
-        Ok(self.core.set_channel_category(channel_id, category).await?)
+    fn devices(&self) -> Result<Vec<FfiDevice>, FfiError> {
+        Ok(self.core.devices().await?.into_iter().map(Into::into).collect())
     }
 
-    fn create_webhook(&self, channel_id: i64, name: String) -> Result<String, FfiError> {
-        Ok(self.core.create_webhook(channel_id, &name).await?)
+    fn revoke_device(&self, id: i64) -> Result<(), FfiError> {
+        Ok(self.core.revoke_device(id).await?)
     }
 
-    fn create_invite(&self, server_id: i64) -> Result<String, FfiError> {
-        Ok(self.core.create_invite(server_id).await?)
+    fn revoke_other_devices(&self) -> Result<i64, FfiError> {
+        Ok(self.core.revoke_other_devices().await?)
     }
 
-    fn join_server(&self, code: String) -> Result<i64, FfiError> {
-        Ok(self.core.join_server(&code).await?)
+    fn change_password(&self, current: String, next: String) -> Result<(), FfiError> {
+        Ok(self.core.change_password(&current, &next).await?)
     }
 
-    fn leave_server(&self, server_id: i64) -> Result<(), FfiError> {
-        Ok(self.core.leave_server(server_id).await?)
+    /// Deletes the account for good. `name` must be the exact username.
+    fn delete_account(&self, name: String) -> Result<(), FfiError> {
+        Ok(self.core.delete_account(&name).await?)
     }
 
-    fn open_dm(&self, username: String) -> Result<i64, FfiError> {
-        Ok(self.core.open_dm(&username).await?)
+    /// The privacy settings: presence, read receipts, typing. Defaults to all on when offline.
+    fn settings_get(&self) -> FfiPrivacy {
+        let (presence, read_receipts, typing) = self.core.settings_get().await;
+        FfiPrivacy { presence, read_receipts, typing }
     }
 
-    fn set_admin(&self, server_id: i64, username: String, admin: bool) -> Result<(), FfiError> {
-        Ok(self.core.set_admin(server_id, &username, admin).await?)
-    }
-
-    fn kick(&self, server_id: i64, username: String) -> Result<(), FfiError> {
-        Ok(self.core.kick(server_id, &username).await?)
+    fn settings_set(&self, presence: bool, read_receipts: bool, typing: bool) -> Result<(), FfiError> {
+        Ok(self.core.settings_set(presence, read_receipts, typing).await?)
     }
 
     fn appearance_get(&self) -> Option<FfiAppearance> {
@@ -551,9 +485,9 @@ mod tests {
     fn blocking_calls_return_without_an_async_runtime() {
         let c = KokogramCore::open(None, false).unwrap();
         // Nothing listens on port 1, so the call must come back with an error instead of hanging or panicking.
-        let r = c.sign_in("http://127.0.0.1:1".into(), "alice".into(), "pw".into(), false);
+        let r = c.sign_in("http://127.0.0.1:1".into(), "alice".into(), "pw".into(), false, None);
         assert!(matches!(r, Err(FfiError::Network { .. })), "{r:?}");
-        assert!(matches!(c.create_server("x".into()), Err(FfiError::NotSignedIn)));
+        assert!(matches!(c.open_chat("x".into()), Err(FfiError::NotSignedIn)));
         assert!(c.search_users("a".into()).is_empty());
     }
 }
