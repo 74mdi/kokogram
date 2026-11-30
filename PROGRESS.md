@@ -9,7 +9,8 @@ Motion pass, web slice: added shared page, overlay, drawer and press motion
 using opacity and transforms only. Reduced motion keeps the interface stable.
 The iOS slice now gates UIKit navigation, sheets, alerts and message jumps on
 the system Reduce Motion setting. Desktop and Android motion polish is still to
-do.
+do. Android now cross-fades login, recovery and the main shell, with the system
+animation scale respected.
 
 Security follow-up: server login and recovery input now reject oversized or
 malformed verifier input before expensive password verification. The targeted

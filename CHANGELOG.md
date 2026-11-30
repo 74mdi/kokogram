@@ -14,6 +14,9 @@ uses [semantic versioning](https://semver.org/).
   path, and reduced-motion users keep an instant, stable layout.
 - iOS navigation, sheets, alerts and message jumps now follow the system's
   Reduce Motion setting instead of forcing movement.
+- Android root-screen changes now use a short cross-fade, while Android's
+  animation scale setting still removes the transition when reduced motion is
+  enabled.
 
 ### Fixed
 

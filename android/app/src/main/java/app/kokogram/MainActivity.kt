@@ -1,6 +1,14 @@
 package app.kokogram
 
 import android.os.Bundle
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -86,5 +94,24 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun Root(m: Model) {
-    if (m.loggedIn && m.phrasePending) RecoveryScreen(m) else if (m.loggedIn) Shell(m) else Login(m)
+    val reduced = reduceMotion()
+    val screen = when {
+        m.loggedIn && m.phrasePending -> "recovery"
+        m.loggedIn -> "shell"
+        else -> "login"
+    }
+    AnimatedContent(
+        targetState = screen,
+        transitionSpec = {
+            if (reduced) ContentTransform(EnterTransition.None, ExitTransition.None)
+            else fadeIn(tween(KokogramTokens.MS_UI)) togetherWith fadeOut(tween(KokogramTokens.MS_HOVER))
+        },
+        label = "root screen",
+    ) { target ->
+        when (target) {
+            "recovery" -> RecoveryScreen(m)
+            "shell" -> Shell(m)
+            else -> Login(m)
+        }
+    }
 }
