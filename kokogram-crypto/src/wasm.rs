@@ -1,7 +1,7 @@
 //! The browser face of this crate: the same identity and session types, exported with wasm-bindgen.
 //! Structured values cross the boundary as JSON strings and binary values as `Uint8Array`, so the
 //! JavaScript side stays a thin shell around the Rust that is tested natively.
-use crate::{ChatSession, DeviceIdentity, PublicBundle, WireMessage};
+use crate::{ChatSession, DeviceIdentity, GroupReceiver as Receiver, GroupSender as Sender, PublicBundle, WireMessage};
 use wasm_bindgen::prelude::*;
 
 fn key32(key: &[u8]) -> Result<[u8; 32], JsError> {
@@ -129,4 +129,79 @@ impl Session {
 #[wasm_bindgen(js_name = safetyNumber)]
 pub fn safety_number(a: &str, b: &str) -> String {
     crate::safety_number(a, b)
+}
+
+/// The sending half of a group for this device. Keep its encrypted pickle in IndexedDB.
+#[wasm_bindgen]
+pub struct GroupSender(Sender);
+
+#[wasm_bindgen]
+impl GroupSender {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> GroupSender {
+        GroupSender(Sender::new())
+    }
+
+    #[wasm_bindgen(js_name = fromEncrypted)]
+    pub fn from_encrypted(pickle: &str, key: &[u8]) -> Result<GroupSender, JsError> {
+        Sender::from_encrypted(pickle, &key32(key)?).map(GroupSender).map_err(|e| JsError::new(&e.to_string()))
+    }
+
+    #[wasm_bindgen(js_name = toEncrypted)]
+    pub fn to_encrypted(&self, key: &[u8]) -> Result<String, JsError> {
+        Ok(self.0.to_encrypted(&key32(key)?))
+    }
+
+    /// The key a receiver starts from, valid from the current message index. Send it only over a pairwise session.
+    #[wasm_bindgen(js_name = sessionKey)]
+    pub fn session_key(&self) -> String {
+        self.0.session_key()
+    }
+
+    #[wasm_bindgen(js_name = sessionId)]
+    pub fn session_id(&self) -> String {
+        self.0.session_id()
+    }
+
+    pub fn encrypt(&mut self, plaintext: &[u8]) -> String {
+        self.0.encrypt(plaintext)
+    }
+}
+
+impl Default for GroupSender {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// One other member device's messages in one group.
+#[wasm_bindgen]
+pub struct GroupReceiver(Receiver);
+
+#[wasm_bindgen]
+impl GroupReceiver {
+    #[wasm_bindgen(js_name = fromSessionKey)]
+    pub fn from_session_key(key: &str) -> Result<GroupReceiver, JsError> {
+        Receiver::from_session_key(key).map(GroupReceiver).map_err(|e| JsError::new(&e.to_string()))
+    }
+
+    #[wasm_bindgen(js_name = fromEncrypted)]
+    pub fn from_encrypted(pickle: &str, key: &[u8]) -> Result<GroupReceiver, JsError> {
+        Receiver::from_encrypted(pickle, &key32(key)?).map(GroupReceiver).map_err(|e| JsError::new(&e.to_string()))
+    }
+
+    #[wasm_bindgen(js_name = toEncrypted)]
+    pub fn to_encrypted(&self, key: &[u8]) -> Result<String, JsError> {
+        Ok(self.0.to_encrypted(&key32(key)?))
+    }
+
+    #[wasm_bindgen(js_name = sessionId)]
+    pub fn session_id(&self) -> String {
+        self.0.session_id()
+    }
+
+    /// Decrypts one group message and returns its plaintext. A message from before this receiver's key fails.
+    pub fn decrypt(&mut self, body: &str) -> Result<Vec<u8>, JsError> {
+        self.0.decrypt(body).map(|(plain, _)| plain).map_err(|e| JsError::new(&e.to_string()))
+    }
 }

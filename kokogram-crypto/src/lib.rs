@@ -22,9 +22,11 @@ use vodozemac::olm::{
 use vodozemac::{Curve25519PublicKey, Ed25519PublicKey, Ed25519Signature};
 
 mod error;
+mod group;
 #[cfg(feature = "wasm")]
 mod wasm;
 pub use error::CryptoError;
+pub use group::{GroupReceiver, GroupSender};
 
 /// How many one-time prekeys a device uploads per batch, and the low-water
 /// mark for replenishment.
