@@ -56,6 +56,8 @@ jobs:
       # The WASM glue must match the wasm-bindgen version the crate pins.
       - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
       - working-directory: web
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           npm ci
           npm run check

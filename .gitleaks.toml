@@ -1,0 +1,8 @@
+# The default rules, plus one exception: the RFC 8291 worked example in the web push test uses the RFC's published
+# authentication secret. It is a public test vector, not a credential.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "RFC 8291 appendix A test vector"
+paths = ['''server/test/webpush\.test\.ts''']

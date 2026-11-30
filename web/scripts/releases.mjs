@@ -7,9 +7,10 @@ const out = new URL('../src/lib/releases.json', import.meta.url);
 const repo = process.env.KOKOGRAM_REPO ?? '74mdi/kokogram';
 const empty = { repo: repo ?? null, tag: null, assets: [] };
 const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { accept: 'application/vnd.github+json', ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) } });
-if (res.status === 404) {
+// 404 means no release yet. 403 and 429 mean the anonymous rate limit, common on shared CI runners; the page asks GitHub itself at load time, so an empty manifest is a safe start.
+if (res.status === 404 || res.status === 403 || res.status === 429) {
   writeFileSync(out, JSON.stringify(empty, null, 2) + '\n');
-  console.log('releases: no release published, manifest empty');
+  console.log(res.status === 404 ? 'releases: no release published, manifest empty' : `releases: GitHub answered ${res.status}, manifest left empty`);
   process.exit(0);
 }
 if (!res.ok) {
