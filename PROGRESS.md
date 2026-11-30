@@ -237,6 +237,21 @@ view with a picture has not been looked at), the Android drawing (compiled and u
 not run on the emulator), and iOS, which draws nothing yet. Sending a picture from desktop or
 Android is not built either.
 
+## v0.4.1, found by looking at it
+
+Ran v0.4.0 on a rig: the desktop client under Xfce and the Android app in an emulator, both signed
+in to a real server, with a web client sending text, a picture with a caption, a picture alone and a
+profile picture. Both drew the pictures. Two real bugs showed: message times were read as
+milliseconds instead of seconds on desktop and Android (Android even printed 1970-01-21), and the
+name column ignored the profile picture, so names were cut. Both fixed and looked at again on the
+desktop; the Android fix is checked on the emulator against the release build.
+
+The Rust core also had a gap: a group message that came before its key was dropped. It now waits
+for the key (unit test), and a sender lookup refused with a 429 is retried after 3 seconds. A
+group between a web client and a Rust client was run once, both directions, through a real server
+(a one-off run, not kept as a test). Desktop times are shown in UTC; local time on desktop is not
+done.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

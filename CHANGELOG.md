@@ -6,6 +6,22 @@ uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-30
+
+### Fixed
+
+- Desktop and Android showed message times and the Android day label from the wrong unit (seconds
+  read as milliseconds): a message from today was dated 21 January 1970. Found by looking at both
+  clients on a screen.
+- A profile picture beside a name cut the name short in the author column, now the column leaves
+  room for it.
+- A group message that arrives before its key waits for the key instead of being dropped, and a
+  sender lookup the server rate limits is retried instead of losing the message.
+
+### Removed
+
+- An unused date helper in the Android client.
+
 ## [0.4.0] - 2026-11-30
 
 ### Added

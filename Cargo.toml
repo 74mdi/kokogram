@@ -3,7 +3,7 @@ resolver = "2"
 members = ["kokogram-crypto", "kokogram-client", "kokogram-platform", "kokogram-ui", "kokogram-client-core", "kokogram-ffi", "kokogram-protocol", "kokogram-core"]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 license = "Apache-2.0"
 authors = ["7amdi <https://7amdi.is-a.dev>"]
