@@ -275,6 +275,9 @@ private fun Composer(m: Model, name: String) {
     val seenRefocus = remember { m.refocus }
     LaunchedEffect(m.refocus) { if (m.refocus != seenRefocus) focus.requestFocus() }
     val send = { val t = tfv.text; if (t.isNotBlank()) { m.send(t); set("") } }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) { m.sendPicture(uri, tfv.text); set("") }
+    }
     val strip = m.editing ?: m.reply
     val radius = Kokogram.shape.md.dp
     val shape = if (strip != null) RoundedCornerShape(0.dp, 0.dp, radius, radius) else RoundedCornerShape(radius)
@@ -290,12 +293,13 @@ private fun Composer(m: Model, name: String) {
             IconBtn("close", "cancel", { if (m.editing != null) set(""); m.editing = null; m.reply = null })
         }
         Row(Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.line, shape), verticalAlignment = Alignment.Bottom) {
+            if (m.editing == null) IconBtn("image", "send a picture", { pick.launch("image/*") })
             BasicTextField(
                 tfv,
                 { val changed = it.text != tfv.text; tfv = it; m.drafts[chatId] = it.text
                   val now = System.currentTimeMillis()
                   if (changed && it.text.isNotEmpty() && m.editing == null && now - lastTyping > 2500) { lastTyping = now; m.core.typing(chatId) } },
-                Modifier.weight(1f).focusRequester(focus).padding(horizontal = 12.dp, vertical = 14.dp).onPreviewKeyEvent {
+                Modifier.weight(1f).focusRequester(focus).padding(end = 12.dp, start = if (m.editing == null) 0.dp else 12.dp).padding(vertical = 14.dp).onPreviewKeyEvent {
                     if (it.key == Key.Enter && !it.isShiftPressed) { if (it.type == KeyEventType.KeyDown) send(); true } else false
                 },
                 textStyle = KokogramType.base.copy(color = c.ink),

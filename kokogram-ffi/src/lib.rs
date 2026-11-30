@@ -375,6 +375,16 @@ impl KokogramCore {
         Ok(self.core.send(chat_id, &content, reply_to)?)
     }
 
+    /// Queues a picture file with an optional caption. The file is decoded and sent drawn again, so run this off the UI thread.
+    pub fn send_picture(&self, chat_id: i64, caption: String, file: Vec<u8>, reply_to: Option<i64>) -> Result<String, FfiError> {
+        Ok(self.core.send_picture(chat_id, &caption, &file, reply_to)?)
+    }
+
+    /// Sets my profile picture from a picture file, or takes it back with none. Run this off the UI thread.
+    pub fn set_avatar(&self, file: Option<Vec<u8>>) -> Result<(), FfiError> {
+        Ok(self.core.set_avatar(file.as_deref())?)
+    }
+
     pub fn edit(&self, id: i64, content: String) -> Result<(), FfiError> {
         Ok(self.core.edit(id, &content)?)
     }

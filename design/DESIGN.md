@@ -60,7 +60,7 @@ AA contrast, visible 2 px accent focus ring offset 2, text scales to 200 percent
 - Don't: add a border to separate things, add a color outside the tokens, show a username twice, use words where an icon is clear, copy Discord's or Material's shapes or ripples.
 
 ## Files
-- `tokens.json` source. `icons/*.svg` 37 icons, 24 px grid, 1.75 stroke, round caps, `currentColor`.
+- `tokens.json` source. `icons/*.svg` 38 icons, 24 px grid, 1.75 stroke, round caps, `currentColor`.
 - `generated/tokens.css`, `icons-sprite.svg`, `tokens_iced.rs`, `KokogramTokens.kt` (palette, spacing, motion and icon path data plus `kokogramIcon()` for Compose ImageVectors).
 - `gallery/` template, styles and script. `python3 design/tools/build_gallery.py` builds `gallery/dist/`, a static page with every component and state, usable in all four themes (`?theme=amoled`).
 - `fonts/` subset fonts and the OFL text.

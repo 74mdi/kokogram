@@ -167,6 +167,7 @@ object KokogramIconPaths {
         "dm" to "M4 5h16v11H9l-5 4z",
         "edit" to "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
         "hash" to "M5 9h14M4 15h14M10 4 8 20M16 4l-2 16",
+        "image" to "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5h.01",
         "invite" to "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M18 8v6M15 11h6",
         "join" to "M10 5H5v14h5M14 8l4 4-4 4M18 12H9",
         "kick" to "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 9l4 4M21 9l-4 4",

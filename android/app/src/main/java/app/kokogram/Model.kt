@@ -6,10 +6,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import uniffi.kokogram_ffi.*
 
 private val themes = setOf("system", "light", "dark", "amoled", "contrast")
+/** The largest file taken from the picker. The core draws it again at a sendable size. */
+private const val PICK_MAX = 32 * 1024 * 1024
 private val shapes = setOf("rounded", "sharp", "pill")
 
 class Model(private val app: App) : ViewModel() {
@@ -161,6 +165,39 @@ class Model(private val app: App) : ViewModel() {
             reply = null; editing = null; reload()
         } catch (e: Exception) { error = clean(e) }
     }
+
+    /** The bytes of a file the person picked, or an error when it is too large to be a picture worth sending. */
+    private fun read(uri: android.net.Uri): ByteArray {
+        val input = app.contentResolver.openInputStream(uri) ?: throw IllegalStateException("That file cannot be opened.")
+        input.use {
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = it.read(buf)
+                if (n < 0) break
+                if (out.size() + n > PICK_MAX) throw IllegalStateException("That picture is too large.")
+                out.write(buf, 0, n)
+            }
+            return out.toByteArray()
+        }
+    }
+
+    /** Sends the picked picture to the open chat. The text in the box goes along as its caption. */
+    fun sendPicture(uri: android.net.Uri, caption: String) {
+        val id = chatId ?: return
+        val quoted = reply?.id?.takeIf { it > 0 }
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.Default) { core.sendPicture(id, caption.trim(), read(uri), quoted) }
+                reply = null; reload()
+            } catch (e: Exception) { error = clean(e) }
+        }
+    }
+
+    /** Sets my profile picture from the picked file, or takes it back with null. */
+    fun setAvatar(uri: android.net.Uri?) = act { withContext(Dispatchers.Default) { core.setAvatar(uri?.let { read(it) }) } }
+
+    val username: String get() = core.session()?.username ?: ""
 
     private fun applyAppearance(t: String, sh: String, ac: String) {
         theme = t; shape = sh; accent = ac

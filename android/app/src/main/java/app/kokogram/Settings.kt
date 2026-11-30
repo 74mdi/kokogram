@@ -100,7 +100,15 @@ fun AppearanceSheet(m: Model) {
     val osAllowed = remember { NotificationManagerCompat.from(ctx).areNotificationsEnabled() }
 
     Sheet("settings", "settings", close) {
-        Group("Appearance", first = true)
+        Group("Profile picture", first = true)
+        val pickAvatar = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri -> if (uri != null) m.setAvatar(uri) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Avatar(m, m.username, size = 40.dp)
+            Chip("choose a picture", false) { pickAvatar.launch("image/*") }
+            Chip("remove", false) { m.setAvatar(null) }
+        }
+        Note("Your chats get it, and your other devices. The middle square of the picture is used, at 128 pixels.")
+        Group("Appearance")
         Field("Theme") {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (t in listOf("system", "light", "dark", "amoled", "contrast")) Chip(t, m.theme == t) { m.setAppearance(t = t) }
