@@ -192,6 +192,10 @@ class Model(private val app: App) : ViewModel() {
 
     suspend fun searchUsers(q: String): List<String> = core.searchUsers(q)
 
+    fun picture(messageId: Long) = core.picture(messageId)
+
+    fun avatar(name: String) = core.avatar(name)
+
     fun startChat(name: String) = act { open(core.openChat(name.trim())); newChatOpen = false }
 
     fun startGroup(name: String, members: List<String>) = act { open(core.createGroup(name.trim(), members)); newChatOpen = false }

@@ -37,6 +37,21 @@ impl From<core::CoreError> for FfiError {
     }
 }
 
+/// A picture to draw: the bytes of a PNG, JPEG or WebP file.
+#[derive(uniffi::Record)]
+pub struct FfiPicture {
+    pub mime: String,
+    pub bytes: Vec<u8>,
+    pub w: u32,
+    pub h: u32,
+}
+
+impl From<core::Picture> for FfiPicture {
+    fn from(p: core::Picture) -> Self {
+        FfiPicture { mime: p.mime, bytes: p.bytes, w: p.w, h: p.h }
+    }
+}
+
 #[derive(uniffi::Record)]
 pub struct FfiMessage {
     pub id: i64,
@@ -291,6 +306,16 @@ impl KokogramCore {
 
     pub fn user_online(&self, username: String) -> bool {
         self.core.user_online(&username)
+    }
+
+    /// The picture sent with this message, if it had one.
+    pub fn picture(&self, message_id: i64) -> Option<FfiPicture> {
+        self.core.picture(message_id).map(Into::into)
+    }
+
+    /// The profile picture this user last sent you, if any.
+    pub fn avatar(&self, username: String) -> Option<FfiPicture> {
+        self.core.avatar(&username).map(Into::into)
     }
 
     pub fn session(&self) -> Option<FfiSession> {

@@ -831,6 +831,10 @@ internal open class UniffiVTableCallbackInterfaceEventListener(
 
 
 
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -860,6 +864,8 @@ fun uniffi_kokogram_ffi_checksum_method_kokogramcore_appearance_get(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_appearance_set(
 ): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_avatar(
+): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_block(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_blocked(
@@ -887,6 +893,8 @@ fun uniffi_kokogram_ffi_checksum_method_kokogramcore_network_changed(
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_open_chat(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_outbox(
+): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_picture(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_remove_group_member(
 ): Short
@@ -1006,6 +1014,8 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_appearance_get(`ptr`: Pointer,
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_appearance_set(`ptr`: Pointer,`theme`: RustBuffer.ByValue,`shape`: RustBuffer.ByValue,`accent`: RustBuffer.ByValue,
 ): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_avatar(`ptr`: Pointer,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_block(`ptr`: Pointer,`username`: RustBuffer.ByValue,
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_blocked(`ptr`: Pointer,
@@ -1033,6 +1043,8 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_network_changed(`ptr`: Pointer,un
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_open_chat(`ptr`: Pointer,`username`: RustBuffer.ByValue,
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_outbox(`ptr`: Pointer,`chatId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_picture(`ptr`: Pointer,`messageId`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_remove_group_member(`ptr`: Pointer,`chatId`: Long,`username`: RustBuffer.ByValue,
 ): Long
@@ -1229,6 +1241,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_appearance_set() != 33638.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_avatar() != 32917.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_block() != 26967.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1269,6 +1284,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_outbox() != 45853.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_picture() != 5894.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_remove_group_member() != 109.toShort()) {
@@ -1680,6 +1698,25 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
     }
 }
 
+/**
+ * @suppress
+ */
+public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
+    override fun read(buf: ByteBuffer): ByteArray {
+        val len = buf.getInt()
+        val byteArr = ByteArray(len)
+        buf.get(byteArr)
+        return byteArr
+    }
+    override fun allocationSize(value: ByteArray): ULong {
+        return 4UL + value.size.toULong()
+    }
+    override fun write(value: ByteArray, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        buf.put(value)
+    }
+}
+
 
 // This template implements a class for working with a Rust struct via a Pointer/Arc<T>
 // to the live Rust struct on the other side of the FFI.
@@ -2071,6 +2108,11 @@ public interface KokogramCoreInterface {
     
     suspend fun `appearanceSet`(`theme`: kotlin.String, `shape`: kotlin.String, `accent`: kotlin.String)
     
+    /**
+     * The profile picture this user last sent you, if any.
+     */
+    fun `avatar`(`username`: kotlin.String): FfiPicture?
+    
     suspend fun `block`(`username`: kotlin.String)
     
     suspend fun `blocked`(): List<kotlin.String>
@@ -2110,6 +2152,11 @@ public interface KokogramCoreInterface {
     suspend fun `openChat`(`username`: kotlin.String): kotlin.Long
     
     fun `outbox`(`chatId`: kotlin.Long?): List<FfiOutboxItem>
+    
+    /**
+     * The picture sent with this message, if it had one.
+     */
+    fun `picture`(`messageId`: kotlin.Long): FfiPicture?
     
     /**
      * The owner removes `username`, or any member removes themselves to leave.
@@ -2344,6 +2391,21 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
         FfiException.ErrorHandler,
     )
     }
+
+    
+    /**
+     * The profile picture this user last sent you, if any.
+     */override fun `avatar`(`username`: kotlin.String): FfiPicture? {
+            return FfiConverterOptionalTypeFfiPicture.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_avatar(
+        it, FfiConverterString.lower(`username`),_status)
+}
+    }
+    )
+    }
+    
 
     
     @Throws(FfiException::class)
@@ -2582,6 +2644,21 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_outbox(
         it, FfiConverterOptionalLong.lower(`chatId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The picture sent with this message, if it had one.
+     */override fun `picture`(`messageId`: kotlin.Long): FfiPicture? {
+            return FfiConverterOptionalTypeFfiPicture.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_picture(
+        it, FfiConverterLong.lower(`messageId`),_status)
 }
     }
     )
@@ -3357,6 +3434,49 @@ public object FfiConverterTypeFfiOutboxItem: FfiConverterRustBuffer<FfiOutboxIte
 
 
 
+/**
+ * A picture to draw: the bytes of a PNG, JPEG or WebP file.
+ */
+data class FfiPicture (
+    var `mime`: kotlin.String, 
+    var `bytes`: kotlin.ByteArray, 
+    var `w`: kotlin.UInt, 
+    var `h`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiPicture: FfiConverterRustBuffer<FfiPicture> {
+    override fun read(buf: ByteBuffer): FfiPicture {
+        return FfiPicture(
+            FfiConverterString.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiPicture) = (
+            FfiConverterString.allocationSize(value.`mime`) +
+            FfiConverterByteArray.allocationSize(value.`bytes`) +
+            FfiConverterUInt.allocationSize(value.`w`) +
+            FfiConverterUInt.allocationSize(value.`h`)
+    )
+
+    override fun write(value: FfiPicture, buf: ByteBuffer) {
+            FfiConverterString.write(value.`mime`, buf)
+            FfiConverterByteArray.write(value.`bytes`, buf)
+            FfiConverterUInt.write(value.`w`, buf)
+            FfiConverterUInt.write(value.`h`, buf)
+    }
+}
+
+
+
 data class FfiPrivacy (
     var `presence`: kotlin.Boolean, 
     var `readReceipts`: kotlin.Boolean, 
@@ -4098,6 +4218,38 @@ public object FfiConverterOptionalTypeFfiAppearance: FfiConverterRustBuffer<FfiA
         } else {
             buf.put(1)
             FfiConverterTypeFfiAppearance.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiPicture: FfiConverterRustBuffer<FfiPicture?> {
+    override fun read(buf: ByteBuffer): FfiPicture? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiPicture.read(buf)
+    }
+
+    override fun allocationSize(value: FfiPicture?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiPicture.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiPicture?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiPicture.write(value, buf)
         }
     }
 }
