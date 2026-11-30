@@ -173,6 +173,7 @@ describe("db", () => {
     const t = await db.login("ALICE", "correct-horse");
     expect(db.userForToken(t)?.username).toBe("alice");
     await expect(db.login("alice", "wrong-password")).rejects.toBeInstanceOf(DbError);
+    await expect(db.login("alice", "x".repeat(129))).rejects.toBeInstanceOf(DbError);
     db.revoke(t);
     expect(db.userForToken(t)).toBeNull();
   });
@@ -187,6 +188,7 @@ describe("db", () => {
     expect(db.hasRecovery(uid)).toBe(true);
     expect(db.hasRecovery(db.uidOf("bob")!)).toBe(false);
     await expect(db.recover("alice", "cd".repeat(32), "new-password-1")).rejects.toBeInstanceOf(DbError);
+    await expect(db.recover("alice", "x".repeat(100000), "new-password-1")).rejects.toBeInstanceOf(DbError);
     await expect(db.recover("bob", v, "new-password-1")).rejects.toBeInstanceOf(DbError);
     await expect(db.recover("nobody", v, "new-password-1")).rejects.toBeInstanceOf(DbError);
     await expect(db.recover("alice", v, "short")).rejects.toBeInstanceOf(DbError);

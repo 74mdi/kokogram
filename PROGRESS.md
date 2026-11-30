@@ -5,6 +5,11 @@ run, it is marked **untested** or **compile-only**.
 
 Last updated: 2026-11-30 (run 4).
 
+Security follow-up: server login and recovery input now reject oversized or
+malformed verifier input before expensive password verification. The targeted
+server unit tests pass; full device and client recovery flows remain covered
+by the existing compile/test-only notes below.
+
 Rust workspace after the chat rewrite: `cargo build --workspace` and
 `cargo test --workspace` green (65 tests, 11 of them the crypto crate's
 end-to-end suite), kokogram-ffi also green with

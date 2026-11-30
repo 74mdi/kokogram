@@ -180,6 +180,9 @@ export class Db {
   /** Sets a new password for whoever holds the phrase and signs every other device out. Returns the new device's token. */
   async recover(username: string, verifier: string, password: string, device?: string): Promise<string> {
     if (!passwordOk(password)) throw new DbError("invalid", "password must be 8 to 128 bytes");
+    // Recovery verifiers are SHA-256 hex strings. Reject malformed input before
+    // handing attacker-controlled data to the expensive password verifier.
+    if (!/^[0-9a-f]{64}$/.test(verifier)) throw new DbError("auth");
     const row = this.get<{ id: number; verifier: string | null }>("SELECT u.id, r.verifier FROM users u LEFT JOIN recovery r ON r.user_id=u.id WHERE u.username=?", username.toLowerCase());
     if (!row || row.verifier === null) {
       // Unknown users and accounts with no phrase cost the same as a wrong phrase.
@@ -218,6 +221,10 @@ export class Db {
   }
 
   async login(username: string, password: string, device?: string): Promise<string> {
+    // Keep the password hash work bounded even when the username does not
+    // exist. The public login contract treats malformed passwords as auth
+    // failures, so this does not disclose account state.
+    if (!passwordOk(password)) throw new DbError("auth");
     const row = this.get<{ id: number; pass: string }>("SELECT id,pass FROM users WHERE username=?", username.toLowerCase());
     if (!row) {
       // Burn a hash so unknown users and wrong passwords cost the same.

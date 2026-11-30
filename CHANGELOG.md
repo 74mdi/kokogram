@@ -6,6 +6,12 @@ uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The server now rejects overlong login passwords and malformed recovery
+  verifiers before running expensive password-hash verification, which keeps
+  those unauthenticated inputs from consuming unbounded work.
+
 ## [0.7.0] - 2026-11-30
 ### Added
 
