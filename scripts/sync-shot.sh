@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Desktop appearance sync check: another device (REST) sets the appearance, the running desktop client follows live.
-# Needs Xvfb xdotool scrot; build: cargo build --release -p kokogram-server -p kokogram-client --examples
+# Needs Xvfb xdotool scrot; build: cargo build --release -p kokogram-client --examples
 T=${1:-target/release}; OUT=${2:-/tmp/sync-shots}; mkdir -p "$OUT"; D=$(mktemp -d)
-KOKOGRAM_BIND=127.0.0.1:18080 KOKOGRAM_DB="$D/s.db" "$T/kokogram-server" >/dev/null & SP=$!
+KOKOGRAM_BIND=127.0.0.1:18080 KOKOGRAM_DB="$D/s.db" bun server/src/main.ts >/dev/null & SP=$!
 trap 'kill $SP $XP $CP 2>/dev/null || true' EXIT
 sleep 3; "$T/examples/demo_seed" http://127.0.0.1:18080 "$D/alice" >/dev/null
 Xvfb :9 -screen 0 1100x720x24 2>/dev/null & XP=$!; sleep 1; export DISPLAY=:9

@@ -1,8 +1,8 @@
 # server
 
-A second implementation of the kokogram server, in TypeScript on Bun. **The Rust server (`kokogram-server`) is the canonical one.** This one exists as an alternative for people who would rather run or read TypeScript. If the two ever disagree, the Rust server is right and this one has a bug.
-
-It speaks the same protocol: the same REST routes, status codes and error messages, the same MessagePack WebSocket frames, the same SQLite schema. A database file written by one opens in the other, password hashes included. Clients cannot tell which one they are talking to.
+The Kokogram server: TypeScript on Bun, `bun:sqlite` (WAL), one WebSocket
+with MessagePack frames plus REST JSON under /api. It is the only server;
+koko's Rust server was dropped when Kokogram forked off.
 
 ## Run
 

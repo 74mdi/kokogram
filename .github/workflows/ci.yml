@@ -33,14 +33,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: oven-sh/setup-bun@v2
-      - run: cargo build -p kokogram-server --locked
       - working-directory: server
         run: |
           bun install --frozen-lockfile
           bun run check
           bun run test
           bun run conformance
-          bun run conformance:rust
   # Gradle plus Robolectric is the slowest job, so it runs by hand (Actions tab, Run workflow), not on every push.
   android-tests:
     if: github.event_name == 'workflow_dispatch'

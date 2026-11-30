@@ -16,8 +16,3 @@ ureq = { version = "2", features = ["json"] }
 serde = { version = "1" }
 serde_json = "1"
 sha2 = "0.10"
-
-[dev-dependencies]
-kokogram-server = { path = "../kokogram-server" }
-kokogram-db = { path = "../kokogram-db" }
-axum = { version = "0.7", default-features = false, features = ["tokio", "http1"] }

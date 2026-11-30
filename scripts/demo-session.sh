@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Real desktop session: server + seeded users + the iced client under Xvfb, driven by xdotool.
-# Needs: Xvfb xdotool scrot. Build first: cargo build --release -p kokogram-server -p kokogram-client -p kokogram-client-core --examples
+# Needs: Xvfb xdotool scrot. Build first: cargo build --release -p kokogram-client -p kokogram-client-core --examples
 # usage: scripts/demo-session.sh [target-dir] [out-dir]
 set -euo pipefail
 T=${1:-target/release}; OUT=${2:-/tmp/kokogram-demo}; mkdir -p "$OUT"; D=$(mktemp -d)
-KOKOGRAM_BIND=127.0.0.1:18080 KOKOGRAM_DB="$D/s.db" "$T/kokogram-server" & SP=$!
+KOKOGRAM_BIND=127.0.0.1:18080 KOKOGRAM_DB="$D/s.db" bun server/src/main.ts & SP=$!
 trap 'kill $SP $XP $CP 2>/dev/null || true' EXIT
 sleep 2; "$T/examples/demo_seed" http://127.0.0.1:18080 "$D/alice"
 Xvfb :9 -screen 0 1100x720x24 & XP=$!; sleep 1; export DISPLAY=:9

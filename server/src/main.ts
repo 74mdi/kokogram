@@ -5,7 +5,7 @@ import { serve } from "./server.ts";
 
 /** KOKOGRAM_* first, then the pre-rename CORD_* name, like kokogram-core. */
 function env(name: string): string | undefined {
-  return process.env[name] ?? (name.startsWith("KOKOGRAM_") ? process.env[`CORD_${name.slice(5)}`] : undefined);
+  return process.env[name];
 }
 
 const bind = env("KOKOGRAM_BIND") ?? "0.0.0.0:8080";

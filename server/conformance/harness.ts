@@ -1,11 +1,10 @@
-// Starts a real server process (the Bun one or the Rust one, chosen by KOKOGRAM_SERVER) and talks to it over HTTP and WebSocket.
-// Every test file in this folder runs unchanged against both, which is the point: the two must behave the same.
-import { mkdtempSync, existsSync } from "node:fs";
+// Starts a real Bun server process and talks to it over HTTP and WebSocket.
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { decodeServer, encodeClient, type ClientMsg, type ServerMsg } from "../src/protocol.ts";
 
-export const KIND = (process.env.KOKOGRAM_SERVER ?? "bun") as "bun" | "rust";
+
 const root = resolve(import.meta.dir, "..");
 
 export interface Running {
@@ -15,12 +14,6 @@ export interface Running {
   stop(): Promise<void>;
 }
 
-function rustBinary(): string {
-  const candidates = [process.env.KOKOGRAM_RUST_BIN, resolve(root, "../target/debug/kokogram-server"), resolve(root, "../target/release/kokogram-server")].filter(Boolean) as string[];
-  const found = candidates.find((p) => existsSync(p));
-  if (!found) throw new Error("no Rust server binary: run `cargo build -p kokogram-server` or set KOKOGRAM_RUST_BIN");
-  return found;
-}
 
 let nextPort = 20000 + Math.floor(Math.random() * 20000);
 
@@ -29,7 +22,7 @@ export async function startServer(env: Record<string, string> = {}, dbPath?: str
   const db = dbPath ?? join(dir, "kokogram.db");
   for (let attempt = 0; attempt < 20; attempt++) {
     const port = nextPort++;
-    const cmd = KIND === "rust" ? [rustBinary()] : [process.execPath, join(root, "src/main.ts")];
+    const cmd = [process.execPath, join(root, "src/main.ts")];
     const proc = Bun.spawn(cmd, {
       env: { ...process.env, KOKOGRAM_BIND: `127.0.0.1:${port}`, KOKOGRAM_DB: db, KOKOGRAM_TRUST_PROXY: "1", ...env },
       stdout: "ignore",
@@ -226,3 +219,6 @@ export async function connect(run: Running, token: string, lastSeen = 0): Promis
   const w = await s.nextOf("Welcome");
   return { s, gap: w.gap, username: w.username };
 }
+
+/** Only the Bun server remains; kept in test names so history reads the same. */
+export const KIND = "bun";

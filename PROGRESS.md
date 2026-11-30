@@ -3,7 +3,7 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-11-30.
+Last updated: 2026-11-30 (run 2).
 
 ## Phase 0 - repo, pipeline, first deploy
 
@@ -18,10 +18,13 @@ Last updated: 2026-11-30.
 
 ## Phase 1 - rename, strip Discord code, Bun server protocol
 
-- [ ] Rename everything to kokogram (crates, packages, bundle ids,
+- [x] Rename everything to kokogram (crates, packages, bundle ids,
       `KOKOGRAM_*` env vars, binaries, site, docs).
+- [x] Drop the Rust server and db crates; Bun is the only server.
 - [ ] Delete servers, channels, categories, roles, invites, webhooks and
-      the server rail. Delete the code, not just the UI.
+      the server rail. Delete the code, not just the UI. The user sharpened
+      this on 2026-11-30: delete anything Kokogram does not need, literally
+      anything.
 - [ ] Bun server schema and protocol for 1:1 chats + note to self.
 - [ ] Auth routes: change password, list/revoke devices, delete account.
 

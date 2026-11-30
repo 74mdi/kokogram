@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Categories on desktop: created via API (as the owner), then rendered in the sidebar and the settings dialog.
 T=target/debug; OUT=${1:-/tmp/cat}; mkdir -p $OUT; D=$(mktemp -d); U=http://127.0.0.1:18081
-KOKOGRAM_BIND=127.0.0.1:18081 KOKOGRAM_DB="$D/s.db" $T/kokogram-server >/dev/null 2>&1 & SP=$!
+KOKOGRAM_BIND=127.0.0.1:18081 KOKOGRAM_DB="$D/s.db" bun server/src/main.ts >/dev/null 2>&1 & SP=$!
 sleep 1.5; $T/examples/demo_seed $U "$D/alice" >/dev/null
 TOK=$(curl -s -X POST $U/api/login -H 'content-type: application/json' -d '{"username":"alice","password":"password123"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
 H="authorization: Bearer $TOK"
