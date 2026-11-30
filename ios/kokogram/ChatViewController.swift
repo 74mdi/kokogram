@@ -158,13 +158,13 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let mine = m.author == Core.shared.core?.state()?.username
         var actions: [(String, () -> Void)] = [
             ("reply", { self.replyTo = m.id; Theme.placeholder(self.input, "replying to \(m.author)"); self.input.becomeFirstResponder() }),
-            ("copy", { UIPasteboard.general.string = m.content }),
+            ("copy", { CopiedToast.copy(m.content) }),
         ]
         if mine {
             actions.append(("edit", { self.editId = m.id; self.input.text = m.content; self.input.becomeFirstResponder() }))
             actions.append(("delete", { try? Core.shared.core?.delete(id: m.id); self.reload() }))
         }
-        if let url = Markdown.firstLink(m.content) { actions.append(("open link", { UIApplication.shared.open(url) })); actions.append(("copy link", { UIPasteboard.general.string = url.absoluteString })) }
+        if let url = Markdown.firstLink(m.content) { actions.append(("open link", { UIApplication.shared.open(url) })); actions.append(("copy link", { CopiedToast.copy(url.absoluteString) })) }
         tableView.deselectRow(at: indexPath, animated: false)
         cell.showMenu(actions)
     }

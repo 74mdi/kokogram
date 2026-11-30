@@ -169,7 +169,7 @@ private fun MessageItem(
                 .combinedClickable(onClick = {}, onLongClick = { menu = true }, onLongClickLabel = "message actions")
                 .padding(horizontal = 4.dp, vertical = 2.dp),
         ) {
-            if (menu) ActionsMenu(actions, mine) { menu = false }
+            if (menu) ActionsMenu(m, actions, mine) { menu = false }
             val quoted = msg.replyTo?.let { id -> all.firstOrNull { it.msg.id == id }?.msg }
             if (quoted != null) Box(Modifier.padding(start = if (gutter) ((TIME_W + GAP) * fs + whoW + GAP).dp else 0.dp, top = 4.dp, bottom = 2.dp)) { Quote(quoted) { onQuote(quoted.id) } }
             val time = clock.format(java.time.Instant.ofEpochSecond(msg.created))
@@ -253,7 +253,7 @@ private fun Body(m: Model, msg: FfiMessage, onLongPress: () -> Unit) {
                         val url = linkAt(pos)
                         if (url == null) onLongPress() else {
                             clip.setText(androidx.compose.ui.text.AnnotatedString(url))
-                            android.widget.Toast.makeText(ctx, "link copied", android.widget.Toast.LENGTH_SHORT).show()
+                            m.copied("Link copied")
                         }
                     },
                 ) { pos -> linkAt(pos)?.let { openLink(ctx, it) } }
@@ -319,7 +319,7 @@ class MsgActions(val msg: FfiMessage, val me: String, val onReply: () -> Unit, v
 
 /** A small menu next to the message it acts on: below it, or above when there is no room. No scrim. */
 @Composable
-private fun ActionsMenu(a: MsgActions, mine: Boolean, onDismiss: () -> Unit) {
+private fun ActionsMenu(m: Model, a: MsgActions, mine: Boolean, onDismiss: () -> Unit) {
     val c = Kokogram.colors
     val clip = LocalClipboardManager.current
     val live = a.msg.id > 0 && !a.msg.deleted
@@ -338,7 +338,7 @@ private fun ActionsMenu(a: MsgActions, mine: Boolean, onDismiss: () -> Unit) {
         Column(Modifier.width(IntrinsicSize.Max).widthIn(min = 132.dp).shadow(6.dp, shape).clip(shape).background(c.surface2).border(1.dp, c.line, shape)) {
             fun act(f: () -> Unit) = { f(); onDismiss() }
             if (live) MenuRow("reply", "reply", act(a.onReply))
-            MenuRow("copy", "copy", act { clip.setText(AnnotatedString(a.msg.content)) })
+            MenuRow("copy", "copy", act { clip.setText(AnnotatedString(a.msg.content)); m.copied() })
             if (a.msg.author == a.me && live) MenuRow("edit", "edit", act(a.onEdit))
             if (a.msg.author == a.me && live) MenuRow("trash", "delete", act(a.onDelete), danger = true)
         }

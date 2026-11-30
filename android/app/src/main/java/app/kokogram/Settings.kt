@@ -154,6 +154,25 @@ fun AppearanceSheet(m: Model) {
         Group("Updates")
         Toggle("Check for updates when I sign in", m.updateCheckOn) { m.changeUpdateCheck(it) }
         Note("Updates come from the newest release on GitHub and are checked against its published checksum before they are installed.")
+        Group("Recovery phrase")
+        var shown by remember { mutableStateOf(false) }
+        var password by remember { mutableStateOf("") }
+        var making by remember { mutableStateOf(false) }
+        Note("Your 12 words recover account access, not lost message history. The server never sees them. Only the device that made them can show them.")
+        val phrase = m.phrase
+        if (phrase != null) {
+            if (shown) Label(phrase, KokogramType.base, c.ink, Modifier.background(c.surface2).padding(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip(if (shown) "hide" else "show", shown) { shown = !shown }
+                CopyButton(m, phrase, chip = true)
+            }
+        } else Note("No phrase is stored on this device. Make one here with your password.")
+        Chip("make a new phrase", making) { making = !making }
+        if (making) {
+            Note("This stops your old phrase working. Save the new one before you sign out.")
+            Input("current password", password, { password = it }, androidx.compose.ui.text.input.KeyboardType.Password, androidx.compose.ui.text.input.PasswordVisualTransformation())
+            Action("make phrase", false, password.length >= 8, Modifier.fillMaxWidth()) { m.newPhrase(password); password = ""; shown = true; making = false }
+        }
         Group("Connection")
         Toggle("Stay connected after I close the app", m.stayConnected) { m.changeStayConnected(it) }
         Note("With this off, swiping Kokogram away disconnects you, so you show as offline and get no notifications until you open it again.")

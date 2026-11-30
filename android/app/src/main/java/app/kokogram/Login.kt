@@ -30,24 +30,31 @@ fun Login(m: Model) {
     var server by remember { mutableStateOf("http://10.0.2.2:8080") }
     var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
+    var recover by remember { mutableStateOf(false) }
+    var phrase by remember { mutableStateOf("") }
     Box(Modifier.fillMaxSize().background(c.bg), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             KText("kokogram", KokogramType.xl, c.ink)
             Spacer(Modifier.height(8.dp))
             Input("server", server, { server = it }, KeyboardType.Uri)
             Input("username", user, { user = it }, KeyboardType.Ascii)
-            Input("password", pass, { pass = it }, KeyboardType.Password, PasswordVisualTransformation())
+            if (recover) Input("recovery phrase, 12 words", phrase, { phrase = it }, KeyboardType.Text)
+            Input(if (recover) "new password" else "password", pass, { pass = it }, KeyboardType.Password, PasswordVisualTransformation())
             m.error?.let { KText(it, KokogramType.sm, c.danger) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (recover) {
+                KText("Recovery signs other devices out. It restores access, not the message history on a lost device.", KokogramType.sm, c.ink2)
+                Action("recover account", true, !m.busy, Modifier.fillMaxWidth()) { m.recover(server, user, phrase, pass) }
+            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Action("sign in", true, !m.busy, Modifier.weight(1f)) { m.signIn(server, user, pass, false) }
                 Action("register", false, !m.busy, Modifier.weight(1f)) { m.signIn(server, user, pass, true) }
             }
+            Action(if (recover) "back to sign in" else "forgot password? use your recovery phrase", false, !m.busy, Modifier.fillMaxWidth()) { recover = !recover; m.error = null }
         }
     }
 }
 
 @Composable
-private fun Input(label: String, value: String, onChange: (String) -> Unit, type: KeyboardType, visual: VisualTransformation = VisualTransformation.None) {
+internal fun Input(label: String, value: String, onChange: (String) -> Unit, type: KeyboardType, visual: VisualTransformation = VisualTransformation.None) {
     val c = Kokogram.colors
     val shape = RoundedCornerShape(Kokogram.shape.md.dp)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -63,7 +70,7 @@ private fun Input(label: String, value: String, onChange: (String) -> Unit, type
 }
 
 @Composable
-private fun Action(label: String, primary: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun Action(label: String, primary: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = Kokogram.colors
     val shape = RoundedCornerShape(Kokogram.shape.md.dp)
     Box(

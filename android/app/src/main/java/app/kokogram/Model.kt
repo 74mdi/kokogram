@@ -26,6 +26,35 @@ class Model(private val app: App) : ViewModel() {
     var online by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
+    var phrase by mutableStateOf(core.recoveryPhrase())
+    var phrasePending by mutableStateOf(core.recoveryUnconfirmed())
+    var copied by mutableStateOf<String?>(null)
+    private var copiedJob: kotlinx.coroutines.Job? = null
+
+    fun dismissCopied() { copiedJob?.cancel(); copied = null }
+    fun copied(label: String = "Copied") {
+        copiedJob?.cancel(); copied = label
+        copiedJob = viewModelScope.launch { kotlinx.coroutines.delay(4000); copied = null }
+    }
+    fun confirmPhrase() { core.confirmRecoverySaved(); phrasePending = false }
+    fun newPhrase(password: String) = act { phrase = core.newRecoveryPhrase(password) }
+
+    fun recover(server: String, user: String, words: String, password: String) {
+        busy = true; error = null
+        viewModelScope.launch {
+            try {
+                core.recoverAccount(server.trim(), user.trim(), words, password, android.os.Build.MODEL)
+                finishSignIn(server, user)
+            } catch (e: Exception) { error = clean(e) ?: "recovery failed" }
+            busy = false
+        }
+    }
+
+    private fun finishSignIn(server: String, user: String) {
+        core.sessionToken()?.let { store.save(server.trim(), user.trim(), it) }
+        phrase = core.recoveryPhrase(); phrasePending = core.recoveryUnconfirmed()
+        loggedIn = true; syncAppearance(); refresh(); ConnectionService.start(app); Push.register(app); checkUpdate()
+    }
     var chatId by mutableStateOf<Long?>(null)
     val messages = mutableStateListOf<FfiMessage>()
     var notice by mutableStateOf<String?>(null)
@@ -71,7 +100,7 @@ class Model(private val app: App) : ViewModel() {
             when (event) {
                 is FfiEvent.Connected -> online = true
                 is FfiEvent.Disconnected -> online = false
-                is FfiEvent.SignedOut -> { store.clear(); loggedIn = false; state = null; error = event.reason }
+                is FfiEvent.SignedOut -> { store.clear(); loggedIn = false; state = null; phrase = null; phrasePending = false; error = event.reason }
                 is FfiEvent.StateChanged -> refresh()
                 is FfiEvent.MessagesChanged -> { unreadTick++; if (event.chatId == chatId) { typingJob?.cancel(); typing = null; reload() } }
                 is FfiEvent.ChatRead -> unreadTick++
@@ -132,8 +161,7 @@ class Model(private val app: App) : ViewModel() {
         viewModelScope.launch {
             try {
                 core.signIn(server.trim(), user.trim(), pass, register, android.os.Build.MODEL)
-                core.sessionToken()?.let { store.save(server.trim(), user.trim(), it) }
-                loggedIn = true; syncAppearance(); refresh(); ConnectionService.start(app); Push.register(app); checkUpdate()
+                finishSignIn(server, user)
             } catch (e: Exception) { error = clean(e) ?: "sign in failed" }
             busy = false
         }
@@ -141,7 +169,7 @@ class Model(private val app: App) : ViewModel() {
 
     fun signOut() = viewModelScope.launch {
         try { Push.unregister(app); core.signOut() } catch (_: Exception) {}
-        store.clear(); app.stopService(android.content.Intent(app, ConnectionService::class.java)); loggedIn = false; state = null; chatId = null
+        store.clear(); app.stopService(android.content.Intent(app, ConnectionService::class.java)); loggedIn = false; state = null; chatId = null; phrase = null; phrasePending = false
     }
 
     fun open(chat: Long?) {

@@ -7,13 +7,16 @@ final class LoginViewController: UIViewController {
     private let status = UILabel()
     private let go = UIButton(type: .system)
     private let create = UIButton(type: .system)
+    private let recovery = UIButton(type: .system)
+    private let phrase = UITextField()
+    private var recovering = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "kokogram"
         applyTheme()
         NotificationCenter.default.addObserver(self, selector: #selector(applyTheme), name: Theme.changed, object: nil)
-        for (f, p) in [(server, "server"), (user, "username"), (pass, "password")] {
+        for (f, p) in [(server, "server"), (user, "username"), (pass, "password"), (phrase, "recovery phrase, 12 words")] {
             Theme.placeholder(f, p)
             Theme.field(f)
             f.autocapitalizationType = .none
@@ -26,7 +29,10 @@ final class LoginViewController: UIViewController {
         go.addTarget(self, action: #selector(submit), for: .touchUpInside)
         create.setTitle("create account", for: .normal)
         create.addTarget(self, action: #selector(register), for: .touchUpInside)
-        let stack = UIStackView(arrangedSubviews: [server, user, pass, go, create, status])
+        recovery.setTitle("Forgot password? Use your recovery phrase", for: .normal)
+        recovery.addTarget(self, action: #selector(toggleRecovery), for: .touchUpInside)
+        phrase.isHidden = true
+        let stack = UIStackView(arrangedSubviews: [server, user, phrase, pass, go, create, recovery, status])
         stack.axis = .vertical
         stack.spacing = 8
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -47,7 +53,8 @@ final class LoginViewController: UIViewController {
         status.textColor = p.ink2
         Theme.button(go)
         Theme.button(create)
-        for f in [server, user, pass] { f.backgroundColor = p.surface2; f.textColor = p.ink; Theme.placeholder(f, f.placeholder) }
+        Theme.button(recovery)
+        for f in [server, user, pass, phrase] { f.backgroundColor = p.surface2; f.textColor = p.ink; Theme.placeholder(f, f.placeholder) }
         Theme.style(navigationController)
     }
 
@@ -56,14 +63,31 @@ final class LoginViewController: UIViewController {
         applyTheme()
     }
 
+    @objc private func toggleRecovery() {
+        recovering = !recovering
+        phrase.isHidden = !recovering
+        create.isHidden = recovering
+        Theme.placeholder(pass, recovering ? "new password" : "password")
+        go.setTitle(recovering ? "recover account" : "sign in", for: .normal)
+        recovery.setTitle(recovering ? "Back to sign in" : "Forgot password? Use your recovery phrase", for: .normal)
+        status.text = recovering ? "Recovery signs other devices out. It restores access, not lost message history." : nil
+    }
+
     @objc private func submit() { enter(register: false) }
     @objc private func register() { enter(register: true) }
 
     private func enter(register: Bool) {
         status.text = register ? "creating the account..." : "signing in..."
-        Core.shared.signIn(server: server.text ?? "", username: user.text ?? "", password: pass.text ?? "", register: register) { [weak self] err in
+        let done: (Error?) -> Void = { [weak self] err in
             if let err = err { self?.status.text = "failed: \(err)"; return }
-            self?.navigationController?.pushViewController(ChatListViewController(), animated: true)
+            let next: UIViewController = Core.shared.core?.recoveryUnconfirmed() == true ? RecoveryViewController() : ChatListViewController()
+            self?.navigationController?.setViewControllers([next], animated: true)
+        }
+        if recovering {
+            let s = server.text ?? "", u = user.text ?? "", p = pass.text ?? "", words = phrase.text ?? ""
+            Core.shared.run({ try $0.recoverAccount(server: s, username: u, phrase: words, password: p, device: UIDevice.current.name) }, done: done)
+        } else {
+            Core.shared.signIn(server: server.text ?? "", username: user.text ?? "", password: pass.text ?? "", register: register, done: done)
         }
     }
 }

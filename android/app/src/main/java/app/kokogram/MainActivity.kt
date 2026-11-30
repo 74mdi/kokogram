@@ -70,12 +70,13 @@ class MainActivity : ComponentActivity() {
                             if (model.loggedIn) UpdateBar(model)
                             androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Root(model) }
                         }
-                        if (model.loggedIn) {
+                        if (model.loggedIn && !model.phrasePending) {
                             if (model.settingsOpen) AppearanceSheet(model)
                             if (model.searchOpen) SearchSheet(model)
                             if (model.newChatOpen) NewChatSheet(model)
                             if (model.chatSheetOpen) model.state?.chats?.firstOrNull { it.id == model.chatId }?.let { ChatSheet(model, it) }
                         }
+                        CopiedToast(model)
                     }
                 }
             }
@@ -85,5 +86,5 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun Root(m: Model) {
-    if (m.loggedIn) Shell(m) else Login(m)
+    if (m.loggedIn && m.phrasePending) RecoveryScreen(m) else if (m.loggedIn) Shell(m) else Login(m)
 }
