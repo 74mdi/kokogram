@@ -76,7 +76,8 @@ fn curve_from_b64(s: &str) -> Result<Curve25519PublicKey, CryptoError> {
 }
 
 fn key_id_num(id: vodozemac::KeyId) -> u64 {
-    String::from(id).parse().unwrap_or(u64::MAX)
+    // KeyId's string form is base64 of its counter. Its serde form is the counter itself.
+    serde_json::to_value(id).ok().and_then(|v| v.as_u64()).unwrap_or(u64::MAX)
 }
 
 /// One device's cryptographic identity. Keep it in the OS keystore, pickled

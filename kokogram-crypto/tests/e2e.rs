@@ -206,3 +206,16 @@ fn replenish_counts() {
         kokogram_crypto::ONE_TIME_KEY_BATCH
     );
 }
+
+/// The server stores key ids as JSON numbers, so they must be small distinct integers, never a sentinel.
+#[test]
+fn key_ids_are_distinct_small_integers() {
+    let mut id = DeviceIdentity::new();
+    let up = id.upload_bundle().unwrap();
+    let mut ids: Vec<u64> = up.one_time_prekeys.iter().map(|k| k.id).collect();
+    let total = ids.len();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), total, "every one-time key id is distinct");
+    assert!(ids.iter().all(|&i| i < (1 << 53)) && up.signed_prekey.id < (1 << 53), "every id fits a JSON number exactly");
+}
