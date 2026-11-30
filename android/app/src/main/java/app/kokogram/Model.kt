@@ -194,6 +194,12 @@ class Model(private val app: App) : ViewModel() {
 
     fun startChat(name: String) = act { open(core.openChat(name.trim())); newChatOpen = false }
 
+    fun startGroup(name: String, members: List<String>) = act { open(core.createGroup(name.trim(), members)); newChatOpen = false }
+
+    fun addMember(chat: Long, name: String) = act { core.addGroupMember(chat, name.trim().trimStart('@')) }
+
+    fun removeMember(chat: Long, name: String) = act { core.removeGroupMember(chat, name) }
+
     fun setFlag(chat: Long, pinned: Boolean? = null, muted: Boolean? = null, archived: Boolean? = null) =
         act { core.setChatFlags(chat, pinned, muted, archived) }
 

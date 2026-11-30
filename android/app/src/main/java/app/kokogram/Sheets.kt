@@ -23,7 +23,18 @@ fun NewChatSheet(m: Model) {
         kotlinx.coroutines.delay(200)
         found = m.searchUsers(q)
     }
-    Sheet("new chat", "dm", { m.newChatOpen = false }) {
+    var group by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var members by remember { mutableStateOf("") }
+    Sheet(if (group) "new group" else "new chat", if (group) "members" else "dm", { m.newChatOpen = false }) {
+        if (group) {
+            TextBox(name, { name = it }, "group name", Modifier.fillMaxWidth().padding(vertical = 8.dp))
+            TextBox(members, { members = it }, "members, separated by commas (up to 7)", Modifier.fillMaxWidth())
+            val names = members.split(',', ' ').map { it.trim().trimStart('@') }.filter { it.isNotEmpty() }
+            TextAction("make group", { m.startGroup(name, names) }, primary = true)
+            return@Sheet
+        }
+        TextAction("make a group instead", { group = true })
         TextBox(q, { q = it }, "find a username", Modifier.fillMaxWidth().padding(vertical = 8.dp))
         for (u in found) Row(Modifier.fillMaxWidth().heightIn(min = COMPACT).clickable(role = Role.Button) { m.startChat(u) }, verticalAlignment = Alignment.CenterVertically) {
             Label(if (u.equals(me, true)) "$u (you)" else u, KokogramType.base, userColor(c, u))
@@ -59,9 +70,11 @@ fun SearchSheet(m: Model) {
 fun ChatSheet(m: Model, chat: FfiChat) {
     val c = Kokogram.colors
     LaunchedEffect(chat.id) { m.loadBlocked() }
-    val numbers = remember(chat.peer, m.keyChanged) { if (chat.kind == "self") emptyList() else m.core.safetyNumbers(chat.peer) }
-    Sheet(chatTitle(chat), "shield", { m.chatSheetOpen = false }) {
-        if (chat.kind != "self") {
+    val group = chat.kind == "group"
+    val numbers = remember(chat.peer, m.keyChanged) { if (chat.kind == "dm") m.core.safetyNumbers(chat.peer) else emptyList() }
+    Sheet(chatTitle(chat), if (group) "members" else "shield", { m.chatSheetOpen = false }) {
+        if (group) GroupMembers(m, chat)
+        if (chat.kind == "dm") {
             Label("safety numbers", KokogramType.mdMedium, c.ink)
             Label("Compare these with ${chat.peer}, in person or on a call. If they match, nobody is in between.", KokogramType.xs, c.ink3, Modifier.padding(top = 2.dp, bottom = 6.dp))
             if (numbers.isEmpty()) Label("no devices known yet", KokogramType.sm, c.ink3)
@@ -78,9 +91,29 @@ fun ChatSheet(m: Model, chat: FfiChat) {
         Toggle("pinned", chat.pinned) { m.setFlag(chat.id, pinned = it) }
         Toggle("muted", chat.muted) { m.setFlag(chat.id, muted = it) }
         Toggle("archived", chat.archived) { m.setFlag(chat.id, archived = it) }
-        if (chat.kind != "self") {
+        if (chat.kind == "dm") {
             val blocked = chat.peer in m.blocked
             TextAction(if (blocked) "unblock ${chat.peer}" else "block ${chat.peer}", { m.setBlocked(chat.peer, !blocked) }, danger = !blocked)
         }
+    }
+}
+
+@Composable
+private fun GroupMembers(m: Model, chat: FfiChat) {
+    val c = Kokogram.colors
+    val me = m.state?.username
+    val isOwner = chat.owner == me
+    var add by remember { mutableStateOf("") }
+    Label("members", KokogramType.mdMedium, c.ink)
+    for (u in chat.members) Row(Modifier.fillMaxWidth().heightIn(min = COMPACT), verticalAlignment = Alignment.CenterVertically) {
+        Label(if (u == chat.owner) "$u (owner)" else u, KokogramType.base, userColor(c, u), Modifier.weight(1f))
+        if (u != chat.owner && (isOwner || u == me)) TextAction(if (u == me) "leave" else "remove", {
+            if (u == me) m.chatSheetOpen = false
+            m.removeMember(chat.id, u)
+        }, danger = true)
+    }
+    if (isOwner) {
+        TextBox(add, { add = it }, "add a member", Modifier.fillMaxWidth().padding(vertical = 8.dp))
+        TextAction("add", { m.addMember(chat.id, add); add = "" }, primary = true)
     }
 }

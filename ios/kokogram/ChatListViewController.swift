@@ -37,6 +37,20 @@ final class ChatListViewController: UITableViewController {
             let name = (a.textFields?.first?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if !name.isEmpty { Core.shared.run({ _ = try $0.openChat(username: name) }, done: self.failed) }
         })
+        a.addAction(UIAlertAction(title: "make a group", style: .default) { _ in self.newGroup() })
+        a.addAction(UIAlertAction(title: "cancel", style: .cancel))
+        present(a, animated: true)
+    }
+
+    private func newGroup() {
+        let a = UIAlertController(title: "new group", message: nil, preferredStyle: .alert)
+        a.addTextField { $0.placeholder = "group name" }
+        a.addTextField { $0.placeholder = "members, separated by commas"; $0.autocapitalizationType = .none; $0.autocorrectionType = .no }
+        a.addAction(UIAlertAction(title: "make group", style: .default) { _ in
+            let name = (a.textFields?[0].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let members = (a.textFields?[1].text ?? "").split(whereSeparator: { $0 == "," || $0 == " " }).map { String($0).trimmingCharacters(in: CharacterSet(charactersIn: "@ ")) }.filter { !$0.isEmpty }
+            if !name.isEmpty && !members.isEmpty { Core.shared.run({ _ = try $0.createGroup(name: name, members: members) }, done: self.failed) }
+        })
         a.addAction(UIAlertAction(title: "cancel", style: .cancel))
         present(a, animated: true)
     }

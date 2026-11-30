@@ -17,10 +17,10 @@ final class ChatDetailsViewController: UITableViewController {
         super.viewDidLoad()
         tableView.backgroundColor = Theme.palette.bg
         tableView.separatorColor = Theme.palette.line
-        if chat.kind != "self" { numbers = Core.shared.core?.safetyNumbers(username: chat.peer) ?? [] }
+        if chat.kind == "dm" { numbers = Core.shared.core?.safetyNumbers(username: chat.peer) ?? [] }
     }
 
-    private var hasNumbers: Bool { chat.kind != "self" }
+    private var hasNumbers: Bool { chat.kind == "dm" }
 
     /// Sections: 0 safety numbers (not for the note to self), then switches, then accept.
     override func numberOfSections(in tableView: UITableView) -> Int { hasNumbers ? 3 : 1 }
