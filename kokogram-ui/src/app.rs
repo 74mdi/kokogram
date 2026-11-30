@@ -316,6 +316,8 @@ const PANEL_MAX: f32 = 360.0;
 const MSG_MIN: f32 = 320.0;
 const GRIP_W: f32 = 6.0;
 const TIME_W: f32 = 38.0;
+/// Side of a profile picture beside a name.
+const AVATAR_PX: f32 = 18.0;
 
 /// Panel size and open state, kept in the data dir: `chats_w chats_open`.
 fn load_panels(dir: &std::path::Path) -> (f32, bool) {
@@ -344,8 +346,9 @@ fn ymd(ms: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-fn hhmm(ms: i64) -> String {
-    let s = ms.div_euclid(1000).rem_euclid(86_400);
+/// Clock time (UTC) of a message timestamp, which the core keeps in seconds.
+fn hhmm(secs: i64) -> String {
+    let s = secs.rem_euclid(86_400);
     format!("{:02}:{:02}", s / 3600, (s / 60) % 60)
 }
 
@@ -511,7 +514,8 @@ impl App {
     /// Width of the author column: the longest author in the open chat, capped at 16 characters.
     fn who_w(&self) -> f32 {
         let n = self.msgs.iter().filter(|m| !m.deleted).map(|m| m.author.chars().count()).max().unwrap_or(4).clamp(3, 16);
-        (n as f32 * 8.2 + 4.0).ceil()
+        let chip = if self.msgs.iter().any(|m| !m.deleted && self.avatar_of(&m.author).is_some()) { AVATAR_PX + SPACE_1 } else { 0.0 };
+        (n as f32 * 8.2 + 4.0 + chip).ceil()
     }
 
     fn gutter(&self) -> f32 {
@@ -1497,7 +1501,7 @@ impl App {
 
     /// A round profile picture, or nothing at all when the person has not sent one.
     fn avatar_chip(&self, name: &str) -> Option<Element<'_, Msg>> {
-        self.avatar_of(name).map(|h| iced::widget::image(h).width(18).height(18).border_radius(9.0).content_fit(iced::ContentFit::Cover).into())
+        self.avatar_of(name).map(|h| iced::widget::image(h).width(AVATAR_PX).height(AVATAR_PX).border_radius(AVATAR_PX / 2.0).content_fit(iced::ContentFit::Cover).into())
     }
 
     fn message_body<'a>(&'a self, content: &'a str) -> Element<'a, Msg> {
@@ -1906,6 +1910,12 @@ impl App {
 #[cfg(test)]
 mod panel_tests {
     use super::*;
+
+    #[test]
+    fn message_times_are_read_as_seconds() {
+        assert_eq!(hhmm(0), "00:00");
+        assert_eq!(hhmm(1_796_050_500), "14:55");
+    }
 
     #[test]
     fn dates() {
