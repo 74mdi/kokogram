@@ -65,11 +65,16 @@ export class App {
   }
 
   auth(req: Request): number {
+    return this.authDevice(req)[0];
+  }
+
+  /** The user id and device id behind the bearer token, or a 401. */
+  authDevice(req: Request): [number, number] {
     const t = this.bearer(req);
     const u = t === null ? null : this.db.userForToken(t);
     if (!u) throw new ApiError(401, "not signed in");
     if (!this.limiter.allow(`api:${u.id}`, 40, 10)) throw new ApiError(429, "slow down");
-    return u.id;
+    return [u.id, u.device_id];
   }
 }
 
@@ -144,6 +149,64 @@ route("POST", "/api/chats/:id/settings", async ({ app, req, p }) => {
 route("GET", "/api/users", ({ app, req, url }) => {
   app.auth(req);
   return app.db.searchUsers(url.searchParams.get("q") ?? "", 8);
+});
+
+// ---- key bundles ----
+const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
+/** A base64 public key or signature of exactly `bytes` decoded bytes. */
+function keyStr(v: unknown, field: string, bytes: number): string {
+  if (typeof v !== "string" || !B64.test(v) || Buffer.from(v, "base64").length !== bytes) throw bad(`invalid field \`${field}\``);
+  return v;
+}
+
+function reqId(o: Record<string, unknown>, field: string): number {
+  const v = o[field];
+  if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0) throw bad(`missing or invalid field \`${field}\``);
+  return v;
+}
+
+const OTK_BATCH_MAX = 100;
+
+function parseOtks(v: unknown): { id: number; key: string }[] {
+  if (!Array.isArray(v) || v.length > OTK_BATCH_MAX) throw bad("invalid field `one_time_prekeys`");
+  return v.map((k) => {
+    if (typeof k !== "object" || k === null) throw bad("invalid field `one_time_prekeys`");
+    const o = k as Record<string, unknown>;
+    return { id: reqId(o, "id"), key: keyStr(o.key, "key", 32) };
+  });
+}
+
+route("PUT", "/api/keys/bundle", async ({ app, req }) => {
+  const b = await jsonBody(req);
+  const [, deviceId] = app.authDevice(req);
+  const spk = b.signed_prekey;
+  if (typeof spk !== "object" || spk === null) throw bad("missing or invalid field `signed_prekey`");
+  app.db.putBundle(deviceId, {
+    identityKey: keyStr(b.identity_key, "identity_key", 32),
+    signingKey: keyStr(b.signing_key, "signing_key", 32),
+    spkId: reqId(spk as Record<string, unknown>, "id"),
+    spkKey: keyStr((spk as Record<string, unknown>).key, "signed_prekey.key", 32),
+    spkSig: keyStr((spk as Record<string, unknown>).signature, "signed_prekey.signature", 64),
+    otks: parseOtks(b.one_time_prekeys),
+  });
+  return {};
+});
+
+route("POST", "/api/keys/otks", async ({ app, req }) => {
+  const b = await jsonBody(req);
+  const [, deviceId] = app.authDevice(req);
+  app.db.addOtks(deviceId, parseOtks(b.one_time_prekeys));
+  return {};
+});
+
+route("GET", "/api/keys/count", ({ app, req }) => {
+  const [, deviceId] = app.authDevice(req);
+  return { count: app.db.otkCount(deviceId) };
+});
+
+route("GET", "/api/keys/:name", ({ app, req, p }) => {
+  const [uid] = app.authDevice(req);
+  return { devices: app.db.bundlesFor(uid, dec(p[0]!)) };
 });
 
 // ---- blocking ----

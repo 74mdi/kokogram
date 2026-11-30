@@ -14,6 +14,8 @@ export class DbError extends Error {
 }
 
 export const RESUME_LIMIT = 500;
+/** Server-side cap on stored one-time prekeys per device. */
+export const MAX_OTKS = 200;
 export const MAX_PUSH_PER_USER = 10;
 export const MAX_DEVICE_NAME = 48;
 
@@ -55,6 +57,11 @@ const MIGRATIONS: string[] = [
   CREATE INDEX push_user ON push_subs(user_id);
   CREATE TABLE push_vapid(id INTEGER PRIMARY KEY CHECK(id=1), priv BLOB NOT NULL, pub TEXT NOT NULL);
   CREATE TABLE appearance(user_id INTEGER PRIMARY KEY REFERENCES users(id), theme TEXT NOT NULL, shape TEXT NOT NULL, accent TEXT NOT NULL, updated INTEGER NOT NULL);
+  `,
+  `
+  CREATE TABLE bundles(device_id INTEGER PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE, identity_key TEXT NOT NULL, signing_key TEXT NOT NULL, spk_id INTEGER NOT NULL, spk_key TEXT NOT NULL, spk_sig TEXT NOT NULL, updated INTEGER NOT NULL);
+  CREATE TABLE otks(id INTEGER PRIMARY KEY AUTOINCREMENT, device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE, key_id INTEGER NOT NULL, key TEXT NOT NULL);
+  CREATE INDEX otk_device ON otks(device_id,id);
   `,
 ];
 
@@ -166,8 +173,8 @@ export class Db {
     return this.session(row.id, device);
   }
 
-  userForToken(token: string): { id: number; username: string } | null {
-    const u = this.get<{ id: number; username: string }>("SELECT u.id,u.username FROM devices d JOIN users u ON u.id=d.user_id WHERE d.token_hash=?", hashToken(token));
+  userForToken(token: string): { id: number; username: string; device_id: number } | null {
+    const u = this.get<{ id: number; username: string; device_id: number }>("SELECT u.id,u.username,d.id AS device_id FROM devices d JOIN users u ON u.id=d.user_id WHERE d.token_hash=?", hashToken(token));
     if (u) this.run("UPDATE devices SET last_active=? WHERE token_hash=?", now(), hashToken(token));
     return u;
   }
@@ -266,6 +273,56 @@ export class Db {
   }
 
   // ---- blocking ----
+  // ---- key bundles ----
+  /** Stores a device's key bundle. A fresh upload rotates the identity and replaces all one-time prekeys. */
+  putBundle(deviceId: number, b: { identityKey: string; signingKey: string; spkId: number; spkKey: string; spkSig: string; otks: { id: number; key: string }[] }): void {
+    this.tx(() => {
+      this.run(
+        "INSERT INTO bundles(device_id,identity_key,signing_key,spk_id,spk_key,spk_sig,updated) VALUES(?,?,?,?,?,?,?) " +
+          "ON CONFLICT(device_id) DO UPDATE SET identity_key=excluded.identity_key,signing_key=excluded.signing_key,spk_id=excluded.spk_id,spk_key=excluded.spk_key,spk_sig=excluded.spk_sig,updated=excluded.updated",
+        deviceId, b.identityKey, b.signingKey, b.spkId, b.spkKey, b.spkSig, now(),
+      );
+      this.run("DELETE FROM otks WHERE device_id=?", deviceId);
+      for (const k of b.otks) this.run("INSERT INTO otks(device_id,key_id,key) VALUES(?,?,?)", deviceId, k.id, k.key);
+    });
+  }
+
+  /** Adds more one-time prekeys to a device, up to the stored cap. */
+  addOtks(deviceId: number, keys: { id: number; key: string }[]): void {
+    if (this.otkCount(deviceId) + keys.length > MAX_OTKS) throw new DbError("invalid", `too many one-time prekeys, the cap is ${MAX_OTKS}`);
+    this.tx(() => {
+      for (const k of keys) this.run("INSERT INTO otks(device_id,key_id,key) VALUES(?,?,?)", deviceId, k.id, k.key);
+    });
+  }
+
+  /** One-time prekeys still sitting on the server for this device. */
+  otkCount(deviceId: number): number {
+    return this.get<{ n: number }>("SELECT count(*) AS n FROM otks WHERE device_id=?", deviceId)?.n ?? 0;
+  }
+
+  /** The public bundle of every device of `name` that published one. Claims and consumes one one-time prekey per device. */
+  bundlesFor(requester: number, name: string): { device_id: number; device: string; identity_key: string; signing_key: string; signed_prekey: { id: number; key: string; signature: string }; one_time_prekey: { id: number; key: string } | null }[] {
+    const o = this.uidOf(name);
+    if (o === null) throw new DbError("not_found");
+    if (o !== requester && this.blockedBetween(requester, o)) throw new DbError("forbidden", "blocked");
+    return this.tx(() => {
+      const rows = this.all<{ device_id: number; device: string; identity_key: string; signing_key: string; spk_id: number; spk_key: string; spk_sig: string }>(
+        "SELECT d.id AS device_id, d.name AS device, b.identity_key, b.signing_key, b.spk_id, b.spk_key, b.spk_sig FROM bundles b JOIN devices d ON d.id=b.device_id WHERE d.user_id=? ORDER BY d.id", o);
+      return rows.map((r) => {
+        const otk = this.get<{ row: number; key_id: number; key: string }>("SELECT id AS row, key_id, key FROM otks WHERE device_id=? ORDER BY id LIMIT 1", r.device_id);
+        if (otk) this.run("DELETE FROM otks WHERE id=?", otk.row);
+        return {
+          device_id: r.device_id,
+          device: r.device,
+          identity_key: r.identity_key,
+          signing_key: r.signing_key,
+          signed_prekey: { id: r.spk_id, key: r.spk_key, signature: r.spk_sig },
+          one_time_prekey: otk ? { id: otk.key_id, key: otk.key } : null,
+        };
+      });
+    });
+  }
+
   block(uid: number, name: string): void {
     const t = this.uidOf(name);
     if (t === null) throw new DbError("not_found");
