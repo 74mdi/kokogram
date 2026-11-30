@@ -1,34 +1,48 @@
 {
   "repo": "74mdi/kokogram",
-  "tag": "v0.6.0",
+  "tag": "v0.7.0",
   "assets": [
     {
+      "kind": "rpm",
+      "name": "kokogram-0.7.0-1.x86_64.rpm",
+      "url": "https://github.com/74mdi/kokogram/releases/download/v0.7.0/kokogram-0.7.0-1.x86_64.rpm",
+      "size": 5946878,
+      "sha256": "d57038f44d219360b0a2c858970e6bb8be226b1e0f98552dfe11dbe4e924be8e"
+    },
+    {
       "kind": "apk",
-      "name": "kokogram-0.6.0-android-arm64.apk",
-      "url": "https://github.com/74mdi/kokogram/releases/download/v0.6.0/kokogram-0.6.0-android-arm64.apk",
-      "size": 7022673,
-      "sha256": "e8d63c04d789c4ac684b07ad79bbae2a1bab04d40b30b626da8b2888cdcc4e56"
+      "name": "kokogram-0.7.0-android-arm64.apk",
+      "url": "https://github.com/74mdi/kokogram/releases/download/v0.7.0/kokogram-0.7.0-android-arm64.apk",
+      "size": 7102641,
+      "sha256": "cb904c277db442f1820f97dfa1d4041827b74783b05e7ee39e593b6231cfdc4b"
     },
     {
       "kind": "ipa",
-      "name": "kokogram-0.6.0-ios12-unsigned.ipa",
-      "url": "https://github.com/74mdi/kokogram/releases/download/v0.6.0/kokogram-0.6.0-ios12-unsigned.ipa",
-      "size": 18915715,
-      "sha256": "8c8d8f397b4fbca8b38d560366d344b361e9a1e3d75ad869ac3b8a1abb6839bf"
+      "name": "kokogram-0.7.0-ios12-unsigned.ipa",
+      "url": "https://github.com/74mdi/kokogram/releases/download/v0.7.0/kokogram-0.7.0-ios12-unsigned.ipa",
+      "size": 18959193,
+      "sha256": "564e499e5656d9c731dec532ef0f1f5d4c5abc4bd76f9cad254a62c50022da3c"
     },
     {
-      "kind": "tar",
-      "name": "kokogram-0.6.0-linux-x86_64.tar.gz",
-      "url": "https://github.com/74mdi/kokogram/releases/download/v0.6.0/kokogram-0.6.0-linux-x86_64.tar.gz",
-      "size": 5943818,
-      "sha256": "5f5aa51f34d8e9f21885ccf9c8136b772c6c9adecce0d374ef3f828af8a6d10d"
+      "kind": "appimage",
+      "name": "kokogram-0.7.0-x86_64.AppImage",
+      "url": "https://github.com/74mdi/kokogram/releases/download/v0.7.0/kokogram-0.7.0-x86_64.AppImage",
+      "size": 6470136,
+      "sha256": "eea64ffa0d41a830749dd686845cc0f138a2ab142c822475710631689bad6981"
+    },
+    {
+      "kind": "flatpak",
+      "name": "kokogram-0.7.0-x86_64.flatpak",
+      "url": "https://github.com/74mdi/kokogram/releases/download/v0.7.0/kokogram-0.7.0-x86_64.flatpak",
+      "size": 4476720,
+      "sha256": "8a7ef269f89824c8729eafc8d82781ead2e89f916adf96437c7837f8877bddf3"
     },
     {
       "kind": "deb",
-      "name": "kokogram_0.6.0_amd64.deb",
-      "url": "https://github.com/74mdi/kokogram/releases/download/v0.6.0/kokogram_0.6.0_amd64.deb",
-      "size": 4454444,
-      "sha256": "8102b3afcfb08223afda84f5c2f12b0cf88092c4a7d8ed84b7b61007c12c5fb5"
+      "name": "kokogram_0.7.0_amd64.deb",
+      "url": "https://github.com/74mdi/kokogram/releases/download/v0.7.0/kokogram_0.7.0_amd64.deb",
+      "size": 4473668,
+      "sha256": "cf35aefe43f1bc949604a38c49769f3efe4a1ce52f5e4491d3c6f01262e30de5"
     }
   ]
 }
