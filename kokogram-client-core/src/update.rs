@@ -209,7 +209,7 @@ pub fn apply_pending(dir: &Path) -> bool {
         return false;
     };
     let staged = st.join(name);
-    if current().map_or(true, |c| !newer(c, version)) || name != tname || sha_file(&staged).as_deref() != Some(sum) {
+    if current().is_none_or(|c| !newer(c, version)) || name != tname || sha_file(&staged).as_deref() != Some(sum) {
         done();
         return false;
     }

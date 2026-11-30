@@ -35,6 +35,8 @@ struct Style {
     spoiler: bool,
 }
 
+type Setter = fn(&mut Style);
+
 fn push(out: &mut Vec<Span>, text: String, st: Style, code: bool, link: Option<String>) {
     if text.is_empty() {
         return;
@@ -81,7 +83,7 @@ fn inline(s: &[char], st: Style, depth: u8, out: &mut Vec<Span>) {
                 continue;
             }
         }
-        let pairs: [(&[char], fn(&mut Style)); 3] = [(&['*', '*'], |t| t.bold = true), (&['~', '~'], |t| t.strike = true), (&['|', '|'], |t| t.spoiler = true)];
+        let pairs: [(&[char], Setter); 3] = [(&['*', '*'], |t| t.bold = true), (&['~', '~'], |t| t.strike = true), (&['|', '|'], |t| t.spoiler = true)];
         let mut hit = false;
         for (mark, set) in pairs {
             if depth < 4 && s[i..].starts_with(mark) {

@@ -96,6 +96,7 @@ fn save(cache: &Cache, key: &[u8; 32], user: &str, device: i64, s: &ChatSession)
 
 /// Seals `plaintext` for one device. `identity` is the identity key the server lists for it. With no
 /// session yet, `bundle` must hold that device's bundle.
+#[allow(clippy::too_many_arguments)] // one call per device, with every input named at the call site
 pub fn seal(cache: &Cache, key: &[u8; 32], me: &DeviceIdentity, user: &str, device: i64, identity: &str, bundle: Option<&PublicBundle>, plaintext: &[u8]) -> Result<OutEnvelope, E2eError> {
     pin(cache, user, device, identity)?;
     let mut session = match load(cache, key, user, device) {

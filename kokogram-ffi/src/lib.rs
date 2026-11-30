@@ -523,7 +523,7 @@ mod tests {
     struct Chan(Mutex<mpsc::Sender<String>>);
     impl EventListener for Chan {
         fn on_event(&self, e: FfiEvent) {
-            let _ = self.0.lock().unwrap().send(format!("{}", match e { FfiEvent::SignedOut { .. } => "signed_out", FfiEvent::Connected => "connected", _ => "other" }));
+            let _ = self.0.lock().unwrap().send(match e { FfiEvent::SignedOut { .. } => "signed_out", FfiEvent::Connected => "connected", _ => "other" }.to_string());
         }
     }
 

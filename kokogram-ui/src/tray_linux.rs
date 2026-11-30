@@ -17,6 +17,7 @@ struct KokogramTray {
 }
 
 /// SNI wants ARGB32 in network byte order, so each RGBA pixel becomes A, R, G, B.
+#[allow(clippy::chunks_exact_to_as_chunks)] // as_chunks is newer than the toolchain this crate is checked with in CI
 fn argb(rgba: &[u8]) -> Vec<u8> {
     rgba.chunks_exact(4).flat_map(|p| [p[3], p[0], p[1], p[2]]).collect()
 }

@@ -306,7 +306,7 @@ enum Msg {
     Escape,
     DmHits(String, Vec<String>),
     PickChat(String),
-    MsgMenu(Option<i64>),
+    BubbleMenu(Option<i64>),
     DismissNotice,
     ClearSelect,
     Unblock(String),
@@ -952,7 +952,7 @@ impl App {
                 return Task::perform(async move { core.open_chat(&name).await }, Msg::Chat);
             }
             Msg::DialogCancel => self.dialog = None,
-            Msg::MsgMenu(m) => {
+            Msg::BubbleMenu(m) => {
                 self.msg_menu = m;
                 self.menu_at = pointer();
             }
@@ -1545,7 +1545,7 @@ impl App {
             let hover = matches!(s, button::Status::Hovered);
             button::Style { background: tint.or(if hover { Some(lighten(p.surface2, 0.6)) } else { None }).map(Background::Color), text_color: p.ink, border: Border { radius: r_row().into(), ..Default::default() }, ..Default::default() }
         });
-        container(mouse_area(b).on_right_press(Msg::MsgMenu(Some(m.id)))).id(msg_id(m.id)).into()
+        container(mouse_area(b).on_right_press(Msg::BubbleMenu(Some(m.id)))).id(msg_id(m.id)).into()
     }
 
     fn picture_of(&self, id: i64) -> Option<iced::widget::image::Handle> {
@@ -1741,7 +1741,7 @@ impl App {
         let x = at.x.min(self.width - mw - SPACE_2).max(SPACE_2);
         let y = if at.y + mh + SPACE_2 > self.height { (at.y - mh).max(SPACE_2) } else { at.y };
         let place = container(mouse_area(card).on_press(Msg::Keep)).padding(iced::Padding { top: y, left: x, right: 0.0, bottom: 0.0 });
-        mouse_area(container(place).width(Fill).height(Fill)).on_press(Msg::MsgMenu(None)).on_right_press(Msg::MsgMenu(None)).into()
+        mouse_area(container(place).width(Fill).height(Fill)).on_press(Msg::BubbleMenu(None)).on_right_press(Msg::BubbleMenu(None)).into()
     }
 
     fn view_settings(&self) -> Element<'_, Msg> {
