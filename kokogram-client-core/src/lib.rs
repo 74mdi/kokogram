@@ -9,5 +9,5 @@ pub mod update;
 mod rest;
 
 pub use crate::core::{mentions, Core, CoreError, Event, EventStream, Recv, SessionInfo};
-pub use cache::{Message, OutboxItem};
+pub use cache::{Message, OutboxItem, Picture};
 pub use kokogram_protocol::{ChatInfo, ChatKind, DeviceInfo, State};

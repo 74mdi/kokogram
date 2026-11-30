@@ -1,4 +1,4 @@
-use crate::cache::{Cache, Message, OutRow, OutboxItem};
+use crate::cache::{Cache, Message, OutRow, OutboxItem, Picture};
 use crate::e2e::{self, E2eError, Payload, Ref};
 use crate::rest;
 use futures_util::{FutureExt, SinkExt, StreamExt};
@@ -631,11 +631,14 @@ impl Inner {
         let me = self.me();
         let chat = e.chat_id;
         match p {
-            Payload::Msg { id, text, reply, ts } => {
+            Payload::Msg { id, text, reply, ts, image } => {
                 let reply_to = reply.and_then(|r| self.cache.find(chat, &r.author, &r.id)).map(|m| m.id);
                 let created = ts.clamp(0, now_secs());
                 let m = Message { id: 0, chat_id: chat, author: e.sender.clone(), client_id: id, content: text.clone(), reply_to, created, edited: None, deleted: false };
                 let Some(local) = self.cache.put_message(&m) else { return };
+                if let Some(p) = image.and_then(Picture::from_wire) {
+                    self.cache.picture_put(local, &p);
+                }
                 self.emit(Event::MessagesChanged { chat_id: chat });
                 if e.sender == me {
                     return;
@@ -646,6 +649,12 @@ impl Inner {
                     self.emit(Event::StateChanged);
                     let direct = self.chat_info(chat).map(|(k, _)| k != ChatKind::SelfChat).unwrap_or(true);
                     self.emit(Event::Notify { chat_id: chat, message_id: local, mention: mentions(&text, &me), direct, author: e.sender.clone(), content: text });
+                }
+            }
+            Payload::Avatar { image, ts } => {
+                let p = image.and_then(Picture::from_wire);
+                if self.cache.avatar_put(&e.sender, p.as_ref(), ts) {
+                    self.emit(Event::StateChanged);
                 }
             }
             Payload::Edit { target, text, ts } => {
@@ -838,6 +847,16 @@ impl Core {
         self.inner.online.load(Ordering::SeqCst)
     }
 
+    /// The picture sent with a message, if any.
+    pub fn picture(&self, message_id: i64) -> Option<Picture> {
+        self.inner.cache.picture_get(message_id)
+    }
+
+    /// The profile picture `username` last sent us, if any.
+    pub fn avatar(&self, username: &str) -> Option<Picture> {
+        self.inner.cache.avatar_get(username)
+    }
+
     /// True when the server last said `username` has a live socket.
     pub fn user_online(&self, username: &str) -> bool {
         lock(&self.inner.present).contains(username)
@@ -942,7 +961,7 @@ impl Core {
         Self::check_text(content)?;
         let reply = reply_to.and_then(|id| inner.cache.get(id)).filter(|m| m.chat_id == chat_id).map(|m| Ref { author: m.author, id: m.client_id });
         let text = content.to_string();
-        Ok(inner.queue(chat_id, "msg", content, reply_to, move |id| Payload::Msg { id: id.to_string(), text, reply, ts: now_secs() }))
+        Ok(inner.queue(chat_id, "msg", content, reply_to, move |id| Payload::Msg { id: id.to_string(), text, reply, ts: now_secs(), image: None }))
     }
 
     fn check_text(content: &str) -> Result<(), CoreError> {

@@ -8,12 +8,14 @@ use std::sync::Mutex;
 /// and that costs a user their history. Tables added since version 3 live in `EXTRA` and are created in place.
 const SCHEMA_VERSION: i64 = 3;
 
-/// Group sender keys. Created if missing on every open, so adding them kept existing histories.
+/// Pictures and profile pictures, then group sender keys. Created if missing on every open, so adding them kept existing histories.
 /// `group_out` is our own sending session per group, `group_shared` records which devices were given its key,
 /// `group_in` holds the sessions other devices sent us.
 const EXTRA: &str = "
 CREATE TABLE IF NOT EXISTS group_out(chat_id INTEGER PRIMARY KEY, pickle TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS group_shared(chat_id INTEGER NOT NULL, username TEXT NOT NULL, device INTEGER NOT NULL, session_id TEXT NOT NULL, PRIMARY KEY(chat_id, username, device, session_id));
+CREATE TABLE IF NOT EXISTS pictures(message_id INTEGER PRIMARY KEY, mime TEXT NOT NULL, w INTEGER NOT NULL, h INTEGER NOT NULL, data BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS avatars(username TEXT PRIMARY KEY, ts INTEGER NOT NULL, mime TEXT, w INTEGER, h INTEGER, data BLOB);
 CREATE TABLE IF NOT EXISTS group_in(chat_id INTEGER NOT NULL, username TEXT NOT NULL, device INTEGER NOT NULL, session_id TEXT NOT NULL, pickle TEXT NOT NULL, PRIMARY KEY(chat_id, username, device, session_id));
 ";
 
@@ -67,6 +69,30 @@ pub struct Message {
     pub created: i64,
     pub edited: Option<i64>,
     pub deleted: bool,
+}
+
+/// A decoded picture: the bytes of a PNG, JPEG or WebP file and its size in pixels.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Picture {
+    pub mime: String,
+    pub bytes: Vec<u8>,
+    pub w: u32,
+    pub h: u32,
+}
+
+/// The largest picture kept, the same cap the server puts on a send.
+const PICTURE_MAX: usize = 6 * 1024 * 1024;
+
+impl Picture {
+    /// Decodes a picture off the wire. A kind of file we do not draw, or one too large, is dropped.
+    pub(crate) fn from_wire(i: crate::e2e::Image) -> Option<Picture> {
+        use base64::Engine as _;
+        if !matches!(i.mime.as_str(), "image/png" | "image/jpeg" | "image/webp") || i.data.len() > PICTURE_MAX * 4 / 3 + 4 {
+            return None;
+        }
+        let bytes = base64::engine::general_purpose::STANDARD.decode(i.data.as_bytes()).ok()?;
+        (!bytes.is_empty() && bytes.len() <= PICTURE_MAX).then_some(Picture { mime: i.mime, bytes, w: i.w, h: i.h })
+    }
 }
 
 pub struct Cache(Mutex<Connection>);
@@ -155,7 +181,44 @@ impl Cache {
     }
 
     pub fn mark_deleted(&self, id: i64) {
-        let _ = self.c().execute("UPDATE messages SET deleted=1, content='' WHERE id=?", [id]);
+        let c = self.c();
+        let _ = c.execute("UPDATE messages SET deleted=1, content='' WHERE id=?", [id]);
+        let _ = c.execute("DELETE FROM pictures WHERE message_id=?", [id]);
+    }
+
+    pub fn picture_put(&self, message_id: i64, p: &Picture) {
+        let _ = self.c().execute("INSERT OR REPLACE INTO pictures VALUES(?,?,?,?,?)", params![message_id, p.mime, p.w, p.h, p.bytes]);
+    }
+
+    pub fn picture_get(&self, message_id: i64) -> Option<Picture> {
+        self.c().query_row("SELECT mime,w,h,data FROM pictures WHERE message_id=?", [message_id], |r| Ok(Picture { mime: r.get(0)?, w: r.get(1)?, h: r.get(2)?, bytes: r.get(3)? })).optional().ok().flatten()
+    }
+
+    /// Keeps `p` (or none, which takes the picture back) unless a newer one is already stored. True when it changed.
+    pub fn avatar_put(&self, username: &str, p: Option<&Picture>, ts: i64) -> bool {
+        let c = self.c();
+        let newer = c.query_row("SELECT ts FROM avatars WHERE username=?", [username], |r| r.get::<_, i64>(0)).optional().ok().flatten().is_none_or(|old| ts >= old);
+        if !newer {
+            return false;
+        }
+        let _ = c.execute(
+            "INSERT INTO avatars VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(username) DO UPDATE SET ts=?2, mime=?3, w=?4, h=?5, data=?6",
+            params![username, ts, p.map(|p| p.mime.as_str()), p.map(|p| p.w), p.map(|p| p.h), p.map(|p| p.bytes.as_slice())],
+        );
+        true
+    }
+
+    pub fn avatar_get(&self, username: &str) -> Option<Picture> {
+        self.c()
+            .query_row("SELECT mime,w,h,data FROM avatars WHERE username=?", [username], |r| {
+                let mime: Option<String> = r.get(0)?;
+                let data: Option<Vec<u8>> = r.get(3)?;
+                Ok(mime.zip(data).map(|(mime, bytes)| Picture { mime, bytes, w: r.get(1).unwrap_or(0), h: r.get(2).unwrap_or(0) }))
+            })
+            .optional()
+            .ok()
+            .flatten()
+            .flatten()
     }
 
     /// Newest `limit` messages older than `before`, returned oldest first.
@@ -184,7 +247,7 @@ impl Cache {
     }
 
     pub fn clear_all(&self) {
-        let _ = self.c().execute_batch("DELETE FROM messages; DELETE FROM outbox; DELETE FROM kv; DELETE FROM sessions; DELETE FROM pins; DELETE FROM reads; DELETE FROM processed; DELETE FROM group_out; DELETE FROM group_shared; DELETE FROM group_in;");
+        let _ = self.c().execute_batch("DELETE FROM messages; DELETE FROM pictures; DELETE FROM avatars; DELETE FROM outbox; DELETE FROM kv; DELETE FROM sessions; DELETE FROM pins; DELETE FROM reads; DELETE FROM processed; DELETE FROM group_out; DELETE FROM group_shared; DELETE FROM group_in;");
     }
 
     /// A new login is a new server device: its own identity, no sessions, no device id yet.
@@ -329,6 +392,42 @@ mod tests {
 
     fn m(ch: i64, author: &str, cid: &str, text: &str) -> Message {
         Message { id: 0, chat_id: ch, author: author.into(), client_id: cid.into(), content: text.into(), reply_to: None, created: 1, edited: None, deleted: false }
+    }
+
+    fn wire(mime: &str, data: &str) -> crate::e2e::Image {
+        crate::e2e::Image { mime: mime.into(), data: data.into(), w: 2, h: 3 }
+    }
+
+    #[test]
+    fn a_picture_decodes_and_belongs_to_its_message_until_it_is_deleted() {
+        let c = Cache::open(":memory:").unwrap();
+        let id = c.put_message(&m(1, "a", "c1", "look")).unwrap();
+        let p = Picture::from_wire(wire("image/png", "AQID")).unwrap();
+        assert_eq!((p.bytes.as_slice(), p.w, p.h), (&[1u8, 2, 3][..], 2, 3));
+        c.picture_put(id, &p);
+        assert_eq!(c.picture_get(id), Some(p));
+        c.mark_deleted(id);
+        assert_eq!(c.picture_get(id), None);
+    }
+
+    #[test]
+    fn a_picture_we_cannot_draw_is_dropped() {
+        assert!(Picture::from_wire(wire("image/svg+xml", "AQID")).is_none());
+        assert!(Picture::from_wire(wire("image/png", "not base64!")).is_none());
+        assert!(Picture::from_wire(wire("image/png", "")).is_none());
+    }
+
+    #[test]
+    fn the_newest_profile_picture_wins_and_can_be_taken_back() {
+        let c = Cache::open(":memory:").unwrap();
+        let p = Picture::from_wire(wire("image/webp", "AQID")).unwrap();
+        assert!(c.avatar_put("bob", Some(&p), 10));
+        assert_eq!(c.avatar_get("bob"), Some(p.clone()));
+        assert!(!c.avatar_put("bob", None, 5), "an older update is ignored");
+        assert_eq!(c.avatar_get("bob"), Some(p));
+        assert!(c.avatar_put("bob", None, 11));
+        assert_eq!(c.avatar_get("bob"), None);
+        assert_eq!(c.avatar_get("nobody"), None);
     }
 
     #[test]

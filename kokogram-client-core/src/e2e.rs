@@ -12,6 +12,15 @@ pub struct Ref {
     pub id: String,
 }
 
+/// A picture as it travels: its bytes in base64, and its size in pixels.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Image {
+    pub mime: String,
+    pub data: String,
+    pub w: u32,
+    pub h: u32,
+}
+
 /// What a sealed envelope carries. The server never sees any of it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -23,7 +32,12 @@ pub enum Payload {
         reply: Option<Ref>,
         /// Seconds since the epoch on the sender's clock.
         ts: i64,
+        /// A picture sent with the message. Its `text` is the caption.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        image: Option<Image>,
     },
+    /// The sender's profile picture, or none to take it back.
+    Avatar { image: Option<Image>, ts: i64 },
     /// Replaces the text of the sender's own message `target`.
     Edit { target: String, text: String, ts: i64 },
     Delete { target: String },
@@ -31,7 +45,7 @@ pub enum Payload {
     Read { upto: Ref },
     /// Sent over the pairwise session: the key to read this device's group messages from now on.
     GroupKey { session_id: String, session_key: String },
-    /// A kind this version does not know, such as the web client's profile picture. Dropped quietly.
+    /// A kind this version does not know. Dropped quietly.
     #[serde(other)]
     Ignored,
 }
@@ -197,14 +211,24 @@ mod tests {
     fn a_message_with_a_picture_still_reads_as_text() {
         let json = br#"{"kind":"msg","id":"c1","text":"[image]","image":{"mime":"image/png","data":"AAAA","w":1,"h":1},"ts":5}"#;
         match serde_json::from_slice::<Payload>(json).unwrap() {
-            Payload::Msg { id, text, reply, ts } => assert_eq!((id.as_str(), text.as_str(), reply, ts), ("c1", "[image]", None, 5)),
+            Payload::Msg { id, text, reply, ts, image } => {
+                assert_eq!((id.as_str(), text.as_str(), reply, ts), ("c1", "[image]", None, 5));
+                assert_eq!(image, Some(Image { mime: "image/png".into(), data: "AAAA".into(), w: 1, h: 1 }));
+            }
             other => panic!("wrong payload {other:?}"),
         }
     }
 
     #[test]
-    fn a_kind_this_version_does_not_know_is_ignored_not_a_decrypt_failure() {
+    fn a_profile_picture_parses_and_can_be_taken_back() {
         let json = br#"{"kind":"avatar","image":{"mime":"image/webp","data":"AAAA","w":128,"h":128},"ts":5}"#;
+        assert!(matches!(serde_json::from_slice::<Payload>(json).unwrap(), Payload::Avatar { image: Some(_), ts: 5 }));
+        assert!(matches!(serde_json::from_slice::<Payload>(br#"{"kind":"avatar","image":null,"ts":6}"#).unwrap(), Payload::Avatar { image: None, ts: 6 }));
+    }
+
+    #[test]
+    fn a_kind_this_version_does_not_know_is_ignored_not_a_decrypt_failure() {
+        let json = br#"{"kind":"reaction","emoji":"x","ts":5}"#;
         assert_eq!(serde_json::from_slice::<Payload>(json).unwrap(), Payload::Ignored);
     }
 
@@ -230,7 +254,7 @@ mod tests {
 
     #[test]
     fn payloads_roundtrip_and_have_stable_names() {
-        let p = Payload::Msg { id: "c1".into(), text: "hi".into(), reply: Some(Ref { author: "bob".into(), id: "c0".into() }), ts: 5 };
+        let p = Payload::Msg { id: "c1".into(), text: "hi".into(), reply: Some(Ref { author: "bob".into(), id: "c0".into() }), ts: 5, image: None };
         let j = serde_json::to_string(&p).unwrap();
         assert_eq!(j, r#"{"kind":"msg","id":"c1","text":"hi","reply":{"author":"bob","id":"c0"},"ts":5}"#);
         assert_eq!(serde_json::from_str::<Payload>(&j).unwrap(), p);
