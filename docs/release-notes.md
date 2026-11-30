@@ -1,12 +1,12 @@
-Kokogram 0.5.0 lets desktop and Android send pictures and set a profile picture.
+Kokogram 0.6.0 adds iOS pictures and a background wake for iOS 12, and fixes a missing profile picture on devices that sign in late.
 
 What is new:
 
-- Desktop: a picture button next to the message box, drop a file on the window, and a profile picture row in settings. Times are in your local time zone now.
-- Android: a picture button in the message box and a profile picture row in settings.
-- A picture is drawn again before it is sent, at most 1280 pixels and 800 KB, so the location and other details a camera writes into the file are not sent. A profile picture is the middle square at 128 pixels.
-- A message the server held back with its rate limit is sent again after a few seconds instead of being lost.
+- iOS 12 draws pictures under messages and profile pictures beside names.
+- iOS 12 wakes in the background about every 10 minutes to fetch messages, so alerts can arrive when the app is closed, up to about 10 minutes late. There is still no push on iOS.
+- A device that signs in after someone set their profile picture now gets it with the first message it receives from them (the Rust core, used by desktop and Android, had skipped it).
+- The server uses about 32 MB of memory when idle (one measurement, docs/memory.md).
 
-What was and was not run: the Rust core sending a picture, a caption and a profile picture to another Rust client through a real server was run and checked, with unit tests for the picture handling. The desktop file dialog and the drop, and the Android picker, were built but not tried when this was tagged. The test rig has no desktop portal for the dialog. iOS does not send or draw pictures yet.
+What was and was not run: the picture fix was run through a real server and fails without the fix. Pictures and profile pictures from the Android app were run on an emulator and received by the web client, and UnifiedPush was run as far as the distributor handing the message to the app (a dead app being woken by it is untested). The iOS drawing and the iOS background wake are built in CI and were never run, because no iPhone or simulator is available. The desktop file dialog and drop are still untried.
 
-Files are the same as before: Linux tarball and .deb, an Android app signed with a debug key, an unsigned iOS 12 ipa, and SHA256SUMS. The server is not a download: run https://kokogram.pages.dev/install.sh. Server and web are unchanged from 0.4.1 apart from the retry fix in the web client.
+Files are the same as before: Linux tarball and .deb, an Android app signed with a debug key, an unsigned iOS 12 ipa, and SHA256SUMS. The server is not a download: run https://kokogram.pages.dev/install.sh.

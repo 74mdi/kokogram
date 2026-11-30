@@ -285,6 +285,9 @@ the app. Not proven: the app being woken from a dead process by that broadcast. 
 came back within 2 seconds on its own (the connection service restarts), and a force-stopped app
 is never woken by any broadcast, which is how Android works. So the last hop is untested.
 
+v0.6.0 is tagged: the iOS pictures and background wake (built only), the profile picture fix for
+late devices, and the clippy cleanup.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

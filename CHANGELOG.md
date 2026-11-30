@@ -6,6 +6,22 @@ uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-30
+### Added
+
+- iOS 12 draws pictures under messages and profile pictures beside names (built, never run).
+- iOS 12 asks for the voip background mode and wakes about every 10 minutes to reconnect and fetch, so
+  alerts are no longer limited to while the app is open. Built, never run on a device; see
+  docs/ios-background.md.
+- docs/memory.md: the server uses about 32 MB of memory idle (measured once).
+
+### Fixed
+
+- A device that signed in after someone set their profile picture never got it with the Rust core,
+  which sent it once per chat. It is sent again when the core first sends to a device it has not
+  sent to before.
+- Every clippy warning on the current Rust toolchain.
+
 ## [0.5.0] - 2026-11-30
 ### Added
 
