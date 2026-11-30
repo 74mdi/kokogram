@@ -301,6 +301,10 @@ enum Msg {
     /// A picture file chosen or dropped on the window, to send to the open chat.
     Picture(PathBuf),
     SaveImage(i64),
+    /// Put the picture of this message on the system clipboard.
+    CopyImage(i64),
+    /// The clipboard copy of a picture finished.
+    Copied(Result<(), CoreError>),
     /// Open a file dialog to pick my profile picture.
     PickAvatar,
     /// Set my profile picture from this file, or take it back with none.
@@ -433,6 +437,18 @@ async fn save_picture(core: Core, id: i64) -> Result<(), CoreError> {
     tokio::task::spawn_blocking(move || std::fs::write(file.path(), picture.bytes).map_err(|e| CoreError::Invalid(format!("Could not save that picture: {e}"))))
         .await
         .map_err(|e| CoreError::Internal(e.to_string()))?
+}
+
+async fn copy_picture(core: Core, id: i64) -> Result<(), CoreError> {
+    let picture = core.picture(id).ok_or_else(|| CoreError::Invalid("That picture is no longer available.".into()))?;
+    tokio::task::spawn_blocking(move || {
+        let img = image::load_from_memory(&picture.bytes).map_err(|e| CoreError::Invalid(format!("Could not read that picture: {e}")))?.to_rgba8();
+        let (w, h) = (img.width() as usize, img.height() as usize);
+        let mut clip = arboard::Clipboard::new().map_err(|e| CoreError::Internal(e.to_string()))?;
+        clip.set_image(arboard::ImageData { width: w, height: h, bytes: img.into_raw().into() }).map_err(|e| CoreError::Internal(e.to_string()))
+    })
+    .await
+    .map_err(|e| CoreError::Internal(e.to_string()))?
 }
 
 fn err(e: CoreError) -> String {
@@ -682,7 +698,7 @@ impl App {
     }
 
     fn update(&mut self, msg: Msg) -> Task<Msg> {
-        let closes_menu = matches!(msg, Msg::Reply(_) | Msg::Edit(_) | Msg::Delete(_));
+        let closes_menu = matches!(msg, Msg::Reply(_) | Msg::Edit(_) | Msg::Delete(_) | Msg::SaveImage(_) | Msg::CopyImage(_));
         let focus_composer = matches!(msg, Msg::Reply(_) | Msg::Edit(_));
         let t = self.update_inner(msg);
         let t = if focus_composer { Task::batch([t, iced::widget::operation::focus("composer")]) } else { t };
@@ -919,6 +935,11 @@ impl App {
                 return Task::perform(send_picture(core, ch, caption, path, reply), Msg::Done);
             }
             Msg::SaveImage(id) => return Task::perform(save_picture(self.core.clone(), id), Msg::Done),
+            Msg::CopyImage(id) => return Task::perform(copy_picture(self.core.clone(), id), Msg::Copied),
+            Msg::Copied(r) => match r {
+                Ok(()) => self.copied = Some(("Image copied".into(), Instant::now())),
+                Err(e) => self.notice = Some(err(e)),
+            },
             Msg::PickAvatar => return Task::perform(pick_picture(), |p| p.map_or(Msg::Tick, |p| Msg::SetAvatar(Some(p)))),
             Msg::SetAvatar(path) => {
                 let core = self.core.clone();
@@ -1905,7 +1926,7 @@ impl App {
             .into()
     }
 
-    /// Right-click menu for one message: reply, edit (own), copy text, delete (own).
+    /// Right-click menu for one message: reply, edit (own), copy text, copy and download (pictures), delete (own).
     fn view_msg_menu(&self, id: i64) -> Element<'_, Msg> {
         let p = self.pal();
         let Some(m) = self.msgs.iter().find(|m| m.id == id) else { return space().into() };
@@ -1919,18 +1940,21 @@ impl App {
                 b
             }).into()
         };
+        let rows = msg_menu_entries(mine, self.core.picture(id).is_some(), m.deleted);
         let mut c = Column::new().spacing(0).padding(SPACE_1);
-        if !m.deleted {
-            c = c.push(entry(REPLY, "reply", false, Msg::Reply(id)));
-            if mine {
-                c = c.push(entry(EDIT, "edit", false, Msg::Edit(id)));
-            }
-            c = c.push(entry(COPY, "copy text", false, Msg::CopyText(m.content.clone())));
-            if mine {
-                c = c.push(entry(TRASH, "delete", true, Msg::Delete(id)));
-            }
-        } else {
+        if rows.is_empty() {
             c = c.push(text("message deleted").size(TEXT_SM).color(p.ink3));
+        } else {
+            for r in &rows {
+                c = c.push(match r {
+                    MenuEntry::Reply => entry(REPLY, "reply", false, Msg::Reply(id)),
+                    MenuEntry::Edit => entry(EDIT, "edit", false, Msg::Edit(id)),
+                    MenuEntry::CopyText => entry(COPY, "copy text", false, Msg::CopyText(m.content.clone())),
+                    MenuEntry::CopyImage => entry(COPY, "copy image", false, Msg::CopyImage(id)),
+                    MenuEntry::SaveImage => entry(IMAGE, "download image", false, Msg::SaveImage(id)),
+                    MenuEntry::Delete => entry(TRASH, "delete", true, Msg::Delete(id)),
+                });
+            }
         }
         let card = container(c).width(180).style(move |_| container::Style {
             background: flat(p.surface2),
@@ -1940,11 +1964,11 @@ impl App {
         });
         // A popup beside the pointer, kept inside the window. The layer under it is invisible and only catches the outside click.
         let at = self.menu_at;
-        let (mw, mh) = (180.0 + 2.0, 2.0 * SPACE_1 + CMENU_ROW * 4.0);
+        let (mw, mh) = (180.0 + 2.0, menu_height(rows.len().max(1)));
         let x = at.x.min(self.width - mw - SPACE_2).max(SPACE_2);
         let y = if at.y + mh + SPACE_2 > self.height { (at.y - mh).max(SPACE_2) } else { at.y };
         let place = container(mouse_area(card).on_press(Msg::Keep)).padding(iced::Padding { top: y, left: x, right: 0.0, bottom: 0.0 });
-        mouse_area(container(place).width(Fill).height(Fill)).on_press(Msg::BubbleMenu(None)).on_right_press(Msg::BubbleMenu(None)).into()
+        mouse_area(container(place).width(Fill).height(Fill)).on_press(Msg::BubbleMenu(None)).on_right_press(Msg::BubbleMenu(None)).on_middle_press(Msg::BubbleMenu(None)).into()
     }
 
     fn view_settings(&self) -> Element<'_, Msg> {
@@ -2255,6 +2279,44 @@ fn image_viewer_height(window_height: f32) -> f32 {
     (window_height - 180.0).clamp(80.0, 560.0)
 }
 
+/// One row in a message's right-click menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MenuEntry {
+    Reply,
+    Edit,
+    CopyText,
+    CopyImage,
+    SaveImage,
+    Delete,
+}
+
+/// The rows of a message's right-click menu: reply and copy text for any message,
+/// edit and delete for our own, copy and download of the picture for messages with one.
+fn msg_menu_entries(mine: bool, picture: bool, deleted: bool) -> Vec<MenuEntry> {
+    use MenuEntry::*;
+    if deleted {
+        return Vec::new();
+    }
+    let mut rows = vec![Reply];
+    if mine {
+        rows.push(Edit);
+    }
+    rows.push(CopyText);
+    if picture {
+        rows.push(CopyImage);
+        rows.push(SaveImage);
+    }
+    if mine {
+        rows.push(Delete);
+    }
+    rows
+}
+
+/// The pixel height of a right-click menu with `rows` rows.
+fn menu_height(rows: usize) -> f32 {
+    2.0 * SPACE_1 + CMENU_ROW * rows as f32
+}
+
 #[cfg(test)]
 mod panel_tests {
     use super::*;
@@ -2265,6 +2327,22 @@ mod panel_tests {
         assert_eq!(image_viewer_height(480.0), 300.0);
         assert_eq!(image_viewer_height(800.0), 560.0);
         assert_eq!(image_viewer_height(120.0), 80.0);
+    }
+
+    #[test]
+    fn the_message_menu_offers_picture_actions_only_for_pictures() {
+        use MenuEntry::*;
+        assert_eq!(msg_menu_entries(false, false, false), vec![Reply, CopyText]);
+        assert_eq!(msg_menu_entries(true, false, false), vec![Reply, Edit, CopyText, Delete]);
+        assert_eq!(msg_menu_entries(false, true, false), vec![Reply, CopyText, CopyImage, SaveImage]);
+        assert_eq!(msg_menu_entries(true, true, false), vec![Reply, Edit, CopyText, CopyImage, SaveImage, Delete]);
+        assert!(msg_menu_entries(true, true, true).is_empty());
+    }
+
+    #[test]
+    fn the_message_menu_grows_with_its_rows() {
+        assert_eq!(menu_height(4), 2.0 * SPACE_1 + CMENU_ROW * 4.0);
+        assert!(menu_height(6) > menu_height(4));
     }
 
     #[test]

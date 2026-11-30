@@ -14,6 +14,9 @@ iced = { version = "0.14", default-features = false, features = ["tiny-skia", "t
 tokio = { version = "1", default-features = false, features = ["sync", "rt"] }
 # A native file dialog. On Linux it talks to the desktop portal, so no GTK is linked.
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
+# Putting a sent picture back on the system clipboard; image decodes it to raw pixels first.
+arboard = { version = "3", default-features = false, features = ["image-data"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
 [features]
