@@ -379,6 +379,27 @@ Removed `design/scrap` (a reference from another site, nothing used it) and the 
 `vendor/iced_tiny_skia` (Cargo.toml.orig, Cargo.lock, .cargo-ok). Ignored `android/.kotlin`. Scanned for
 unused dependencies, TODO/FIXME and stray prints: nothing left but build tooling and generated bindings.
 
+## Desktop fixes and unused-file sweep (2026-11-30)
+
+Three desktop fixes, each verified live on the XFCE rig with screenshots: the
+settings header (including the close X) is pinned outside the scrollable so it
+stays visible when the list scrolls (62ab40d); dialog scrims and cards swallow
+left/right/middle clicks so nothing leaks through to the chat behind (62ab40d);
+right-clicking a picture opens a menu with copy and download entries, and Copy
+puts the real image on the clipboard (d7e6e3c). Also on the web: the message
+copy button no longer wraps (ab4c541, deployed and checked on the live site).
+
+Sweep for unused files and dead code: repo-wide reference checks over every
+source and doc file. Removed `docs/screenshots/` (4 webp files, ~204KB,
+referenced nowhere; the live site screenshots are `web/static/screenshots/`).
+Kept as referenced: all Cargo and web dependencies (checked each against
+imports), every pub fn (occurrence audit), design icons (consumed by gen.py,
+checked in CI), glyphs (identity.rs identicons), the gallery tool (documented
+in DESIGN.md), all docs/*.md (linked from README/PROGRESS/CHANGELOG),
+packaging scripts (release.yml), e2e fixtures, og images (match
+og-pages.json), Android resources and iOS view controllers. No commented-out
+code or TODO markers anywhere.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
