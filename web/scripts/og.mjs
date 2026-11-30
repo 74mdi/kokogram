@@ -13,7 +13,7 @@ const font = join(here, 'static/fonts/PaperMono-var.subset.woff2');
 const out = join(here, 'static/og');
 mkdirSync(out, { recursive: true });
 const chrome = process.env.CHROME ?? 'google-chrome';
-const tmp = mkdtempSync(join(tmpdir(), 'koko-og-'));
+const tmp = mkdtempSync(join(tmpdir(), 'kokogram-og-'));
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const host = site.replace(/^https?:\/\//, '');
 
@@ -29,7 +29,7 @@ body{width:1200px;height:630px;background:#111110;color:#f2f2f0;font-family:pm,m
 h1{font-weight:400;font-size:${big}px;line-height:1.1;max-width:1000px}
 p{color:#9a9a97;font-size:32px;line-height:1.4;margin-top:32px;max-width:960px}
 .foot{color:#6b6b69;font-size:26px}
-</style><div class="top"><b>koko</b><span>${esc(p.label)}</span></div>
+</style><div class="top"><b>kokogram</b><span>${esc(p.label)}</span></div>
 <div class="mid"><h1>${esc(p.title)}</h1><p>${esc(p.description)}</p></div><div class="foot">${esc(host)}${esc(p.path === '/' ? '' : p.path)}</div>`;
   const f = join(tmp, `${p.key}.html`);
   writeFileSync(f, html);

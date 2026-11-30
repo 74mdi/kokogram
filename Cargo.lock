@@ -2462,23 +2462,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
-name = "koko-client"
+name = "kokogram-client"
 version = "0.4.0"
 dependencies = [
- "koko-ui",
+ "kokogram-ui",
  "winresource",
 ]
 
 [[package]]
-name = "koko-client-core"
+name = "kokogram-client-core"
 version = "0.4.0"
 dependencies = [
  "axum",
  "futures-util",
- "koko-core",
- "koko-db",
- "koko-protocol",
- "koko-server",
+ "kokogram-core",
+ "kokogram-db",
+ "kokogram-protocol",
+ "kokogram-server",
  "rusqlite",
  "serde",
  "serde_json",
@@ -2489,35 +2489,35 @@ dependencies = [
 ]
 
 [[package]]
-name = "koko-core"
+name = "kokogram-core"
 version = "0.4.0"
 
 [[package]]
-name = "koko-db"
+name = "kokogram-db"
 version = "0.4.0"
 dependencies = [
  "argon2",
- "koko-core",
- "koko-protocol",
+ "kokogram-core",
+ "kokogram-protocol",
  "rand",
  "rusqlite",
  "sha2",
 ]
 
 [[package]]
-name = "koko-ffi"
+name = "kokogram-ffi"
 version = "0.4.0"
 dependencies = [
- "koko-client-core",
+ "kokogram-client-core",
  "uniffi",
 ]
 
 [[package]]
-name = "koko-platform"
+name = "kokogram-platform"
 version = "0.4.0"
 
 [[package]]
-name = "koko-protocol"
+name = "kokogram-protocol"
 version = "0.4.0"
 dependencies = [
  "rmp-serde",
@@ -2525,7 +2525,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "koko-server"
+name = "kokogram-server"
 version = "0.4.0"
 dependencies = [
  "aes-gcm",
@@ -2533,9 +2533,9 @@ dependencies = [
  "base64",
  "futures-util",
  "hmac",
- "koko-core",
- "koko-db",
- "koko-protocol",
+ "kokogram-core",
+ "kokogram-db",
+ "kokogram-protocol",
  "p256",
  "rand",
  "serde",
@@ -2547,13 +2547,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "koko-ui"
+name = "kokogram-ui"
 version = "0.4.0"
 dependencies = [
  "iced",
- "koko-client-core",
- "koko-core",
- "koko-platform",
+ "kokogram-client-core",
+ "kokogram-core",
+ "kokogram-platform",
  "ksni",
  "tokio",
  "tray-icon",

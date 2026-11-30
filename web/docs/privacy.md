@@ -8,11 +8,11 @@
 - Message text, author, time, edits and deletes.
 - Read positions, so unread counts match across your devices.
 
-There is no email address, phone number, avatar, bio, status or display name, because Koko has none of those fields.
+There is no email address, phone number, avatar, bio, status or display name, because Kokogram has none of those fields.
 
 ## No end-to-end encryption in version 1
 
-Message text is stored as plain text in the database. The person who runs the server can read every message in every channel and direct message. TLS protects messages on the way to and from the server only if the operator sets it up. Do not use Koko for anything that must stay secret from the server operator.
+Message text is stored as plain text in the database. The person who runs the server can read every message in every channel and direct message. TLS protects messages on the way to and from the server only if the operator sets it up. Do not use Kokogram for anything that must stay secret from the server operator.
 
 ## What the clients keep
 

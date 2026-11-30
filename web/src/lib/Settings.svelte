@@ -111,7 +111,7 @@
         <div class="seg" role="group" aria-labelledby="s-push">
           <button aria-pressed={pstate === 'on'} disabled={pstate === 'busy'} onclick={togglePush}>{pstate === 'on' ? 'On, tap to turn off' : 'Turn on'}</button>
         </div>
-        <p class="note">Sent only when no Koko tab is open. The notification says "New message", never the text.</p>
+        <p class="note">Sent only when no Kokogram tab is open. The notification says "New message", never the text.</p>
         {#if perr}<p class="note" role="alert">{perr}</p>{/if}
       {/if}
     </div>

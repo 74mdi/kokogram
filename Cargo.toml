@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["koko-client", "koko-platform", "koko-ui", "koko-client-core", "koko-ffi", "koko-protocol", "koko-core", "koko-db", "koko-server"]
+members = ["kokogram-client", "kokogram-platform", "kokogram-ui", "kokogram-client-core", "kokogram-ffi", "kokogram-protocol", "kokogram-core", "kokogram-db", "kokogram-server"]
 
 [workspace.package]
 version = "0.4.0"

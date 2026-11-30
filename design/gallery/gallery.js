@@ -2,11 +2,11 @@ const $ = (s, r = document) => r.querySelector(s);
 const cs = () => getComputedStyle(document.documentElement);
 const ic = (n) => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 // theme
-const saved = new URLSearchParams(location.search).get('theme') || localStorage.getItem('koko-theme');
+const saved = new URLSearchParams(location.search).get('theme') || localStorage.getItem('kokogram-theme');
 if (saved) document.documentElement.dataset.theme = saved;
 document.querySelectorAll('[data-theme-set]').forEach((b) => b.addEventListener('click', () => {
   document.documentElement.dataset.theme = b.dataset.themeSet;
-  localStorage.setItem('koko-theme', b.dataset.themeSet);
+  localStorage.setItem('kokogram-theme', b.dataset.themeSet);
   paint();
 }));
 function paint() {
@@ -24,9 +24,9 @@ function tile(name, current) {
   const g = KEYS[h % KEYS.length], u = (Math.imul(h ^ (h >>> 15), 2246822519) >>> 16) % 12;
   return `<button class="sv" ${current ? 'aria-current="true"' : ''} aria-label="${name}" title="${name}" style="background:color-mix(in srgb,var(--u${u}) 22%,var(--surface2));color:var(--u${u})"><svg aria-hidden="true"><use href="#g-${g}"/></svg></button>`;
 }
-$('#rail').innerHTML = tile('Koko HQ', true) + tile('family') + tile('game night') + tile('work.chat') + `<button class="sv" style="background:var(--surface2);color:var(--ink2)" aria-label="Add server" title="Add server">${ic('plus')}</button>`;
+$('#rail').innerHTML = tile('Kokogram HQ', true) + tile('family') + tile('game night') + tile('work.chat') + `<button class="sv" style="background:var(--surface2);color:var(--ink2)" aria-label="Add server" title="Add server">${ic('plus')}</button>`;
 // messages
-const M = [['23:39', 'alice', 2, 'Welcome to Koko. Usernames only, no profiles.'], ['23:39', 'bob', 8, 'Joined with the invite code. Server idle RAM is 4 MB.'], ['23:39', 'carol', 5, 'Does it resume after a reconnect?'], ['23:40', 'alice', 2, 'Yes. Messages carry client ids, the server dedupes, and the client resumes from the last id it saw.']];
+const M = [['23:39', 'alice', 2, 'Welcome to Kokogram. Usernames only, no profiles.'], ['23:39', 'bob', 8, 'Joined with the invite code. Server idle RAM is 4 MB.'], ['23:39', 'carol', 5, 'Does it resume after a reconnect?'], ['23:40', 'alice', 2, 'Yes. Messages carry client ids, the server dedupes, and the client resumes from the last id it saw.']];
 $('#msgs').innerHTML = M.map((m) => `<div class="msg"><time>${m[0]}</time><span class="u" style="color:var(--u${m[2]})">${m[1]}</span><span class="b">${m[3]}</span></div>`).join('');
 // sliding highlight
 document.querySelectorAll('[data-hl]').forEach((l) => {

@@ -18,9 +18,9 @@ export interface Pending {
 
 migrateLocalStorage();
 const KEY = 'session';
-const LEGACY = 'koko.session';
-const SESSION_CH = 'koko-session';
-const SERVER_KEY = 'koko.server';
+const LEGACY = 'kokogram.session';
+const SESSION_CH = 'kokogram-session';
+const SERVER_KEY = 'kokogram.server';
 /** Messages kept in memory per channel. Older ones are dropped from the far end and reload on scroll. */
 export const KEEP = 300;
 

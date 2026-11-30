@@ -1,6 +1,6 @@
 # API
 
-The REST API speaks JSON. Realtime is one WebSocket that speaks MessagePack. Both are served by `koko-server`. Native clients, the web client and your own tools use the same calls.
+The REST API speaks JSON. Realtime is one WebSocket that speaks MessagePack. Both are served by `kokogram-server`. Native clients, the web client and your own tools use the same calls.
 
 ## Authentication
 
@@ -31,10 +31,10 @@ Who may do what: owners and admins create channels. Any member can create an inv
 
 ## Push notifications
 
-Push is compiled in with `cargo build --release -p koko-server --features push`. A send fires only for channel members who have no live socket; online users get the message over the WebSocket and nothing else. Both kinds carry the smallest possible payload, `{"channel": <id>, "message": <id>}`: never message text, never a sender name.
+Push is compiled in with `cargo build --release -p kokogram-server --features push`. A send fires only for channel members who have no live socket; online users get the message over the WebSocket and nothing else. Both kinds carry the smallest possible payload, `{"channel": <id>, "message": <id>}`: never message text, never a sender name.
 
 - `unifiedpush`: a plain POST of that JSON to the endpoint. The distributor (ntfy, a Nextcloud server, and so on) sees the two ids.
-- `webpush`: the same JSON, encrypted to the subscription keys with RFC 8291 `aes128gcm`, sent with an RFC 8292 VAPID JWT. The push service cannot read it. The VAPID keypair is generated on first use and stored in the database; the public half is at `GET /api/push/key`. Set `KOKO_VAPID_SUBJECT` to a `mailto:` the push service can reach you at.
+- `webpush`: the same JSON, encrypted to the subscription keys with RFC 8291 `aes128gcm`, sent with an RFC 8292 VAPID JWT. The push service cannot read it. The VAPID keypair is generated on first use and stored in the database; the public half is at `GET /api/push/key`. Set `KOKOGRAM_VAPID_SUBJECT` to a `mailto:` the push service can reach you at.
 
 An endpoint that answers 404 or 410 is deleted. Pushes to one user are capped at a short burst per minute.
 
@@ -51,7 +51,7 @@ The server uses Rust's serde with MessagePack in its compact form:
 - A struct (a message) is an array of its fields in the order listed below.
 - An absent optional value is nil.
 
-The test `golden_frames` in `koko-protocol` pins exact bytes for six frames, for example `Ping` is `a4 50 69 6e 67`.
+The test `golden_frames` in `kokogram-protocol` pins exact bytes for six frames, for example `Ping` is `a4 50 69 6e 67`.
 
 ### Client to server
 

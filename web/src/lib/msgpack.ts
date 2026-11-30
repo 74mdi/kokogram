@@ -1,5 +1,5 @@
 /**
- * The small part of MessagePack the Koko protocol uses: nil, bool, integers, str, arrays, maps.
+ * The small part of MessagePack the Kokogram protocol uses: nil, bool, integers, str, arrays, maps.
  * About 100 lines instead of a dependency. Floats and bin are not part of the protocol.
  */
 export type MP = null | boolean | number | string | MP[] | { [k: string]: MP };

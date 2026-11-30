@@ -13,7 +13,7 @@ Decided by the user on WhatsApp.
 
 The hosted server does not run on a fixed box. The server ships with one
 install script that works on any host (plus the systemd service,
-auto-update and rollback from koko). Decided by the user on WhatsApp.
+auto-update and rollback from kokogram). Decided by the user on WhatsApp.
 
 ## D2 (2026-11-30) - seed from koko, fresh history
 

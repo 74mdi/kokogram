@@ -5,7 +5,7 @@ import { decodeServer, encodeClient } from './protocol';
 const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const bytes = (h: string) => Uint8Array.from(h.match(/../g)!.map((x) => parseInt(x, 16)));
 
-describe('golden frames (same bytes as koko-protocol golden_frames in Rust)', () => {
+describe('golden frames (same bytes as kokogram-protocol golden_frames in Rust)', () => {
   it('encodes client frames', () => {
     expect(hex(encodeClient({ t: 'Hello', token: 't', last_seen: 5 }))).toBe('81a548656c6c6f92a17405');
     expect(hex(encodeClient({ t: 'Ping' }))).toBe('a450696e67');

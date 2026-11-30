@@ -15,7 +15,7 @@ export interface PendingRow {
   created: number;
 }
 
-const NAME = 'koko';
+const NAME = 'kokogram';
 const VERSION = 1;
 /** Newest messages kept per channel, and how many channels are kept in the cache. */
 export const CACHE_PER_CHANNEL = 300;

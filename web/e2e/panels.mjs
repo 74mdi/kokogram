@@ -3,7 +3,7 @@ const B = 'http://localhost:5173';
 const post = async (path, body, tok) => (await fetch(B + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(tok ? { authorization: 'Bearer ' + tok } : {}) }, body: JSON.stringify(body) })).json();
 const a = await post('/api/register', { username: 'hamdi', password: 'correct horse battery' });
 const bb = await post('/api/register', { username: 'alice', password: 'correct horse battery' });
-const sv = await post('/api/servers', { name: 'koko hq' }, a.token);
+const sv = await post('/api/servers', { name: 'kokogram hq' }, a.token);
 const inv = await post(`/api/servers/${sv.server_id}/invites`, {}, a.token);
 await post('/api/join', { code: inv.code }, bb.token);
 const st = await (await fetch(B + '/api/state', { headers: { authorization: 'Bearer ' + a.token } })).json();

@@ -1,10 +1,10 @@
 // Writes src/lib/releases.json at build time from GitHub releases. Never called at runtime.
 // GITHUB_TOKEN, when set, lifts the anonymous rate limit of 60 requests an hour.
-// KOKO_REPO=owner/name selects the repository (default 74mdi/koko). Without a published release the manifest is empty.
+// KOKOGRAM_REPO=owner/name selects the repository (default 74mdi/kokogram). Without a published release the manifest is empty.
 // The download page also asks GitHub at load time, so this list is only the starting point.
 import { writeFileSync } from 'node:fs';
 const out = new URL('../src/lib/releases.json', import.meta.url);
-const repo = process.env.KOKO_REPO ?? '74mdi/koko';
+const repo = process.env.KOKOGRAM_REPO ?? '74mdi/kokogram';
 const empty = { repo: repo ?? null, tag: null, assets: [] };
 const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { accept: 'application/vnd.github+json', ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) } });
 if (res.status === 404) {

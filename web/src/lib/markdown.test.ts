@@ -36,7 +36,7 @@ describe('markdown-lite', () => {
   });
 });
 
-/** The flat form koko-client-core produces: text plus style letters (b i s c x) and an optional @link. */
+/** The flat form kokogram-client-core produces: text plus style letters (b i s c x) and an optional @link. */
 function flat(items: Inline[], st = ''): [string, string][] {
   const out: [string, string][] = [];
   const add = (v: string, f: string) => {
@@ -56,7 +56,7 @@ function flat(items: Inline[], st = ''): [string, string][] {
   return out.map(([v, f]) => [v, [...'bisxc'].filter((l) => f.replace(/@.*/, '').includes(l)).join('') + (f.includes('@') ? f.slice(f.indexOf('@')) : '')]);
 }
 
-describe('shared cases with koko-client-core', () => {
+describe('shared cases with kokogram-client-core', () => {
   it('parses the same', () => {
     for (const c of cases.inline) expect(flat(parseInline(c.in)), c.in).toEqual(c.out);
   });

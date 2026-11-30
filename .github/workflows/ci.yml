@@ -33,8 +33,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: oven-sh/setup-bun@v2
-      - run: cargo build -p koko-server --locked
-      - working-directory: koko-server-bun
+      - run: cargo build -p kokogram-server --locked
+      - working-directory: server
         run: |
           bun install --frozen-lockfile
           bun run check

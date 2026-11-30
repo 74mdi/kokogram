@@ -1,0 +1,23 @@
+[package]
+name = "kokogram-client-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+kokogram-protocol = { path = "../kokogram-protocol" }
+kokogram-core = { path = "../kokogram-core" }
+rusqlite = { version = "0.32", features = ["bundled"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "macros", "sync"] }
+tokio-tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+ureq = { version = "2", features = ["json"] }
+serde = { version = "1" }
+serde_json = "1"
+sha2 = "0.10"
+
+[dev-dependencies]
+kokogram-server = { path = "../kokogram-server" }
+kokogram-db = { path = "../kokogram-db" }
+axum = { version = "0.7", default-features = false, features = ["tokio", "http1"] }

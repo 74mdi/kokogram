@@ -1,4 +1,4 @@
-/** Profile-free identity. Same algorithm as koko-ui/src/identity.rs and the gallery, so a name looks the same everywhere. */
+/** Profile-free identity. Same algorithm as kokogram-ui/src/identity.rs and the gallery, so a name looks the same everywhere. */
 function fnv(s: string): number {
   let h = 2166136261;
   for (const c of s) {

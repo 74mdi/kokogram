@@ -1,6 +1,6 @@
 {
-  "name": "Koko",
-  "short_name": "Koko",
+  "name": "Kokogram",
+  "short_name": "Kokogram",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",

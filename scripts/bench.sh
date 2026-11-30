@@ -1,5 +1,5 @@
 cd "$(dirname "$0")/..";  rm -f /tmp/b.db*
-KOKO_BIND=127.0.0.1:18080 KOKO_DB=/tmp/b.db target/release/koko-server >/tmp/srv.log 2>&1 &
+KOKOGRAM_BIND=127.0.0.1:18080 KOKOGRAM_DB=/tmp/b.db target/release/kokogram-server >/tmp/srv.log 2>&1 &
 SP=$!
 sleep 1; echo "idle RSS: $(grep VmRSS /proc/$SP/status)"
 H='Content-Type: application/json'; U=http://127.0.0.1:18080

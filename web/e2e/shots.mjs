@@ -15,8 +15,8 @@ const cid = state.servers[0].channels[0].id;
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 async function shot(w, h, scheme, name, uipref, openSettings) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, colorScheme: scheme });
-  await ctx.addInitScript((s) => localStorage.setItem('koko.server', s), S);
-  if (uipref) await ctx.addInitScript((u) => localStorage.setItem('koko.ui', u), uipref);
+  await ctx.addInitScript((s) => localStorage.setItem('kokogram.server', s), S);
+  if (uipref) await ctx.addInitScript((u) => localStorage.setItem('kokogram.ui', u), uipref);
   const p = await ctx.newPage();
   await p.goto(SITE + '/app/');
   await p.fill('input[name=username]', me); await p.fill('input[name=password]', 'password123');
@@ -26,7 +26,7 @@ async function shot(w, h, scheme, name, uipref, openSettings) {
   await ctx.close();
 }
 // messages go through the real UI of a second browser so the data is real traffic
-const ctx2 = await b.newContext(); await ctx2.addInitScript((s) => localStorage.setItem('koko.server', s), S);
+const ctx2 = await b.newContext(); await ctx2.addInitScript((s) => localStorage.setItem('kokogram.server', s), S);
 const p2 = await ctx2.newPage(); await p2.goto(SITE + '/app/');
 await p2.fill('input[name=username]', other); await p2.fill('input[name=password]', 'password123'); await p2.click('button.btn:has-text("Sign in")');
 await p2.waitForSelector('.link[data-state=online]');

@@ -1,4 +1,4 @@
-/** Shared rules. UX only: the server is authoritative. Mirrors koko-core/src/lib.rs. */
+/** Shared rules. UX only: the server is authoritative. Mirrors kokogram-core/src/lib.rs. */
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 32;
 export const PASSWORD_MIN = 8;

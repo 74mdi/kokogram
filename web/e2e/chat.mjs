@@ -1,4 +1,4 @@
-// End-to-end check against a real koko-server. Run: node e2e/chat.mjs (server on :18090, site on :4173).
+// End-to-end check against a real kokogram-server. Run: node e2e/chat.mjs (server on :18090, site on :4173).
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 
@@ -20,7 +20,7 @@ await post('/api/join', { code }, tb);
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 async function open(name) {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
-  await ctx.addInitScript((s) => localStorage.setItem('koko.server', s), SERVER);
+  await ctx.addInitScript((s) => localStorage.setItem('kokogram.server', s), SERVER);
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));

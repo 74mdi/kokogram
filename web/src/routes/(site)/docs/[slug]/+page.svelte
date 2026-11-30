@@ -3,7 +3,7 @@
   let { data } = $props();
 </script>
 
-<svelte:head><title>{data.title}, Koko docs</title></svelte:head>
+<svelte:head><title>{data.title}, Kokogram docs</title></svelte:head>
 
 <div class="doc">
   <aside>

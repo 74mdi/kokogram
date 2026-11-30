@@ -1,11 +1,11 @@
-# Koko design
+# Kokogram design
 
 One design on web, desktop (iced), Android (Compose) and the site. It is the Scrap design (see `scrap/SCRAP-DESIGN.md` and the two reference screenshots in `scrap/`), extended for chat and set in Paper Mono. `tokens.json` is the single source. `python3 design/tools/gen.py` emits the CSS, the iced theme and the Compose theme. `gen.py --check` fails CI if a generated file is stale or a contrast rule breaks.
 
 ## Where the rules come from
 - Scrap's own rules (observed on searchbrowser.app, principles only, no assets copied): near-white page, one ink, soft grey fills with almost no borders, 13 px body, weight and grey for hierarchy, radii 8/14/22, three easings, 0.18 / 0.45 / 0.8 s, one sliding highlight, very little text.
 - The brief's notes: Paper Mono as the UI font, list-style rows, icons and structure over words, morph motion, works at every size.
-- Where they differ: Scrap uses Inter. The brief asks for Paper Mono, so the type is Paper Mono. Scrap is light only. Koko ships dark (default), light, AMOLED and high contrast, derived from Scrap's steps. Those dark values are an extension, not something Scrap defines.
+- Where they differ: Scrap uses Inter. The brief asks for Paper Mono, so the type is Paper Mono. Scrap is light only. Kokogram ships dark (default), light, AMOLED and high contrast, derived from Scrap's steps. Those dark values are an extension, not something Scrap defines.
 
 ## Principles
 1. Identity is a username. No avatars, no initials circles, no profile cards. Color is derived from the username (12 hues, contrast checked at build). A server is a tint plus one of 8 glyphs, both derived from its name.
@@ -42,7 +42,7 @@ Three columns: time (5ch), username (12ch, right aligned, truncates with an elli
 
 ## Motion
 - Easings: out (0.16, 1, 0.3, 1), in-out (0.65, 0, 0.35, 1), morph (0.7, 0, 0.25, 1). Durations: hover 180 ms, ui 450 ms, move 800 ms.
-- Web: CSS transitions and the View Transitions API for screen changes, with a plain fade fallback. Android: animate*AsState and SharedTransitionLayout. Desktop: a small tween driver in koko-ui.
+- Web: CSS transitions and the View Transitions API for screen changes, with a plain fade fallback. Android: animate*AsState and SharedTransitionLayout. Desktop: a small tween driver in kokogram-ui.
 - Reduced motion: every duration becomes 0 and the 8 px rise goes away. Only opacity may change.
 - Budget: transform and opacity only where possible, no blur, no large shadows. Target 60 fps on a low-end phone (measured on device in D6 when one is available, otherwise stated as unmeasured).
 
@@ -61,6 +61,6 @@ AA contrast, visible 2 px accent focus ring offset 2, text scales to 200 percent
 
 ## Files
 - `tokens.json` source. `icons/*.svg` 37 icons, 24 px grid, 1.75 stroke, round caps, `currentColor`.
-- `generated/tokens.css`, `icons-sprite.svg`, `tokens_iced.rs`, `KokoTokens.kt` (palette, spacing, motion and icon path data plus `kokoIcon()` for Compose ImageVectors).
+- `generated/tokens.css`, `icons-sprite.svg`, `tokens_iced.rs`, `KokogramTokens.kt` (palette, spacing, motion and icon path data plus `kokogramIcon()` for Compose ImageVectors).
 - `gallery/` template, styles and script. `python3 design/tools/build_gallery.py` builds `gallery/dist/`, a static page with every component and state, usable in all four themes (`?theme=amoled`).
 - `fonts/` subset fonts and the OFL text.

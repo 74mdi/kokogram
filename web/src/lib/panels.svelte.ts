@@ -1,5 +1,5 @@
 /** Side panel sizes and open state. Saved per device. Widths are clamped so the message column always keeps room. */
-const KEY = 'koko.panels';
+const KEY = 'kokogram.panels';
 const MIN = 140;
 const MAX = 360;
 const MSG_MIN = 320;

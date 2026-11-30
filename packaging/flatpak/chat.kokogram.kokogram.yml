@@ -1,0 +1,22 @@
+# Builds from the prebuilt release binary (CI copies it to the repo root as kokogram-prebuilt).
+app-id: chat.kokogram.kokogram
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+command: kokogram
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.freedesktop.Notifications
+modules:
+  - name: kokogram
+    buildsystem: simple
+    build-commands:
+      - sh packaging/linux/stage.sh kokogram-prebuilt /app '' 0.4.0
+    sources:
+      - type: dir
+        path: ../..

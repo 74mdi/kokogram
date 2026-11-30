@@ -4,11 +4,11 @@ The server reads these environment variables once at start.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `KOKO_BIND` | `0.0.0.0:8080` | Address and port to listen on. |
-| `KOKO_DB` | `koko.db` | SQLite database file. Created on first start. |
-| `KOKO_TRUST_PROXY` | off | Set to `1` to take the client address from `X-Forwarded-For`. Only behind your own reverse proxy. |
-| `KOKO_CORS_ORIGIN` | off | Origins a browser may call the API from, comma separated, for example `https://chat.example.org`. `*` allows any origin. Tokens are sent in a header, not a cookie, so no ambient credentials are exposed. |
-| `KOKO_VAPID_SUBJECT` | `mailto:koko-admin@localhost` | Contact URI in the VAPID JWT for Web Push. Only with a `--features push` build; set it to a `mailto:` the push service can reach you at. |
+| `KOKOGRAM_BIND` | `0.0.0.0:8080` | Address and port to listen on. |
+| `KOKOGRAM_DB` | `kokogram.db` | SQLite database file. Created on first start. |
+| `KOKOGRAM_TRUST_PROXY` | off | Set to `1` to take the client address from `X-Forwarded-For`. Only behind your own reverse proxy. |
+| `KOKOGRAM_CORS_ORIGIN` | off | Origins a browser may call the API from, comma separated, for example `https://chat.example.org`. `*` allows any origin. Tokens are sent in a header, not a cookie, so no ambient credentials are exposed. |
+| `KOKOGRAM_VAPID_SUBJECT` | `mailto:kokogram-admin@localhost` | Contact URI in the VAPID JWT for Web Push. Only with a `--features push` build; set it to a `mailto:` the push service can reach you at. |
 
 ## Limits
 

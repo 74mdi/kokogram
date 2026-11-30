@@ -11,7 +11,7 @@ export type Theme = 'system' | 'light' | 'dark' | 'amoled' | 'contrast';
 export type Shape = 'rounded' | 'sharp' | 'pill';
 export type Ui = { theme: Theme; accent: string; shape: Shape };
 
-export const KEY = 'koko.ui';
+export const KEY = 'kokogram.ui';
 export const DEFAULTS: Ui = { theme: 'system', accent: '', shape: 'sharp' };
 export const THEMES: Theme[] = ['system', 'light', 'dark', 'amoled', 'contrast'];
 export const SHAPES: Shape[] = ['rounded', 'sharp', 'pill'];

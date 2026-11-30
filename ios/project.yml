@@ -1,28 +1,28 @@
-name: koko
+name: kokogram
 options:
-  bundleIdPrefix: app.koko
+  bundleIdPrefix: app.kokogram
   deploymentTarget:
     iOS: "12.0"
 targets:
-  koko:
+  kokogram:
     type: application
     platform: iOS
-    sources: [koko, Generated, ../design/generated/KokoTokens.swift]
+    sources: [kokogram, Generated, ../design/generated/KokogramTokens.swift]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.koko.ios
-        PRODUCT_NAME: koko
+        PRODUCT_BUNDLE_IDENTIFIER: app.kokogram.ios
+        PRODUCT_NAME: kokogram
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         ARCHS: arm64
-        OTHER_LDFLAGS: ["-lkoko_ffi"]
+        OTHER_LDFLAGS: ["-lkokogram_ffi"]
         LIBRARY_SEARCH_PATHS: ["$(SRCROOT)/lib"]
         SWIFT_INCLUDE_PATHS: ["$(SRCROOT)/Generated"]
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
-      path: koko/Info.plist
+      path: kokogram/Info.plist
       properties:
-        CFBundleDisplayName: koko
+        CFBundleDisplayName: kokogram
         NSHumanReadableCopyright: "7amdi, https://7amdi.is-a.dev"
         UILaunchStoryboardName: ""
         UIApplicationSceneManifest: {}

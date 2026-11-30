@@ -151,7 +151,7 @@ pub fn present(
         .buffer_mut()
         .map_err(|_| compositor::SurfaceError::Lost)?;
 
-    // Koko: always repaint the whole frame. Partial redraws from buffer
+    // Kokogram: always repaint the whole frame. Partial redraws from buffer
     // ages left the window wrongly shaded on some Wayland compositors.
     let mut pixels = tiny_skia::PixmapMut::from_bytes(
         bytemuck::cast_slice_mut(&mut buffer),

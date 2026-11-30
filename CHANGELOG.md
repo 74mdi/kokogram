@@ -8,6 +8,6 @@ uses [semantic versioning](https://semver.org/).
 
 ### Added
 
-- Seeded the repository from the koko v4.3.1 tree with a fresh history.
-  Everything still carries the koko name and behavior; the rebuild into a
+- Seeded the repository from the koko v4.3.1 tree with a fresh history,
+  Everything got renamed to kokogram; the rebuild into a
   chat-first private messenger runs in phases (see PROGRESS.md).

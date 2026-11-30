@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Desktop checks: send button hidden when empty, DM switch closes the server chat, toast X closes. usage: bugs-shot.sh [target-dir] [out-dir]
 T=${1:-target/debug}; OUT=${2:-/tmp/bugs}; mkdir -p $OUT; D=$(mktemp -d)
-KOKO_BIND=127.0.0.1:18080 KOKO_DB="$D/s.db" $T/koko-server >/dev/null 2>&1 & SP=$!
+KOKOGRAM_BIND=127.0.0.1:18080 KOKOGRAM_DB="$D/s.db" $T/kokogram-server >/dev/null 2>&1 & SP=$!
 sleep 1.5; $T/examples/demo_seed http://127.0.0.1:18080 "$D/alice" >/dev/null
 Xvfb :9 -screen 0 1280x720x24 2>/dev/null & XP=$!; sleep 1; export DISPLAY=:9
-KOKO_DATA_DIR="$D/alice" $T/koko-client >/dev/null 2>&1 & CP=$!; sleep 6
-WIN=$(xdotool search --name Koko | head -1); xdotool windowsize $WIN 1280 720; xdotool windowfocus $WIN; sleep 2
+KOKOGRAM_DATA_DIR="$D/alice" $T/kokogram-client >/dev/null 2>&1 & CP=$!; sleep 6
+WIN=$(xdotool search --name Kokogram | head -1); xdotool windowsize $WIN 1280 720; xdotool windowfocus $WIN; sleep 2
 scrot -o $OUT/1-empty-input.png
 xdotool mousemove 500 690 click 1; sleep .5; xdotool type --delay 60 "hello"; sleep 1; scrot -o $OUT/2-typed.png
 xdotool mousemove 28 32 click 1; sleep 1.5; scrot -o $OUT/3-dm-view.png

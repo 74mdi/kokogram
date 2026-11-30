@@ -179,7 +179,7 @@ export function render(doc: Document, blocks: Block[]): DocumentFragment {
   return f;
 }
 
-/** Right-to-left when the text has letters and every letter is from an RTL script (Arabic, Hebrew, Syriac, Thaana, N'Ko). Same rule as koko-client-core. */
+/** Right-to-left when the text has letters and every letter is from an RTL script (Arabic, Hebrew, Syriac, Thaana, N'Ko). Same rule as kokogram-client-core. */
 export function isRtl(text: string): boolean {
   let letters = 0;
   for (const ch of text) {

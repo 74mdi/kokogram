@@ -8,17 +8,17 @@ const store = (init: Record<string, string>) => {
 };
 
 describe('rename migration', () => {
-  it('moves cord.* localStorage keys to koko.* and never overwrites a new value', () => {
-    const s = store({ 'cord.server': 'https://x', 'cord.ui': '{"theme":"dark"}', 'koko.ui': '{"theme":"light"}' });
+  it('moves cord.* localStorage keys to kokogram.* and never overwrites a new value', () => {
+    const s = store({ 'cord.server': 'https://x', 'cord.ui': '{"theme":"dark"}', 'kokogram.ui': '{"theme":"light"}' });
     migrateLocalStorage(s);
-    expect(s.m.get('koko.server')).toBe('https://x');
-    expect(s.m.get('koko.ui')).toBe('{"theme":"light"}');
+    expect(s.m.get('kokogram.server')).toBe('https://x');
+    expect(s.m.get('kokogram.ui')).toBe('{"theme":"light"}');
     expect([...s.m.keys()].some((k) => k.startsWith('cord.'))).toBe(false);
     migrateLocalStorage(s);
     expect(s.m.size).toBe(2);
   });
 
-  it('copies the old cord IndexedDB (session, outbox, drafts, messages) into koko and deletes it', async () => {
+  it('copies the old cord IndexedDB (session, outbox, drafts, messages) into kokogram and deletes it', async () => {
     await new Promise<void>((res, rej) => {
       const r = indexedDB.open('cord', 1);
       r.onupgradeneeded = () => {
@@ -47,7 +47,7 @@ describe('rename migration', () => {
     expect(await idb.draftGet(7)).toBe('half a thought');
     expect((await idb.cacheGet(1)).map((m) => m.id)).toEqual([5]);
     const names = (await indexedDB.databases()).map((d) => d.name);
-    expect(names).toContain('koko');
+    expect(names).toContain('kokogram');
     expect(names).not.toContain('cord');
   });
 });

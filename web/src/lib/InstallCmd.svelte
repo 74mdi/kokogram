@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
 
-  const cmd = "curl -fsSL https://kokoz.pages.dev/install.sh | sudo bash";
+  const cmd = "curl -fsSL https://kokogram.pages.dev/install.sh | sudo bash";
   let copied = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
 

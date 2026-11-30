@@ -1,12 +1,12 @@
 /**
- * Migration after the Cord to Koko rename. localStorage keys moved from `cord.*` to `koko.*`, and the
- * IndexedDB database from `cord` to `koko`. Existing installs keep their login, drafts, unsent messages,
+ * Migration after the Cord to Kokogram rename. localStorage keys moved from `cord.*` to `kokogram.*`, and the
+ * IndexedDB database from `cord` to `kokogram`. Existing installs keep their login, drafts, unsent messages,
  * cache and appearance: the old data is copied once, then removed. A new value is never overwritten.
  */
 export const LEGACY_KEYS: [string, string][] = [
-  ['cord.server', 'koko.server'],
-  ['cord.ui', 'koko.ui'],
-  ['cord.session', 'koko.session'],
+  ['cord.server', 'kokogram.server'],
+  ['cord.ui', 'kokogram.ui'],
+  ['cord.session', 'kokogram.session'],
 ];
 
 export function migrateLocalStorage(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = typeof localStorage === 'undefined' ? undefined : localStorage): void {
@@ -35,7 +35,7 @@ const STORES: { name: string; inline: boolean }[] = [
 const req = <T>(r: IDBRequest<T>) => new Promise<T>((res, rej) => ((r.onsuccess = () => res(r.result)), (r.onerror = () => rej(r.error))));
 
 /**
- * Copies every row of the old `cord` database into `target` (an open `koko` database with the same stores),
+ * Copies every row of the old `cord` database into `target` (an open `kokogram` database with the same stores),
  * then deletes the old database. Does nothing when there is no old database. Safe to run on every start.
  */
 export async function migrateIndexedDb(target: IDBDatabase): Promise<void> {

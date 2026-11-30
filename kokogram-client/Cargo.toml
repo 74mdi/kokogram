@@ -1,0 +1,16 @@
+[package]
+name = "kokogram-client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+kokogram-ui = { path = "../kokogram-ui" }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = { version = "0.1", default-features = false }
+
+[features]
+default = []
+wgpu = ["kokogram-ui/wgpu"]

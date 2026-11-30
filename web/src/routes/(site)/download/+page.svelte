@@ -34,8 +34,8 @@
 </script>
 
 <svelte:head>
-  <title>Download, Koko</title>
-  <meta name="description" content="Download Koko for Linux, Windows, Android and iPhone, or run the server yourself." />
+  <title>Download, Kokogram</title>
+  <meta name="description" content="Download Kokogram for Linux, Windows, Android and iPhone, or run the server yourself." />
 </svelte:head>
 
 <div class="prose">
@@ -61,20 +61,20 @@
   {/if}
   <h2>Install</h2>
   <ul class="fine">
-    <li>Debian, Ubuntu: <code>sudo apt install ./koko_*_amd64.deb</code></li>
-    <li>Fedora: <code>sudo dnf install ./koko-*.rpm</code></li>
-    <li>AppImage: <code>chmod +x koko-x86_64.AppImage && ./koko-x86_64.AppImage</code></li>
-    <li>Flatpak: <code>flatpak install --user koko-x86_64.flatpak</code></li>
+    <li>Debian, Ubuntu: <code>sudo apt install ./kokogram_*_amd64.deb</code></li>
+    <li>Fedora: <code>sudo dnf install ./kokogram-*.rpm</code></li>
+    <li>AppImage: <code>chmod +x kokogram-x86_64.AppImage && ./kokogram-x86_64.AppImage</code></li>
+    <li>Flatpak: <code>flatpak install --user kokogram-x86_64.flatpak</code></li>
     <li>Arch: save a PKGBUILD as <code>PKGBUILD</code> in an empty folder, run <code>makepkg -si</code>. Not on the AUR.</li>
     <li>iPhone: needs iOS 12 or newer. The .ipa is not signed, so iOS will not install it as is. Use TrollStore, a jailbreak, or sign it yourself with a sideloader. Built in CI, never run on a device.</li>
     <li>Windows 7, 8.1, Server 2012 R2: use the Windows 7, 8.1 installer. It is a separate build for old Windows. Windows 10 and newer use the regular installer.</li>
     <li>Windows: run the installer. It adds a Start menu entry and an optional desktop shortcut. Not code signed, so SmartScreen may warn.</li>
   </ul>
-  <p class="fine">Linux packages add koko to the app menu. The tray icon needs a StatusNotifier host: KDE has one, GNOME needs the AppIndicator extension.</p>
+  <p class="fine">Linux packages add kokogram to the app menu. The tray icon needs a StatusNotifier host: KDE has one, GNOME needs the AppIndicator extension.</p>
   <h2>Build from source</h2>
   <p>You need Rust stable and a C compiler.</p>
   <pre><code>git clone {repoUrl || '<repository url>'}
-cd koko
-cargo build --release -p koko-server -p koko-client</code></pre>
+cd kokogram
+cargo build --release -p kokogram-server -p kokogram-client</code></pre>
   <p>The binaries are in <code>target/release</code>. <a href="/docs/self-hosting">Self-hosting guide</a>.</p>
 </div>

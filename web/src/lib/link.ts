@@ -16,8 +16,8 @@ export interface Link {
 
 type Wire = { k: 'frame'; m: ServerMsg } | { k: 'state'; s: LinkState } | { k: 'send'; m: ClientMsg } | { k: 'who' };
 
-const CHANNEL = 'koko-link';
-const LOCK = 'koko-leader';
+const CHANNEL = 'kokogram-link';
+const LOCK = 'kokogram-leader';
 
 export function startLink(url: string, token: string, h: Handlers): Link {
   const canShare = typeof BroadcastChannel !== 'undefined' && typeof navigator !== 'undefined' && 'locks' in navigator;

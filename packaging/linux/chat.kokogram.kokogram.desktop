@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=kokogram
+GenericName=Chat
+Comment=Private chat client
+Exec=kokogram
+Icon=chat.kokogram.kokogram
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+Keywords=chat;messaging;kokogram;

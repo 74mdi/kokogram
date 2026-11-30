@@ -5,7 +5,7 @@
 import { build, files, version } from '$service-worker';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
-const CACHE = 'koko-shell-' + version;
+const CACHE = 'kokogram-shell-' + version;
 // Only the app shell and its hashed assets are cached. API and WebSocket traffic never touch the cache.
 const SHELL = ['/app/', ...build, ...files.filter((f) => !f.endsWith('.json'))];
 
@@ -54,7 +54,7 @@ sw.addEventListener('push', (e) => {
       }
       const open = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
       if (open.some((w) => w.visibilityState === 'visible')) return;
-      await sw.registration.showNotification('Koko', { body: 'New message', tag: channel || 'koko', data: { channel } });
+      await sw.registration.showNotification('Kokogram', { body: 'New message', tag: channel || 'kokogram', data: { channel } });
     })(),
   );
 });

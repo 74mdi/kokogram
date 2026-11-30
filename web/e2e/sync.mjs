@@ -4,10 +4,10 @@ import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
-const BIN = new URL('../../target/release/koko-server', import.meta.url).pathname;
+const BIN = new URL('../../target/release/kokogram-server', import.meta.url).pathname;
 const DB = '/tmp/sync.db', SERVER = 'http://127.0.0.1:18093', SITE = 'http://127.0.0.1:4173';
 for (const s of ['', '-wal', '-shm']) rmSync(DB + s, { force: true });
-const proc = spawn(BIN, [], { env: { KOKO_BIND: '127.0.0.1:18093', KOKO_DB: DB, KOKO_CORS_ORIGIN: SITE }, stdio: 'ignore' });
+const proc = spawn(BIN, [], { env: { KOKOGRAM_BIND: '127.0.0.1:18093', KOKOGRAM_DB: DB, KOKOGRAM_CORS_ORIGIN: SITE }, stdio: 'ignore' });
 for (let i = 0; i < 50; i++) { try { if ((await fetch(SERVER + '/healthz')).ok) break; } catch {} await new Promise((r) => setTimeout(r, 100)); }
 const name = 'sync' + Math.random().toString(36).slice(2, 6);
 const reg = await (await fetch(SERVER + '/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: name, password: 'password123' }) })).json();
@@ -20,7 +20,7 @@ console.log('REST validation + auth ok');
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const device = async () => {
   const c = await browser.newContext({ viewport: { width: 1100, height: 700 } });
-  await c.addInitScript((s) => localStorage.setItem('koko.server', s), SERVER);
+  await c.addInitScript((s) => localStorage.setItem('kokogram.server', s), SERVER);
   const p = await c.newPage(); await p.goto(SITE + '/app/');
   await p.fill('input[name=username]', name); await p.fill('input[name=password]', 'password123');
   await p.click('button.btn:has-text("Sign in")'); await p.waitForSelector('.shell'); await p.waitForSelector('.link[data-state=online]');

@@ -31,7 +31,7 @@
 
 <main class="login">
   <form onsubmit={submit} aria-labelledby="t">
-    <p class="brand">Koko</p>
+    <p class="brand">Kokogram</p>
     <p class="mean">from "coucou", a friendly French hello</p>
     <h1 id="t">{mode === 'login' ? 'Sign in' : 'Create account'}</h1>
     <label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" bind:value={username} required /></label>

@@ -7,17 +7,17 @@ The server is one binary and one SQLite file. It needs no other service. A small
 You need Rust stable and a C compiler (SQLite is bundled).
 
 ```
-cargo build --release -p koko-server
+cargo build --release -p kokogram-server
 ```
 
-The binary is `target/release/koko-server`.
+The binary is `target/release/kokogram-server`.
 
-There is also an alternative server written in TypeScript for Bun, in `koko-server-bun`. It speaks the same protocol and uses the same database file, but it has no Web Push and the Rust server is the canonical one. Unless you want TypeScript, use the Rust binary.
+There is also an alternative server written in TypeScript for Bun, in `server`. It speaks the same protocol and uses the same database file, but it has no Web Push and the Rust server is the canonical one. Unless you want TypeScript, use the Rust binary.
 
 ## Run
 
 ```
-KOKO_BIND=127.0.0.1:8080 KOKO_DB=/var/lib/koko/koko.db ./koko-server
+KOKOGRAM_BIND=127.0.0.1:8080 KOKOGRAM_DB=/var/lib/kokogram/kokogram.db ./kokogram-server
 ```
 
 Check it: `curl http://127.0.0.1:8080/healthz` prints `ok`.
@@ -45,22 +45,22 @@ location / {
 }
 ```
 
-Then start the server with `KOKO_TRUST_PROXY=1` so rate limits use the real client address. Only set it when the server is reachable through your own proxy and nothing else.
+Then start the server with `KOKOGRAM_TRUST_PROXY=1` so rate limits use the real client address. Only set it when the server is reachable through your own proxy and nothing else.
 
 ## Run as a service
 
 ```
 [Unit]
-Description=Koko server
+Description=Kokogram server
 After=network.target
 
 [Service]
-ExecStart=/usr/local/bin/koko-server
-Environment=KOKO_BIND=127.0.0.1:8080
-Environment=KOKO_DB=/var/lib/koko/koko.db
-Environment=KOKO_TRUST_PROXY=1
-User=koko
-StateDirectory=koko
+ExecStart=/usr/local/bin/kokogram-server
+Environment=KOKOGRAM_BIND=127.0.0.1:8080
+Environment=KOKOGRAM_DB=/var/lib/kokogram/kokogram.db
+Environment=KOKOGRAM_TRUST_PROXY=1
+User=kokogram
+StateDirectory=kokogram
 Restart=on-failure
 
 [Install]
@@ -72,9 +72,9 @@ WantedBy=multi-user.target
 The database runs in WAL mode. Use SQLite's online backup so the copy is consistent:
 
 ```
-sqlite3 /var/lib/koko/koko.db ".backup /backups/koko.db"
+sqlite3 /var/lib/kokogram/kokogram.db ".backup /backups/kokogram.db"
 ```
 
 ## Web client on another origin
 
-If you host the web client on a different origin than the server, tell the server which origin may call it with `KOKO_CORS_ORIGIN`. See [Configuration](/docs/configuration).
+If you host the web client on a different origin than the server, tell the server which origin may call it with `KOKOGRAM_CORS_ORIGIN`. See [Configuration](/docs/configuration).

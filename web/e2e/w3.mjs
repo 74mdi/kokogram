@@ -5,14 +5,14 @@ import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 
-const BIN = new URL('../../target/release/koko-server', import.meta.url).pathname;
+const BIN = new URL('../../target/release/kokogram-server', import.meta.url).pathname;
 const DB = '/tmp/w3.db';
 const SERVER = 'http://127.0.0.1:18091', SITE = 'http://127.0.0.1:4173';
 rmSync(DB, { force: true }); rmSync(DB + '-wal', { force: true }); rmSync(DB + '-shm', { force: true });
 let proc;
 const startServer = async () => {
   if (proc && proc.exitCode === null && proc.signalCode === null) throw new Error('server already running');
-  proc = spawn(BIN, [], { env: { KOKO_BIND: '127.0.0.1:18091', KOKO_DB: DB, KOKO_CORS_ORIGIN: SITE }, stdio: 'ignore' });
+  proc = spawn(BIN, [], { env: { KOKOGRAM_BIND: '127.0.0.1:18091', KOKOGRAM_DB: DB, KOKOGRAM_CORS_ORIGIN: SITE }, stdio: 'ignore' });
   for (let i = 0; i < 50; i++) { try { if ((await fetch(SERVER + '/healthz')).ok) return; } catch {} await new Promise((r) => setTimeout(r, 100)); }
   throw new Error('server did not start');
 };
@@ -34,7 +34,7 @@ await post('/api/join', { code: (await post(`/api/servers/${sid}/invites`, {}, t
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const sockets = new Map(); // page -> count
 const track = (page) => { sockets.set(page, 0); page.on('websocket', () => sockets.set(page, sockets.get(page) + 1)); };
-const ctxFor = async () => { const c = await browser.newContext({ viewport: { width: 1100, height: 700 } }); await c.addInitScript((s) => localStorage.setItem('koko.server', s), SERVER); return c; };
+const ctxFor = async () => { const c = await browser.newContext({ viewport: { width: 1100, height: 700 } }); await c.addInitScript((s) => localStorage.setItem('kokogram.server', s), SERVER); return c; };
 const signIn = async (page, name) => {
   await page.goto(SITE + '/app/');
   await page.fill('input[name=username]', name); await page.fill('input[name=password]', 'password123');
@@ -54,9 +54,9 @@ const aliceSockets = sockets.get(a1) + sockets.get(a2);
 assert.equal(aliceSockets, 1, 'two tabs share one socket, got ' + aliceSockets);
 console.log('one socket for two tabs ok');
 
-// token is not in localStorage (koko.ui is appearance settings, meant to survive sign-out)
-assert.equal(await a1.evaluate(() => localStorage.getItem('koko.session')), null);
-assert.equal(await a1.evaluate(() => JSON.stringify(Object.keys(localStorage).filter((k) => k !== 'koko.ui'))), '["koko.server"]');
+// token is not in localStorage (kokogram.ui is appearance settings, meant to survive sign-out)
+assert.equal(await a1.evaluate(() => localStorage.getItem('kokogram.session')), null);
+assert.equal(await a1.evaluate(() => JSON.stringify(Object.keys(localStorage).filter((k) => k !== 'kokogram.ui'))), '["kokogram.server"]');
 console.log('token not in localStorage ok');
 
 // bob writes, both alice tabs see it once
@@ -111,7 +111,7 @@ console.log('outbox delivered once after server restart ok');
 const third = await ctx.newPage(); await third.goto(SITE + '/app/'); await third.waitForSelector('.shell');
 await follower.click('button:has-text("Sign out")');
 await third.waitForSelector('form', { timeout: 10000 });
-assert.equal(await third.evaluate(async () => (await new Promise((r) => { const q = indexedDB.open('koko'); q.onsuccess = () => { const tx = q.result.transaction('kv'); const g = tx.objectStore('kv').count(); g.onsuccess = () => r(g.result); }; }))), 0);
+assert.equal(await third.evaluate(async () => (await new Promise((r) => { const q = indexedDB.open('kokogram'); q.onsuccess = () => { const tx = q.result.transaction('kv'); const g = tx.objectStore('kv').count(); g.onsuccess = () => r(g.result); }; }))), 0);
 console.log('sign out clears session in every tab and storage ok');
 
 await browser.close(); proc.kill();

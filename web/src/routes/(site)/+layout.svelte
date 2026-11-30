@@ -9,7 +9,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="bar">
   <div class="bar-in">
-    <a class="brand" href="/">koko</a>
+    <a class="brand" href="/">kokogram</a>
     <nav aria-label="Main">
       <a href="/docs/self-hosting" aria-current={here('/docs')}>Docs</a>
       <a href="/app/" data-sveltekit-reload>Web app</a>
@@ -20,7 +20,7 @@
 <main id="main"><div class="wrap">{@render children()}</div></main>
 <footer>
   <div class="wrap">
-    <span>Koko, MIT license</span>
+    <span>Kokogram, MIT license</span>
     {#if repoUrl}<a href={repoUrl}>Source</a>{/if}
     <a href="/docs/privacy">Privacy</a>
     <a href="/docs/api">API</a>
