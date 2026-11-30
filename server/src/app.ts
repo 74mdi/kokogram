@@ -97,7 +97,7 @@ route("POST", "/api/register", async ({ app, req, server }) => {
   const username = reqStr(b, "username"), password = reqStr(b, "password");
   const device = optStr(b, "device");
   if (!app.limiter.allow(`reg:${app.ip(req, server)}`, 5, 5 / 3600)) throw limited();
-  await app.db.register(username, password);
+  await app.db.register(username, password, optStr(b, "recovery") ?? undefined);
   return { token: app.db.newSession(username, device ?? undefined), username: username.toLowerCase() };
 });
 
@@ -107,6 +107,18 @@ route("POST", "/api/login", async ({ app, req, server }) => {
   const device = optStr(b, "device");
   if (!app.limiter.allow(`login:${app.ip(req, server)}`, 10, 10 / 60) || !app.limiter.allow(`loginu:${username.toLowerCase()}`, 10, 10 / 300)) throw limited();
   return { token: await app.db.login(username, password, device ?? undefined), username: username.toLowerCase() };
+});
+
+route("POST", "/api/recover", async ({ app, req, server }) => {
+  const b = await jsonBody(req);
+  const username = reqStr(b, "username"), recovery = reqStr(b, "recovery"), password = reqStr(b, "password");
+  const device = optStr(b, "device");
+  if (!app.limiter.allow(`login:${app.ip(req, server)}`, 10, 10 / 60) || !app.limiter.allow(`loginu:${username.toLowerCase()}`, 10, 10 / 300)) throw limited();
+  const token = await app.db.recover(username, recovery, password, device ?? undefined);
+  // The new device has not connected yet, so every open socket of this user belongs to a device that was just signed out.
+  // Device ids are reused once the table is empty, so they cannot tell old sockets from new ones.
+  app.hub.closeDevices(app.db.uidOf(username)!, () => false);
+  return { token, username: username.toLowerCase() };
 });
 
 route("POST", "/api/logout", ({ app, req }) => {
@@ -260,6 +272,14 @@ route("POST", "/api/account/password", async ({ app, req }) => {
   return {};
 });
 
+route("GET", "/api/account/recovery", ({ app, req }) => ({ set: app.db.hasRecovery(app.auth(req)) }));
+
+route("PUT", "/api/account/recovery", async ({ app, req }) => {
+  const b = await jsonBody(req);
+  await app.db.setRecovery(app.auth(req), reqStr(b, "password"), reqStr(b, "recovery"));
+  return {};
+});
+
 route("GET", "/api/devices", ({ app, req }) => {
   const t = app.bearer(req);
   const uid = app.auth(req);
@@ -269,14 +289,19 @@ route("GET", "/api/devices", ({ app, req }) => {
 route("POST", "/api/devices/revoke", async ({ app, req }) => {
   const id = (await jsonBody(req)).id;
   if (typeof id !== "number" || !Number.isSafeInteger(id)) throw bad("invalid field `id`");
-  app.db.revokeDevice(app.auth(req), id);
+  const uid = app.auth(req);
+  app.db.revokeDevice(uid, id);
+  app.hub.closeDevices(uid, (d) => d !== id);
   return {};
 });
 
 route("POST", "/api/devices/revoke-others", ({ app, req }) => {
   const t = app.bearer(req);
   const uid = app.auth(req);
-  return { revoked: app.db.revokeOtherDevices(uid, t as string) };
+  const revoked = app.db.revokeOtherDevices(uid, t as string);
+  const here = app.db.deviceForToken(t as string)!.id;
+  app.hub.closeDevices(uid, (d) => d === here);
+  return { revoked };
 });
 
 route("DELETE", "/api/account", async ({ app, req }) => {

@@ -41,4 +41,8 @@ pub enum CryptoError {
     /// An encrypted pickle did not open: wrong key or corrupt data.
     #[error("the stored key material did not open")]
     Pickle,
+
+    /// A recovery phrase is not 12 known words with a good checksum.
+    #[error("that is not a valid recovery phrase")]
+    Phrase,
 }

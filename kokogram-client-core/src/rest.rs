@@ -64,13 +64,25 @@ fn get<T: DeserializeOwned>(server: &str, token: &str, path: &str) -> Result<T, 
     json(agent().get(&format!("{}{path}", http_base(server))).set("Authorization", &format!("Bearer {token}")).call().map_err(map_err)?)
 }
 
-pub fn auth(server: &str, register: bool, username: &str, password: &str, device: Option<&str>) -> Result<TokenReply, CoreError> {
+pub fn auth(server: &str, register: bool, username: &str, password: &str, device: Option<&str>, recovery: Option<&str>) -> Result<TokenReply, CoreError> {
     let mut body = serde_json::json!({ "username": username, "password": password });
     if let Some(d) = device {
         body["device"] = d.into();
     }
+    if let Some(r) = recovery {
+        body["recovery"] = r.into();
+    }
     let v = post(server, None, if register { "/api/register" } else { "/api/login" }, &body)?;
     serde_json::from_value(v).map_err(|e| CoreError::Internal(e.to_string()))
+}
+
+/// Signs in with a recovery verifier and sets a new password. The server signs every other device out.
+pub fn recover(server: &str, username: &str, verifier: &str, password: &str, device: Option<&str>) -> Result<TokenReply, CoreError> {
+    let mut body = serde_json::json!({ "username": username, "recovery": verifier, "password": password });
+    if let Some(d) = device {
+        body["device"] = d.into();
+    }
+    serde_json::from_value(post(server, None, "/api/recover", &body)?).map_err(|e| CoreError::Internal(e.to_string()))
 }
 
 pub fn state(server: &str, token: &str) -> Result<State, CoreError> {

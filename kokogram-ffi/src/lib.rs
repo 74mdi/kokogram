@@ -322,6 +322,20 @@ impl KokogramCore {
         self.core.session_info().map(|s| FfiSession { server: s.server, username: s.username })
     }
 
+    /// The recovery phrase this device holds, if any.
+    pub fn recovery_phrase(&self) -> Option<String> {
+        self.core.recovery_phrase()
+    }
+
+    /// True from sign-up until `confirm_recovery_saved`.
+    pub fn recovery_unconfirmed(&self) -> bool {
+        self.core.recovery_unconfirmed()
+    }
+
+    pub fn confirm_recovery_saved(&self) {
+        self.core.confirm_recovery_saved();
+    }
+
     pub fn session_token(&self) -> Option<String> {
         self.core.session_token()
     }
@@ -427,6 +441,21 @@ macro_rules! net {
 net! {
     fn sign_in(&self, server: String, username: String, password: String, register: bool, device: Option<String>) -> Result<(), FfiError> {
         Ok(self.core.sign_in(server, username, password, register, device).await?)
+    }
+
+    /// Signs in with the recovery phrase and sets a new password. Every other device is signed out.
+    fn recover_account(&self, server: String, username: String, phrase: String, password: String, device: Option<String>) -> Result<(), FfiError> {
+        Ok(self.core.recover_account(server, username, phrase, password, device).await?)
+    }
+
+    /// Makes a new recovery phrase and returns it. Needs the password. The old phrase stops working.
+    fn new_recovery_phrase(&self, password: String) -> Result<String, FfiError> {
+        Ok(self.core.new_recovery_phrase(&password).await?)
+    }
+
+    /// Whether the server has a recovery phrase on file for this account.
+    fn recovery_is_set(&self) -> Result<bool, FfiError> {
+        Ok(self.core.recovery_is_set().await?)
     }
 
     fn sign_out(&self) -> Result<(), FfiError> {

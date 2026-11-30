@@ -78,6 +78,9 @@ const MIGRATIONS: string[] = [
   CREATE TABLE group_members(chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(chat_id,user_id));
   CREATE INDEX group_user ON group_members(user_id);
   `,
+  `
+  CREATE TABLE recovery(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, verifier TEXT NOT NULL, created INTEGER NOT NULL);
+  `,
 ];
 
 /** Small groups only: each message is sealed once per member device, so size is the cost. */
@@ -138,20 +141,59 @@ export class Db {
 
   // ---- accounts and devices ----
   /** Registers the user and their note-to-self chat. */
-  async register(username: string, password: string): Promise<void> {
+  async register(username: string, password: string, recovery?: string): Promise<void> {
     const n = normalizeUsername(username);
     if ("err" in n) throw new DbError("invalid", `username: ${n.err}`);
     if (!passwordOk(password)) throw new DbError("invalid", "password must be 8 to 128 bytes");
+    const rec = recovery === undefined ? null : await this.hashVerifier(recovery);
     const hash = await Bun.password.hash(password, ARGON);
     try {
       this.tx(() => {
         const uid = this.run("INSERT INTO users(username,pass,created) VALUES(?,?,?)", n.ok, hash, now()).lastInsertRowid;
         this.run("INSERT INTO chats(kind,a,b) VALUES('self',?,NULL)", uid);
+        if (rec !== null) this.run("INSERT INTO recovery(user_id,verifier,created) VALUES(?,?,?)", uid, rec, now());
       });
     } catch (e) {
       if (String(e).includes("UNIQUE")) throw new DbError("conflict", "username taken");
       throw e;
     }
+  }
+
+  private async hashVerifier(v: string): Promise<string> {
+    if (!/^[0-9a-f]{64}$/.test(v)) throw new DbError("invalid", "the recovery verifier must be 64 hex characters");
+    return Bun.password.hash(v, ARGON);
+  }
+
+  /** True when the account has a recovery phrase on file. */
+  hasRecovery(uid: number): boolean {
+    return this.get("SELECT 1 AS x FROM recovery WHERE user_id=?", uid) !== null;
+  }
+
+  /** Sets or replaces the recovery verifier. The password must be right, so a stolen session cannot swap it. */
+  async setRecovery(uid: number, password: string, verifier: string): Promise<void> {
+    const row = this.get<{ pass: string }>("SELECT pass FROM users WHERE id=?", uid)!;
+    const hash = await this.hashVerifier(verifier);
+    if (!(await Bun.password.verify(password, row.pass).catch(() => false))) throw new DbError("auth", "current password is wrong");
+    this.run("INSERT INTO recovery(user_id,verifier,created) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET verifier=excluded.verifier, created=excluded.created", uid, hash, now());
+  }
+
+  /** Sets a new password for whoever holds the phrase and signs every other device out. Returns the new device's token. */
+  async recover(username: string, verifier: string, password: string, device?: string): Promise<string> {
+    if (!passwordOk(password)) throw new DbError("invalid", "password must be 8 to 128 bytes");
+    const row = this.get<{ id: number; verifier: string | null }>("SELECT u.id, r.verifier FROM users u LEFT JOIN recovery r ON r.user_id=u.id WHERE u.username=?", username.toLowerCase());
+    if (!row || row.verifier === null) {
+      // Unknown users and accounts with no phrase cost the same as a wrong phrase.
+      await Bun.password.hash(verifier, ARGON);
+      throw new DbError("auth");
+    }
+    if (!(await Bun.password.verify(verifier, row.verifier).catch(() => false))) throw new DbError("auth");
+    const hash = await Bun.password.hash(password, ARGON);
+    const name = this.cleanDeviceName(device);
+    return this.tx(() => {
+      this.run("UPDATE users SET pass=? WHERE id=?", hash, row.id);
+      this.run("DELETE FROM devices WHERE user_id=?", row.id);
+      return this.session(row.id, name);
+    });
   }
 
   /** Creates a device session for a user that just registered, without hashing the password a second time. */
@@ -249,6 +291,7 @@ export class Db {
       this.run("DELETE FROM push_subs WHERE user_id=?", uid);
       this.run("DELETE FROM appearance WHERE user_id=?", uid);
       this.run("DELETE FROM user_settings WHERE user_id=?", uid);
+      this.run("DELETE FROM recovery WHERE user_id=?", uid);
       this.run("DELETE FROM devices WHERE user_id=?", uid);
       this.run("DELETE FROM users WHERE id=?", uid);
     });

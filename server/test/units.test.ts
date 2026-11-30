@@ -177,6 +177,40 @@ describe("db", () => {
     expect(db.userForToken(t)).toBeNull();
   });
 
+  test("a recovery verifier signs in a new password and signs every device out", async () => {
+    const v = "ab".repeat(32);
+    const db = new Db(":memory:");
+    await db.register("alice", "correct-horse", v);
+    await db.register("bob", "correct-horse");
+    const old = await db.login("alice", "correct-horse");
+    const uid = db.uidOf("alice")!;
+    expect(db.hasRecovery(uid)).toBe(true);
+    expect(db.hasRecovery(db.uidOf("bob")!)).toBe(false);
+    await expect(db.recover("alice", "cd".repeat(32), "new-password-1")).rejects.toBeInstanceOf(DbError);
+    await expect(db.recover("bob", v, "new-password-1")).rejects.toBeInstanceOf(DbError);
+    await expect(db.recover("nobody", v, "new-password-1")).rejects.toBeInstanceOf(DbError);
+    await expect(db.recover("alice", v, "short")).rejects.toBeInstanceOf(DbError);
+    const t = await db.recover("ALICE", v, "new-password-1");
+    expect(db.userForToken(old)).toBeNull();
+    expect(db.userForToken(t)?.username).toBe("alice");
+    await expect(db.login("alice", "correct-horse")).rejects.toBeInstanceOf(DbError);
+    await db.login("alice", "new-password-1");
+  });
+
+  test("a recovery verifier is replaced only with the right password and must be 64 hex characters", async () => {
+    const db = new Db(":memory:");
+    await db.register("alice", "correct-horse");
+    const uid = db.uidOf("alice")!;
+    await expect(db.setRecovery(uid, "wrong-password", "ab".repeat(32))).rejects.toBeInstanceOf(DbError);
+    await expect(db.setRecovery(uid, "correct-horse", "not hex")).rejects.toBeInstanceOf(DbError);
+    await expect(db.register("carol", "correct-horse", "short")).rejects.toBeInstanceOf(DbError);
+    expect(db.uidOf("carol")).toBeNull();
+    await db.setRecovery(uid, "correct-horse", "ab".repeat(32));
+    await db.setRecovery(uid, "correct-horse", "cd".repeat(32));
+    await db.recover("alice", "cd".repeat(32), "new-password-1");
+    await expect(db.recover("alice", "ab".repeat(32), "new-password-2")).rejects.toBeInstanceOf(DbError);
+  });
+
   test("the mailbox is idempotent per client id and acks delete", async () => {
     const db = new Db(":memory:");
     await db.register("alice", "correct-horse");

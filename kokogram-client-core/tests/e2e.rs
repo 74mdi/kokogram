@@ -266,3 +266,41 @@ fn a_device_that_signs_in_later_still_gets_the_profile_picture() {
     wait_for("the tablet gets the message", || tablet.cached(chat, None, 10).len() == 1);
     wait_for("and the picture sent before it existed", || tablet.avatar("alicelate").is_some());
 }
+
+#[test]
+fn a_recovery_phrase_gets_back_into_an_account_and_signs_the_old_device_out() {
+    let srv = start_server("recovery-phrase");
+    let first = client(&srv, "carol", "laptop");
+    assert!(first.recovery_unconfirmed(), "a new account has not confirmed saving its phrase");
+    let phrase = first.recovery_phrase().expect("sign-up makes a phrase");
+    assert_eq!(phrase.split(' ').count(), 12);
+    first.confirm_recovery_saved();
+    assert!(!first.recovery_unconfirmed());
+    assert!(first.block_on(first.recovery_is_set()).unwrap());
+
+    // A password sign-in on another device has no phrase until it makes a new one with the password.
+    let second = login(&srv, "carol", "phone");
+    assert!(second.recovery_phrase().is_none());
+    assert!(second.block_on(second.new_recovery_phrase("wrong password")).is_err());
+    let fresh = second.block_on(second.new_recovery_phrase("correct horse battery")).unwrap();
+    assert_ne!(fresh, phrase);
+    assert_eq!(second.recovery_phrase().as_deref(), Some(fresh.as_str()));
+
+    // The first phrase no longer works, the new one does, and a typo is refused before it leaves the device.
+    let lost = Core::open(None, false).unwrap();
+    let url = srv.url.clone();
+    assert!(lost.block_on(lost.recover_account(url.clone(), "carol".into(), phrase, "brand new password".into(), None)).is_err());
+    let mut typo: Vec<&str> = fresh.split(' ').collect();
+    typo.swap(0, 1);
+    assert!(lost.block_on(lost.recover_account(url.clone(), "carol".into(), typo.join(" "), "brand new password".into(), None)).is_err());
+    lost.block_on(lost.recover_account(url.clone(), "carol".into(), fresh.to_uppercase(), "brand new password".into(), Some("recovered".into()))).unwrap();
+    wait_for("the recovered device connects", || lost.is_online());
+    assert!(lost.recovery_phrase().is_some());
+    assert!(!lost.recovery_unconfirmed());
+    wait_for("the old devices are signed out", || first.session_info().is_none() && second.session_info().is_none());
+
+    // The old password is gone and the new one works.
+    let again = Core::open(None, false).unwrap();
+    assert!(again.block_on(again.sign_in(url.clone(), "carol".into(), "correct horse battery".into(), false, None)).is_err());
+    again.block_on(again.sign_in(url, "carol".into(), "brand new password".into(), false, None)).unwrap();
+}

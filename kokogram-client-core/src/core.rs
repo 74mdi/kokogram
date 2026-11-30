@@ -172,6 +172,16 @@ enum Prep {
 
 /// The sealing key lives next to the database with owner-only permissions, so a copied database file alone
 /// does not open. Hosts with a hardware keystore should keep this key there; see docs/crypto.md.
+fn new_phrase() -> Result<String, CoreError> {
+    let mut entropy = [0u8; 16];
+    getrandom::fill(&mut entropy).map_err(|e| CoreError::Internal(e.to_string()))?;
+    Ok(kokogram_crypto::recovery::phrase_from_entropy(entropy))
+}
+
+fn recovery_verifier(phrase: &str) -> Result<String, CoreError> {
+    kokogram_crypto::recovery::verifier(phrase).map_err(|_| CoreError::Invalid("that is not a valid recovery phrase".into()))
+}
+
 fn storage_key(dir: Option<&str>) -> Result<[u8; 32], CoreError> {
     let mut key = [0u8; 32];
     let Some(dir) = dir else {
@@ -309,6 +319,31 @@ impl Inner {
             let me = self.clone();
             self.handle.spawn(async move { me.flush_outbox().await });
         }
+    }
+
+    /// Everything after the server accepted a sign-in, sign-up or recovery: a new device, its keys, the socket.
+    /// `phrase` is the recovery phrase this device now holds. A new account has not yet confirmed saving it.
+    async fn start_session(self: &Arc<Self>, server: String, t: kokogram_protocol::TokenReply, phrase: Option<&str>, unconfirmed: bool) {
+        if self.session().map(|s| s.username != t.username || s.server != server).unwrap_or(false) {
+            self.cache.clear_all();
+        }
+        // A login is a new device on the server, so it gets its own identity and starts with no sessions.
+        self.reset_device_keys();
+        self.cache.kv_set("server", &server);
+        self.cache.kv_set("username", &t.username);
+        if let Some(p) = phrase {
+            self.cache.kv_set("recovery_phrase", p);
+            if unconfirmed {
+                self.cache.kv_set("recovery_unconfirmed", "1");
+            }
+        }
+        if self.persist_token {
+            self.cache.kv_set("token", &t.token);
+        }
+        *lock(&self.session) = Some(Session { server, token: t.token, username: t.username });
+        self.ensure_keys().await;
+        self.start_conn();
+        self.refresh_state().await;
     }
 
     fn sign_out_local(&self, reason: &str) {
@@ -959,28 +994,65 @@ impl Core {
     pub async fn sign_in(&self, server: String, username: String, password: String, register: bool, device: Option<String>) -> Result<(), CoreError> {
         let inner = self.inner.clone();
         self.run(async move {
-            if register {
+            // A new account gets its recovery phrase here, so the first screen after sign-up can show it.
+            let phrase = if register {
                 kokogram_core::normalize_username(&username).map_err(|e| CoreError::Invalid(format!("username: {e:?}")))?;
-            }
+                Some(new_phrase()?)
+            } else {
+                None
+            };
+            let verifier = phrase.as_deref().map(recovery_verifier).transpose()?;
             let (srv, u) = (server.clone(), username.clone());
-            let t = inner.blocking(move || rest::auth(&srv, register, &u, &password, device.as_deref())).await?;
-            if inner.session().map(|s| s.username != t.username || s.server != server).unwrap_or(false) {
-                inner.cache.clear_all();
-            }
-            // A login is a new device on the server, so it gets its own identity and starts with no sessions.
-            inner.reset_device_keys();
-            inner.cache.kv_set("server", &server);
-            inner.cache.kv_set("username", &t.username);
-            if inner.persist_token {
-                inner.cache.kv_set("token", &t.token);
-            }
-            *lock(&inner.session) = Some(Session { server, token: t.token, username: t.username });
-            inner.ensure_keys().await;
-            inner.start_conn();
-            inner.refresh_state().await;
+            let t = inner.blocking(move || rest::auth(&srv, register, &u, &password, device.as_deref(), verifier.as_deref())).await?;
+            inner.start_session(server, t, phrase.as_deref(), true).await;
             Ok(())
         })
         .await
+    }
+
+    /// Signs in with the recovery phrase and sets a new password. Every other device is signed out.
+    pub async fn recover_account(&self, server: String, username: String, phrase: String, password: String, device: Option<String>) -> Result<(), CoreError> {
+        let inner = self.inner.clone();
+        self.run(async move {
+            let phrase = kokogram_crypto::recovery::normalize(&phrase).map_err(|_| CoreError::Invalid("that is not a valid recovery phrase".into()))?;
+            let verifier = recovery_verifier(&phrase)?;
+            let srv = server.clone();
+            let t = inner.blocking(move || rest::recover(&srv, &username, &verifier, &password, device.as_deref())).await?;
+            // The phrase is still good, and this device now holds it.
+            inner.start_session(server, t, Some(&phrase), false).await;
+            Ok(())
+        })
+        .await
+    }
+
+    /// The recovery phrase this device holds, if any. A device that signed in with a password alone does not have it.
+    pub fn recovery_phrase(&self) -> Option<String> {
+        self.inner.cache.kv_get("recovery_phrase")
+    }
+
+    /// True from sign-up until the person says they saved the phrase.
+    pub fn recovery_unconfirmed(&self) -> bool {
+        self.inner.cache.kv_get("recovery_unconfirmed").is_some()
+    }
+
+    pub fn confirm_recovery_saved(&self) {
+        self.inner.cache.kv_delete("recovery_unconfirmed");
+    }
+
+    /// Makes a new phrase, replacing the old one on the server. Needs the password.
+    pub async fn new_recovery_phrase(&self, password: &str) -> Result<String, CoreError> {
+        let phrase = new_phrase()?;
+        let verifier = recovery_verifier(&phrase)?;
+        self.api_put("/api/account/recovery".into(), serde_json::json!({ "password": password, "recovery": verifier })).await?;
+        self.inner.cache.kv_set("recovery_phrase", &phrase);
+        self.inner.cache.kv_set("recovery_unconfirmed", "1");
+        Ok(phrase)
+    }
+
+    /// Whether the server has a recovery phrase on file for this account.
+    pub async fn recovery_is_set(&self) -> Result<bool, CoreError> {
+        let v = self.api_get("/api/account/recovery".into()).await?;
+        Ok(v["set"].as_bool().unwrap_or(false))
     }
 
     /// For hosts that keep the token themselves. Starts the connection.
@@ -1147,6 +1219,15 @@ impl Core {
             let v = inner.blocking(move || rest::post(&s.server, Some(&s.token), &path, &body)).await?;
             inner.refresh_state().await;
             Ok(v)
+        })
+        .await
+    }
+
+    async fn api_put(&self, path: String, body: serde_json::Value) -> Result<serde_json::Value, CoreError> {
+        let inner = self.inner.clone();
+        self.run(async move {
+            let s = inner.need_session()?;
+            inner.blocking(move || rest::put(&s.server, &s.token, &path, &body)).await
         })
         .await
     }

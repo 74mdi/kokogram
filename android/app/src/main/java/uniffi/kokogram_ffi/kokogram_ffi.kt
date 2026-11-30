@@ -839,6 +839,18 @@ internal open class UniffiVTableCallbackInterfaceEventListener(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -878,6 +890,8 @@ fun uniffi_kokogram_ffi_checksum_method_kokogramcore_cached(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_change_password(
 ): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_confirm_recovery_saved(
+): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_create_group(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_delete(
@@ -894,11 +908,21 @@ fun uniffi_kokogram_ffi_checksum_method_kokogramcore_mark_read(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_network_changed(
 ): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_new_recovery_phrase(
+): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_open_chat(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_outbox(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_picture(
+): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_recover_account(
+): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_recovery_is_set(
+): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_recovery_phrase(
+): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_recovery_unconfirmed(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_remove_group_member(
 ): Short
@@ -1032,6 +1056,8 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_cached(`ptr`: Pointer,`chatId`: L
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_change_password(`ptr`: Pointer,`current`: RustBuffer.ByValue,`next`: RustBuffer.ByValue,
 ): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_confirm_recovery_saved(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_create_group(`ptr`: Pointer,`name`: RustBuffer.ByValue,`members`: RustBuffer.ByValue,
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_delete(`ptr`: Pointer,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1048,12 +1074,22 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_mark_read(`ptr`: Pointer,`chatId`
 ): Unit
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_network_changed(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_new_recovery_phrase(`ptr`: Pointer,`password`: RustBuffer.ByValue,
+): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_open_chat(`ptr`: Pointer,`username`: RustBuffer.ByValue,
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_outbox(`ptr`: Pointer,`chatId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_picture(`ptr`: Pointer,`messageId`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_recover_account(`ptr`: Pointer,`server`: RustBuffer.ByValue,`username`: RustBuffer.ByValue,`phrase`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,`device`: RustBuffer.ByValue,
+): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_recovery_is_set(`ptr`: Pointer,
+): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_recovery_phrase(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_recovery_unconfirmed(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_remove_group_member(`ptr`: Pointer,`chatId`: Long,`username`: RustBuffer.ByValue,
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_restore_session(`ptr`: Pointer,`server`: RustBuffer.ByValue,`username`: RustBuffer.ByValue,`token`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1268,6 +1304,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_change_password() != 54362.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_confirm_recovery_saved() != 25874.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_create_group() != 8796.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1292,6 +1331,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_network_changed() != 2559.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_new_recovery_phrase() != 65262.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_open_chat() != 51940.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1299,6 +1341,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_picture() != 5894.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_recover_account() != 29002.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_recovery_is_set() != 4280.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_recovery_phrase() != 57877.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_recovery_unconfirmed() != 20952.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_remove_group_member() != 109.toShort()) {
@@ -2142,6 +2196,8 @@ public interface KokogramCoreInterface {
     
     suspend fun `changePassword`(`current`: kotlin.String, `next`: kotlin.String)
     
+    fun `confirmRecoverySaved`()
+    
     /**
      * Makes a group you own with these members (you are added). Returns the chat id.
      */
@@ -2165,6 +2221,11 @@ public interface KokogramCoreInterface {
     fun `networkChanged`()
     
     /**
+     * Makes a new recovery phrase and returns it. Needs the password. The old phrase stops working.
+     */
+    suspend fun `newRecoveryPhrase`(`password`: kotlin.String): kotlin.String
+    
+    /**
      * Opens the dm with `username` (or the note to self for your own name). Idempotent.
      */
     suspend fun `openChat`(`username`: kotlin.String): kotlin.Long
@@ -2175,6 +2236,26 @@ public interface KokogramCoreInterface {
      * The picture sent with this message, if it had one.
      */
     fun `picture`(`messageId`: kotlin.Long): FfiPicture?
+    
+    /**
+     * Signs in with the recovery phrase and sets a new password. Every other device is signed out.
+     */
+    suspend fun `recoverAccount`(`server`: kotlin.String, `username`: kotlin.String, `phrase`: kotlin.String, `password`: kotlin.String, `device`: kotlin.String?)
+    
+    /**
+     * Whether the server has a recovery phrase on file for this account.
+     */
+    suspend fun `recoveryIsSet`(): kotlin.Boolean
+    
+    /**
+     * The recovery phrase this device holds, if any.
+     */
+    fun `recoveryPhrase`(): kotlin.String?
+    
+    /**
+     * True from sign-up until `confirm_recovery_saved`.
+     */
+    fun `recoveryUnconfirmed`(): kotlin.Boolean
     
     /**
      * The owner removes `username`, or any member removes themselves to leave.
@@ -2514,6 +2595,17 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     )
     }
 
+    override fun `confirmRecoverySaved`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_confirm_recovery_saved(
+        it, _status)
+}
+    }
+    
+    
+
     
     /**
      * Makes a group you own with these members (you are added). Returns the chat id.
@@ -2644,6 +2736,30 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
 
     
     /**
+     * Makes a new recovery phrase and returns it. Needs the password. The old phrase stops working.
+     */
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `newRecoveryPhrase`(`password`: kotlin.String) : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_new_recovery_phrase(
+                thisPtr,
+                FfiConverterString.lower(`password`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        FfiException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * Opens the dm with `username` (or the note to self for your own name). Idempotent.
      */
     @Throws(FfiException::class)
@@ -2687,6 +2803,85 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_picture(
         it, FfiConverterLong.lower(`messageId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Signs in with the recovery phrase and sets a new password. Every other device is signed out.
+     */
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `recoverAccount`(`server`: kotlin.String, `username`: kotlin.String, `phrase`: kotlin.String, `password`: kotlin.String, `device`: kotlin.String?) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_recover_account(
+                thisPtr,
+                FfiConverterString.lower(`server`),FfiConverterString.lower(`username`),FfiConverterString.lower(`phrase`),FfiConverterString.lower(`password`),FfiConverterOptionalString.lower(`device`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        FfiException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Whether the server has a recovery phrase on file for this account.
+     */
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `recoveryIsSet`() : kotlin.Boolean {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_recovery_is_set(
+                thisPtr,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_i8(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_i8(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_i8(future) },
+        // lift function
+        { FfiConverterBoolean.lift(it) },
+        // Error FFI converter
+        FfiException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * The recovery phrase this device holds, if any.
+     */override fun `recoveryPhrase`(): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_recovery_phrase(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * True from sign-up until `confirm_recovery_saved`.
+     */override fun `recoveryUnconfirmed`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_recovery_unconfirmed(
+        it, _status)
 }
     }
     )

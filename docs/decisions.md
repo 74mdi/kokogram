@@ -2,6 +2,37 @@
 
 Why things are the way they are. Newest first.
 
+## D9 (2026-11-30) - a recovery phrase that restores access, not history
+
+Decided with the recovery slice. The user asked for a phrase shown after sign-up, usable to get back into the
+account, and visible in settings.
+
+- **What it is.** 12 words from the BIP-39 English list: 128 random bits and a 4 bit checksum. The checksum catches a
+  mistyped or swapped word on the device, before anything is sent. Every client makes it with the same Rust code
+  (`kokogram-crypto`, `recovery.rs`, checked against the BIP-39 test vectors), the web client through WASM.
+- **The server never sees the phrase.** The device sends a verifier: SHA-256 of the canonical phrase under a fixed
+  label. The server keeps an Argon2id hash of that verifier, the same way it keeps the password hash. A stolen
+  database gives nothing that works as a phrase, and 128 bits cannot be guessed. Recovery is rate limited like login.
+- **So the server cannot show it.** Settings reads the phrase from the device that made it: it sits next to the
+  session token in the device's local store and is removed on sign-out. A device that signed in with only a password
+  does not hold it. There settings offers "make a new phrase": it asks for the password, replaces the verifier on the
+  server and the old phrase stops working. The other design, keeping the phrase on the server to show it anywhere,
+  would let anyone with the database or a server admin take over every account, so it was rejected.
+- **Accounts from before this change** have no verifier. They set one the same way, from settings, with the password.
+- **What recovery does.** `POST /api/recover` with the username, verifier and a new password sets the password,
+  signs every other device out, closes their open sockets and returns a session for the new device. Whoever holds
+  the phrase therefore wins over whoever holds the password. That is the point of a recovery path, and it is why the
+  phrase has to be as private as the password.
+- **E2EE is not touched.** The phrase recovers access to the account on the server. It carries no message key. Keys
+  are per device and are never backed up, so recovery signs in a new device with new keys. Contacts see a changed
+  safety number and are warned. History that lived only on a lost device is gone. This is stated on the sign-up page
+  and in settings. A phrase that also restored history would need an encrypted key backup, which is a different and
+  larger feature.
+- **A server that is compromised** can still reset a password by itself, as before, but it still cannot read
+  messages or pass as the user to a contact without the safety number changing.
+- **Not done:** no change-password screen on the web client yet, no way to see on the server when a phrase was last
+  replaced, and the phrase is stored on the device in the same local database as the token (no OS keystore).
+
 ## D8 (2026-11-30) - small groups: server-known membership, Megolm sender keys
 
 Decided with the v0.3.0 slice.

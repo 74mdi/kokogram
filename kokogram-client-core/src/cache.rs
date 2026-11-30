@@ -155,6 +155,10 @@ impl Cache {
         let _ = self.c().execute("INSERT INTO kv VALUES(?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2", [k, v]);
     }
 
+    pub fn kv_delete(&self, k: &str) {
+        let _ = self.c().execute("DELETE FROM kv WHERE k=?", [k]);
+    }
+
     /// Stores a message. Returns its local id, or None when this author's client id is already in the chat.
     pub fn put_message(&self, m: &Message) -> Option<i64> {
         let c = self.c();

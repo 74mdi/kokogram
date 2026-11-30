@@ -205,3 +205,22 @@ impl GroupReceiver {
         self.0.decrypt(body).map(|(plain, _)| plain).map_err(|e| JsError::new(&e.to_string()))
     }
 }
+
+/// The 12 word recovery phrase for 16 random bytes drawn with `crypto.getRandomValues`.
+#[wasm_bindgen(js_name = recoveryPhraseFromEntropy)]
+pub fn recovery_phrase_from_entropy(entropy: &[u8]) -> Result<String, JsError> {
+    let bytes: [u8; 16] = entropy.try_into().map_err(|_| JsError::new("the entropy must be 16 bytes"))?;
+    Ok(crate::recovery::phrase_from_entropy(bytes))
+}
+
+/// The phrase in its canonical form, or an error when it is not 12 known words with a good checksum.
+#[wasm_bindgen(js_name = normalizeRecoveryPhrase)]
+pub fn normalize_recovery_phrase(phrase: &str) -> Result<String, JsError> {
+    crate::recovery::normalize(phrase).map_err(|e| JsError::new(&e.to_string()))
+}
+
+/// What the server gets in place of the phrase.
+#[wasm_bindgen(js_name = recoveryVerifier)]
+pub fn recovery_verifier(phrase: &str) -> Result<String, JsError> {
+    crate::recovery::verifier(phrase).map_err(|e| JsError::new(&e.to_string()))
+}

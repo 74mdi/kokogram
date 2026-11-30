@@ -37,6 +37,11 @@ export class Hub {
     return id;
   }
 
+  /** Closes the user's sockets for every device `keep` rejects. A revoked device must not stay connected on its old token. */
+  closeDevices(uid: number, keep: (device: number) => boolean): void {
+    for (const c of this.conns.get(uid) ?? []) if (!keep(c.device)) c.sink.close();
+  }
+
   /** True when a device has at least one live socket. */
   deviceOnline(uid: number, device: number): boolean {
     return (this.conns.get(uid) ?? []).some((c) => c.device === device);
