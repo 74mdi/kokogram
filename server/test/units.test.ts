@@ -4,7 +4,7 @@ import { decodeClient, decodeServer, encodeClient, encodeServer } from "../src/p
 import { normalizeUsername, passwordOk, utf8Len } from "../src/core.ts";
 import { Limiter } from "../src/limit.ts";
 import { Cors } from "../src/cors.ts";
-import { afterMessage } from "../src/push.ts";
+import { afterEnvelopes } from "../src/push.ts";
 import { Db, DbError } from "../src/db.ts";
 
 const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
@@ -54,44 +54,50 @@ describe("msgpack", () => {
 
 describe("protocol frames match the Rust golden frames", () => {
   test("client frames", () => {
-    expect(hex(encodeClient({ t: "Hello", token: "t", last_seen: 5, version: 2 }))).toBe("81a548656c6c6f93a1740502");
+    expect(hex(encodeClient({ t: "Hello", token: "t", version: 3 }))).toBe("81a548656c6c6f92a17403");
     expect(hex(encodeClient({ t: "Ping" }))).toBe("a450696e67");
-    expect(hex(encodeClient({ t: "Send", chat_id: 1, client_id: "c", content: "hi", reply_to: null }))).toBe("81a453656e649401a163a26869c0");
+    expect(hex(encodeClient({ t: "Send", chat_id: 1, client_id: "c", envelopes: [{ device_id: 5, prekey: false, body: "e1" }] }))).toBe("81a453656e649301a163919305c2a26531");
+    expect(hex(encodeClient({ t: "Ack", ids: [1, 2] }))).toBe("81a341636b91920102");
   });
 
   test("server frames", () => {
     expect(hex(encodeServer({ t: "Pong" }))).toBe("a4506f6e67");
-    expect(hex(encodeServer({ t: "Welcome", username: "a", gap: false }))).toBe("81a757656c636f6d6592a161c2");
+    expect(hex(encodeServer({ t: "Welcome", username: "a" }))).toBe("81a757656c636f6d6591a161");
     expect(hex(encodeServer({ t: "Typing", chat_id: 1, username: "a" }))).toBe("81a6547970696e679201a161");
+    const env = { id: 3, chat_id: 1, sender: "a", sender_device: 2, client_id: "c", prekey: false, body: "x" };
+    expect(hex(encodeServer({ t: "Envelope", envelope: env }))).toBe("81a8456e76656c6f706591970301a16102a163c2a178");
+    expect(hex(encodeServer({ t: "Ack", client_id: "c", ids: [7] }))).toBe("81a341636b92a1639107");
   });
 
   test("every server frame decodes back to itself", () => {
-    const message = { id: 3, chat_id: 1, author: "a", client_id: "c", content: "hi", reply_to: null, created: 1795943862456, edited: null, deleted: false };
+    const envelope = { id: 3, chat_id: 1, sender: "a", sender_device: 2, client_id: "c", prekey: true, body: "hi" };
     const all = [
-      { t: "Welcome", username: "a", gap: true }, { t: "Ack", message }, { t: "New", message }, { t: "Edited", message },
-      { t: "Deleted", id: 3, chat_id: 1 }, { t: "Typing", chat_id: 1, username: "a" },
-      { t: "Rejected", client_id: "c", code: "invalid", message: "m" }, { t: "ReadUpTo", chat_id: 1, message_id: 2 },
+      { t: "Welcome", username: "a" }, { t: "Envelope", envelope }, { t: "Ack", client_id: "c", ids: [3, 4] },
+      { t: "Typing", chat_id: 1, username: "a" },
+      { t: "Rejected", client_id: "c", code: "invalid", message: "m" },
+      { t: "Presence", username: "a", online: true },
       { t: "StateChanged" }, { t: "Pong" }, { t: "Error", code: "rate", message: "slow down" },
     ] as const;
     for (const m of all) expect(decodeServer(encodeServer(m as any))).toEqual(m as any);
   });
 
-  test("a message is a nine element array", () => {
-    const message = { id: 1, chat_id: 1, author: "a", client_id: "c", content: "x", reply_to: 2, created: 5, edited: 6, deleted: true };
-    const v = decode(encodeServer({ t: "New", message })) as any;
-    expect(v.New[0]).toEqual([1, 1, "a", "c", "x", 2, 5, 6, true]);
+  test("an envelope is a seven element array", () => {
+    const envelope = { id: 1, chat_id: 2, sender: "a", sender_device: 3, client_id: "c", prekey: false, body: "x" };
+    const v = decode(encodeServer({ t: "Envelope", envelope })) as any;
+    expect(v.Envelope[0]).toEqual([1, 2, "a", 3, "c", false, "x"]);
   });
 
   test("client frames decode, malformed ones do not", () => {
     for (const m of [
-      { t: "Hello", token: "t", last_seen: 0, version: 2 }, { t: "Send", chat_id: 1, client_id: "c", content: "x", reply_to: 4 },
-      { t: "Edit", id: 1, content: "x" }, { t: "Delete", id: 1 }, { t: "Typing", chat_id: 1 }, { t: "Read", chat_id: 1, message_id: 2 }, { t: "Ping" },
+      { t: "Hello", token: "t", version: 3 }, { t: "Send", chat_id: 1, client_id: "c", envelopes: [{ device_id: 4, prekey: true, body: "x" }] },
+      { t: "Ack", ids: [1] }, { t: "Typing", chat_id: 1 }, { t: "Ping" },
     ] as const) expect(decodeClient(encodeClient(m as any))).toEqual(m as any);
     expect(decodeClient(encode("Pong"))).toBeNull();
-    expect(decodeClient(encode({ Send: [1, "c", "x"] }))).toBeNull();
-    expect(decodeClient(encode({ Send: [1, "c", 5, null] }))).toBeNull();
-    expect(decodeClient(encode({ Delete: [1, 2] }))).toBeNull();
-    expect(decodeClient(encode({ Delete: [1], Ping: [] }))).toBeNull();
+    expect(decodeClient(encode({ Send: [1, "c"] }))).toBeNull();
+    expect(decodeClient(encode({ Send: [1, "c", [[1, false]]] }))).toBeNull();
+    expect(decodeClient(encode({ Send: [1, "c", [[1, "no", "x"]]] }))).toBeNull();
+    expect(decodeClient(encode({ Ack: [["a"]] }))).toBeNull();
+    expect(decodeClient(encode({ Ack: [[1]], Ping: [] }))).toBeNull();
     expect(decodeClient(encode({ Nope: [1] }))).toBeNull();
     expect(decodeClient(encode(7))).toBeNull();
     expect(decodeClient(unhex("c1"))).toBeNull();
@@ -166,22 +172,29 @@ describe("db", () => {
     expect(db.userForToken(t)).toBeNull();
   });
 
-  test("messages dedupe on client id and history pages", async () => {
+  test("the mailbox is idempotent per client id and acks delete", async () => {
     const db = new Db(":memory:");
     await db.register("alice", "correct-horse");
     const uid = db.uidOf("alice")!;
+    const device = db.userForToken(await db.login("alice", "correct-horse"))!.device_id;
     const [cid] = db.openChat(uid, "alice");
-    expect(cid).toBeGreaterThan(0);
-    const [m1, new1] = db.insertMessage(uid, cid, "c1", "one", null);
-    const [m1b, new1b] = db.insertMessage(uid, cid, "c1", "one", null);
-    expect([new1, new1b, m1b.id]).toEqual([true, false, m1.id]);
-    const [m2] = db.insertMessage(uid, cid, "c2", "two", m1.id);
-    expect(m2.reply_to).toBe(m1.id);
-    expect(db.history(uid, cid, null, 50).map((m) => m.content)).toEqual(["one", "two"]);
-    expect(db.history(uid, cid, m2.id, 50).map((m) => m.content)).toEqual(["one"]);
-    const [missed, gap] = db.since(uid, m1.id);
-    expect(gap).toBe(false);
-    expect(missed.map((m) => m.id)).toEqual([m2.id]);
+    const first = db.insertEnvelopes(uid, device, cid, "c1", [{ device_id: device, prekey: false, body: "one" }]);
+    const again = db.insertEnvelopes(uid, device, cid, "c1", [{ device_id: device, prekey: false, body: "one" }]);
+    expect(again.map(({ fresh: _f, ...r }) => r)).toEqual(first.map(({ fresh: _f, ...r }) => r));
+    expect(first[0]!.fresh).toBe(true);
+    expect(again[0]!.fresh).toBe(false);
+    expect(() => db.insertEnvelopes(uid, device, cid, "c1", [])).toThrow(DbError);
+    const second = db.insertEnvelopes(uid, device, cid, "c2", [{ device_id: device, prekey: true, body: "two" }]);
+    const mail = db.mailboxFor(device);
+    expect(mail.map((m) => m.body)).toEqual(["one", "two"]);
+    expect(mail[1]!.prekey).toBe(true);
+    expect(mail[0]!.sender).toBe("alice");
+    expect(db.envelope(second[0]!.id)?.body).toBe("two");
+    db.ackMailbox(device, [first[0]!.id]);
+    expect(db.mailboxFor(device).map((m) => m.body)).toEqual(["two"]);
+    // Same-millisecond inserts are not older than a 0 ms TTL; -1 sweeps all.
+    db.sweepMailbox(-1);
+    expect(db.mailboxFor(device)).toEqual([]);
   });
 
   test("a database made by this schema reopens with its data", async () => {
@@ -209,17 +222,17 @@ describe("unifiedpush", () => {
       return new Response(null, { status: status.code });
     }) as unknown as typeof fetch;
     const online = new Set<number>();
-    const hub = { isOnline: (u: number) => online.has(u) } as any;
+    const hub = { isOnline: (u: number) => online.has(u), deviceOnline: (u: number, _d: number) => online.has(u) } as any;
     return { db, a, b, calls, status, online, deps: { db, hub, limiter: new Limiter(() => 0), fetcher } };
   }
   const settle = () => Bun.sleep(30);
 
-  test("an offline member gets a bare chat and message id, nothing else", async () => {
+  test("an offline member gets a bare chat id, nothing else", async () => {
     const s = await setup();
     s.db.addPush(s.b, "unifiedpush", "https://push.example/b", null, null);
-    afterMessage(s.deps, s.a, [s.a, s.b], 7, 42);
+    afterEnvelopes(s.deps, s.a, [{ uid: s.a, device_id: 1 }, { uid: s.b, device_id: 2 }], 7);
     await settle();
-    expect(s.calls).toEqual([{ url: "https://push.example/b", body: '{"chat":7,"message":42}' }]);
+    expect(s.calls).toEqual([{ url: "https://push.example/b", body: '{"chat":7}' }]);
   });
 
   test("online users and the author are skipped", async () => {
@@ -227,7 +240,7 @@ describe("unifiedpush", () => {
     s.db.addPush(s.a, "unifiedpush", "https://push.example/a", null, null);
     s.db.addPush(s.b, "unifiedpush", "https://push.example/b", null, null);
     s.online.add(s.b);
-    afterMessage(s.deps, s.a, [s.a, s.b], 1, 1);
+    afterEnvelopes(s.deps, s.a, [{ uid: s.a, device_id: 1 }, { uid: s.b, device_id: 2 }], 1);
     await settle();
     expect(s.calls).toEqual([]);
   });
@@ -236,7 +249,7 @@ describe("unifiedpush", () => {
     const s = await setup();
     s.db.addPush(s.b, "unifiedpush", "https://push.example/b", null, null);
     s.status.code = 410;
-    afterMessage(s.deps, s.a, [s.a, s.b], 1, 1);
+    afterEnvelopes(s.deps, s.a, [{ uid: s.b, device_id: 2 }], 1);
     await settle();
     expect(s.db.pushTargets([s.b])).toEqual([]);
   });
@@ -244,7 +257,7 @@ describe("unifiedpush", () => {
   test("at most 3 bursts per user in a row", async () => {
     const s = await setup();
     s.db.addPush(s.b, "unifiedpush", "https://push.example/b", null, null);
-    for (let i = 0; i < 5; i++) afterMessage(s.deps, s.a, [s.a, s.b], 1, i);
+    for (let i = 0; i < 5; i++) afterEnvelopes(s.deps, s.a, [{ uid: s.b, device_id: 2 }], 1);
     await settle();
     expect(s.calls.length).toBe(3);
   });

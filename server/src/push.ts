@@ -13,13 +13,14 @@ export interface PushDeps {
   fetcher?: typeof fetch;
 }
 
-/** Called after a message is stored and broadcast. Returns at once; sends run in the background. */
-export function afterMessage(d: PushDeps, author: number, users: number[], chat: number, message: number): void {
-  const offline = users.filter((u) => u !== author && !d.hub.isOnline(u));
+/** Called after envelopes are stored and delivered. Returns at once; sends run in the background. */
+export function afterEnvelopes(d: PushDeps, author: number, targets: { uid: number; device_id: number }[], chat: number): void {
+  const offline = [...new Set(targets.filter((t) => t.uid !== author && !d.hub.deviceOnline(t.uid, t.device_id)).map((t) => t.uid))];
   if (offline.length === 0) return;
   const subs = d.db.pushTargets(offline).filter((s) => s.kind === "unifiedpush");
   if (subs.length === 0) return;
-  const payload = JSON.stringify({ chat, message });
+  // The payload carries nothing about the message: just a nudge to connect.
+  const payload = JSON.stringify({ chat });
   const allowed = new Map<number, boolean>();
   for (const s of subs) {
     let ok = allowed.get(s.user_id);

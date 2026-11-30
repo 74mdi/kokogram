@@ -1,17 +1,25 @@
 // One WebSocket per client. Frames are MessagePack; the first frame must be Hello.
+// Protocol v3: the server is a blind mailbox. Send stores one opaque envelope per
+// target device, online devices get them live, offline devices get them after Hello,
+// and clients ack what they stored so the server can forget it.
 import type { ServerWebSocket } from "bun";
 import type { App } from "./app.ts";
 import { DbError } from "./db.ts";
-import { decodeClient, encodeServer, PROTOCOL_VERSION, type ServerMsg } from "./protocol.ts";
+import { decodeClient, encodeServer, MAX_ENVELOPES_PER_SEND, PROTOCOL_VERSION, type ServerMsg } from "./protocol.ts";
 
 export const HELLO_TIMEOUT_MS = 10_000;
 export const OFFLINE_GRACE_MS = 4000;
-export const MAX_FRAME = 16 * 1024;
+/** An image envelope is about 1.7 MB, plus the rest of the frame. */
+export const MAX_FRAME = 2 * 1024 * 1024;
+/** Byte-based send rate: a burst of 8 MB, then 1 MB per second. */
+const SEND_BURST_BYTES = 8 << 20;
+const SEND_BYTES_PER_SEC = 1 << 20;
 
 export interface WsData {
   app: App;
   stage: "hello" | "ready";
   uid: number;
+  device: number;
   username: string;
   conn: number;
   helloTimer: ReturnType<typeof setTimeout> | null;
@@ -38,7 +46,7 @@ const sendMsg = (ws: Ws, m: ServerMsg) => ws.sendBinary(encodeServer(m));
 
 export const websocket = {
   maxPayloadLength: MAX_FRAME,
-  // The server pings and a peer silent for 70 seconds is dropped, as in the Rust server.
+  // The server pings and a peer silent for 70 seconds is dropped.
   idleTimeout: 70,
   sendPings: true,
   open(ws: Ws) {
@@ -50,7 +58,7 @@ export const websocket = {
     }, HELLO_TIMEOUT_MS);
   },
   message(ws: Ws, raw: string | Buffer) {
-    // Text frames are ignored, as in the Rust server.
+    // Text frames are ignored.
     if (typeof raw === "string") return;
     const d = ws.data;
     const bytes = new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
@@ -78,82 +86,66 @@ function hello(ws: Ws, bytes: Uint8Array): void {
   if (m.version !== PROTOCOL_VERSION) return fail(err("update", `this client speaks protocol ${m.version}, the server speaks ${PROTOCOL_VERSION}: update needed`));
   const u = d.app.db.userForToken(m.token);
   if (!u) return fail(err("auth", "invalid or revoked token"));
-  // Register before reading missed messages so nothing falls between the two. Clients dedupe by id.
+  // Register before reading the mailbox so nothing falls between the two. Clients dedupe by id.
   const wasOnline = d.app.hub.isOnline(u.id);
-  const conn = d.app.hub.register(u.id, { send: (f) => ws.sendBinary(f), getBufferedAmount: () => ws.getBufferedAmount(), close: () => ws.close() });
+  const conn = d.app.hub.register(u.id, u.device_id, { send: (f) => ws.sendBinary(f), getBufferedAmount: () => ws.getBufferedAmount(), close: () => ws.close() });
   if (conn === null) return fail(err("busy", "server full"));
-  let missed: ReturnType<typeof d.app.db.since>[0] = [];
-  let gap = false;
-  try {
-    [missed, gap] = d.app.db.since(u.id, m.last_seen);
-  } catch {
-    gap = true;
-  }
+  const mail = d.app.db.mailboxFor(u.device_id);
   d.stage = "ready";
   d.uid = u.id;
+  d.device = u.device_id;
   d.username = u.username;
   d.conn = conn;
-  sendMsg(ws, { t: "Welcome", username: u.username, gap });
-  if (!gap) for (const x of missed) sendMsg(ws, { t: "New", message: x });
+  sendMsg(ws, { t: "Welcome", username: u.username });
+  for (const e of mail) sendMsg(ws, { t: "Envelope", envelope: e });
   d.app.presenceSnapshot(u.id);
   if (!wasOnline) d.app.announce(u.id, u.username, true);
 }
 
-/** Returns a frame for this connection only; broadcasts go through the hub. */
+/** Returns a frame for this connection only; deliveries go through the hub. */
 function handle(d: WsData, bytes: Uint8Array): ServerMsg | null {
-  const { app, uid, username, conn } = d;
+  const { app, uid, username, device } = d;
   const msg = decodeClient(bytes);
   if (!msg) return err("decode", "bad frame");
   if (!app.limiter.allow(`ws:${uid}`, 20, 5)) return err("rate", "slow down");
   switch (msg.t) {
     case "Hello": return err("hello", "already signed in");
     case "Ping": return { t: "Pong" };
+    case "Ack": {
+      app.db.ackMailbox(device, msg.ids);
+      return null;
+    }
     case "Send": {
+      if (msg.envelopes.length > MAX_ENVELOPES_PER_SEND) {
+        return { t: "Rejected", client_id: msg.client_id, code: "invalid", message: `at most ${MAX_ENVELOPES_PER_SEND} envelopes per send` };
+      }
+      const total = msg.envelopes.reduce((n, e) => n + e.body.length, 0);
+      if (!app.limiter.allowCost(`wsbytes:${uid}`, total, SEND_BURST_BYTES, SEND_BYTES_PER_SEC)) {
+        return { t: "Rejected", client_id: msg.client_id, code: "rate", message: "slow down" };
+      }
       try {
-        const [m, isNew] = app.db.insertMessage(uid, msg.chat_id, msg.client_id, msg.content, msg.reply_to);
-        if (isNew) {
-          const users = app.db.chatUsers(msg.chat_id);
-          app.hub.send(users, encodeServer({ t: "New", message: m }), conn);
-          app.afterMessage(uid, users, msg.chat_id, m.id);
+        const stored = app.db.insertEnvelopes(uid, device, msg.chat_id, msg.client_id, msg.envelopes);
+        // Live delivery to every targeted device on first store; a retry only re-acks,
+        // the mailbox itself guarantees the copy. The rest waits in the mailbox.
+        for (const row of stored) {
+          if (!row.fresh) continue;
+          const env = app.db.envelope(row.id);
+          if (!env) continue;
+          app.hub.sendDevice(row.uid, row.device_id, encodeServer({ t: "Envelope", envelope: env }));
         }
-        return { t: "Ack", message: m };
+        app.afterEnvelopes(uid, stored, msg.chat_id);
+        return { t: "Ack", client_id: msg.client_id, ids: stored.map((r) => r.id) };
       } catch (e) {
         const x = dbErr(e) as { code: string; message: string };
         return { t: "Rejected", client_id: msg.client_id, code: x.code, message: x.message };
       }
     }
-    case "Edit": {
-      try {
-        const m = app.db.editMessage(uid, msg.id, msg.content);
-        app.hub.send(app.db.chatUsers(m.chat_id), encodeServer({ t: "Edited", message: m }));
-        return null;
-      } catch (e) { return dbErr(e); }
-    }
-    case "Delete": {
-      try {
-        const cid = app.db.deleteMessage(uid, msg.id);
-        app.hub.send(app.db.chatUsers(cid), encodeServer({ t: "Deleted", id: msg.id, chat_id: cid }));
-        return null;
-      } catch (e) { return dbErr(e); }
-    }
     case "Typing": {
       if (app.db.canAccess(uid, msg.chat_id) && app.limiter.allow(`typ:${uid}`, 3, 0.5)) {
         const users = app.db.chatUsers(msg.chat_id).filter((u) => app.db.userSettings(u).typing);
-        app.hub.send(users, encodeServer({ t: "Typing", chat_id: msg.chat_id, username }), conn);
+        app.hub.send(users, encodeServer({ t: "Typing", chat_id: msg.chat_id, username }), d.conn);
       }
       return null;
-    }
-    case "Read": {
-      try {
-        app.db.markRead(uid, msg.chat_id, msg.message_id);
-        // Own devices always hear it; the peer hears it only when read receipts are on.
-        app.hub.send([uid], encodeServer({ t: "ReadUpTo", chat_id: msg.chat_id, message_id: msg.message_id }), conn);
-        if (app.db.userSettings(uid).read_receipts) {
-          const others = app.db.chatUsers(msg.chat_id).filter((u) => u !== uid);
-          app.hub.send(others, encodeServer({ t: "ReadUpTo", chat_id: msg.chat_id, message_id: msg.message_id }));
-        }
-        return null;
-      } catch (e) { return dbErr(e); }
     }
   }
 }

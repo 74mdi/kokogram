@@ -2,8 +2,9 @@
 // channels, roles, invites or webhooks. Versioned through the migrations
 // table; new schemas append a migration, never edit an old one.
 import { Database } from "bun:sqlite";
-import { MESSAGE_MAX_BYTES, normalizeUsername, passwordOk, utf8Len } from "./core.ts";
-import type { ChatInfo, ChatKind, DeviceInfo, Message, State } from "./protocol.ts";
+import { normalizeUsername, passwordOk, utf8Len } from "./core.ts";
+import { MAX_ENVELOPE_BYTES } from "./protocol.ts";
+import type { ChatInfo, ChatKind, DeviceInfo, State } from "./protocol.ts";
 
 export type DbErrorKind = "invalid" | "conflict" | "not_found" | "forbidden" | "auth" | "internal";
 
@@ -13,7 +14,6 @@ export class DbError extends Error {
   }
 }
 
-export const RESUME_LIMIT = 500;
 /** Server-side cap on stored one-time prekeys per device. */
 export const MAX_OTKS = 200;
 export const MAX_PUSH_PER_USER = 10;
@@ -63,6 +63,12 @@ const MIGRATIONS: string[] = [
   CREATE TABLE otks(id INTEGER PRIMARY KEY AUTOINCREMENT, device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE, key_id INTEGER NOT NULL, key TEXT NOT NULL);
   CREATE INDEX otk_device ON otks(device_id,id);
   `,
+  `
+  CREATE TABLE mailbox(id INTEGER PRIMARY KEY AUTOINCREMENT, device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE, chat_id INTEGER NOT NULL REFERENCES chats(id), sender_id INTEGER NOT NULL REFERENCES users(id), sender_device INTEGER NOT NULL, client_id TEXT NOT NULL, prekey INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL, created INTEGER NOT NULL, UNIQUE(device_id,sender_id,client_id));
+  CREATE INDEX mbox_device ON mailbox(device_id,id);
+  DROP TABLE messages;
+  DROP TABLE reads;
+  `,
 ];
 
 const now = () => Date.now();
@@ -75,14 +81,6 @@ function randomHex(n: number): string {
 }
 export function hashToken(t: string): string {
   return new Bun.CryptoHasher("sha256").update(t).digest("hex");
-}
-
-const MSG_COLS = "m.id,m.chat_id,u.username,m.client_id,m.content,m.reply_to,m.created,m.edited,m.deleted";
-
-type MsgRow = { id: number; chat_id: number; username: string; client_id: string; content: string; reply_to: number | null; created: number; edited: number | null; deleted: number };
-
-function rowMsg(r: MsgRow): Message {
-  return { id: r.id, chat_id: r.chat_id, author: r.username, client_id: r.client_id, content: r.deleted !== 0 ? "" : r.content, reply_to: r.reply_to, created: r.created, edited: r.edited, deleted: r.deleted !== 0 };
 }
 
 const ARGON = { algorithm: "argon2id", memoryCost: 19456, timeCost: 2 } as const;
@@ -221,16 +219,12 @@ export class Db {
     if (actual !== username.toLowerCase()) throw new DbError("invalid", "the username does not match");
     this.tx(() => {
       const chats = this.all<{ id: number }>("SELECT id FROM chats WHERE a=? OR b=?", uid, uid).map((r) => r.id);
-      // DMs shared with someone: the other side keeps the chat but it no longer resolves to this user.
-      // Messages authored by the user go with the account.
-      this.run("DELETE FROM messages WHERE author_id=?", uid);
+      // Mail addressed to the user's devices and sent by them goes with the account; the devices row cascades the rest.
+      this.run("DELETE FROM mailbox WHERE sender_id=?", uid);
       for (const c of chats) {
-        this.run("DELETE FROM reads WHERE chat_id=?", c);
         this.run("DELETE FROM chat_settings WHERE chat_id=?", c);
-        this.run("DELETE FROM messages WHERE chat_id=?", c);
         this.run("DELETE FROM chats WHERE id=?", c);
       }
-      this.run("DELETE FROM reads WHERE user_id=?", uid);
       this.run("DELETE FROM chat_settings WHERE user_id=?", uid);
       this.run("DELETE FROM blocks WHERE user_id=? OR blocked_id=?", uid, uid);
       this.run("DELETE FROM push_subs WHERE user_id=?", uid);
@@ -427,10 +421,8 @@ export class Db {
   state(uid: number): State {
     const username = this.usernameOf(uid);
     if (username === null) throw new DbError("internal", "no such user");
-    const rows = this.all<{ id: number; kind: ChatKind; a: number; b: number | null; unread: number; last_id: number; pinned: number; muted: number; archived: number }>(
+    const rows = this.all<{ id: number; kind: ChatKind; a: number; b: number | null; pinned: number; muted: number; archived: number }>(
       `SELECT c.id AS id,c.kind AS kind,c.a AS a,c.b AS b,
-        (SELECT count(*) FROM messages m WHERE m.chat_id=c.id AND m.deleted=0 AND m.author_id<>?1 AND m.id>COALESCE((SELECT last_id FROM reads r WHERE r.user_id=?1 AND r.chat_id=c.id),0)) AS unread,
-        COALESCE((SELECT max(id) FROM messages m WHERE m.chat_id=c.id),0) AS last_id,
         COALESCE((SELECT pinned FROM chat_settings s WHERE s.user_id=?1 AND s.chat_id=c.id),0) AS pinned,
         COALESCE((SELECT muted FROM chat_settings s WHERE s.user_id=?1 AND s.chat_id=c.id),0) AS muted,
         COALESCE((SELECT archived FROM chat_settings s WHERE s.user_id=?1 AND s.chat_id=c.id),0) AS archived
@@ -441,14 +433,12 @@ export class Db {
       id: r.id,
       kind: r.kind,
       peer: r.kind === "self" ? username : (this.usernameOf(r.a === uid ? (r.b as number) : r.a) ?? "?"),
-      unread: r.unread,
-      last_id: r.last_id,
       pinned: r.pinned !== 0,
       muted: r.muted !== 0,
       archived: r.archived !== 0,
     }));
-    // Note to self first, then pinned, then the rest.
-    chats.sort((x, y) => Number(y.kind === "self") - Number(x.kind === "self") || Number(y.pinned) - Number(x.pinned) || y.last_id - x.last_id);
+    // Note to self first, then pinned, then the rest, newest chat first.
+    chats.sort((x, y) => Number(y.kind === "self") - Number(x.kind === "self") || Number(y.pinned) - Number(x.pinned) || y.id - x.id);
     return { username, chats };
   }
 
@@ -461,64 +451,68 @@ export class Db {
     );
   }
 
-  // ---- messages ----
-  /** Idempotent on (author, client_id): a retry returns the stored message with `false`. */
-  insertMessage(uid: number, cid: number, clientId: string, content: string, replyTo: number | null): [Message, boolean] {
-    if (content.trim() === "" || utf8Len(content) > MESSAGE_MAX_BYTES) throw new DbError("invalid", `message must be 1 to ${MESSAGE_MAX_BYTES} bytes`);
+  // ---- the mailbox: opaque ciphertext per device ----
+  /** Stores one envelope per target device. Idempotent on (sender, client_id): a retry returns the stored ids with `fresh` false. */
+  insertEnvelopes(uid: number, senderDevice: number, cid: number, clientId: string, envs: { device_id: number; prekey: boolean; body: string }[]): { id: number; device_id: number; uid: number; fresh: boolean }[] {
     if (clientId === "" || utf8Len(clientId) > 64) throw new DbError("invalid", "bad client_id");
+    if (envs.length === 0) throw new DbError("invalid", "no envelopes");
+    for (const e of envs) if (utf8Len(e.body) > MAX_ENVELOPE_BYTES) throw new DbError("invalid", "envelope too large");
     if (!this.canAccess(uid, cid)) throw new DbError("forbidden");
-    const others = this.chatUsers(cid).filter((u) => u !== uid);
-    if (others.some((o) => this.blockedBetween(uid, o))) throw new DbError("forbidden", "blocked");
-    if (replyTo !== null && this.get("SELECT 1 AS x FROM messages WHERE id=? AND chat_id=?", replyTo, cid) === null) throw new DbError("invalid", "reply target not in this chat");
-    const n = this.run("INSERT OR IGNORE INTO messages(chat_id,author_id,client_id,content,reply_to,created) VALUES(?,?,?,?,?,?)", cid, uid, clientId, content, replyTo, now()).changes;
-    const m = rowMsg(this.get<MsgRow>(`SELECT ${MSG_COLS} FROM messages m JOIN users u ON u.id=m.author_id WHERE m.author_id=? AND m.client_id=?`, uid, clientId)!);
-    if (m.chat_id !== cid) throw new DbError("conflict", "client_id already used for another chat");
-    return [m, n === 1];
+    const members = this.chatUsers(cid);
+    if (members.some((o) => o !== uid && this.blockedBetween(uid, o))) throw new DbError("forbidden", "blocked");
+    const seen = new Set<number>();
+    const targets: { device_id: number; uid: number }[] = [];
+    for (const e of envs) {
+      if (seen.has(e.device_id)) throw new DbError("invalid", "duplicate device in one send");
+      seen.add(e.device_id);
+      const owner = this.get<{ user_id: number }>("SELECT user_id FROM devices WHERE id=?", e.device_id);
+      if (!owner || !members.includes(owner.user_id)) throw new DbError("invalid", "device is not in this chat");
+      targets.push({ device_id: e.device_id, uid: owner.user_id });
+    }
+    return this.tx(() => {
+      const existing = this.all<{ id: number; device_id: number }>("SELECT id,device_id FROM mailbox WHERE sender_id=? AND client_id=?", uid, clientId);
+      if (existing.length > 0) {
+        const same = existing.length === envs.length && existing.every((r) => seen.has(r.device_id));
+        if (!same) throw new DbError("conflict", "client_id already used for a different set of devices");
+        const owners = new Map(targets.map((t) => [t.device_id, t.uid]));
+        return existing.map((r) => ({ id: r.id, device_id: r.device_id, uid: owners.get(r.device_id) ?? uid, fresh: false }));
+      }
+      return envs.map((e, i) => ({
+        id: this.run(
+          "INSERT INTO mailbox(device_id,chat_id,sender_id,sender_device,client_id,prekey,body,created) VALUES(?,?,?,?,?,?,?,?)",
+          e.device_id, cid, uid, senderDevice, clientId, e.prekey ? 1 : 0, e.body, now(),
+        ).lastInsertRowid,
+        device_id: e.device_id,
+        uid: targets[i]!.uid,
+        fresh: true,
+      }));
+    });
   }
 
-  private message(id: number): Message {
-    const r = this.get<MsgRow>(`SELECT ${MSG_COLS} FROM messages m JOIN users u ON u.id=m.author_id WHERE m.id=?`, id);
-    if (!r) throw new DbError("not_found");
-    return rowMsg(r);
+  /** One stored envelope by id, shaped for the wire. */
+  envelope(id: number): { id: number; chat_id: number; sender: string; sender_device: number; client_id: string; prekey: boolean; body: string } | null {
+    const r = this.get<{ id: number; chat_id: number; sender: string; sender_device: number; client_id: string; prekey: number; body: string }>(
+      "SELECT m.id,m.chat_id,u.username AS sender,m.sender_device,m.client_id,m.prekey,m.body FROM mailbox m JOIN users u ON u.id=m.sender_id WHERE m.id=?", id);
+    return r ? { id: r.id, chat_id: r.chat_id, sender: r.sender, sender_device: r.sender_device, client_id: r.client_id, prekey: r.prekey !== 0, body: r.body } : null;
   }
 
-  editMessage(uid: number, id: number, content: string): Message {
-    if (content.trim() === "" || utf8Len(content) > MESSAGE_MAX_BYTES) throw new DbError("invalid", "bad message size");
-    const m = this.message(id);
-    const author = this.get<{ author_id: number }>("SELECT author_id FROM messages WHERE id=?", id)!.author_id;
-    if (author !== uid || m.deleted) throw new DbError("forbidden");
-    this.run("UPDATE messages SET content=?,edited=? WHERE id=?", content, now(), id);
-    return this.message(id);
+  /** Every envelope waiting for one device, oldest first. */
+  mailboxFor(deviceId: number): { id: number; chat_id: number; sender: string; sender_device: number; client_id: string; prekey: boolean; body: string }[] {
+    return this.all<{ id: number; chat_id: number; sender: string; sender_device: number; client_id: string; prekey: number; body: string }>(
+      `SELECT m.id,m.chat_id,u.username AS sender,m.sender_device,m.client_id,m.prekey,m.body
+       FROM mailbox m JOIN users u ON u.id=m.sender_id WHERE m.device_id=? ORDER BY m.id`, deviceId,
+    ).map((r) => ({ id: r.id, chat_id: r.chat_id, sender: r.sender, sender_device: r.sender_device, client_id: r.client_id, prekey: r.prekey !== 0, body: r.body }));
   }
 
-  /** Authors delete their own messages. Returns the chat id. */
-  deleteMessage(uid: number, id: number): number {
-    const r = this.get<{ author_id: number; chat_id: number }>("SELECT author_id,chat_id FROM messages WHERE id=?", id);
-    if (!r) throw new DbError("not_found");
-    if (r.author_id !== uid) throw new DbError("forbidden");
-    this.run("UPDATE messages SET deleted=1 WHERE id=?", id);
-    return r.chat_id;
+  /** Acknowledge delivered envelopes. A device can only ack its own mail. */
+  ackMailbox(deviceId: number, ids: number[]): void {
+    this.tx(() => {
+      for (const id of ids) this.run("DELETE FROM mailbox WHERE id=? AND device_id=?", id, deviceId);
+    });
   }
 
-  history(uid: number, cid: number, before: number | null, limit: number): Message[] {
-    if (!this.canAccess(uid, cid)) throw new DbError("forbidden");
-    const lim = Math.min(Math.max(limit, 1), 100);
-    const rows = this.all<MsgRow>(`SELECT ${MSG_COLS} FROM messages m JOIN users u ON u.id=m.author_id WHERE m.chat_id=? AND m.id<? ORDER BY m.id DESC LIMIT ?`, cid, before ?? Number.MAX_SAFE_INTEGER, lim);
-    return rows.map(rowMsg).reverse();
-  }
-
-  /** Messages with id > lastSeen in chats the user can see. `gap` when truncated. */
-  since(uid: number, lastSeen: number): [Message[], boolean] {
-    const rows = this.all<MsgRow>(
-      `SELECT ${MSG_COLS} FROM messages m JOIN users u ON u.id=m.author_id JOIN chats c ON c.id=m.chat_id WHERE m.id>?1 AND (c.a=?2 OR c.b=?2) ORDER BY m.id LIMIT ?3`,
-      lastSeen, uid, RESUME_LIMIT + 1,
-    );
-    const gap = rows.length > RESUME_LIMIT;
-    return [rows.slice(0, RESUME_LIMIT).map(rowMsg), gap];
-  }
-
-  markRead(uid: number, cid: number, upto: number): void {
-    if (!this.canAccess(uid, cid)) throw new DbError("forbidden");
-    this.run("INSERT INTO reads VALUES(?1,?2,?3) ON CONFLICT(user_id,chat_id) DO UPDATE SET last_id=max(last_id,?3)", uid, cid, upto);
+  /** Drop undelivered mail older than the TTL. Returns how many. */
+  sweepMailbox(ttlMs: number): number {
+    return this.run("DELETE FROM mailbox WHERE created<?", now() - ttlMs).changes;
   }
 }

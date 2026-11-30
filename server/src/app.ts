@@ -2,10 +2,10 @@
 import type { Server } from "bun";
 import { Cors } from "./cors.ts";
 import { Db, DbError } from "./db.ts";
-import { ApiError, bad, errorResponse, jsonBody, jsonResponse, optStr, pathInt, queryInt, reqStr, toApiError } from "./http.ts";
+import { ApiError, bad, errorResponse, jsonBody, jsonResponse, optStr, pathInt, reqStr, toApiError } from "./http.ts";
 import { Hub } from "./hub.ts";
 import { Limiter } from "./limit.ts";
-import { afterMessage } from "./push.ts";
+import { afterEnvelopes } from "./push.ts";
 import { encodeServer } from "./protocol.ts";
 
 export interface AppOptions {
@@ -47,8 +47,8 @@ export class App {
     this.hub.send(peers.map((p) => p.id), encodeServer({ t: "Presence", username, online }));
   }
 
-  afterMessage(author: number, users: number[], chat: number, message: number): void {
-    afterMessage({ db: this.db, hub: this.hub, limiter: this.limiter, fetcher: this.fetcher }, author, users, chat, message);
+  afterEnvelopes(author: number, targets: { uid: number; device_id: number }[], chat: number): void {
+    afterEnvelopes({ db: this.db, hub: this.hub, limiter: this.limiter, fetcher: this.fetcher }, author, targets, chat);
   }
 
   ip(req: Request, server: Server<unknown> | null): string {
@@ -123,13 +123,6 @@ route("POST", "/api/chats", async ({ app, req }) => {
   const [cid, other] = app.db.openChat(uid, username);
   app.notify([uid, other]);
   return { chat_id: cid };
-});
-
-route("GET", "/api/chats/:id/messages", ({ app, req, p, url }) => {
-  const cid = pathInt(p[0]!);
-  const before = queryInt(url, "before", false);
-  const limit = queryInt(url, "limit", true);
-  return app.db.history(app.auth(req), cid, before, limit ?? 50);
 });
 
 route("POST", "/api/chats/:id/settings", async ({ app, req, p }) => {

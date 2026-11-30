@@ -118,13 +118,6 @@ describe(`http edges (${KIND})`, () => {
     expect((await api.raw("POST", url, { body: JSON.stringify({ username: "x".repeat(20000) }), token: t })).status).toBe(413);
   });
 
-  test("path numbers must be integers", async () => {
-    const t = (await makeUser(api)).token;
-    expect((await api.get("/api/chats/abc/messages", t)).status).toBe(400);
-    expect((await api.get("/api/chats/1.5/messages", t)).status).toBe(400);
-    expect((await api.get("/api/chats/99999999999999999999/messages", t)).status).toBe(400);
-  });
-
   test("auth: missing, malformed and unknown tokens are 401", async () => {
     expect((await api.get("/api/state")).status).toBe(401);
     expect((await api.raw("GET", "/api/state", { headers: { authorization: "Basic abc" } })).status).toBe(401);

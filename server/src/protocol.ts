@@ -1,59 +1,65 @@
-// Wire types. WebSocket frames are MessagePack, REST bodies are JSON with the same shapes.
-// Struct variants encode as {Name: [fields in order]}, unit variants as the bare name, structs as arrays.
+// Wire types, protocol v3. WebSocket frames are MessagePack, REST bodies are JSON with the same shapes.
+// Struct variants encode as {Name: [fields in order]}, unit variants as the bare name.
+// The server is a blind mailbox: Send carries one opaque ciphertext envelope per recipient device,
+// and everything about the message (text, images, replies, edits, deletes, read state) lives inside it.
 // The Rust copies live in kokogram-protocol/src/lib.rs; golden-frame tests on both sides pin the shape.
 import { decode, encode, type Value } from "./msgpack.ts";
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
-export interface Message {
-  id: number;
-  chat_id: number;
-  author: string;
-  client_id: string;
-  content: string;
-  reply_to: number | null;
-  created: number;
-  edited: number | null;
-  deleted: boolean;
-}
-
-export type ChatKind = "self" | "dm";
+/** The largest ciphertext body a single envelope may carry (an image plus caption plus overhead). */
+export const MAX_ENVELOPE_BYTES = 1_700_000;
+/** The most devices one Send may address. */
+export const MAX_ENVELOPES_PER_SEND = 20;
 
 export interface ChatInfo {
   id: number;
   kind: ChatKind;
   /** The other user for a dm, your own username for the self chat. */
   peer: string;
-  unread: number;
-  last_id: number;
   pinned: boolean;
   muted: boolean;
   archived: boolean;
 }
+
+export type ChatKind = "self" | "dm";
 
 export interface State {
   username: string;
   chats: ChatInfo[];
 }
 
+/** One ciphertext copy, addressed to one device. */
+export interface OutEnvelope {
+  device_id: number;
+  prekey: boolean;
+  body: string;
+}
+
+/** A stored envelope on its way to a device. */
+export interface InEnvelope {
+  id: number;
+  chat_id: number;
+  sender: string;
+  sender_device: number;
+  client_id: string;
+  prekey: boolean;
+  body: string;
+}
+
 export type ClientMsg =
-  | { t: "Hello"; token: string; last_seen: number; version: number }
-  | { t: "Send"; chat_id: number; client_id: string; content: string; reply_to: number | null }
-  | { t: "Edit"; id: number; content: string }
-  | { t: "Delete"; id: number }
+  | { t: "Hello"; token: string; version: number }
+  | { t: "Send"; chat_id: number; client_id: string; envelopes: OutEnvelope[] }
+  | { t: "Ack"; ids: number[] }
   | { t: "Typing"; chat_id: number }
-  | { t: "Read"; chat_id: number; message_id: number }
   | { t: "Ping" };
 
 export type ServerMsg =
-  | { t: "Welcome"; username: string; gap: boolean }
-  | { t: "Ack"; message: Message }
-  | { t: "New"; message: Message }
-  | { t: "Edited"; message: Message }
-  | { t: "Deleted"; id: number; chat_id: number }
-  | { t: "Typing"; chat_id: number; username: string }
+  | { t: "Welcome"; username: string }
+  | { t: "Envelope"; envelope: InEnvelope }
+  | { t: "Ack"; client_id: string; ids: number[] }
   | { t: "Rejected"; client_id: string; code: string; message: string }
-  | { t: "ReadUpTo"; chat_id: number; message_id: number }
+  | { t: "Typing"; chat_id: number; username: string }
   | { t: "Presence"; username: string; online: boolean }
   | { t: "StateChanged" }
   | { t: "Pong" }
@@ -79,18 +85,16 @@ export interface DeviceInfo {
   current: boolean;
 }
 
-const msgArr = (m: Message): Value => [m.id, m.chat_id, m.author, m.client_id, m.content, m.reply_to, m.created, m.edited, m.deleted];
-
 export function encodeServer(m: ServerMsg): Uint8Array {
   switch (m.t) {
-    case "Welcome": return encode({ Welcome: [m.username, m.gap] });
-    case "Ack": return encode({ Ack: [msgArr(m.message)] });
-    case "New": return encode({ New: [msgArr(m.message)] });
-    case "Edited": return encode({ Edited: [msgArr(m.message)] });
-    case "Deleted": return encode({ Deleted: [m.id, m.chat_id] });
-    case "Typing": return encode({ Typing: [m.chat_id, m.username] });
+    case "Welcome": return encode({ Welcome: [m.username] });
+    case "Envelope": {
+      const e = m.envelope;
+      return encode({ Envelope: [[e.id, e.chat_id, e.sender, e.sender_device, e.client_id, e.prekey, e.body]] });
+    }
+    case "Ack": return encode({ Ack: [m.client_id, m.ids] });
     case "Rejected": return encode({ Rejected: [m.client_id, m.code, m.message] });
-    case "ReadUpTo": return encode({ ReadUpTo: [m.chat_id, m.message_id] });
+    case "Typing": return encode({ Typing: [m.chat_id, m.username] });
     case "Presence": return encode({ Presence: [m.username, m.online] });
     case "StateChanged": return encode("StateChanged");
     case "Pong": return encode("Pong");
@@ -100,19 +104,17 @@ export function encodeServer(m: ServerMsg): Uint8Array {
 
 export function encodeClient(m: ClientMsg): Uint8Array {
   switch (m.t) {
-    case "Hello": return encode({ Hello: [m.token, m.last_seen, m.version] });
-    case "Send": return encode({ Send: [m.chat_id, m.client_id, m.content, m.reply_to] });
-    case "Edit": return encode({ Edit: [m.id, m.content] });
-    case "Delete": return encode({ Delete: [m.id] });
+    case "Hello": return encode({ Hello: [m.token, m.version] });
+    case "Send": return encode({ Send: [m.chat_id, m.client_id, m.envelopes.map((e) => [e.device_id, e.prekey, e.body])] });
+    case "Ack": return encode({ Ack: [m.ids] });
     case "Typing": return encode({ Typing: [m.chat_id] });
-    case "Read": return encode({ Read: [m.chat_id, m.message_id] });
     case "Ping": return encode("Ping");
   }
 }
 
 const isInt = (v: Value | undefined): v is number => typeof v === "number" && Number.isSafeInteger(v);
 const isStr = (v: Value | undefined): v is string => typeof v === "string";
-const optInt = (v: Value | undefined): v is number | null => v === null || isInt(v);
+const isBool = (v: Value | undefined): v is boolean => typeof v === "boolean";
 
 /** Returns null for anything that is not exactly one valid client frame. */
 export function decodeClient(b: Uint8Array): ClientMsg | null {
@@ -130,12 +132,26 @@ export function decodeClient(b: Uint8Array): ClientMsg | null {
   const f = (v as { [k: string]: Value })[name];
   if (!Array.isArray(f)) return null;
   switch (name) {
-    case "Hello": return f.length === 3 && isStr(f[0]) && isInt(f[1]) && isInt(f[2]) ? { t: "Hello", token: f[0], last_seen: f[1], version: f[2] } : null;
-    case "Send": return f.length === 4 && isInt(f[0]) && isStr(f[1]) && isStr(f[2]) && optInt(f[3]) ? { t: "Send", chat_id: f[0], client_id: f[1], content: f[2], reply_to: f[3] } : null;
-    case "Edit": return f.length === 2 && isInt(f[0]) && isStr(f[1]) ? { t: "Edit", id: f[0], content: f[1] } : null;
-    case "Delete": return f.length === 1 && isInt(f[0]) ? { t: "Delete", id: f[0] } : null;
+    case "Hello": return f.length === 2 && isStr(f[0]) && isInt(f[1]) ? { t: "Hello", token: f[0], version: f[1] } : null;
+    case "Send": {
+      if (f.length !== 3 || !isInt(f[0]) || !isStr(f[1]) || !Array.isArray(f[2])) return null;
+      const envelopes: OutEnvelope[] = [];
+      for (const e of f[2]) {
+        if (!Array.isArray(e) || e.length !== 3 || !isInt(e[0]) || !isBool(e[1]) || !isStr(e[2])) return null;
+        envelopes.push({ device_id: e[0], prekey: e[1], body: e[2] });
+      }
+      return { t: "Send", chat_id: f[0], client_id: f[1], envelopes };
+    }
+    case "Ack": {
+      if (f.length !== 1 || !Array.isArray(f[0])) return null;
+      const ids: number[] = [];
+      for (const i of f[0]) {
+        if (!isInt(i)) return null;
+        ids.push(i);
+      }
+      return { t: "Ack", ids };
+    }
     case "Typing": return f.length === 1 && isInt(f[0]) ? { t: "Typing", chat_id: f[0] } : null;
-    case "Read": return f.length === 2 && isInt(f[0]) && isInt(f[1]) ? { t: "Read", chat_id: f[0], message_id: f[1] } : null;
     default: return null;
   }
 }
@@ -154,20 +170,28 @@ export function decodeServer(b: Uint8Array): ServerMsg | null {
   const name = Object.keys(v)[0] as string;
   const f = (v as { [k: string]: Value })[name];
   if (!Array.isArray(f)) return null;
-  const msg = (x: Value | undefined): Message | null => {
-    if (!Array.isArray(x) || x.length !== 9) return null;
-    const [id, chat_id, author, client_id, content, reply_to, created, edited, deleted] = x as [number, number, string, string, string, number | null, number, number | null, boolean];
-    return { id, chat_id, author, client_id, content, reply_to, created, edited, deleted };
-  };
   switch (name) {
-    case "Welcome": return { t: "Welcome", username: f[0] as string, gap: f[1] as boolean };
-    case "Ack": case "New": case "Edited": { const m = msg(f[0]); return m ? { t: name, message: m } : null; }
-    case "Deleted": return { t: "Deleted", id: f[0] as number, chat_id: f[1] as number };
-    case "Typing": return { t: "Typing", chat_id: f[0] as number, username: f[1] as string };
-    case "Presence": return { t: "Presence", username: f[0] as string, online: f[1] as boolean };
-    case "Rejected": return { t: "Rejected", client_id: f[0] as string, code: f[1] as string, message: f[2] as string };
-    case "ReadUpTo": return { t: "ReadUpTo", chat_id: f[0] as number, message_id: f[1] as number };
-    case "Error": return { t: "Error", code: f[0] as string, message: f[1] as string };
+    case "Welcome": return f.length === 1 && isStr(f[0]) ? { t: "Welcome", username: f[0] } : null;
+    case "Envelope": {
+      const e = f[0];
+      if (!Array.isArray(e) || e.length !== 7) return null;
+      const [id, chat_id, sender, sender_device, client_id, prekey, body] = e;
+      if (!isInt(id) || !isInt(chat_id) || !isStr(sender) || !isInt(sender_device) || !isStr(client_id) || !isBool(prekey) || !isStr(body)) return null;
+      return { t: "Envelope", envelope: { id, chat_id, sender, sender_device, client_id, prekey, body } };
+    }
+    case "Ack": {
+      if (f.length !== 2 || !isStr(f[0]) || !Array.isArray(f[1])) return null;
+      const ids: number[] = [];
+      for (const i of f[1]) {
+        if (!isInt(i)) return null;
+        ids.push(i);
+      }
+      return { t: "Ack", client_id: f[0], ids };
+    }
+    case "Rejected": return f.length === 3 && isStr(f[0]) && isStr(f[1]) && isStr(f[2]) ? { t: "Rejected", client_id: f[0], code: f[1], message: f[2] } : null;
+    case "Typing": return f.length === 2 && isInt(f[0]) && isStr(f[1]) ? { t: "Typing", chat_id: f[0], username: f[1] } : null;
+    case "Presence": return f.length === 2 && isStr(f[0]) && isBool(f[1]) ? { t: "Presence", username: f[0], online: f[1] } : null;
+    case "Error": return f.length === 2 && isStr(f[0]) && isStr(f[1]) ? { t: "Error", code: f[0], message: f[1] } : null;
     default: return null;
   }
 }

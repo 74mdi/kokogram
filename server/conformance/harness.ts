@@ -109,6 +109,13 @@ export async function makeUser(api: Api, name = uname()): Promise<User> {
   return { name: r.json.username, token: r.json.token };
 }
 
+/** The device id behind a token, from GET /api/devices. */
+export async function deviceId(api: Api, token: string): Promise<number> {
+  const r = await api.get("/api/devices", token);
+  if (r.status !== 200) throw new Error(`devices: ${r.status} ${r.text}`);
+  return (r.json as any[]).find((d) => d.current).id as number;
+}
+
 /** Opens the dm between two users and returns its chat id. */
 export async function makeChat(api: Api, from: User, other: User): Promise<number> {
   const r = await api.post("/api/chats", { username: other.name }, from.token);
@@ -203,12 +210,12 @@ export class Socket {
 }
 
 /** Opens a socket, says Hello and waits for Welcome. */
-export async function connect(run: Running, token: string, lastSeen = 0): Promise<{ s: Socket; gap: boolean; username: string }> {
+export async function connect(run: Running, token: string): Promise<{ s: Socket; username: string }> {
   const s = new Socket(run.ws);
   await s.opened;
-  s.send({ t: "Hello", token, last_seen: lastSeen, version: PROTOCOL_VERSION });
+  s.send({ t: "Hello", token, version: PROTOCOL_VERSION });
   const w = await s.nextOf("Welcome");
-  return { s, gap: w.gap, username: w.username };
+  return { s, username: w.username };
 }
 
 /** Only the Bun server remains; kept in test names so history reads the same. */

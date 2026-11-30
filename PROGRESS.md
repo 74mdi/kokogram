@@ -59,10 +59,25 @@ its API layer still targets v1 routes and is rewritten in phase 3.
       handshake paths, two-way conversation, out-of-order delivery,
       tampered signatures, strangers, foreign prekey frames, storage
       roundtrips, replenishment.
-- [ ] Server key-bundle endpoints, protocol v3 ciphertext fanout per
-      device, mailbox semantics with a 30-day TTL.
+- [x] Server key-bundle endpoints: PUT /api/keys/bundle,
+      POST /api/keys/otks (200 stored per device), GET /api/keys/count,
+      GET /api/keys/:name (claims and consumes one-time prekeys, blocks
+      close the key server both ways). 6 conformance tests, run and green.
+- [x] Server protocol v3: the blind mailbox. Send carries one opaque
+      ciphertext envelope per recipient device (1.7 MB max, 20 per send,
+      byte-based rate limits); the server stores per device until acked,
+      delivers waiting mail after Hello, sweeps undelivered mail after
+      30 days. The old content frames (plaintext Send, Edit, Delete,
+      Read) and server-side history are gone: messages and reads tables
+      dropped (migration 3), /api/chats/:id/messages removed. Golden
+      frames updated. 21 unit + 62 conformance tests, all run and green.
+      Note: the Rust clients (protocol crate, client-core, desktop,
+      mobile) still speak v2 and do not work against a v3 server until
+      the crypto slice below lands; the workspace still compiles and
+      tests green because the two sides are versioned apart.
 - [ ] client-core crypto integration: key generation, bundle upload,
-      per-device encrypt fanout, decrypt with resend/reset path.
+      per-device encrypt fanout, decrypt with resend/reset path,
+      protocol crate v3.
 
 ## Phases 3-8
 

@@ -11,6 +11,7 @@ export interface Sink {
 
 interface Conn {
   id: number;
+  device: number;
   sink: Sink;
 }
 
@@ -21,7 +22,7 @@ export class Hub {
   private total = 0;
 
   /** Returns null when the server is full. The oldest socket of a user is dropped past the per-user cap. */
-  register(uid: number, sink: Sink): number | null {
+  register(uid: number, device: number, sink: Sink): number | null {
     if (this.total >= MAX_CONNS_TOTAL) return null;
     const id = this.next++;
     const v = this.conns.get(uid) ?? [];
@@ -30,10 +31,31 @@ export class Hub {
       this.total--;
       old.sink.close();
     }
-    v.push({ id, sink });
+    v.push({ id, device, sink });
     this.total++;
     this.conns.set(uid, v);
     return id;
+  }
+
+  /** True when a device has at least one live socket. */
+  deviceOnline(uid: number, device: number): boolean {
+    return (this.conns.get(uid) ?? []).some((c) => c.device === device);
+  }
+
+  /** Send to the live sockets of one device. */
+  sendDevice(uid: number, device: number, frame: Uint8Array): void {
+    const v = this.conns.get(uid);
+    if (!v) return;
+    const keep: Conn[] = [];
+    for (const c of v) {
+      if (c.device !== device) { keep.push(c); continue; }
+      if (c.sink.getBufferedAmount() > MAX_BUFFERED) { c.sink.close(); this.total--; continue; }
+      const r = c.sink.send(frame);
+      if (r === 0) { c.sink.close(); this.total--; continue; }
+      keep.push(c);
+    }
+    if (keep.length === 0) this.conns.delete(uid);
+    else this.conns.set(uid, keep);
   }
 
   /** True when this was the user's last socket. */
