@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import UserNotifications
 
 extension Notification.Name {
@@ -10,7 +11,7 @@ final class Listener: EventListener {
     func onEvent(event: FfiEvent) {
         DispatchQueue.main.async {
             NotificationCenter.default.post(name: .kokogramEvent, object: nil, userInfo: ["event": event])
-            if case let .notify(channelId, _, author, content, _, _) = event { Alerts.show(channelId: channelId, author: author, content: content) }
+            if case let .notify(chatId, _, author, content, _, _) = event { Alerts.show(chatId: chatId, author: author, content: content) }
         }
     }
 }
@@ -32,8 +33,8 @@ enum Alerts {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    static func show(channelId: Int64, author: String, content: String) {
-        guard enabled, looking != channelId else { return }
+    static func show(chatId: Int64, author: String, content: String) {
+        guard enabled, looking != chatId else { return }
         let c = UNMutableNotificationContent()
         c.title = hideText ? "kokogram" : author
         c.body = hideText ? "New message" : content
@@ -78,6 +79,6 @@ final class Core {
     }
 
     func signIn(server: String, username: String, password: String, register: Bool, done: @escaping (Error?) -> Void) {
-        run({ try $0.signIn(server: server, username: username, password: password, register: register) }, done: done)
+        run({ try $0.signIn(server: server, username: username, password: password, register: register, device: UIDevice.current.name) }, done: done)
     }
 }

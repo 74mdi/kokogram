@@ -6,6 +6,7 @@ final class LoginViewController: UIViewController {
     private let pass = UITextField()
     private let status = UILabel()
     private let go = UIButton(type: .system)
+    private let create = UIButton(type: .system)
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -23,7 +24,9 @@ final class LoginViewController: UIViewController {
         status.numberOfLines = 0
         go.setTitle("sign in", for: .normal)
         go.addTarget(self, action: #selector(submit), for: .touchUpInside)
-        let stack = UIStackView(arrangedSubviews: [server, user, pass, go, status])
+        create.setTitle("create account", for: .normal)
+        create.addTarget(self, action: #selector(register), for: .touchUpInside)
+        let stack = UIStackView(arrangedSubviews: [server, user, pass, go, create, status])
         stack.axis = .vertical
         stack.spacing = 8
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -43,6 +46,7 @@ final class LoginViewController: UIViewController {
         view.backgroundColor = p.bg
         status.textColor = p.ink2
         Theme.button(go)
+        Theme.button(create)
         for f in [server, user, pass] { f.backgroundColor = p.surface2; f.textColor = p.ink; Theme.placeholder(f, f.placeholder) }
         Theme.style(navigationController)
     }
@@ -52,11 +56,14 @@ final class LoginViewController: UIViewController {
         applyTheme()
     }
 
-    @objc private func submit() {
-        status.text = "signing in..."
-        Core.shared.signIn(server: server.text ?? "", username: user.text ?? "", password: pass.text ?? "", register: false) { [weak self] err in
+    @objc private func submit() { enter(register: false) }
+    @objc private func register() { enter(register: true) }
+
+    private func enter(register: Bool) {
+        status.text = register ? "creating the account..." : "signing in..."
+        Core.shared.signIn(server: server.text ?? "", username: user.text ?? "", password: pass.text ?? "", register: register) { [weak self] err in
             if let err = err { self?.status.text = "failed: \(err)"; return }
-            self?.navigationController?.pushViewController(ChannelListViewController(), animated: true)
+            self?.navigationController?.pushViewController(ChatListViewController(), animated: true)
         }
     }
 }

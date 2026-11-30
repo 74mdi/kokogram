@@ -1,7 +1,7 @@
 import UIKit
 
 final class ChatViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate {
-    private let channelId: Int64
+    private let chatId: Int64
     private let table = UITableView()
     private let input = UITextField()
     private var messages: [FfiMessage] = []
@@ -9,8 +9,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private var editId: Int64?
     private var bottom = NSLayoutConstraint()
 
-    init(channelId: Int64, name: String) {
-        self.channelId = channelId
+    init(chatId: Int64, name: String) {
+        self.chatId = chatId
         super.init(nibName: nil, bundle: nil)
         title = name
     }
@@ -19,7 +19,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     override func viewDidLoad() {
         super.viewDidLoad()
         table.dataSource = self
-        navigationItem.rightBarButtonItems = [UIBarButtonItem(title: "search", style: .plain, target: self, action: #selector(searchTapped)), UIBarButtonItem(title: "members", style: .plain, target: self, action: #selector(membersTapped))]
+        navigationItem.rightBarButtonItems = [UIBarButtonItem(title: "search", style: .plain, target: self, action: #selector(searchTapped)), UIBarButtonItem(title: "details", style: .plain, target: self, action: #selector(detailsTapped))]
         table.separatorStyle = .none
         table.keyboardDismissMode = .interactive
         applyTheme()
@@ -42,18 +42,25 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         NotificationCenter.default.addObserver(self, selector: #selector(keyboard(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(event(_:)), name: .kokogramEvent, object: nil)
         table.delegate = self
-        Alerts.looking = channelId
-        Core.shared.core?.setForeground(channelId: channelId)
+        Alerts.looking = chatId
+        Core.shared.core?.setForeground(chatId: chatId)
         reload()
     }
 
     @objc private func event(_ n: Notification) {
         guard let e = n.userInfo?["event"] as? FfiEvent else { return }
         switch e {
-        case let .messagesChanged(id) where id == channelId: reload()
-        case let .outboxChanged(id) where id == channelId: reload()
+        case let .messagesChanged(id) where id == chatId: reload()
+        case let .outboxChanged(id) where id == chatId: reload()
+        case let .keyChanged(name): warnKeyChanged(name)
         default: break
         }
+    }
+
+    private func warnKeyChanged(_ name: String) {
+        let a = UIAlertController(title: "\(name)'s safety number changed", message: "Messages to them are held until you accept the new number. Compare it with them first, in the chat details.", preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "ok", style: .default))
+        present(a, animated: true)
     }
 
     @objc private func keyboard(_ n: Notification) {
@@ -66,7 +73,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         Alerts.looking = nil
-        Core.shared.core?.setForeground(channelId: nil)
+        Core.shared.core?.setForeground(chatId: nil)
     }
 
     private var query: String?
@@ -82,13 +89,13 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         table.reloadData()
     }
 
-    @objc private func membersTapped() {
-        guard let server = Core.shared.core?.state()?.servers.first(where: { $0.channels.contains { $0.id == channelId } }) else { return }
-        navigationController?.pushViewController(MembersViewController(serverId: server.id), animated: true)
+    @objc private func detailsTapped() {
+        guard let chat = Core.shared.core?.state()?.chats.first(where: { $0.id == chatId }) else { return }
+        navigationController?.pushViewController(ChatDetailsViewController(chat: chat), animated: true)
     }
 
     @objc private func searchTapped() {
-        let a = UIAlertController(title: "search this channel", message: query == nil ? nil : "showing results for \"\(query!)\"", preferredStyle: .alert)
+        let a = UIAlertController(title: "search this chat", message: query == nil ? nil : "showing results for \"\(query!)\"", preferredStyle: .alert)
         a.addTextField { $0.placeholder = "words"; $0.autocapitalizationType = .none }
         a.addAction(UIAlertAction(title: "search", style: .default) { _ in
             let q = (a.textFields?.first?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -102,11 +109,11 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     func reload() {
         guard let core = Core.shared.core else { return }
-        if let q = query { messages = core.search(query: q, channelId: channelId, serverId: nil, limit: 100).reversed() }
-        else { messages = core.cached(channelId: channelId, before: nil, limit: 100).reversed() }
+        if let q = query { messages = core.search(query: q, chatId: chatId, limit: 100).reversed() }
+        else { messages = core.cached(chatId: chatId, before: nil, limit: 100).reversed() }
         table.reloadData()
         if !messages.isEmpty { table.scrollToRow(at: IndexPath(row: messages.count - 1, section: 0), at: .bottom, animated: false) }
-        core.markRead(channelId: channelId)
+        core.markRead(chatId: chatId)
     }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { messages.count }
@@ -160,7 +167,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         guard !text.isEmpty, let core = Core.shared.core else { return false }
         textField.text = ""
         if let id = editId { try? core.edit(id: id, content: text); editId = nil }
-        else { _ = try? core.send(channelId: channelId, content: text, replyTo: replyTo) }
+        else { _ = try? core.send(chatId: chatId, content: text, replyTo: replyTo) }
         replyTo = nil
         Theme.placeholder(textField, "message")
         reload()
