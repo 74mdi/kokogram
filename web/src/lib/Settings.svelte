@@ -4,23 +4,10 @@
 
   import { onMount } from 'svelte';
   import { store } from './store.svelte';
-  import { pushState, enablePush, disablePush } from './push';
+  import type { DeviceInfo } from './api';
 
-  let pstate = $state<'unsupported' | 'denied' | 'on' | 'off' | 'busy'>('off');
-  let perr = $state('');
-  onMount(async () => (pstate = await pushState()));
-  async function togglePush() {
-    perr = '';
-    const was = pstate;
-    pstate = 'busy';
-    try {
-      if (was === 'on') await disablePush(store.client());
-      else perr = (await enablePush(store.client())) ?? '';
-    } catch {
-      perr = 'Could not change notifications.';
-    }
-    pstate = await pushState();
-  }
+  let devices = $state<DeviceInfo[]>([]);
+  onMount(() => void store.devices().then((d) => (devices = d), () => {}));
   let { onclose }: { onclose: () => void } = $props();
 
   const accents: { name: string; value: string }[] = [
@@ -100,20 +87,12 @@
 
     <p class="note">Saved on your account so your other devices follow. Only these three choices are stored, never messages.</p>
 
-    <h3 class="group">Notifications</h3>
+    <h3 class="group">Devices</h3>
     <div class="field">
-      <span class="fname" id="s-push">Push on this browser</span>
-      {#if pstate === 'unsupported'}
-        <p class="note">This browser does not support push notifications.</p>
-      {:else if pstate === 'denied'}
-        <p class="note">Blocked in the browser settings for this site.</p>
-      {:else}
-        <div class="seg" role="group" aria-labelledby="s-push">
-          <button aria-pressed={pstate === 'on'} disabled={pstate === 'busy'} onclick={togglePush}>{pstate === 'on' ? 'On, tap to turn off' : 'Turn on'}</button>
-        </div>
-        <p class="note">Sent only when no Kokogram tab is open. The notification says "New message", never the text.</p>
-        {#if perr}<p class="note" role="alert">{perr}</p>{/if}
-      {/if}
+      {#each devices as d (d.id)}
+        <p class="note">{d.name}{d.current ? ' (this one)' : ''}, last active {new Date(d.last_active).toLocaleDateString()}</p>
+      {/each}
+      <p class="note">Each device has its own keys. Messages are sealed once per device.</p>
     </div>
   </dialog>
 </div>

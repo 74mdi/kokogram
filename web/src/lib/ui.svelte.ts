@@ -3,10 +3,6 @@
 // localStorage so the app looks right before the network answers. Applied as overrides on the root
 // element; the token sheet stays the source of the defaults.
 
-import { migrateLocalStorage } from './legacy';
-
-migrateLocalStorage();
-
 export type Theme = 'system' | 'light' | 'dark' | 'amoled' | 'contrast';
 export type Shape = 'rounded' | 'sharp' | 'pill';
 export type Ui = { theme: Theme; accent: string; shape: Shape };

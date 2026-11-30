@@ -47,6 +47,6 @@
       </label>
       {#if mixedContent(location.protocol, url)}<p class="err" role="note">Browsers block plain http servers from an https page like this one, so this will most likely fail. Use an https address, or open the app from your own server over http.</p>{/if}
     {/if}
-    <p class="fine">Server: {store.base}. <button type="button" class="switch" onclick={() => { changing = !changing; url = store.base; }}><span>{changing ? 'Cancel' : 'Change'}</span></button> No end-to-end encryption in version 1.</p>
+    <p class="fine">Server: {store.base}. <button type="button" class="switch" onclick={() => { changing = !changing; url = store.base; }}><span>{changing ? 'Cancel' : 'Change'}</span></button> Messages are end-to-end encrypted. Your keys stay in this browser.</p>
   </form>
 </main>

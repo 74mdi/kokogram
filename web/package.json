@@ -9,13 +9,13 @@
   "scripts": {
     "sync-design": "node scripts/sync-design.mjs",
     "releases": "node scripts/releases.mjs",
-    "dev": "npm run sync-design && vite dev",
-    "build": "npm run sync-design && npm run releases && vite build && node scripts/og-tags.mjs",
+    "dev": "npm run crypto && npm run sync-design && vite dev",
+    "build": "npm run crypto && npm run sync-design && npm run releases && vite build && node scripts/og-tags.mjs",
     "preview": "vite preview",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "test": "vitest run",
-    "e2e": "node e2e/chat.mjs && node e2e/w3.mjs",
-    "og": "node scripts/og.mjs"
+    "check": "npm run crypto && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test": "npm run crypto && vitest run",
+    "og": "node scripts/og.mjs",
+    "crypto": "node scripts/crypto-wasm.mjs"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^3.0.0",

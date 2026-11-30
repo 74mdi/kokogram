@@ -54,7 +54,7 @@ export class Engine {
   private nonce = Math.floor(Math.random() * 2 ** 32).toString(16);
   private listeners = new Set<(e: EngineEvent) => void>();
 
-  constructor(private base: string, private deviceName: string, private db: Store) {
+  constructor(private base: string, private deviceName: string, readonly db: Store) {
     this.api = new Api(base);
   }
 

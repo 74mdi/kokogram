@@ -1,0 +1,87 @@
+// Two real browsers, the real Bun server, the built site. Everything goes through the UI: create two accounts,
+// open a chat, send, receive, reply, edit, delete, compare safety numbers and reload with keys intact.
+// Run: KOKOGRAM_CORS_ORIGIN=http://127.0.0.1:4173 KOKOGRAM_BIND=127.0.0.1:18090 bun ../server/src/main.ts, `npx vite preview --port 4173`, then `node e2e/chat.mjs`.
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+
+const SERVER = process.env.KOKOGRAM_E2E_SERVER ?? 'http://127.0.0.1:18090';
+const SITE = process.env.KOKOGRAM_E2E_SITE ?? 'http://127.0.0.1:4173';
+const tag = Math.random().toString(36).slice(2, 8);
+const alice = 'alice' + tag, bob = 'bob' + tag;
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const errors = [];
+
+async function open(name) {
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  await ctx.addInitScript((s) => localStorage.setItem('kokogram.server', s), SERVER);
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(name + ': ' + e));
+  page.on('console', (m) => m.type() === 'error' && errors.push(name + ': ' + m.text()));
+  await page.goto(SITE + '/app/');
+  await page.click('.switch');
+  await page.fill('input[name=username]', name);
+  await page.fill('input[name=password]', 'password123');
+  await page.click('button.primary');
+  await page.waitForSelector('.shell');
+  return page;
+}
+
+const pa = await open(alice);
+const pb = await open(bob);
+
+await pa.click('text=New chat');
+await pa.fill('#dmq', bob);
+await pa.click(`.pick button:has-text("${bob}")`);
+await pa.waitForSelector('.top h1:has-text("' + bob + '")');
+
+await pa.fill('#msg', 'hello bob, this is **encrypted**');
+await pa.press('#msg', 'Enter');
+await pa.waitForSelector('.msg:has-text("hello bob, this is")');
+
+// Bob's chat list learns about the chat from the server, then the message arrives.
+await pb.waitForSelector(`.chan:has-text("${alice}")`);
+await pb.click(`.chan:has-text("${alice}")`);
+await pb.waitForSelector('.msg:has-text("hello bob, this is")');
+assert.equal(await pb.locator('.msg .text strong').first().textContent(), 'encrypted');
+
+await pb.fill('#msg', 'hi alice');
+await pb.press('#msg', 'Enter');
+await pa.waitForSelector('.msg:has-text("hi alice")');
+
+// Edit and delete from Alice's side show up on Bob's.
+const mine = pa.locator('.msg', { hasText: 'hello bob' });
+await mine.hover();
+await mine.locator('button[aria-label="Edit message"]').click();
+await pa.fill('#msg', 'hello bob, edited');
+await pa.press('#msg', 'Enter');
+await pb.waitForSelector('.msg:has-text("hello bob, edited")');
+const edited = pa.locator('.msg', { hasText: 'hello bob, edited' });
+await edited.hover();
+await edited.locator('button[aria-label="Delete message"]').click();
+await pb.waitForSelector('.msg:has-text("message deleted")');
+
+// Safety numbers match on both sides.
+const number = async (p) => {
+  await p.click('button[aria-label="Safety number"]');
+  const t = (await p.locator('.safety').first().textContent()).trim();
+  await p.keyboard.press('Escape');
+  return t;
+};
+const na = await number(pa), nb = await number(pb);
+assert.match(na, /^(\d{5} ?){12}$/);
+assert.equal(na, nb);
+
+// A reload keeps the keys and the history: Bob can still decrypt a new message.
+await pb.reload();
+await pb.waitForSelector('.shell');
+await pa.fill('#msg', 'after your reload');
+await pa.press('#msg', 'Enter');
+await pb.click(`.chan:has-text("${alice}")`);
+await pb.waitForSelector('.msg:has-text("after your reload")');
+await pb.waitForSelector('.msg:has-text("hi alice")');
+
+await pa.screenshot({ path: '/tmp/kokogram-web-alice.png' });
+await browser.close();
+assert.deepEqual(errors.filter((e) => !/favicon|manifest/.test(e)), []);
+console.log('web e2e ok');

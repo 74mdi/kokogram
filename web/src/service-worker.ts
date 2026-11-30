@@ -41,32 +41,3 @@ sw.addEventListener('fetch', (e) => {
     })(),
   );
 });
-
-// The push payload carries only ids. The notification says "New message" and never any text.
-sw.addEventListener('push', (e) => {
-  e.waitUntil(
-    (async () => {
-      let channel = '';
-      try {
-        channel = String((e.data?.json() as { channel?: number } | undefined)?.channel ?? '');
-      } catch {
-        /* ignore malformed payload */
-      }
-      const open = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      if (open.some((w) => w.visibilityState === 'visible')) return;
-      await sw.registration.showNotification('Kokogram', { body: 'New message', tag: channel || 'kokogram', data: { channel } });
-    })(),
-  );
-});
-
-sw.addEventListener('notificationclick', (e) => {
-  e.notification.close();
-  e.waitUntil(
-    (async () => {
-      const list = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      const w = list[0];
-      if (w) await w.focus();
-      else await sw.clients.openWindow('/app');
-    })(),
-  );
-});
