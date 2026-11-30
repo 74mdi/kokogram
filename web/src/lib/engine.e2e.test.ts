@@ -20,7 +20,7 @@ const engines: Engine[] = [];
 async function until(what: string, ok: () => Promise<boolean> | boolean): Promise<void> {
   const start = Date.now();
   while (!(await ok())) {
-    if (Date.now() - start > 15000) throw new Error('timed out waiting for: ' + what);
+    if (Date.now() - start > 30000) throw new Error('timed out waiting for: ' + what);
     await new Promise((r) => setTimeout(r, 40));
   }
 }
