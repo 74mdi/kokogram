@@ -295,13 +295,13 @@ export class Db {
   }
 
   /** The public bundle of every device of `name` that published one. Claims and consumes one one-time prekey per device. */
-  bundlesFor(requester: number, name: string): { device_id: number; device: string; identity_key: string; signing_key: string; signed_prekey: { id: number; key: string; signature: string }; one_time_prekey: { id: number; key: string } | null }[] {
+  bundlesFor(requester: number, name: string, onlyDevice?: number): { device_id: number; device: string; identity_key: string; signing_key: string; signed_prekey: { id: number; key: string; signature: string }; one_time_prekey: { id: number; key: string } | null }[] {
     const o = this.uidOf(name);
     if (o === null) throw new DbError("not_found");
     if (o !== requester && this.blockedBetween(requester, o)) throw new DbError("forbidden", "blocked");
     return this.tx(() => {
       const rows = this.all<{ device_id: number; device: string; identity_key: string; signing_key: string; spk_id: number; spk_key: string; spk_sig: string }>(
-        "SELECT d.id AS device_id, d.name AS device, b.identity_key, b.signing_key, b.spk_id, b.spk_key, b.spk_sig FROM bundles b JOIN devices d ON d.id=b.device_id WHERE d.user_id=? ORDER BY d.id", o);
+        "SELECT d.id AS device_id, d.name AS device, b.identity_key, b.signing_key, b.spk_id, b.spk_key, b.spk_sig FROM bundles b JOIN devices d ON d.id=b.device_id WHERE d.user_id=? AND (? IS NULL OR d.id=?) ORDER BY d.id", o, onlyDevice ?? null, onlyDevice ?? null);
       return rows.map((r) => {
         const otk = this.get<{ row: number; key_id: number; key: string }>("SELECT id AS row, key_id, key FROM otks WHERE device_id=? ORDER BY id LIMIT 1", r.device_id);
         if (otk) this.run("DELETE FROM otks WHERE id=?", otk.row);
@@ -315,6 +315,14 @@ export class Db {
         };
       });
     });
+  }
+
+  /** Who a peer's devices are and which identity each holds, without claiming any one-time prekey. */
+  deviceKeysFor(requester: number, name: string): { device_id: number; device: string; identity_key: string; signing_key: string }[] {
+    const o = this.uidOf(name);
+    if (o === null) throw new DbError("not_found");
+    if (o !== requester && this.blockedBetween(requester, o)) throw new DbError("forbidden", "blocked");
+    return this.all("SELECT d.id AS device_id, d.name AS device, b.identity_key, b.signing_key FROM bundles b JOIN devices d ON d.id=b.device_id WHERE d.user_id=? ORDER BY d.id", o);
   }
 
   block(uid: number, name: string): void {

@@ -38,7 +38,8 @@ Errors are `{"error": "message"}` with a status code: 400 invalid input, 401 not
 | `PUT /api/keys/bundle` | `{"identity_key", "signing_key", "signed_prekey": {"id", "key", "signature"}, "one_time_prekeys": [{"id", "key"}]}` | `{}` stores this device's key bundle, replacing older keys. Keys are base64; identity and prekeys are 32 bytes, the signature 64. At most 100 one-time prekeys per call |
 | `POST /api/keys/otks` | `{"one_time_prekeys": [{"id", "key"}]}` | `{}` adds more one-time prekeys, up to 200 stored per device |
 | `GET /api/keys/count` | | `{"count"}` of your one-time prekeys still on the server, for replenishment |
-| `GET /api/keys/{name}` | | `{"devices": [...]}` one bundle per device of that user. Each fetch claims and deletes one one-time prekey per device, so a key is never handed out twice. When they run out, `one_time_prekey` is null and peers fall back to the signed prekey |
+| `GET /api/keys/{name}` | | `{"devices": [...]}` one bundle per device of that user. Each fetch claims and deletes one one-time prekey per device (`?device=<id>` limits it to one device), so a key is never handed out twice. When they run out, `one_time_prekey` is null and peers fall back to the signed prekey |
+| `GET /api/keys/{name}/devices` | | `{"devices": [{device_id, device, identity_key, signing_key}]}` who holds which identity, claiming nothing. Use it to spot new devices and changed keys |
 
 A blocked user can no longer open a dm with you, and you see them under your blocked list. Turning presence off hides your online state from everyone else; it never hides theirs from you.
 

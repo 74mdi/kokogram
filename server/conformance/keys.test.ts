@@ -154,3 +154,29 @@ test("a block closes the key server both ways", async () => {
 
   await s.stop();
 });
+
+test("device listing claims nothing and the device filter claims one", async () => {
+  const s = await startServer();
+  const api = new Api(s.url);
+  const alice = await makeUser(api);
+  const bob = await makeUser(api);
+  const second = await api.post("/api/login", { username: alice.name, password: PASSWORD, device: "phone" });
+  await api.put("/api/keys/bundle", bundle(2), alice.token);
+  await api.put("/api/keys/bundle", bundle(2), second.json.token);
+
+  const list = await api.get(`/api/keys/${alice.name}/devices`, bob.token);
+  expect(list.status).toBe(200);
+  expect(list.json.devices.length).toBe(2);
+  expect(list.json.devices[0].one_time_prekey).toBeUndefined();
+  expect((await api.get("/api/keys/count", alice.token)).json.count).toBe(2);
+  expect((await api.get("/api/keys/count", second.json.token)).json.count).toBe(2);
+
+  const one = await api.get(`/api/keys/${alice.name}?device=${list.json.devices[1].device_id}`, bob.token);
+  expect(one.json.devices.length).toBe(1);
+  expect(one.json.devices[0].device_id).toBe(list.json.devices[1].device_id);
+  expect((await api.get("/api/keys/count", alice.token)).json.count).toBe(2);
+  expect((await api.get("/api/keys/count", second.json.token)).json.count).toBe(1);
+
+  expect((await api.get(`/api/keys/${alice.name}?device=abc`, bob.token)).status).toBe(422);
+  await s.stop();
+});

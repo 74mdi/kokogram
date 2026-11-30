@@ -197,9 +197,17 @@ route("GET", "/api/keys/count", ({ app, req }) => {
   return { count: app.db.otkCount(deviceId) };
 });
 
-route("GET", "/api/keys/:name", ({ app, req, p }) => {
+route("GET", "/api/keys/:name/devices", ({ app, req, p }) => {
   const [uid] = app.authDevice(req);
-  return { devices: app.db.bundlesFor(uid, dec(p[0]!)) };
+  return { devices: app.db.deviceKeysFor(uid, dec(p[0]!)) };
+});
+
+route("GET", "/api/keys/:name", ({ app, req, p, url }) => {
+  const [uid] = app.authDevice(req);
+  const only = url.searchParams.get("device");
+  const id = only === null ? undefined : Number(only);
+  if (id !== undefined && !Number.isSafeInteger(id)) throw bad("invalid field `device`");
+  return { devices: app.db.bundlesFor(uid, dec(p[0]!), id) };
 });
 
 // ---- blocking ----
