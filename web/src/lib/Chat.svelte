@@ -4,6 +4,8 @@
   import Row from './Row.svelte';
   import { store, KEEP } from './store.svelte';
   import { messageOk } from './rules';
+  import { prepareImage } from './image';
+  import type { Img } from './e2e';
   import Settings from './Settings.svelte';
   import SafetyNumber from './SafetyNumber.svelte';
   import NewChat from './NewChat.svelte';
@@ -12,6 +14,19 @@
   import type { ChatInfo } from './protocol';
 
   let draft = $state('');
+  let picked = $state<Img | null>(null);
+  async function pick(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = '';
+    if (!f) return;
+    try {
+      picked = await prepareImage(f);
+      store.error = '';
+    } catch (err) {
+      store.error = err instanceof Error ? err.message : 'Could not use that picture.';
+    }
+  }
   let editing = $state<number | null>(null);
   let replyTo = $state<number | null>(null);
   let drawer = $state(false);
@@ -89,10 +104,11 @@
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
-    if (store.chatId === null || !messageOk(draft)) return;
+    if (store.chatId === null || (draft.trim() !== '' ? !messageOk(draft) : !picked || editing !== null)) return;
     if (editing !== null) void store.edit(editing, draft.trim());
-    else void store.send(store.chatId, draft.trim(), replyTo);
+    else void store.send(store.chatId, draft.trim(), replyTo, picked ?? undefined);
     draft = '';
+    picked = null;
     editing = null;
     replyTo = null;
     stick = true;
@@ -153,7 +169,7 @@
         <Row {m} id={m.id} flash={flash === m.id} quote={q} onquote={() => m.reply_to !== null && jump(m.reply_to)} onreply={() => { replyTo = m.id; editing = null; area?.focus(); }} mine={m.author === store.me} onedit={() => { editing = m.id; replyTo = null; draft = m.content; }} ondelete={() => store.remove(m.id)} />
       {/each}
       {#each store.pending as p (p.client_id)}
-        <Row m={{ author: store.me, content: p.content, created: Math.floor(p.created / 1e6), edited: null, deleted: false }} mine={false} dim />
+        <Row m={{ author: store.me, content: p.content, image: p.image, created: Math.floor(p.created / 1e6), edited: null, deleted: false }} mine={false} dim />
       {/each}
     </ol>
     <p class="typing" aria-live="polite">{typers.length ? typers.join(', ') + (typers.length > 1 ? ' are typing' : ' is typing') : ''}</p>
@@ -162,10 +178,14 @@
     {#if replying}
       <div class="replying"><span>Replying to <b class={'c' + slot(replying.author).color}>{replying.author}</b> <span class="snip">{replying.content}</span></span><button type="button" class="ic" aria-label="Cancel reply" title="Cancel reply" onclick={() => (replyTo = null)}><Icon name="close" /></button></div>
     {/if}
+    {#if picked}
+      <div class="replying"><img class="thumb" src="data:{picked.mime};base64,{picked.data}" alt="Selected for sending" /><button type="button" class="ic" aria-label="Remove picture" title="Remove picture" onclick={() => (picked = null)}><Icon name="close" /></button></div>
+    {/if}
     <form class="composer" onsubmit={submit}>
       <label class="sr" for="msg">Message</label>
       <textarea id="msg" bind:this={area} rows="1" placeholder={editing !== null ? 'Edit message, Esc to cancel' : 'Message'} bind:value={draft} onkeydown={keydown} oninput={() => { saveDraft(); if (store.chatId !== null) store.sendTyping(store.chatId); }}></textarea>
-      <button class="send" aria-label="Send" title="Send" disabled={!messageOk(draft)}><Icon name="send" /></button>
+      <label class="mini attach" title="Attach a picture">Image<input type="file" accept="image/*" class="sr" onchange={pick} disabled={editing !== null} /></label>
+      <button class="send" aria-label="Send" title="Send" disabled={!(messageOk(draft) || (picked && draft.trim() === '' && editing === null))}><Icon name="send" /></button>
     </form>
   </section>
   {#if settings}<Settings onclose={() => (settings = false)} />{/if}

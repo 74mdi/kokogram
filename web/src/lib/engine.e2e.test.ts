@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initCrypto } from './e2e';
 import { Engine, type EngineEvent } from './engine';
 import { openStore } from './idb';
+import { IMAGE_MAX_BYTES, IMAGE_TEXT } from './rules';
 
 let server: ChildProcess;
 let dir: string;
@@ -115,6 +116,33 @@ describe('encrypted conversation across devices', () => {
     await until('carol keeps her copy', async () => (await texts(carol, chat)).includes('while you were away'));
     await dave.restore();
     await until('dave catches up', async () => (await texts(dave, chat)).includes('while you were away'));
+  }, 60000);
+
+  it('sends a picture at the size limit through the real server, and refuses bad ones', async () => {
+    // Registration is limited to 5 per hour per address, so this reuses carol and dave on fresh devices.
+    const fay = await client('carol', false);
+    const gus = await client('dave', false);
+    const chat = await fay.openChat('dave');
+    await gus.refreshState();
+    // Not a decodable picture, only bytes: the engine and the server care about size and shape, the browser draws it.
+    const bytes = new Uint8Array(IMAGE_MAX_BYTES);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 2654435761) >>> 24;
+    const big = { mime: 'image/png', data: Buffer.from(bytes).toString('base64'), w: 640, h: 480 };
+    const failures: string[] = [];
+    fay.on((e) => e.t === 'send-failed' && failures.push(e.message));
+    await fay.send(chat, 'look at this', null, big);
+    await fay.send(chat, '', null, { ...big, data: 'AAAA', w: 1, h: 1 });
+    await until('gus gets both', async () => failures.length > 0 || (await gus.history(chat, null, 10)).length === 2);
+    expect(failures).toEqual([]);
+    const [first, second] = await gus.history(chat, null, 10);
+    expect(first!.content).toBe('look at this');
+    expect(first!.image).toEqual(big);
+    expect(second!.content).toBe(IMAGE_TEXT);
+    expect(second!.image!.w).toBe(1);
+    await until('fay keeps hers', async () => (await fay.history(chat, null, 10)).every((m) => m.image !== undefined) && (await fay.history(chat, null, 10)).length === 2);
+    await expect(fay.send(chat, 'x', null, { ...big, data: Buffer.from(new Uint8Array(IMAGE_MAX_BYTES + 100)).toString('base64') })).rejects.toThrow(/too large/);
+    await expect(fay.send(chat, 'x', null, { ...big, mime: 'image/svg+xml' })).rejects.toThrow(/supported/);
+    await expect(fay.send(chat, 'x', null, { ...big, data: 'not base64!' })).rejects.toThrow(/supported/);
   }, 60000);
 
   it('refuses an empty or oversized message', async () => {

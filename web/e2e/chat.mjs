@@ -81,8 +81,19 @@ await pb.click(`.chan:has-text("${alice}")`);
 await pb.waitForSelector('.msg:has-text("after your reload")');
 await pb.waitForSelector('.msg:has-text("hi alice")');
 
+// A picture goes through the page's own resize and re-encode, is sealed, and draws on the other side.
+await pa.setInputFiles('input[type=file]', new URL('./picture.png', import.meta.url).pathname);
+await pa.waitForSelector('img[alt="Selected for sending"]');
+await pa.fill('#msg', 'a picture');
+await pa.press('#msg', 'Enter');
+await pb.click(`.chan:has-text("${alice}")`);
+await pb.waitForSelector('.msg img.pic');
+const shape = await pb.locator('.msg img.pic').first().evaluate((i) => ({ ok: i.complete && i.naturalWidth > 0, w: i.naturalWidth, h: i.naturalHeight, src: i.src.slice(0, 15) }));
+assert.ok(shape.ok && shape.w === 1280 && shape.h === 720, JSON.stringify(shape));
+await pb.waitForSelector('.msg:has-text("a picture")');
+
 // The list shows the newest message, and pin, mute and archive stick.
-await pb.waitForSelector(`.chan:has-text("${alice}"):has-text("after your reload")`);
+await pb.waitForSelector(`.chan:has-text("${alice}"):has-text("a picture")`);
 await pb.click(`.chan:has-text("${alice}")`);
 await pb.click('button.mini:has-text("Pin")');
 await pb.waitForSelector(`.chan:has-text("${alice}") .flag:has-text("pin")`);

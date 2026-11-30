@@ -138,3 +138,8 @@ textarea{padding:var(--s3);resize:none;field-sizing:content;max-height:30vh;line
 .chan.arch{cursor:default}
 .mini{border:1px solid var(--line, var(--surface2));background:none;color:var(--ink2);font:inherit;font-size:.8em;padding:2px var(--s2);border-radius:var(--r-row);cursor:pointer}
 .mini:hover,.mini[aria-pressed=true]{background:var(--surface2);color:var(--ink)}
+
+.pic{display:block;max-width:min(100%,360px);height:auto;margin:2px 0;border-radius:var(--r-row)}
+.thumb{height:56px;width:auto;border-radius:var(--r-row)}
+.attach{align-self:center;cursor:pointer;position:relative}
+.attach:focus-within{outline:2px solid var(--accent, currentColor)}

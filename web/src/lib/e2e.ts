@@ -3,6 +3,7 @@
 // this file only decides when to open a session, which key to pin and what a payload looks like.
 import init, { Identity, Session, initSync } from './wasm/kokogram_crypto';
 import type { OutEnvelope } from './protocol';
+import { IMAGE_MAX_BYTES, IMAGE_MAX_SIDE, IMAGE_TYPES } from './rules';
 
 export { Identity, Session };
 
@@ -17,9 +18,31 @@ export interface Ref {
   id: string;
 }
 
+/** A picture inside a message: the file bytes in base64, so it is sealed with the text and the server never sees it. */
+export interface Img {
+  mime: string;
+  data: string;
+  w: number;
+  h: number;
+}
+
+const B64 = /^[A-Za-z0-9+/]*={0,2}$/;
+export const imgBytes = (i: Img) => Math.floor((i.data.length * 3) / 4) - (i.data.endsWith('==') ? 2 : i.data.endsWith('=') ? 1 : 0);
+
+/** True for an image this client is willing to store and draw. */
+export function isImg(v: unknown): v is Img {
+  if (typeof v !== 'object' || v === null) return false;
+  const i = v as Img;
+  return (
+    (IMAGE_TYPES as readonly string[]).includes(i.mime) &&
+    typeof i.data === 'string' && i.data.length > 0 && i.data.length % 4 === 0 && B64.test(i.data) && imgBytes(i) <= IMAGE_MAX_BYTES &&
+    Number.isInteger(i.w) && Number.isInteger(i.h) && i.w >= 1 && i.h >= 1 && i.w <= IMAGE_MAX_SIDE && i.h <= IMAGE_MAX_SIDE
+  );
+}
+
 /** What a sealed envelope carries. The server never sees any of it. */
 export type Payload =
-  | { kind: 'msg'; id: string; text: string; reply?: Ref; ts: number }
+  | { kind: 'msg'; id: string; text: string; reply?: Ref; image?: Img; ts: number }
   | { kind: 'edit'; target: string; text: string; ts: number }
   | { kind: 'delete'; target: string }
   /** Sent to your own devices: this chat is read up to `upto`. */
@@ -41,8 +64,8 @@ export function parsePayload(bytes: Uint8Array): Payload | null {
   const num = (k: string) => typeof o[k] === 'number' && Number.isFinite(o[k]);
   switch (o.kind) {
     case 'msg':
-      if (!str('id') || !str('text') || !num('ts') || (o.reply !== undefined && !isRef(o.reply))) return null;
-      return o.reply === undefined ? { kind: 'msg', id: o.id as string, text: o.text as string, ts: o.ts as number } : { kind: 'msg', id: o.id as string, text: o.text as string, reply: o.reply as Ref, ts: o.ts as number };
+      if (!str('id') || !str('text') || !num('ts') || (o.reply !== undefined && !isRef(o.reply)) || (o.image !== undefined && !isImg(o.image))) return null;
+      return { kind: 'msg', id: o.id as string, text: o.text as string, ...(o.reply === undefined ? {} : { reply: o.reply as Ref }), ...(o.image === undefined ? {} : { image: o.image as Img }), ts: o.ts as number };
     case 'edit':
       return str('target') && str('text') && num('ts') ? { kind: 'edit', target: o.target as string, text: o.text as string, ts: o.ts as number } : null;
     case 'delete':

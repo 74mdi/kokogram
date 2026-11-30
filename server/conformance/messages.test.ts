@@ -72,6 +72,9 @@ describe(`the mailbox over the websocket (${KIND})`, () => {
     };
     expect((await send(chat, [])).code).toBe("invalid");
     expect((await send(chat, [env(md, "x".repeat(1_700_001))])).code).toBe("invalid");
+    const tooMany = await send(chat, [1, 2, 3, 4].map(() => env(md, "x".repeat(1_600_000))));
+    expect(tooMany.code).toBe("invalid");
+    expect(tooMany.message).toMatch(/too large/);
     expect((await send(987654, [env(md, "hi")])).code).toBe("forbidden");
     expect((await send(chat, [env(md, "hi"), env(md, "hi2")])).code).toBe("invalid");
     expect((await send(chat, [env(999999, "hi")])).code).toBe("invalid");

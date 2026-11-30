@@ -4,6 +4,13 @@ export const USERNAME_MAX = 32;
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 128;
 export const MESSAGE_MAX_BYTES = 4000;
+/** An image travels inside the sealed payload as base64, and the payload is sealed and base64ed again, so 1.7 MB on the wire
+ *  (the server's envelope cap) leaves a little under 950 KB of image. 800 KB keeps room for the text and the JSON. */
+export const IMAGE_MAX_BYTES = 800_000;
+export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export const IMAGE_MAX_SIDE = 4096;
+/** What other clients show as the text of an image message, since they only know text. */
+export const IMAGE_TEXT = '[image]';
 
 export type UsernameError = 'too_short' | 'too_long' | 'bad_char';
 

@@ -8,7 +8,7 @@ All four clients speak the same end-to-end encrypted chat model: a note to yours
 
 ![Web client](/screenshots/web-chat.webp)
 
-Runs in any modern browser, and can be added to the home screen on a phone. The site and the web app are static files. You can host them anywhere, or use the copy at kokogram.pages.dev. The crypto runs in the browser as WebAssembly from the same Rust crate the other clients use. Tested with two real Chrome sessions against the real server, in CI on every push. Other browsers were not driven. Notifications use Web Push, which needs the server's VAPID key and a browser push service. The subscription code is written but a real push delivery has not been seen.
+Runs in any modern browser, and can be added to the home screen on a phone. The site and the web app are static files. You can host them anywhere, or use the copy at kokogram.pages.dev. The crypto runs in the browser as WebAssembly from the same Rust crate the other clients use. The web client can send and show pictures: it scales them to 1280 px and re-encodes them, which drops EXIF and location data. The other clients show the caption or "[image]" and do not draw pictures yet. Tested with two real Chrome sessions against the real server, in CI on every push. Other browsers were not driven. Notifications use Web Push, which needs the server's VAPID key and a browser push service. The subscription code is written but a real push delivery has not been seen.
 
 ## Desktop (Linux, Windows, macOS)
 

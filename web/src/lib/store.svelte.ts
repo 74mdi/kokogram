@@ -4,7 +4,7 @@ import { ui, adopt, setPusher, isDefault } from './ui.svelte';
 import { ApiError, serverBase } from './api';
 import type { LinkState } from './connection';
 import { Engine, type EngineEvent } from './engine';
-import { initCrypto } from './e2e';
+import { initCrypto, type Img } from './e2e';
 import { openStore, type Msg, type OutRow } from './idb';
 import type { ChatInfo } from './protocol';
 
@@ -237,7 +237,7 @@ class Store {
   pushKey = () => this.engine!.api.pushKey();
   pushAdd = (b: { kind: string; endpoint: string; p256dh?: string; auth?: string }) => this.engine!.api.pushAdd(b);
   pushRemove = (endpoint: string) => this.engine!.api.pushRemove(endpoint);
-  send = (chat: number, text: string, replyTo: number | null) => this.engine!.send(chat, text, replyTo).catch((e) => void (this.error = e instanceof Error ? e.message : 'Could not send.'));
+  send = (chat: number, text: string, replyTo: number | null, image?: Img) => this.engine!.send(chat, text, replyTo, image).catch((e) => void (this.error = e instanceof Error ? e.message : 'Could not send.'));
   edit = (id: number, text: string) => this.engine!.edit(id, text).catch((e) => void (this.error = e instanceof Error ? e.message : 'Could not edit.'));
   remove = (id: number) => this.engine!.delete(id).catch((e) => void (this.error = e instanceof Error ? e.message : 'Could not delete.'));
   sendTyping = (chat: number) => this.engine?.typing(chat);

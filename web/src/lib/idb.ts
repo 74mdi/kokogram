@@ -5,7 +5,7 @@
  * shows. Identity and session pickles are already encrypted by the crypto crate under the sealing key
  * (see keystore.ts); pins and messages are stored as they are, like the native cache.
  */
-import type { Keep } from './e2e';
+import type { Img, Keep } from './e2e';
 
 export interface Msg {
   /** Local, per device, ascending. Orders the chat. */
@@ -14,6 +14,7 @@ export interface Msg {
   author: string;
   client_id: string;
   content: string;
+  image?: Img;
   reply_to: number | null;
   /** Seconds since the epoch. */
   created: number;
@@ -29,6 +30,7 @@ export interface OutRow {
   kind: 'msg' | 'edit' | 'delete' | 'read';
   /** The text the UI shows while the message is pending. */
   content: string;
+  image?: Img;
   reply_to: number | null;
   payload: string;
   prepared: { device_id: number; prekey: boolean; body: string }[] | null;

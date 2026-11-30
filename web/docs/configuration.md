@@ -20,7 +20,8 @@ Fixed in this release.
 | Message text, checked by the client before it seals | 4000 bytes |
 | One sealed envelope | 1.7 MB |
 | Envelopes in one send | 20, one per recipient device |
-| WebSocket frame | 2 MB |
+| Envelopes in one send, together | 6 MB |
+| WebSocket frame | 8 MB |
 | REST request body | 16 KB |
 | Undelivered ciphertext | kept 30 days, then deleted |
 | Registration | 5 per hour per address |

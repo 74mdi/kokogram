@@ -15,6 +15,8 @@ There is no email address, phone number, bio, status or display name, because Ko
 
 Messages are end-to-end encrypted. Text, replies, edits, deletes and read state are sealed on your device with the Olm protocol (the Double Ratchet, from the audited vodozemac library) and opened only on the other person's device. The server holds ciphertext and nothing it could decrypt. After a device acknowledges a message, the server forgets it. There is no history on the server and no backup. A lost device means lost history.
 
+Pictures from the web client travel inside the sealed message like text. The browser re-encodes each one before sealing, so camera metadata such as location is not sent.
+
 ## What the server can see
 
 Who talks to whom, when, how big each message is, and from which address. Hiding that needs a different design. A server you do not trust could also swap a device's public keys to read the first messages of a new chat. Compare the safety number with the other person (the shield in a chat) to rule that out. The full threat model is in `docs/crypto.md` in the repository.

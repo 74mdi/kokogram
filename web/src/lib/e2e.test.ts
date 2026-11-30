@@ -41,7 +41,7 @@ describe('payloads', () => {
   });
   it('rejects unknown and malformed payloads', () => {
     const enc = (s: string) => new TextEncoder().encode(s);
-    for (const bad of ['{"kind":"nope"}', 'x', '[]', '{"kind":"msg","id":1,"text":"a","ts":1}', '{"kind":"read","upto":{"author":"a"}}', '{"kind":"msg","id":"a","text":"b","ts":1,"reply":3}']) expect(parsePayload(enc(bad))).toBeNull();
+    for (const bad of ['{"kind":"nope"}', 'x', '[]', '{"kind":"msg","id":1,"text":"a","ts":1}', '{"kind":"read","upto":{"author":"a"}}', '{"kind":"msg","id":"a","text":"b","ts":1,"reply":3}', '{"kind":"msg","id":"a","text":"b","ts":1,"image":{"mime":"image/svg+xml","data":"AAAA","w":1,"h":1}}', '{"kind":"msg","id":"a","text":"b","ts":1,"image":{"mime":"image/png","data":"A*AA","w":1,"h":1}}', '{"kind":"msg","id":"a","text":"b","ts":1,"image":{"mime":"image/png","data":"AAAA","w":0,"h":1}}']) expect(parsePayload(enc(bad))).toBeNull();
   });
 });
 

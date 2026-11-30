@@ -2,10 +2,10 @@
 // code runs under Node against the real server in the tests. The design is kokogram-client-core/src/core.rs.
 import { Api, ApiError, wsUrl, type DeviceKey } from './api';
 import { Connection, type LinkState } from './connection';
-import { E2eError, Identity, hasSession, open, parsePayload, payloadBytes, seal, type Payload, type BundleJson } from './e2e';
+import { E2eError, Identity, hasSession, isImg, open, parsePayload, payloadBytes, seal, type Img, type Payload, type BundleJson } from './e2e';
 import type { Msg, OutRow, Store } from './idb';
 import type { AppState, InEnvelope, OutEnvelope, ServerMsg } from './protocol';
-import { MESSAGE_MAX_BYTES } from './rules';
+import { IMAGE_TEXT, MESSAGE_MAX_BYTES } from './rules';
 import { sealingKey } from './keystore';
 
 /** One-time prekeys uploaded per batch, and the level below which the device tops them up. */
@@ -262,9 +262,9 @@ export class Engine {
     return this.state?.chats.find((c) => c.id === chat)?.peer ?? null;
   }
 
-  private async queue(chat: number, kind: OutRow['kind'], content: string, replyTo: number | null, payload: (clientId: string) => Payload): Promise<string> {
+  private async queue(chat: number, kind: OutRow['kind'], content: string, replyTo: number | null, payload: (clientId: string) => Payload, image?: Img): Promise<string> {
     const clientId = `${this.nonce}-${this.counter++}`;
-    await this.db.outboxPut({ client_id: clientId, chat_id: chat, kind, content, reply_to: replyTo, payload: JSON.stringify(payload(clientId)), prepared: null, created: Date.now() * 1000 + (this.counter % 1000) });
+    await this.db.outboxPut({ client_id: clientId, chat_id: chat, kind, content, ...(image ? { image } : {}), reply_to: replyTo, payload: JSON.stringify(payload(clientId)), prepared: null, created: Date.now() * 1000 + (this.counter % 1000) });
     if (kind === 'msg') this.emit({ t: 'outbox', chat });
     void this.flush();
     return clientId;
@@ -275,12 +275,19 @@ export class Engine {
     if (new TextEncoder().encode(text).length > MESSAGE_MAX_BYTES) throw new Error(`Message is longer than ${MESSAGE_MAX_BYTES} bytes.`);
   }
 
-  async send(chat: number, text: string, replyTo: number | null = null): Promise<string> {
+  /** With an image, the text is an optional caption. Other clients that only know text see the caption, or "[image]". */
+  async send(chat: number, text: string, replyTo: number | null = null, image?: Img): Promise<string> {
     this.needSession();
+    if (image) {
+      // A plain copy: the UI hands over reactive proxies, which IndexedDB cannot store.
+      image = { mime: image.mime, data: image.data, w: image.w, h: image.h };
+      if (!isImg(image)) throw new Error('That image is not a supported picture, or it is too large.');
+      if (text.trim() === '') text = IMAGE_TEXT;
+    }
     this.checkText(text);
     const r = replyTo === null ? undefined : await this.db.getMessage(replyTo);
     const reply = r && r.chat_id === chat ? { author: r.author, id: r.client_id } : undefined;
-    return this.queue(chat, 'msg', text, replyTo, (id) => (reply ? { kind: 'msg', id, text, reply, ts: nowSecs() } : { kind: 'msg', id, text, ts: nowSecs() }));
+    return this.queue(chat, 'msg', text, replyTo, (id) => ({ kind: 'msg', id, text, ...(reply ? { reply } : {}), ...(image ? { image } : {}), ts: nowSecs() }), image);
   }
 
   private async ownMessage(id: number): Promise<Msg> {
@@ -415,7 +422,7 @@ export class Engine {
     if (!o) return;
     await this.db.outboxDel(clientId);
     if (o.kind === 'msg') {
-      await this.db.putMessage({ chat_id: o.chat_id, author: this.username ?? '', client_id: o.client_id, content: o.content, reply_to: o.reply_to, created: nowSecs(), edited: null, deleted: false });
+      await this.db.putMessage({ chat_id: o.chat_id, author: this.username ?? '', client_id: o.client_id, content: o.content, ...(o.image ? { image: o.image } : {}), reply_to: o.reply_to, created: nowSecs(), edited: null, deleted: false });
       this.emit({ t: 'messages', chat: o.chat_id });
     }
     this.emit({ t: 'outbox', chat: o.chat_id });
@@ -479,7 +486,7 @@ export class Engine {
       case 'msg': {
         const replied = p.reply ? await this.db.findMessage(chat, p.reply.author, p.reply.id) : undefined;
         const created = Math.min(Math.max(p.ts, 0), nowSecs());
-        const m = await this.db.putMessage({ chat_id: chat, author: e.sender, client_id: p.id, content: p.text, reply_to: replied?.id ?? null, created, edited: null, deleted: false });
+        const m = await this.db.putMessage({ chat_id: chat, author: e.sender, client_id: p.id, content: p.text, ...(p.image ? { image: p.image } : {}), reply_to: replied?.id ?? null, created, edited: null, deleted: false });
         if (!m) return;
         this.emit({ t: 'messages', chat });
         if (e.sender === me) return;

@@ -122,6 +122,16 @@ mod tests {
     use super::*;
     use kokogram_crypto::PublicBundle;
 
+    /// The web client sends pictures as an extra `image` field. Other clients do not draw them yet, but must still show the text.
+    #[test]
+    fn a_message_with_a_picture_still_reads_as_text() {
+        let json = br#"{"kind":"msg","id":"c1","text":"[image]","image":{"mime":"image/png","data":"AAAA","w":1,"h":1},"ts":5}"#;
+        match serde_json::from_slice::<Payload>(json).unwrap() {
+            Payload::Msg { id, text, reply, ts } => assert_eq!((id.as_str(), text.as_str(), reply, ts), ("c1", "[image]", None, 5)),
+            other => panic!("wrong payload {other:?}"),
+        }
+    }
+
     struct Side {
         cache: Cache,
         id: DeviceIdentity,

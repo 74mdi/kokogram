@@ -8,6 +8,13 @@ uses [semantic versioning](https://semver.org/).
 
 ### Added
 
+- Web: picture messages. The picture is scaled to 1280 px, re-encoded (which drops EXIF and
+  location), and sealed inside the message like text. The server's per-send cap is now 6 MB
+  and the frame limit 8 MB, because a picture is sealed once per device. Desktop, Android and
+  iOS show the caption, or "[image]", and do not draw the picture yet.
+
+### Added
+
 - A blind-mailbox server on Bun: ciphertext per device until acknowledged, deleted
   after 30 days. Web Push (RFC 8291 with VAPID) and UnifiedPush.
 - End-to-end encryption through one Rust crate, `kokogram-crypto` (vodozemac, Olm),

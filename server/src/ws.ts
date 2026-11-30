@@ -9,8 +9,10 @@ import { decodeClient, encodeServer, MAX_ENVELOPES_PER_SEND, PROTOCOL_VERSION, t
 
 export const HELLO_TIMEOUT_MS = 10_000;
 export const OFFLINE_GRACE_MS = 4000;
-/** An image envelope is about 1.7 MB, plus the rest of the frame. */
-export const MAX_FRAME = 2 * 1024 * 1024;
+/** One send seals the same picture once per device, so a frame holds several envelopes of up to 1.7 MB each. */
+export const MAX_FRAME = 8 * 1024 * 1024;
+/** Total envelope bytes in one send. Keeps a send with many devices from filling a frame. */
+export const MAX_SEND_BYTES = 6_000_000;
 /** Byte-based send rate: a burst of 8 MB, then 1 MB per second. */
 const SEND_BURST_BYTES = 8 << 20;
 const SEND_BYTES_PER_SEC = 1 << 20;
@@ -120,6 +122,9 @@ function handle(d: WsData, bytes: Uint8Array): ServerMsg | null {
         return { t: "Rejected", client_id: msg.client_id, code: "invalid", message: `at most ${MAX_ENVELOPES_PER_SEND} envelopes per send` };
       }
       const total = msg.envelopes.reduce((n, e) => n + e.body.length, 0);
+      if (total > MAX_SEND_BYTES) {
+        return { t: "Rejected", client_id: msg.client_id, code: "invalid", message: "this message is too large to send to all the devices" };
+      }
       if (!app.limiter.allowCost(`wsbytes:${uid}`, total, SEND_BURST_BYTES, SEND_BYTES_PER_SEC)) {
         return { t: "Rejected", client_id: msg.client_id, code: "rate", message: "slow down" };
       }

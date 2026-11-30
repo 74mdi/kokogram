@@ -80,7 +80,7 @@ The unit tests on both sides pin exact bytes (golden frames), for example `Ping`
 
 `client_id` is a string you choose and keep for the life of the message. Sending the same `client_id` with the same device set returns the same mailbox ids and stores nothing twice; with a different set it is rejected as a conflict. Use a fresh random id per message and reuse it when you retry.
 
-An envelope body is base64 ciphertext of at most 1.7 MB, so an image fits inside the encryption. One `Send` addresses at most 20 devices. Every device in one `Send` must belong to a member of the chat. Sends are rate limited by bytes as well as by count.
+An envelope body is base64 ciphertext of at most 1.7 MB, so an image fits inside the encryption. One `Send` addresses at most 20 devices, and its envelopes together may hold at most 6 MB (the picture is sealed once per device). Every device in one `Send` must belong to a member of the chat. Sends are rate limited by bytes as well as by count.
 
 ### Server to client
 
