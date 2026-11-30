@@ -288,8 +288,6 @@ enum Msg {
     MsgMenu(Option<i64>),
     DismissNotice,
     ClearSelect,
-    SetFlag(i64, &'static str, bool),
-    Block(String),
     Unblock(String),
     Devices(Result<Vec<DeviceInfo>, CoreError>),
     Blocked(Vec<String>),
@@ -930,19 +928,6 @@ impl App {
                 }
                 Err(e) => self.notice = Some(err(e)),
             },
-            Msg::SetFlag(chat, flag, on) => {
-                let core = self.core.clone();
-                let (p, m, a) = match flag {
-                    "pinned" => (Some(on), None, None),
-                    "muted" => (None, Some(on), None),
-                    _ => (None, None, Some(on)),
-                };
-                return Task::perform(async move { core.set_chat_flags(chat, p, m, a).await }, Msg::Done);
-            }
-            Msg::Block(name) => {
-                let core = self.core.clone();
-                return Task::perform(async move { core.block(&name).await.map(|_| name) }, |r| Msg::Blocked(r.map(|n| vec![n]).unwrap_or_default()));
-            }
             Msg::Unblock(name) => {
                 let core = self.core.clone();
                 return Task::perform(async move { core.unblock(&name).await }, Msg::Done);
