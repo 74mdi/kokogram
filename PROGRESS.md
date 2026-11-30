@@ -3,7 +3,12 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-11-30 (run 5).
+Last updated: 2026-11-30 (run 6).
+
+Latest review fixes: the web chat-actions e2e now follows the compact menu, the
+desktop image viewer scales below 604-pixel windows so Download and Close stay
+visible, and the site download page hydrates again. Its latest-release lookup
+and install-command Copy button were verified on the live page.
 
 Media/profile pass: web, Android, iOS and desktop now have full-size image viewing, and web/iOS
 provide direct download/save actions while Android writes through MediaStore with a
@@ -30,8 +35,9 @@ installer and permission path is still **untested** on a device; iOS updates rem
 distribution-managed rather than self-installed.
 
 Navigation pass, Android slice: the signed-in home has a compact profile/status header,
-last-message previews, unread counters and a three-action bottom bar. Settings is now a
-full-page surface with system back handling. Ctrl/⌘ N and Ctrl/⌘ , are available with a
+last-message previews, unread counters and a three-action bottom bar. Settings stays inside the
+home tabs so the bottom bar remains visible, and chat image previews fit the
+message column, with system back handling. Ctrl/⌘ N and Ctrl/⌘ , are available with a
 hardware keyboard. Group messages highlight an exact mention of the signed-in user, and
 missing avatars use a small initial fallback. Android Gradle/device verification is
 **untested** here because Java/JAVA_HOME is unavailable.
