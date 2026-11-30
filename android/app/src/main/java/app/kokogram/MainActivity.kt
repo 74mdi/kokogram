@@ -110,7 +110,6 @@ class MainActivity : ComponentActivity() {
                             androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Root(model) }
                         }
                         if (model.loggedIn && !model.phrasePending) {
-                            if (model.settingsOpen) AppearanceSheet(model)
                             if (model.searchOpen) SearchSheet(model)
                             if (model.newChatOpen) NewChatSheet(model)
                             if (model.chatSheetOpen) model.state?.chats?.firstOrNull { it.id == model.chatId }?.let { ChatSheet(model, it) }

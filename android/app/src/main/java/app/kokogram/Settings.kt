@@ -90,7 +90,7 @@ internal fun Field(name: String, content: @Composable () -> Unit) {
     }
 }
 
-/** Appearance and notifications as a full page. Changes apply at once; back closes it. */
+/** Appearance and notifications inside the settings tab. Changes apply at once. */
 @Composable
 fun AppearanceSheet(m: Model) {
     val c = Kokogram.colors
@@ -103,7 +103,7 @@ fun AppearanceSheet(m: Model) {
     BackHandler(onBack = close)
     Column(Modifier.fillMaxSize().background(c.bg)) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBtn("back", "back to chats", close)
+            Spacer(Modifier.width(8.dp))
             Label("settings", KokogramType.lg, c.ink, Modifier.weight(1f))
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {

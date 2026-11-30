@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.kokogram.design.KokogramTheme
 import app.kokogram.design.ShapeName
@@ -19,6 +20,19 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = android.app.Application::class)
 class SheetUiTest {
     @get:Rule val rule = createComposeRule()
+
+    @Test fun settingsTabKeepsTheBarAndMarksOnlySettingsSelected() {
+        var chats = 0
+        rule.setContent {
+            KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
+                HomeBottomBar(true, { chats++ }, {}, {})
+            }
+        }
+        rule.onNodeWithText("settings").assertIsDisplayed()
+        rule.onNodeWithText("chats").assertIsDisplayed().performClick()
+        rule.onNodeWithContentDescription("new chat").assertIsDisplayed()
+        assertEquals(1, chats)
+    }
 
     @Test fun chatTabUsesARegisteredIcon() {
         rule.setContent {

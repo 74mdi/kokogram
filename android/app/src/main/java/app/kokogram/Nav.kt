@@ -28,6 +28,13 @@ import uniffi.kokogram_ffi.FfiChat
 @Composable
 fun Shell(m: Model) {
     val c = Kokogram.colors
+    if (m.settingsOpen) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) { AppearanceSheet(m) }
+            BottomBar(m)
+        }
+        return
+    }
     if (twoPanes(LocalConfiguration.current.screenWidthDp.toFloat())) {
         Row(Modifier.fillMaxSize()) {
             ChatList(m, 280.dp)
@@ -108,28 +115,40 @@ private fun ChatRow(m: Model, ch: FfiChat, on: Boolean, onClick: () -> Unit) {
 internal const val CHAT_TAB_ICON = "dm"
 
 @Composable
-private fun BottomBar(m: Model) {
+internal fun HomeBottomBar(settings: Boolean, onChats: () -> Unit, onNew: () -> Unit, onSettings: () -> Unit) {
     val c = Kokogram.colors
-    Row(
-        Modifier.fillMaxWidth().background(c.surface2).padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BottomTab(CHAT_TAB_ICON, "chats", true) { m.open(null) }
-        Box(
-            Modifier.size(48.dp).clip(CircleShape).background(c.accent)
-                .clickable(role = Role.Button, onClick = { m.newChatOpen = true }).semantics { contentDescription = "new chat" },
-            contentAlignment = Alignment.Center,
-        ) { KIcon("plus", "new chat", tint = c.onAccent) }
-        BottomTab("settings", "settings", m.settingsOpen) { m.settingsOpen = true }
+    Column(Modifier.fillMaxWidth().background(c.surface)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BottomTab(CHAT_TAB_ICON, "chats", !settings, onChats)
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(Kokogram.shape.md.dp)).background(c.surface2)
+                    .clickable(role = Role.Button, onClick = onNew).semantics { contentDescription = "new chat" },
+                contentAlignment = Alignment.Center,
+            ) { KIcon("plus", null, tint = c.ink) }
+            BottomTab("settings", "settings", settings, onSettings)
+        }
     }
 }
+
+@Composable
+private fun BottomBar(m: Model) = HomeBottomBar(
+    m.settingsOpen,
+    onChats = { m.settingsOpen = false; m.open(null) },
+    onNew = { m.newChatOpen = true },
+    onSettings = { m.settingsOpen = true },
+)
 
 @Composable
 private fun BottomTab(iconName: String, label: String, selected: Boolean, onClick: () -> Unit) {
     val c = Kokogram.colors
     Column(
-        Modifier.widthIn(min = 72.dp).heightIn(min = 48.dp).clickable(role = Role.Tab, onClick = onClick)
+        Modifier.widthIn(min = 72.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(Kokogram.shape.md.dp))
+            .background(if (selected) c.surface2 else Color.Transparent).clickable(role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected; contentDescription = label },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
