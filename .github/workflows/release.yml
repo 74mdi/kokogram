@@ -18,12 +18,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-dev libwayland-dev libx11-dev fakeroot rpm flatpak flatpak-builder
       - run: cargo build --release --locked -p kokogram-client
-      - name: tarball and deb
+      - name: deb
         run: |
           v=${VERSION#v}
           mkdir out
           packaging/linux/stage.sh target/release/kokogram-client "stage" /usr "$v"
-          tar -C stage -czf "out/kokogram-$v-linux-x86_64.tar.gz" usr
           packaging/linux/deb.sh target/release/kokogram-client "$v" "out/kokogram_${v}_amd64.deb"
           dpkg-deb -I "out/kokogram_${v}_amd64.deb" | head -8
       - name: rpm
