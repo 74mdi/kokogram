@@ -1,15 +1,17 @@
 # Build from source
 
-Everything builds from this repository. You need Rust stable (install with rustup), and Node 20 or newer for the web client.
+Everything builds from this repository. You need Bun for the server, Rust stable (install with rustup) for the desktop client and the crypto, and Node 22 or newer for the web client.
 
 ## Server
 
+The server is Bun and TypeScript, with no dependencies.
+
 ```
-cargo build --release -p kokogram-server
-./target/release/kokogram-server
+cd server
+bun run src/main.ts
 ```
 
-Add `--features push` for push notifications (about 1.3 MB larger). Configuration is in the Configuration page. A Docker image: `docker build -t kokogram-server .`
+Configuration is in the Configuration page. To host it on a machine of your own, see Self-hosting.
 
 ## Desktop client (Linux)
 
@@ -25,7 +27,7 @@ It is an iced app with a software renderer. It needs the usual desktop libraries
 ```
 cd web
 npm ci
-npm run build        # output in web/build, static files
+npm run build        # builds the WASM crypto, then writes static files to web/build
 ```
 
 The build adds Open Graph and Twitter card tags to each page from `scripts/og-pages.json`, and the share images in `static/og/` are drawn from the same file. After you change a title or description there, run `npm run og` (needs Chrome or Chromium; `CHROME=` picks the binary) and commit the PNGs. If the site moves to another address, change `site` in that file.
@@ -41,12 +43,12 @@ The dev server proxies `/api`, `/healthz` and `/ws` to a server on `127.0.0.1:80
 ## Tests
 
 ```
-cargo test -p kokogram-core -p kokogram-db -p kokogram-protocol -p kokogram-client-core -p kokogram-ui
-cargo test -p kokogram-server --features push
+cargo test --workspace --locked
+cd server && bun test && bun run conformance
 cd web && npm test && npm run check
 ```
 
-The browser tests in `web/e2e` need Playwright and a system Chrome, and a server running with `--features push`.
+`npm test` builds the WASM crypto first (`rustup target add wasm32-unknown-unknown` and `cargo install wasm-bindgen-cli --version 0.2.130 --locked`), then runs the unit tests and a test that starts the real server for two encrypted clients. The browser test in `web/e2e/chat.mjs` needs a system Chrome; its header says how to start the server and the built site.
 
 ## Android
 

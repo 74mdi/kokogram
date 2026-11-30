@@ -1,27 +1,11 @@
 // The Kokogram server: a blind ciphertext mailbox. Reads its settings from the environment, then serves.
-import { existsSync, renameSync } from "node:fs";
 import { Db } from "./db.ts";
 import { serve } from "./server.ts";
 
-/** KOKOGRAM_* first, then the pre-rename CORD_* name, like kokogram-core. */
-function env(name: string): string | undefined {
-  return process.env[name];
-}
-
-const bind = env("KOKOGRAM_BIND") ?? "0.0.0.0:8080";
-const path = env("KOKOGRAM_DB") ?? "kokogram.db";
-const trustProxy = env("KOKOGRAM_TRUST_PROXY") === "1";
-const corsOrigin = env("KOKOGRAM_CORS_ORIGIN") ?? "";
-
-// After the Cord to Kokogram rename the default file is kokogram.db: move an old cord.db (and WAL files) next to it once.
-if (path.split("/").pop() === "kokogram.db") {
-  const old = path.slice(0, -"kokogram.db".length) + "cord.db";
-  if (!existsSync(path) && existsSync(old)) {
-    renameSync(old, path);
-    for (const s of ["-wal", "-shm"]) if (existsSync(old + s)) renameSync(old + s, path + s);
-    console.error("server: renamed cord.db to kokogram.db");
-  }
-}
+const bind = process.env.KOKOGRAM_BIND ?? "0.0.0.0:8080";
+const path = process.env.KOKOGRAM_DB ?? "kokogram.db";
+const trustProxy = process.env.KOKOGRAM_TRUST_PROXY === "1";
+const corsOrigin = process.env.KOKOGRAM_CORS_ORIGIN ?? "";
 
 const i = bind.lastIndexOf(":");
 const hostname = bind.slice(0, i).replace(/^\[|\]$/g, "") || "0.0.0.0";

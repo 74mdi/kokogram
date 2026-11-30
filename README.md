@@ -4,15 +4,15 @@ A private messenger. 1:1 chats and a note to self, end-to-end encrypted,
 with username and password accounts. Small groups are planned.
 
 Kokogram grew out of [koko](https://github.com/74mdi/koko), a Discord-style
-chat app. The servers, channels, roles and invites are being removed; the
-look, the shared Rust core and the low resource budgets stay.
+chat app. The servers, channels, roles and invites are gone; the look, the
+shared Rust core and the low resource budgets stay.
 
 ## Status
 
-Early. The tree is the koko v4.3.1 codebase, renamed to kokogram, and still
-behaves like koko while the rebuild runs in phases. [PROGRESS.md](PROGRESS.md)
-says where things stand and what is tested. Until v0.1.0, treat everything
-here as in flux.
+Early. [PROGRESS.md](PROGRESS.md) says where things stand and what is tested.
+The server, the Rust core, the desktop client and the web client speak the
+encrypted protocol. The Android and iOS apps are still being rebuilt on it.
+Until v0.1.0, treat everything here as in flux.
 
 ## Layout
 
@@ -23,9 +23,6 @@ here as in flux.
 - `ios/` - UIKit app (iOS 12)
 - `web/` - SvelteKit site and web client
 - `design/` - one token source for every client
-
-The rename to kokogram is done; the chat-first rebuild (no servers or
-channels, end-to-end encryption) lands phase by phase.
 
 ## Credit and license
 

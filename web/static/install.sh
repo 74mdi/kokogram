@@ -27,10 +27,8 @@
 #   KOKOGRAM_AUTOUPDATE=0  no nightly updates (update by hand with /opt/kokogram/update.sh); 1 turns them back on.
 #                      Left unset, a first install turns them on and a rerun keeps what you chose before.
 #
-# Why source and not a binary: the Bun server is a few TypeScript files with no
-# dependencies, so the release tarball is all it needs. The canonical server is
-# the Rust one (kokogram-server-linux-x86_64 on the releases page); this installer is
-# for people who prefer the Bun one.
+# Why source and not a binary: the server is a few TypeScript files with no
+# dependencies, so the release tarball is all it needs.
 set -euo pipefail
 
 REPO="74mdi/kokogram"
