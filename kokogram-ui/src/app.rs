@@ -9,6 +9,8 @@ use kokogram_client_core::update;
 use iced::font::Weight;
 use iced::widget::{button, column, container, mouse_area, row, scrollable, space, stack, text, text_input, tooltip, Column, Row};
 use iced::{Background, Border, Color, Element, Fill, Font, Length, Point, Size, Subscription, Task, Theme};
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -217,6 +219,9 @@ struct App {
     pw_next: String,
     group_members: String,
     dm_hits: Vec<String>,
+    /// Decoded pictures by message id and profile pictures by name, so a redraw does not read the database. Cleared when the data changes.
+    pics: RefCell<HashMap<i64, Option<iced::widget::image::Handle>>>,
+    avatars: RefCell<HashMap<String, Option<iced::widget::image::Handle>>>,
     results: Vec<Message>,
     notice: Option<String>,
     notice_since: Option<Instant>,
@@ -414,6 +419,8 @@ impl App {
             pw_next: String::new(),
             group_members: String::new(),
             dm_hits: Vec::new(),
+            pics: RefCell::new(HashMap::new()),
+            avatars: RefCell::new(HashMap::new()),
             results: vec![],
             notice: None,
             notice_since: None,
@@ -1063,6 +1070,7 @@ impl App {
             }
             Event::StateChanged => {
                 self.state = self.core.state();
+                self.avatars.borrow_mut().clear();
                 // A chat archived or deleted elsewhere closes here too.
                 if let (Some(cur), Some(st)) = (self.current, &self.state) {
                     if !st.chats.iter().any(|c| c.id == cur) {
@@ -1075,6 +1083,7 @@ impl App {
                 return Task::batch([self.first_chat(), self.sync_pull()]);
             }
             Event::MessagesChanged { chat_id } => {
+                self.pics.borrow_mut().clear();
                 if chat_id == 0 || Some(chat_id) == self.current {
                     self.refresh_msgs();
                 }
@@ -1404,17 +1413,34 @@ impl App {
         let body_text: Element<Msg> = if m.deleted {
             text("message deleted").size(TEXT_BASE).color(p.ink3).into()
         } else {
-            let mut t = row![self.message_body(&m.content)];
+            let picture = self.picture_of(m.id);
+            let mut t = row![];
+            if !(picture.is_some() && m.content == "[image]") {
+                t = t.push(self.message_body(&m.content));
+            }
             if m.edited.is_some() {
                 t = t.push(container(text("edited").size(TEXT_XS).color(p.ink2)).padding([0.0, 6.0]).style(move |_| container::Style { background: flat(p.surface2), border: Border { radius: 8.0.into(), ..Default::default() }, ..Default::default() }));
             }
-            t.spacing(SPACE_2).align_y(iced::Center).width(Fill).into()
+            let t: Element<Msg> = t.spacing(SPACE_2).align_y(iced::Center).width(Fill).into();
+            match picture {
+                Some(h) => column![t, iced::widget::image(h).width(Length::Shrink).height(Length::Shrink).content_fit(iced::ContentFit::ScaleDown).border_radius(r_sm())].spacing(SPACE_1).into(),
+                None => t,
+            }
         };
         let gutter_time = text(hhmm(m.created)).size(TEXT_XS).color(p.ink3);
-        let gutter_user: Element<Msg> = container(text(m.author.clone()).size(TEXT_BASE).font(MEDIUM).color(ucol).wrapping(text::Wrapping::None)).clip(true).align_x(iced::alignment::Horizontal::Right).width(Fill).into();
+        let mut who = row![].spacing(SPACE_1).align_y(iced::Center);
+        if let Some(a) = self.avatar_chip(&m.author) {
+            who = who.push(a);
+        }
+        let who = who.push(text(m.author.clone()).size(TEXT_BASE).font(MEDIUM).color(ucol).wrapping(text::Wrapping::None));
+        let gutter_user: Element<Msg> = container(who).clip(true).align_x(iced::alignment::Horizontal::Right).width(Fill).into();
         let line: Element<Msg> = if phone {
             let mut c = Column::new().spacing(0);
-            c = c.push(row![text(m.author.clone()).size(TEXT_BASE).font(MEDIUM).color(ucol), gutter_time].spacing(SPACE_2).align_y(iced::Center));
+            let mut head = row![].spacing(SPACE_1).align_y(iced::Center);
+            if let Some(a) = self.avatar_chip(&m.author) {
+                head = head.push(a);
+            }
+            c = c.push(row![head.push(text(m.author.clone()).size(TEXT_BASE).font(MEDIUM).color(ucol)), gutter_time].spacing(SPACE_2).align_y(iced::Center));
             c.push(body_text).into()
         } else {
             row![container(gutter_time).width(TIME_W), container(gutter_user).width(self.who_w()), body_text].spacing(SPACE_2).align_y(iced::Top).into()
@@ -1459,6 +1485,19 @@ impl App {
             button::Style { background: tint.or(if hover { Some(lighten(p.surface2, 0.6)) } else { None }).map(Background::Color), text_color: p.ink, border: Border { radius: r_row().into(), ..Default::default() }, ..Default::default() }
         });
         container(mouse_area(b).on_right_press(Msg::MsgMenu(Some(m.id)))).id(msg_id(m.id)).into()
+    }
+
+    fn picture_of(&self, id: i64) -> Option<iced::widget::image::Handle> {
+        self.pics.borrow_mut().entry(id).or_insert_with(|| self.core.picture(id).map(|p| iced::widget::image::Handle::from_bytes(p.bytes))).clone()
+    }
+
+    fn avatar_of(&self, name: &str) -> Option<iced::widget::image::Handle> {
+        self.avatars.borrow_mut().entry(name.to_string()).or_insert_with(|| self.core.avatar(name).map(|p| iced::widget::image::Handle::from_bytes(p.bytes))).clone()
+    }
+
+    /// A round profile picture, or nothing at all when the person has not sent one.
+    fn avatar_chip(&self, name: &str) -> Option<Element<'_, Msg>> {
+        self.avatar_of(name).map(|h| iced::widget::image(h).width(18).height(18).border_radius(9.0).content_fit(iced::ContentFit::Cover).into())
     }
 
     fn message_body<'a>(&'a self, content: &'a str) -> Element<'a, Msg> {

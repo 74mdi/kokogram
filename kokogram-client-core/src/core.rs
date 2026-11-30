@@ -1218,6 +1218,25 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_and_a_profile_picture_from_another_client_are_kept_and_taken_back() {
+        use crate::e2e::Image;
+        let c = Core::open(None, false).unwrap();
+        c.restore_session("http://127.0.0.1:1".into(), "alice".into(), "t".into());
+        let env = InEnvelope { id: 1, chat_id: 1, sender: "bob".into(), sender_device: 1, client_id: String::new(), prekey: false, body: String::new() };
+        let png = Image { mime: "image/png".into(), data: "AQID".into(), w: 1, h: 1 };
+        c.inner.apply(&env, Payload::Msg { id: "m1".into(), text: "[image]".into(), reply: None, ts: 5, image: Some(png.clone()) });
+        c.inner.apply(&env, Payload::Msg { id: "m2".into(), text: "no picture".into(), reply: None, ts: 6, image: None });
+        let shown = c.inner.cache.messages(1, None, 10);
+        let pic = c.picture(shown[0].id).unwrap();
+        assert_eq!((pic.mime.as_str(), pic.bytes.as_slice(), pic.w, pic.h), ("image/png", &[1u8, 2, 3][..], 1, 1));
+        assert!(c.picture(shown[1].id).is_none());
+        c.inner.apply(&env, Payload::Avatar { image: Some(png), ts: 10 });
+        assert!(c.avatar("bob").is_some() && c.avatar("alice").is_none());
+        c.inner.apply(&env, Payload::Avatar { image: None, ts: 11 });
+        assert!(c.avatar("bob").is_none());
+    }
+
+    #[test]
     fn send_validates_before_queueing() {
         let c = Core::open(None, false).unwrap();
         assert_eq!(c.send(1, "hi", None), Err(CoreError::NotSignedIn));
