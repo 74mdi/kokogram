@@ -169,7 +169,7 @@ fn key_change_events_exist() {
 
 #[test]
 fn a_group_works_across_members_devices_and_a_removed_member_is_cut_off() {
-    let srv = start_server("grp");
+    let srv = start_server("groups");
     let alice = client(&srv, "alice", "laptop");
     let bob = client(&srv, "bobby", "phone");
     let cy = client(&srv, "cyrus", "phone");
