@@ -105,6 +105,8 @@ private fun ChatRow(m: Model, ch: FfiChat, on: Boolean, onClick: () -> Unit) {
     }
 }
 
+internal const val CHAT_TAB_ICON = "dm"
+
 @Composable
 private fun BottomBar(m: Model) {
     val c = Kokogram.colors
@@ -113,7 +115,7 @@ private fun BottomBar(m: Model) {
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BottomTab("chat", "chats", true) { m.open(null) }
+        BottomTab(CHAT_TAB_ICON, "chats", true) { m.open(null) }
         Box(
             Modifier.size(48.dp).clip(CircleShape).background(c.accent)
                 .clickable(role = Role.Button, onClick = { m.newChatOpen = true }).semantics { contentDescription = "new chat" },

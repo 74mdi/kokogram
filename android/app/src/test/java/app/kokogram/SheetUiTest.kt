@@ -20,6 +20,15 @@ import org.robolectric.annotation.Config
 class SheetUiTest {
     @get:Rule val rule = createComposeRule()
 
+    @Test fun chatTabUsesARegisteredIcon() {
+        rule.setContent {
+            KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
+                KIcon(CHAT_TAB_ICON, "chats")
+            }
+        }
+        rule.onNodeWithContentDescription("chats").assertIsDisplayed()
+    }
+
     @Test fun iconButtonIsLabelledAndClickable() {
         var taps = 0
         rule.setContent { KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) { IconBtn("search", "search this channel", { taps++ }) } }
