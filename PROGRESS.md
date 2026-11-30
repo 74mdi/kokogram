@@ -179,6 +179,18 @@ and now skip any envelope kind they do not know (Rust test).
 Unchanged and untested: the Android and iOS apps on a device, real Web Push
 delivery, the Linux desktop window.
 
+## Android on a device (instabox redroid, Android 14 x86_64 with arm translation)
+
+Run, not just built: the v0.2.0 release APK installed on the redroid emulator,
+registered an account against a fresh server installed with the published
+install.sh (portable mode, on a second machine) and reached through a public
+https URL, and received end-to-end encrypted messages from the web client.
+With the app sent to the home screen the foreground service stayed up
+("Connected for messages") and each new message posted a notification with the
+sender and text. Not verified: dismissing the app from recents (the emulator's
+launcher did not remove the task, so the test did not run), battery optimisation
+or Doze, a reboot, UnifiedPush. Desktop tray and auto-start are not checked yet.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
