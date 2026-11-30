@@ -146,3 +146,4 @@ textarea{padding:var(--s3);resize:none;field-sizing:content;max-height:30vh;line
 
 .avatar{flex:none;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-weight:600;vertical-align:middle}
 i.avatar{border:1px solid currentColor}
+.member{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);padding:var(--s1) var(--s3)}

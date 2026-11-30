@@ -238,6 +238,23 @@ class Store {
     await this.select(id);
   }
 
+  async createGroup(name: string, members: string[]): Promise<void> {
+    const id = await this.engine!.createGroup(name, members);
+    this.syncState();
+    await this.refreshUnread();
+    await this.select(id);
+  }
+
+  addGroupMember = async (chat: number, username: string) => {
+    await this.engine!.addGroupMember(chat, username);
+    this.syncState();
+  };
+
+  removeGroupMember = async (chat: number, username: string) => {
+    await this.engine!.removeGroupMember(chat, username);
+    this.syncState();
+  };
+
   searchUsers = (q: string) => this.engine!.api.searchUsers(q);
   setChat = (chat: number, b: { pinned?: boolean; muted?: boolean; archived?: boolean }) => this.engine!.api.chatSettings(chat, b).then(() => this.engine!.refreshState());
   setAvatar = (image: Img | null) => this.engine!.setAvatar(image);

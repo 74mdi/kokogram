@@ -509,7 +509,7 @@ export class Engine {
     if (!o) return;
     await this.db.outboxDel(clientId);
     this.emit({ t: 'outbox', chat: o.chat_id });
-    if (o.kind !== 'read' && o.kind !== 'avatar') this.emit({ t: 'send-failed', client_id: clientId, chat: o.chat_id, message });
+    if (o.kind !== 'read' && o.kind !== 'avatar' && o.kind !== 'gkey') this.emit({ t: 'send-failed', client_id: clientId, chat: o.chat_id, message });
   }
 
   private async outboxGet(clientId: string): Promise<OutRow | undefined> {

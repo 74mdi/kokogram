@@ -10,6 +10,7 @@
   import Settings from './Settings.svelte';
   import SafetyNumber from './SafetyNumber.svelte';
   import NewChat from './NewChat.svelte';
+  import GroupInfo from './GroupInfo.svelte';
   import { setBadge } from './badge';
   import { slot } from './identity';
   import type { ChatInfo } from './protocol';
@@ -34,6 +35,7 @@
   let settings = $state(false);
   let newChat = $state(false);
   let verify = $state(false);
+  let members = $state(false);
   let area: HTMLTextAreaElement | undefined = $state();
   let list: HTMLElement | undefined = $state();
   let stick = true;
@@ -162,6 +164,7 @@
         <button class="mini" aria-pressed={chat.muted} onclick={() => void store.setChat(chat.id, { muted: !chat.muted })}>{chat.muted ? 'Unmute' : 'Mute'}</button>
         <button class="mini" onclick={() => void store.setChat(chat.id, { archived: true })}>Archive</button>
       {/if}
+      {#if chat?.kind === 'group'}<button class="mini" onclick={() => (members = true)}>Members</button>{/if}
       {#if chat?.kind === 'dm'}<button class="ic tog" aria-label="Safety number" title="Safety number" onclick={() => (verify = true)}><Icon name="shield" /></button>{/if}
     </header>
     <ol class="msgs" bind:this={list} {onscroll} aria-live="polite" aria-relevant="additions" aria-label="Message list">
@@ -191,6 +194,7 @@
   </section>
   {#if settings}<Settings onclose={() => (settings = false)} />{/if}
   {#if newChat}<NewChat onclose={() => (newChat = false)} />{/if}
+  {#if members && chat?.kind === 'group'}<GroupInfo {chat} onclose={() => (members = false)} />{/if}
   {#if verify && chat}<SafetyNumber user={chat.peer} onclose={() => (verify = false)} />{/if}
   {#if store.keyChanged}<SafetyNumber user={store.keyChanged} changed onclose={() => (store.keyChanged = null)} />{/if}
 </div>

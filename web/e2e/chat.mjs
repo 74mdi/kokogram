@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const SERVER = process.env.KOKOGRAM_E2E_SERVER ?? 'http://127.0.0.1:18090';
 const SITE = process.env.KOKOGRAM_E2E_SITE ?? 'http://127.0.0.1:4173';
 const tag = Math.random().toString(36).slice(2, 8);
-const alice = 'alice' + tag, bob = 'bob' + tag;
+const alice = 'alice' + tag, bob = 'bob' + tag, cy = 'cy' + tag;
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errors = [];
@@ -114,6 +114,36 @@ assert.deepEqual(av, { ok: true, w: 128, h: 128 });
 await pa.click('dialog button:has-text("Remove")');
 await pb.waitForSelector(`.chan:has-text("${alice}") img.avatar`, { state: 'detached' });
 await pa.keyboard.press('Escape');
+
+// A group: Alice makes it with Bob and Cy, all three read each other, Alice removes Cy, and Cy loses the chat.
+const pc = await open(cy);
+await pa.click('.chan:has-text("New chat")');
+await pa.click('dialog button:has-text("Make a group instead")');
+await pa.fill('#gname', 'crew');
+for (const n of [bob, cy]) {
+  await pa.fill('#dmq', n);
+  await pa.click(`dialog .pick button:has-text("${n}")`);
+}
+await pa.click('dialog button:has-text("Create group")');
+await pa.waitForSelector('.top h1:has-text("crew")');
+await pa.fill('#msg', 'hello crew');
+await pa.press('#msg', 'Enter');
+for (const p of [pb, pc]) {
+  await p.waitForSelector('.chan:has-text("crew")');
+  await p.click('.chan:has-text("crew")');
+  await p.waitForSelector('.msg:has-text("hello crew")');
+}
+await pc.fill('#msg', 'hi from cy');
+await pc.press('#msg', 'Enter');
+await pa.waitForSelector('.msg:has-text("hi from cy")');
+await pb.waitForSelector('.msg:has-text("hi from cy")');
+await pa.click('button.mini:has-text("Members")');
+await pa.click(`dialog .member:has-text("${cy}") button:has-text("Remove")`);
+await pa.keyboard.press('Escape');
+await pc.waitForSelector('.chan:has-text("crew")', { state: 'detached' });
+await pa.fill('#msg', 'cy is gone');
+await pa.press('#msg', 'Enter');
+await pb.waitForSelector('.msg:has-text("cy is gone")');
 
 await pa.screenshot({ path: '/tmp/kokogram-web-alice.png' });
 await browser.close();

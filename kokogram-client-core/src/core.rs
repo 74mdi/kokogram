@@ -501,7 +501,7 @@ impl Inner {
     fn fail_outbox(&self, o: &OutRow, message: &str) {
         self.cache.outbox_remove(&o.client_id);
         self.emit(Event::OutboxChanged { chat_id: o.chat_id });
-        if o.kind != "read" {
+        if o.kind != "read" && o.kind != "gkey" {
             self.emit(Event::SendFailed { client_id: o.client_id.clone(), chat_id: o.chat_id, message: message.to_string() });
         }
     }
