@@ -3,6 +3,7 @@
 # Needs flatpak and flatpak-builder with the flathub remote added. usage: flatpak.sh BINARY VERSION OUT.flatpak
 set -eu
 bin=$1 version=$2 out=$3
+out=$(cd "$(dirname "$out")" && pwd)/$(basename "$out")
 here=$(cd "$(dirname "$0")" && pwd)
 id=chat.kokogram.kokogram
 work=$(mktemp -d)
