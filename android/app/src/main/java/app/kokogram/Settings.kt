@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -89,7 +90,7 @@ internal fun Field(name: String, content: @Composable () -> Unit) {
     }
 }
 
-/** Appearance and notifications as a full-height sheet. Changes apply at once; the check closes it. */
+/** Appearance and notifications as a full page. Changes apply at once; back closes it. */
 @Composable
 fun AppearanceSheet(m: Model) {
     val c = Kokogram.colors
@@ -99,7 +100,13 @@ fun AppearanceSheet(m: Model) {
     // The OS can switch notifications off behind our back, so read it each time the sheet opens.
     val osAllowed = remember { NotificationManagerCompat.from(ctx).areNotificationsEnabled() }
 
-    Sheet("settings", "settings", close) {
+    BackHandler(onBack = close)
+    Column(Modifier.fillMaxSize().background(c.bg)) {
+        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBtn("back", "back to chats", close)
+            Label("settings", KokogramType.lg, c.ink, Modifier.weight(1f))
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
         Group("Profile picture", first = true)
         val pickAvatar = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri -> if (uri != null) m.setAvatar(uri) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -176,6 +183,7 @@ fun AppearanceSheet(m: Model) {
         Group("Connection")
         Toggle("Stay connected after I close the app", m.stayConnected) { m.changeStayConnected(it) }
         Note("With this off, swiping Kokogram away disconnects you, so you show as offline and get no notifications until you open it again.")
+        }
     }
 }
 

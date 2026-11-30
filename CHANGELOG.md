@@ -8,6 +8,8 @@ uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
+- Android's signed-in home now has a compact profile/status header, message previews and a three-action bottom bar; settings is a full-page surface with back handling, and Ctrl/⌘ N plus Ctrl/⌘ , work when a hardware keyboard is attached.
+- Android group messages now highlight an exact mention of the signed-in user, and avatar fallbacks keep profile rows compact when no picture exists.
 - Web pages and app surfaces now enter with a short fade-and-rise, overlays
   settle into place, the mobile chat drawer eases in, and primary controls give
   a small press response. Large layout properties stay out of the animation

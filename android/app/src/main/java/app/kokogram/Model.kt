@@ -125,6 +125,13 @@ class Model(private val app: App) : ViewModel() {
         return core.unread(chat)
     }
 
+    /** The newest local message is enough for the compact home-row preview. */
+    fun preview(chat: Long): String {
+        unreadTick
+        val message = core.cached(chat, null, 1u).firstOrNull() ?: return ""
+        return if (message.deleted) "message deleted" else message.content.lineSequence().firstOrNull().orEmpty()
+    }
+
     private var typingJob: kotlinx.coroutines.Job? = null
 
     /** The server only says "typing" and never "stopped", so the line clears itself 3 seconds after the last signal. */

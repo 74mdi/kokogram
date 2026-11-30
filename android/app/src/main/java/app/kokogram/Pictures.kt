@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -16,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.kokogram.design.Kokogram
+import app.kokogram.design.KokogramType
 import uniffi.kokogram_ffi.FfiPicture
 
 /** What the web client puts in a message that is only a picture. */
@@ -36,9 +38,18 @@ fun MessagePicture(m: Model, messageId: Long, author: String) {
 /** Whether a message carries a picture, so the placeholder caption can be dropped. */
 fun hasPicture(m: Model, messageId: Long): Boolean = messageId > 0 && m.picture(messageId) != null
 
-/** A round profile picture, or nothing when the person has not sent one. */
+/** A round profile picture, with a quiet initial fallback so the profile row never collapses. */
 @Composable
 fun Avatar(m: Model, name: String, size: Dp = 20.dp) {
-    val bitmap = remember(name, m.state) { m.avatar(name)?.let(::decode) } ?: return
-    Image(bitmap, null, Modifier.size(size).clip(CircleShape).semantics { contentDescription = "$name's picture" }, contentScale = ContentScale.Crop)
+    val bitmap = remember(name, m.state) { m.avatar(name)?.let(::decode) }
+    if (bitmap != null) {
+        Image(bitmap, null, Modifier.size(size).clip(CircleShape).semantics { contentDescription = "$name's picture" }, contentScale = ContentScale.Crop)
+    } else {
+        Box(
+            Modifier.size(size).clip(CircleShape).background(Kokogram.colors.surface2).semantics { contentDescription = "$name's picture" },
+            contentAlignment = Alignment.Center,
+        ) {
+            KText(name.firstOrNull()?.uppercase() ?: "?", KokogramType.xs, Kokogram.colors.ink2)
+        }
+    }
 }

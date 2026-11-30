@@ -31,6 +31,13 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.sp
 import app.kokogram.design.*
 import uniffi.kokogram_ffi.*
@@ -73,7 +80,31 @@ class MainActivity : ComponentActivity() {
                     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
                     val settingsUp = model.settingsOpen
                     LaunchedEffect(settingsUp) { if (settingsUp) { focusManager.clearFocus(); androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime()) } }
-                    Surface(Modifier.fillMaxSize().systemBarsPadding().imePadding(), color = bg, contentColor = Kokogram.colors.ink) {
+                    Surface(
+                        Modifier.fillMaxSize().systemBarsPadding().imePadding().onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown || !(event.isCtrlPressed || event.isMetaPressed)) {
+                                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                                    when {
+                                        model.settingsOpen -> model.settingsOpen = false
+                                        model.searchOpen -> model.searchOpen = false
+                                        model.newChatOpen -> model.newChatOpen = false
+                                        model.chatSheetOpen -> model.chatSheetOpen = false
+                                        model.chatId != null -> model.open(null)
+                                        else -> return@onPreviewKeyEvent false
+                                    }
+                                    return@onPreviewKeyEvent true
+                                }
+                                return@onPreviewKeyEvent false
+                            }
+                            when (event.key) {
+                                Key.N -> { model.newChatOpen = true; true }
+                                Key.Comma -> { model.settingsOpen = true; true }
+                                else -> false
+                            }
+                        },
+                        color = bg,
+                        contentColor = Kokogram.colors.ink,
+                    ) {
                         androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
                             if (model.loggedIn) UpdateBar(model)
                             androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Root(model) }

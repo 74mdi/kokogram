@@ -97,7 +97,7 @@ fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
             LazyColumn(Modifier.fillMaxSize(), state = listState, reverseLayout = true, contentPadding = PaddingValues(vertical = 4.dp)) {
                 items(rows, key = { it.msg.clientId.ifEmpty { it.msg.id.toString() } }) { r ->
                     SwipeToReply(r.msg.deleted.not(), { m.editing = null; m.reply = r.msg }) {
-                        MessageItem(m, r, rows, me, gutter, whoW, fs, clock, onQuote = jump,
+                        MessageItem(m, r, rows, me, if (chat?.kind == "group") me else null, gutter, whoW, fs, clock, onQuote = jump,
                             actions = MsgActions(r.msg, me, onReply = { m.editing = null; m.reply = r.msg }, onEdit = { m.reply = null; m.editing = r.msg }, onDelete = { m.delete(r.msg) }))
                     }
                 }
@@ -154,7 +154,7 @@ private fun Typing(who: String?) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MessageItem(
-    m: Model, r: MsgRow, all: List<MsgRow>, me: String,
+    m: Model, r: MsgRow, all: List<MsgRow>, me: String, mention: String?,
     gutter: Boolean, whoW: Float, fs: Float, clock: DateTimeFormatter, onQuote: (Long) -> Unit, actions: MsgActions,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -173,7 +173,7 @@ private fun MessageItem(
             val quoted = msg.replyTo?.let { id -> all.firstOrNull { it.msg.id == id }?.msg }
             if (quoted != null) Box(Modifier.padding(start = if (gutter) ((TIME_W + GAP) * fs + whoW + GAP).dp else 0.dp, top = 4.dp, bottom = 2.dp)) { Quote(quoted) { onQuote(quoted.id) } }
             val time = clock.format(java.time.Instant.ofEpochSecond(msg.created))
-            val body: @Composable () -> Unit = { Body(m, msg) { menu = true } }
+            val body: @Composable () -> Unit = { Body(m, msg, mention) { menu = true } }
             if (gutter) {
                 Row(Modifier.semantics(mergeDescendants = true) {}) {
                     Box(Modifier.width((TIME_W * fs).dp).padding(top = 2.dp)) { Text(time, KokogramType.xs, c.ink3, maxLines = 1) }
@@ -226,13 +226,13 @@ private fun Quote(q: FfiMessage, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Body(m: Model, msg: FfiMessage, onLongPress: () -> Unit) {
+private fun Body(m: Model, msg: FfiMessage, mention: String?, onLongPress: () -> Unit) {
     val c = Kokogram.colors
     if (msg.deleted) return Text("message deleted", KokogramType.base, c.ink3)
     val ink = if (msg.id <= 0) c.ink2 else c.ink
     val text = remember(msg.content, msg.edited, c) {
         buildAnnotatedString {
-            appendMarkdown(msg.content, c)
+            appendMarkdown(msg.content, c, mention)
             if (msg.edited != null) withStyle(SpanStyle(color = c.ink3, fontSize = KokogramType.xs.fontSize)) { append("  edited") }
         }
     }

@@ -59,20 +59,22 @@ fun ChatList(m: Model, width: Dp?) {
     val c = Kokogram.colors
     val st = m.state
     Column((if (width != null) Modifier.width(width) else Modifier.fillMaxSize()).fillMaxHeight().background(c.surface)) {
-        Row(Modifier.fillMaxWidth().height(COMPACT).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            KText("kokogram", KokogramType.mdMedium, c.ink, Modifier.weight(1f), maxLines = 1)
-            IconBtn("plus", "new chat", { m.newChatOpen = true })
-            IconBtn("settings", "settings", { m.settingsOpen = true })
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(m, st?.username ?: m.username, size = 32.dp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                KText(st?.username ?: m.username, KokogramType.mdMedium, c.ink, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (m.online) c.ok else c.warn))
+                    Spacer(Modifier.width(5.dp))
+                    KText(if (m.online) "online" else "offline", KokogramType.xs, c.ink3, maxLines = 1)
+                }
+            }
         }
         LazyColumn(Modifier.weight(1f)) {
             items(visibleChats(st?.chats ?: emptyList()), key = { it.id }) { ch -> ChatRow(m, ch, m.chatId == ch.id) { m.open(ch.id) } }
         }
-        Row(Modifier.fillMaxWidth().background(c.surface2).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(if (m.online) c.ok else c.warn))
-            Spacer(Modifier.width(8.dp))
-            KText(st?.username ?: "", KokogramType.sm, c.ink, Modifier.weight(1f), maxLines = 1)
-            IconBtn("logout", "sign out", { m.signOut() })
-        }
+        BottomBar(m)
     }
 }
 
@@ -90,11 +92,47 @@ private fun ChatRow(m: Model, ch: FfiChat, on: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (ch.kind == "dm") { PresenceDot(m.userOnline(ch.peer)); Spacer(Modifier.width(8.dp)) }
-        KText(title, if (unread > 0) KokogramType.mdMedium else KokogramType.base, tint, Modifier.weight(1f), maxLines = 1)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            KText(title, if (unread > 0) KokogramType.mdMedium else KokogramType.base, tint, maxLines = 1)
+            val preview = m.preview(ch.id)
+            if (preview.isNotEmpty()) KText(preview, KokogramType.xs, c.ink3, maxLines = 1)
+        }
         if (ch.pinned) KIcon("pin", "pinned", size = 14.dp, tint = c.ink3)
         if (ch.muted) KIcon("bell-off", "muted", size = 14.dp, tint = c.ink3)
         if (unread > 0 && !ch.muted) Box(Modifier.padding(start = 6.dp).clip(RoundedCornerShape(Kokogram.shape.md.dp)).background(c.accent).padding(horizontal = 6.dp, vertical = 1.dp)) {
             KText(badge(unread), KokogramType.xs, c.onAccent)
         }
+    }
+}
+
+@Composable
+private fun BottomBar(m: Model) {
+    val c = Kokogram.colors
+    Row(
+        Modifier.fillMaxWidth().background(c.surface2).padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BottomTab("chat", "chats", true) { m.open(null) }
+        Box(
+            Modifier.size(48.dp).clip(CircleShape).background(c.accent)
+                .clickable(role = Role.Button, onClick = { m.newChatOpen = true }).semantics { contentDescription = "new chat" },
+            contentAlignment = Alignment.Center,
+        ) { KIcon("plus", "new chat", tint = c.onAccent) }
+        BottomTab("settings", "settings", m.settingsOpen) { m.settingsOpen = true }
+    }
+}
+
+@Composable
+private fun BottomTab(iconName: String, label: String, selected: Boolean, onClick: () -> Unit) {
+    val c = Kokogram.colors
+    Column(
+        Modifier.widthIn(min = 72.dp).heightIn(min = 48.dp).clickable(role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected; contentDescription = label },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        KIcon(iconName, null, tint = if (selected) c.accent else c.ink2, size = 18.dp)
+        KText(label, KokogramType.xs, if (selected) c.accent else c.ink2, maxLines = 1)
     }
 }

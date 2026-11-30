@@ -3,7 +3,14 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-11-30 (run 4).
+Last updated: 2026-11-30 (run 5).
+
+Navigation pass, Android slice: the signed-in home has a compact profile/status header,
+last-message previews, unread counters and a three-action bottom bar. Settings is now a
+full-page surface with system back handling. Ctrl/⌘ N and Ctrl/⌘ , are available with a
+hardware keyboard. Group messages highlight an exact mention of the signed-in user, and
+missing avatars use a small initial fallback. Android Gradle/device verification is
+**untested** here because Java/JAVA_HOME is unavailable.
 
 Motion pass, web slice: added shared page, overlay, drawer and press motion
 using opacity and transforms only. Reduced motion keeps the interface stable.

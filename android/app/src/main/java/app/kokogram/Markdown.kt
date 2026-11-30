@@ -16,7 +16,23 @@ import uniffi.kokogram_ffi.FfiMdKind
 import uniffi.kokogram_ffi.parseMarkdown
 
 /** Appends a message as styled runs. The parsing is kokogram-client-core's, so every client reads the same grammar. */
-fun AnnotatedString.Builder.appendMarkdown(content: String, c: KokogramPalette) {
+private fun AnnotatedString.Builder.appendMentionText(text: String, base: SpanStyle, c: KokogramPalette, mention: String?) {
+    if (mention.isNullOrBlank()) {
+        withStyle(base) { append(text) }
+        return
+    }
+    val regex = Regex("(^|[^A-Za-z0-9_.-])(@${Regex.escape(mention)})(?=$|[^A-Za-z0-9_.-])", RegexOption.IGNORE_CASE)
+    var last = 0
+    for (match in regex.findAll(text)) {
+        append(text.substring(last, match.range.first))
+        append(match.groupValues[1])
+        withStyle(base.merge(SpanStyle(background = c.mention, fontWeight = FontWeight.Medium))) { append(match.groupValues[2]) }
+        last = match.range.last + 1
+    }
+    append(text.substring(last))
+}
+
+fun AnnotatedString.Builder.appendMarkdown(content: String, c: KokogramPalette, mention: String? = null) {
     val blocks = parseMarkdown(content)
     blocks.forEachIndexed { n, block ->
         if (n > 0) append("\n")
@@ -36,7 +52,7 @@ fun AnnotatedString.Builder.appendMarkdown(content: String, c: KokogramPalette) 
                     withStyle(st.merge(SpanStyle(color = c.accent, textDecoration = TextDecoration.Underline))) { append(s.text) }
                     pop()
                 }
-                else -> withStyle(st) { append(s.text) }
+                else -> appendMentionText(s.text, st, c, mention)
             }
         }
     }
