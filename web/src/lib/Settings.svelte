@@ -5,9 +5,23 @@
   import { onMount } from 'svelte';
   import { store } from './store.svelte';
   import type { DeviceInfo } from './api';
+  import { pushSupported, pushEnabled, enablePush, disablePush } from './webpush';
 
   let devices = $state<DeviceInfo[]>([]);
   onMount(() => void store.devices().then((d) => (devices = d), () => {}));
+  let push = $state(false);
+  let pushErr = $state('');
+  onMount(() => void pushEnabled().then((v) => (push = v), () => {}));
+  async function togglePush() {
+    pushErr = '';
+    try {
+      if (push) await disablePush();
+      else await enablePush();
+      push = !push;
+    } catch (e) {
+      pushErr = e instanceof Error ? e.message : 'Could not change notifications.';
+    }
+  }
   let { onclose }: { onclose: () => void } = $props();
 
   const accents: { name: string; value: string }[] = [
@@ -86,6 +100,17 @@
     </div>
 
     <p class="note">Saved on your account so your other devices follow. Only these three choices are stored, never messages.</p>
+
+    {#if pushSupported()}
+      <h3 class="group">Notifications</h3>
+      <div class="field">
+        <div class="seg" role="group" aria-label="Notifications">
+          <button aria-pressed={push} onclick={togglePush}>{push ? 'On, tap to turn off' : 'Turn on'}</button>
+        </div>
+        {#if pushErr}<p class="note" role="alert">{pushErr}</p>{/if}
+        <p class="note">A generic "New message" alert when the app is closed. It never carries a name or text.</p>
+      </div>
+    {/if}
 
     <h3 class="group">Devices</h3>
     <div class="field">

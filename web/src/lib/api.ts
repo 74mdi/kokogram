@@ -95,5 +95,6 @@ export class Api {
   appearanceGet = () => this.call<{ appearance: { theme: string; shape: string; accent: string } | null }>('GET', '/api/appearance');
   appearancePut = (a: { theme: string; shape: string; accent: string }) => this.call<unknown>('PUT', '/api/appearance', a);
   pushAdd = (b: { kind: string; endpoint: string; p256dh?: string; auth?: string }) => this.call<unknown>('POST', '/api/push', b);
+  pushKey = () => this.call<{ key: string }>('GET', '/api/push/vapid');
   pushRemove = (endpoint: string) => this.call<unknown>('POST', '/api/push/remove', { endpoint });
 }

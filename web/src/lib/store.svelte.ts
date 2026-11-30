@@ -222,6 +222,9 @@ class Store {
 
   searchUsers = (q: string) => this.engine!.api.searchUsers(q);
   devices = () => this.engine!.api.devices();
+  pushKey = () => this.engine!.api.pushKey();
+  pushAdd = (b: { kind: string; endpoint: string; p256dh?: string; auth?: string }) => this.engine!.api.pushAdd(b);
+  pushRemove = (endpoint: string) => this.engine!.api.pushRemove(endpoint);
   send = (chat: number, text: string, replyTo: number | null) => this.engine!.send(chat, text, replyTo).catch((e) => void (this.error = e instanceof Error ? e.message : 'Could not send.'));
   edit = (id: number, text: string) => this.engine!.edit(id, text).catch((e) => void (this.error = e instanceof Error ? e.message : 'Could not edit.'));
   remove = (id: number) => this.engine!.delete(id).catch((e) => void (this.error = e instanceof Error ? e.message : 'Could not delete.'));

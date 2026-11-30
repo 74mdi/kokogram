@@ -41,3 +41,25 @@ sw.addEventListener('fetch', (e) => {
     })(),
   );
 });
+
+// The push payload says only that something arrived. The notification never names a sender or shows text.
+sw.addEventListener('push', (e) => {
+  e.waitUntil(
+    (async () => {
+      const open = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (open.some((c) => c.visibilityState === 'visible')) return;
+      await sw.registration.showNotification('Kokogram', { body: 'New message', icon: '/icon-192.png', tag: 'kokogram-new' });
+    })(),
+  );
+});
+
+sw.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(
+    (async () => {
+      const open = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (open[0]) await open[0].focus();
+      else await sw.clients.openWindow('/app/');
+    })(),
+  );
+});
