@@ -9,6 +9,27 @@
   import type { DeviceInfo } from './api';
   import { pushSupported, pushEnabled, enablePush, disablePush } from './webpush';
 
+  import Phrase from './Phrase.svelte';
+  let phrase = $state('');
+  let shown = $state(false);
+  let recoveryPass = $state('');
+  let recoveryErr = $state('');
+  let recoveryBusy = $state(false);
+  onMount(() => void store.recoveryPhrase().then((p) => (phrase = p ?? '')));
+  async function makePhrase(e: SubmitEvent) {
+    e.preventDefault();
+    recoveryErr = '';
+    recoveryBusy = true;
+    try {
+      phrase = await store.newRecoveryPhrase(recoveryPass);
+      recoveryPass = '';
+      shown = true;
+    } catch (err) {
+      recoveryErr = err instanceof Error ? err.message : 'Could not make a new phrase.';
+    }
+    recoveryBusy = false;
+  }
+
   let devices = $state<DeviceInfo[]>([]);
   onMount(() => void store.devices().then((d) => (devices = d), () => {}));
   let push = $state(false);
@@ -137,6 +158,23 @@
         <p class="note">A generic "New message" alert when the app is closed. It never carries a name or text.</p>
       </div>
     {/if}
+
+    <h3 class="group">Recovery phrase</h3>
+    <div class="field">
+      {#if phrase}
+        <p class="note">Twelve words that sign you back in if you lose your password. Anyone who has them can take over your account, so keep them private.</p>
+        <div class="seg"><button aria-pressed={shown} onclick={() => (shown = !shown)}>{shown ? 'Hide' : 'Show'}</button></div>
+        {#if shown}<Phrase {phrase} />{/if}
+        <p class="note">It restores access only, not message history.</p>
+      {:else}
+        <p class="note">This browser does not hold your recovery phrase. It is kept only on the device that made it. Make a new one with your password. The old phrase stops working.</p>
+        <form class="stack" onsubmit={makePhrase}>
+          <label>Password<input type="password" autocomplete="current-password" bind:value={recoveryPass} required /></label>
+          <p class="err" role="alert">{recoveryErr}</p>
+          <button class="btn" disabled={recoveryBusy}>Make a new phrase</button>
+        </form>
+      {/if}
+    </div>
 
     <h3 class="group">Devices</h3>
     <div class="field">

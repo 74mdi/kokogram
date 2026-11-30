@@ -2,6 +2,7 @@
   import '$lib/site.css';
   import { page } from '$app/state';
   import { repoUrl } from '$lib/links';
+  import Toast from '$lib/Toast.svelte';
   let { children } = $props();
   const here = (p: string) => (page.url.pathname === p || page.url.pathname.startsWith(p + '/') ? 'page' : undefined);
 </script>
@@ -17,6 +18,7 @@
     </nav>
   </div>
 </header>
+<Toast />
 <main id="main"><div class="wrap">{@render children()}</div></main>
 <footer>
   <div class="wrap">

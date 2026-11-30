@@ -42,6 +42,8 @@ class Store {
   private presenceTick = $state(0);
   /** Whose safety number changed and has not been accepted yet. */
   keyChanged = $state<string | null>(null);
+  /** A new account has not yet said it saved its recovery phrase, so the app shows it first. */
+  recoveryPending = $state(false);
   error = $state('');
   notice = $state('');
   private engine: Engine | null = null;
@@ -71,6 +73,7 @@ class Store {
       this.engine.on((e) => void this.onEvent(e));
       this.signedIn = await this.engine.restore();
       if (this.signedIn) await this.afterSignIn();
+      this.recoveryPending = this.signedIn && (await this.engine.recoveryUnconfirmed());
     } catch (e) {
       this.error = e instanceof Error ? e.message : 'Could not start.';
     }
@@ -105,11 +108,35 @@ class Store {
     this.error = '';
     try {
       await this.engine!.signIn(username, password, mode === 'register');
-      this.signedIn = true;
-      await this.afterSignIn();
+      await this.finishAuth();
     } catch (e) {
       this.error = e instanceof ApiError ? e.message : e instanceof Error ? e.message : 'Something went wrong. Try again.';
     }
+  }
+
+  /** Signs in with the recovery phrase and a new password. */
+  async recover(username: string, phrase: string, password: string): Promise<void> {
+    this.error = '';
+    try {
+      await this.engine!.recoverAccount(username, phrase, password);
+      await this.finishAuth();
+    } catch (e) {
+      this.error = e instanceof ApiError ? e.message : e instanceof Error ? e.message : 'Something went wrong. Try again.';
+    }
+  }
+
+  private async finishAuth(): Promise<void> {
+    this.signedIn = true;
+    this.recoveryPending = await this.engine!.recoveryUnconfirmed();
+    await this.afterSignIn();
+  }
+
+  recoveryPhrase = () => this.engine!.recoveryPhrase();
+  recoveryIsSet = () => this.engine!.api.recoveryIsSet();
+  newRecoveryPhrase = (password: string) => this.engine!.newRecoveryPhrase(password);
+  async confirmRecoverySaved(): Promise<void> {
+    await this.engine!.confirmRecoverySaved();
+    this.recoveryPending = false;
   }
 
   private async afterSignIn(): Promise<void> {
@@ -202,6 +229,7 @@ class Store {
         break;
       case 'signed-out':
         this.signedIn = false;
+        this.recoveryPending = false;
         this.chats = [];
         this.avatars = {};
         this.messages = {};

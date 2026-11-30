@@ -3,6 +3,7 @@
   import '$lib/app.css';
   import { onMount } from 'svelte';
   import { apply } from '$lib/ui.svelte';
+  import Toast from '$lib/Toast.svelte';
   let { children } = $props();
   /** Wipe what this browser keeps for kokogram (session, settings, cache) and start clean. */
   async function reset() {
@@ -18,6 +19,7 @@
 </script>
 
 <svelte:head><title>Kokogram</title><meta name="robots" content="noindex" /></svelte:head>
+<Toast />
 <svelte:boundary>
   {@render children()}
   {#snippet failed(error)}

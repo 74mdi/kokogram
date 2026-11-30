@@ -7,6 +7,7 @@ import type { Msg, OutRow, Store } from './idb';
 import type { AppState, InEnvelope, OutEnvelope, ServerMsg } from './protocol';
 import { AVATAR_MAX_BYTES, AVATAR_SIDE, IMAGE_TEXT, MESSAGE_MAX_BYTES } from './rules';
 import { sealingKey } from './keystore';
+import { cleanPhrase, newPhrase, verifier } from './recovery';
 
 /** One-time prekeys uploaded per batch, and the level below which the device tops them up. */
 const OTK_LOW = 25;
@@ -93,7 +94,41 @@ export class Engine {
   }
 
   async signIn(username: string, password: string, register: boolean): Promise<void> {
-    const r = register ? await this.api.register(username, password, this.deviceName) : await this.api.login(username, password, this.deviceName);
+    // A new account makes its recovery phrase here, on the device. The server gets only a verifier.
+    const phrase = register ? newPhrase() : null;
+    const r = phrase !== null ? await this.api.register(username, password, this.deviceName, verifier(phrase)) : await this.api.login(username, password, this.deviceName);
+    await this.begin(r, phrase, phrase !== null);
+  }
+
+  /** Signs in with the recovery phrase and sets a new password. The server signs every other device out. */
+  async recoverAccount(username: string, rawPhrase: string, password: string): Promise<void> {
+    const phrase = cleanPhrase(rawPhrase);
+    if (phrase === null) throw new Error('That is not a valid recovery phrase. Check the 12 words.');
+    await this.begin(await this.api.recover(username, verifier(phrase), password, this.deviceName), phrase, false);
+  }
+
+  /** The recovery phrase this browser holds. A device that signed in with a password alone has none. */
+  recoveryPhrase(): Promise<string | undefined> {
+    return this.db.kvGet<string>('recovery');
+  }
+
+  async recoveryUnconfirmed(): Promise<boolean> {
+    return (await this.db.kvGet<boolean>('recovery-unconfirmed')) === true;
+  }
+
+  confirmRecoverySaved(): Promise<void> {
+    return this.db.kvDel('recovery-unconfirmed');
+  }
+
+  /** Makes a new phrase and replaces the old one on the server. Needs the password. */
+  async newRecoveryPhrase(password: string): Promise<string> {
+    const phrase = newPhrase();
+    await this.api.recoveryPut(password, verifier(phrase));
+    await this.db.kvSet('recovery', phrase);
+    return phrase;
+  }
+
+  private async begin(r: { token: string; username: string }, phrase: string | null, unconfirmed: boolean): Promise<void> {
     const lastUser = await this.db.kvGet<string>('last-user');
     if (lastUser !== undefined && lastUser !== r.username) await this.db.wipe();
     else await this.db.resetDevice();
@@ -104,6 +139,8 @@ export class Engine {
     this.username = r.username;
     await this.db.kvSet('session', { username: r.username, token: r.token } satisfies Saved);
     await this.db.kvSet('last-user', r.username);
+    if (phrase !== null) await this.db.kvSet('recovery', phrase);
+    if (unconfirmed) await this.db.kvSet('recovery-unconfirmed', true);
     await this.ensureKeys();
     await this.refreshState();
     this.connect();
@@ -129,6 +166,8 @@ export class Engine {
     this.present.clear();
     await this.db.kvDel('session');
     await this.db.kvDel('state');
+    await this.db.kvDel('recovery');
+    await this.db.kvDel('recovery-unconfirmed');
     this.link = 'offline';
     this.emit({ t: 'signed-out', reason });
   }

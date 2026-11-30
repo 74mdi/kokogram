@@ -1,33 +1,11 @@
 <script lang="ts">
-  import Icon from "./Icon.svelte";
-
+  import CopyButton from "./CopyButton.svelte";
   const cmd = "curl -fsSL https://kokogram.pages.dev/install.sh | sudo bash";
-  let copied = $state(false);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(cmd);
-    } catch {
-      const t = document.createElement("textarea");
-      t.value = cmd;
-      document.body.appendChild(t);
-      t.select();
-      document.execCommand("copy");
-      t.remove();
-    }
-    copied = true;
-    clearTimeout(timer);
-    timer = setTimeout(() => (copied = false), 1800);
-  }
 </script>
 
 <div class="install">
   <code>{cmd}</code>
-  <button type="button" onclick={copy} aria-label="Copy the command">
-    <Icon name={copied ? "check" : "copy"} />
-    <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
-  </button>
+  <CopyButton text={cmd} what="Command copied" />
 </div>
 
 <style>
@@ -58,25 +36,5 @@
       white-space: normal;
       overflow-wrap: anywhere;
     }
-  }
-  button {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s2);
-    flex: none;
-    min-height: 36px;
-    min-width: 92px;
-    justify-content: center;
-    padding: 0 var(--s3);
-    border: 0;
-    border-radius: var(--r-md);
-    background: var(--ink);
-    color: var(--bg);
-    font: inherit;
-    font-weight: 500;
-    cursor: pointer;
-  }
-  button:hover {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 18%, transparent);
   }
 </style>

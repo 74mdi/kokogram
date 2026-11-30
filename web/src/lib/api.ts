@@ -73,7 +73,10 @@ export class Api {
     return json as T;
   }
 
-  register = (username: string, password: string, device: string) => this.call<{ token: string; username: string }>('POST', '/api/register', { username, password, device });
+  register = (username: string, password: string, device: string, recovery: string) => this.call<{ token: string; username: string }>('POST', '/api/register', { username, password, device, recovery });
+  recover = (username: string, recovery: string, password: string, device: string) => this.call<{ token: string; username: string }>('POST', '/api/recover', { username, recovery, password, device });
+  recoveryIsSet = async () => (await this.call<{ set: boolean }>('GET', '/api/account/recovery')).set;
+  recoveryPut = (password: string, recovery: string) => this.call<unknown>('PUT', '/api/account/recovery', { password, recovery });
   login = (username: string, password: string, device: string) => this.call<{ token: string; username: string }>('POST', '/api/login', { username, password, device });
   logout = () => this.call<unknown>('POST', '/api/logout');
   state = () => this.call<AppState>('GET', '/api/state');

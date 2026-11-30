@@ -1,0 +1,40 @@
+// Starts the real Bun server for the web end-to-end tests. Each test file gets its own, so the sign-in limits do not add up.
+import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+export async function until(what: string, ok: () => Promise<boolean> | boolean): Promise<void> {
+  const start = Date.now();
+  while (!(await ok())) {
+    if (Date.now() - start > 15000) throw new Error('timed out waiting for: ' + what);
+    await new Promise((r) => setTimeout(r, 40));
+  }
+}
+
+export interface TestServer {
+  url: string;
+  stop(): void;
+}
+
+/** `slot` keeps the port of one test file apart from the others. */
+export async function startServer(slot: number): Promise<TestServer> {
+  const dir = mkdtempSync(join(tmpdir(), 'kokogram-web-e2e-'));
+  const port = 31000 + slot * 1000 + (process.pid % 900);
+  const child: ChildProcess = spawn('bun', [join(__dirname, '../../../server/src/main.ts')], { env: { ...process.env, KOKOGRAM_BIND: `127.0.0.1:${port}`, KOKOGRAM_DB: join(dir, 'server.db') }, stdio: 'ignore' });
+  const url = `http://127.0.0.1:${port}`;
+  await until('server', async () => {
+    try {
+      return (await fetch(url + '/healthz')).ok;
+    } catch {
+      return false;
+    }
+  });
+  return {
+    url,
+    stop() {
+      child.kill();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+}

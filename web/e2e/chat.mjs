@@ -19,9 +19,14 @@ async function open(name) {
   page.on('pageerror', (e) => errors.push(name + ': ' + e));
   page.on('console', (m) => m.type() === 'error' && errors.push(name + ': ' + m.text()));
   await page.goto(SITE + '/app/');
-  await page.click('.switch');
+  await page.click('text=Create an account');
   await page.fill('input[name=username]', name);
   await page.fill('input[name=password]', 'password123');
+  await page.click('button.primary');
+  // A new account sees its recovery phrase first.
+  await page.waitForSelector('text=Save your recovery phrase');
+  assert.equal(await page.locator('.phrase li').count(), 12);
+  await page.check('input[type=checkbox]');
   await page.click('button.primary');
   await page.waitForSelector('.shell');
   return page;

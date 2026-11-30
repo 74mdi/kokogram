@@ -10,6 +10,8 @@ The server is a blind mailbox. Clients encrypt everything end to end and send on
 
 `POST /api/register` and `POST /api/login` take `{"username", "password"}` and an optional `{"device"}` name shown under linked devices. They return `{"token", "username"}` with the username in lower case. Send the token on every other call as `Authorization: Bearer <token>`. `POST /api/logout` revokes it.
 
+Registration also takes an optional `{"recovery"}`: 64 hex characters, the SHA-256 verifier of the account's recovery phrase (the phrase itself never leaves the device). `POST /api/recover` takes `{"username", "recovery", "password", "device"}`, sets the new password, signs every other device out and returns a token like login. `GET /api/account/recovery` returns `{"set"}`. `PUT /api/account/recovery` takes `{"password", "recovery"}` and replaces the verifier.
+
 Errors are `{"error": "message"}` with a status code: 400 invalid input, 401 not signed in or wrong credentials, 403 not allowed, 404 not found, 409 conflict (for example a username that is taken), 422 a body with the wrong JSON shape or a field of the wrong type, 429 slow down.
 
 ## REST

@@ -2,28 +2,17 @@
 // receive, reply, edit, delete, read sync between a user's own devices, and delivery to a device that was offline.
 // Needs `bun` on the PATH and the WASM build (npm run crypto).
 import 'fake-indexeddb/auto';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initCrypto } from './e2e';
 import { Engine, type EngineEvent } from './engine';
 import { openStore } from './idb';
 import { IMAGE_MAX_BYTES, IMAGE_TEXT } from './rules';
+import { startServer, until, type TestServer } from './testserver';
 
-let server: ChildProcess;
-let dir: string;
+let server: TestServer;
 let url: string;
 const engines: Engine[] = [];
-
-async function until(what: string, ok: () => Promise<boolean> | boolean): Promise<void> {
-  const start = Date.now();
-  while (!(await ok())) {
-    if (Date.now() - start > 15000) throw new Error('timed out waiting for: ' + what);
-    await new Promise((r) => setTimeout(r, 40));
-  }
-}
 
 let dbCount = 0;
 async function client(name: string, register: boolean): Promise<Engine> {
@@ -38,23 +27,13 @@ const texts = async (e: Engine, chat: number) => (await e.history(chat, null, 50
 
 beforeAll(async () => {
   await initCrypto(readFileSync(new URL('./wasm/kokogram_crypto_bg.wasm', import.meta.url)));
-  dir = mkdtempSync(join(tmpdir(), 'kokogram-web-e2e-'));
-  const port = 31000 + (process.pid % 20000);
-  server = spawn('bun', [join(__dirname, '../../../server/src/main.ts')], { env: { ...process.env, KOKOGRAM_BIND: `127.0.0.1:${port}`, KOKOGRAM_DB: join(dir, 'server.db') }, stdio: 'ignore' });
-  url = `http://127.0.0.1:${port}`;
-  await until('server', async () => {
-    try {
-      return (await fetch(url + '/healthz')).ok;
-    } catch {
-      return false;
-    }
-  });
+  server = await startServer(0);
+  url = server.url;
 }, 30000);
 
 afterAll(() => {
   for (const e of engines) e.stop();
-  server?.kill();
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  server?.stop();
 });
 
 describe('encrypted conversation across devices', () => {
