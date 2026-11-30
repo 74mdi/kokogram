@@ -22,13 +22,17 @@ header.bar{position:sticky;top:var(--s3);z-index:var(--layer-sticky);margin:var(
 .btn.quiet{background:var(--surface);color:var(--ink)}
 .btn.quiet:hover{background:var(--surface2);opacity:1}
 svg.i{width:var(--sz-icon);height:var(--sz-icon);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
-main{padding:var(--s6) 0 var(--s7)}
-section.hero{margin-top:0;padding:var(--s6) 0 0}
-.hero h1{font-size:var(--t-display);max-width:20ch;margin-bottom:var(--s4)}
-.hero p{color:var(--ink2);max-width:52ch;font-size:var(--t-md)}
+main{padding:var(--s5) 0 var(--s6)}
+section.hero{margin-top:0;padding:var(--s5) 0 0}
+section.hero{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:var(--s6);align-items:start}
+.hero figure{margin:0}.hero figure img{display:block;width:100%;height:auto;border-radius:var(--r-row)}.hero figcaption{margin-top:var(--s2)}
+@media (max-width:760px){section.hero{grid-template-columns:minmax(0,1fr)}.hero figure{display:none}}
+.hero h1{font-size:var(--t-display);max-width:none;margin-bottom:var(--s4)}
+.hero .lede{color:var(--ink);font-size:var(--t-md)}
+.hero p{color:var(--ink2);max-width:56ch;font-size:var(--t-md)}
 .row{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s5)}
 .fine{color:var(--ink3);font-size:var(--t-sm);margin-top:var(--s4)}
-main section{margin-top:96px}
+main section{margin-top:var(--s7)}
 main section>h2{font-size:var(--t-lg);margin-bottom:var(--s4)}
 .list{display:grid;gap:var(--s1);margin:0;padding:0;list-style:none}
 .list li{background:var(--surface);border-radius:var(--r-row);padding:var(--s3) var(--s4);display:grid;grid-template-columns:minmax(0,14ch) minmax(0,1fr);gap:var(--s4)}
@@ -79,4 +83,4 @@ footer a{color:var(--ink2)}
 @media (max-width:600px){.prose td:first-child{white-space:normal}}
 
 .shots{display:grid;gap:var(--s3);margin:var(--s3) 0}.shots img{display:block;width:100%;height:auto;border-radius:var(--r-row)}.shots.phones{grid-template-columns:repeat(2,minmax(0,1fr))}
-.host{text-align:center}.host p{margin-left:auto;margin-right:auto;max-width:56ch}
+.host p{max-width:60ch}

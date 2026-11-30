@@ -24,9 +24,9 @@
 
 <div class="install">
   <code>{cmd}</code>
-  <button type="button" onclick={copy} aria-label={copied ? "Copied" : "Copy the command"}>
+  <button type="button" onclick={copy} aria-label="Copy the command">
     <Icon name={copied ? "check" : "copy"} />
-    <span>{copied ? "Copied" : "Copy"}</span>
+    <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
   </button>
 </div>
 
@@ -37,7 +37,7 @@
     gap: var(--s2);
     max-width: 100%;
     width: fit-content;
-    margin: var(--s4) auto 0;
+    margin: var(--s4) 0 0;
     padding: var(--s2) var(--s2) var(--s2) var(--s4);
     background: var(--surface);
     border: 1px solid var(--line);
@@ -53,12 +53,20 @@
   code::-webkit-scrollbar {
     display: none;
   }
+  @media (max-width: 600px) {
+    code {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
   button {
     display: inline-flex;
     align-items: center;
     gap: var(--s2);
     flex: none;
     min-height: 36px;
+    min-width: 92px;
+    justify-content: center;
     padding: 0 var(--s3);
     border: 0;
     border-radius: var(--r-md);
