@@ -166,3 +166,50 @@ fn key_change_events_exist() {
     assert_eq!(e.clone(), e);
 }
 
+
+#[test]
+fn a_group_works_across_members_devices_and_a_removed_member_is_cut_off() {
+    let srv = start_server("grp");
+    let alice = client(&srv, "alice", "laptop");
+    let bob = client(&srv, "bobby", "phone");
+    let cy = client(&srv, "cyrus", "phone");
+    let group = alice.block_on(alice.create_group("crew", &["bobby".into(), "cyrus".into()])).unwrap();
+    wait_for("members see the group", || [&bob, &cy].iter().all(|c| c.state().is_some_and(|s| s.chats.iter().any(|x| x.id == group && x.peer == "crew" && x.members.len() == 3))));
+
+    alice.send(group, "welcome all", None).unwrap();
+    for (who, c) in [("bobby", &bob), ("cyrus", &cy)] {
+        wait_for(who, || c.cached(group, None, 10).iter().any(|m| m.content == "welcome all" && m.author == "alice"));
+    }
+    // Bob answers from a second device that joined after the key went out; it only needs the next key hand-out.
+    let bob2 = login(&srv, "bobby", "tablet");
+    wait_for("tablet sees the group", || bob2.state().is_some_and(|s| s.chats.iter().any(|x| x.id == group)));
+    bob.send(group, "thanks", None).unwrap();
+    wait_for("alice reads bob", || alice.cached(group, None, 10).iter().any(|m| m.content == "thanks" && m.author == "bobby"));
+    wait_for("cyrus reads bob", || cy.cached(group, None, 10).iter().any(|m| m.content == "thanks"));
+    wait_for("the tablet reads bob's own message", || bob2.cached(group, None, 10).iter().any(|m| m.content == "thanks"));
+
+    let mine = alice.cached(group, None, 10).into_iter().find(|m| m.content == "welcome all").unwrap();
+    alice.edit(mine.id, "welcome, everyone").unwrap();
+    wait_for("edit reaches bob", || bob.cached(group, None, 10).iter().any(|m| m.content == "welcome, everyone"));
+
+    // Cyrus is removed: the next message is encrypted under a new sender key he never gets.
+    alice.block_on(alice.remove_group_member(group, "cyrus")).unwrap();
+    wait_for("cyrus loses the group", || cy.state().is_some_and(|s| !s.chats.iter().any(|x| x.id == group)));
+    alice.send(group, "just us now", None).unwrap();
+    wait_for("bob gets it", || bob.cached(group, None, 10).iter().any(|m| m.content == "just us now"));
+    wait_for("the tablet gets it", || bob2.cached(group, None, 10).iter().any(|m| m.content == "just us now"));
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(!cy.cached(group, None, 10).iter().any(|m| m.content == "just us now"));
+
+    // Only the owner can remove people.
+    assert!(bob.block_on(bob.remove_group_member(group, "alice")).is_err());
+    bob.block_on(bob.remove_group_member(group, "bobby")).unwrap();
+    wait_for("bob left", || bob.state().is_some_and(|s| !s.chats.iter().any(|x| x.id == group)));
+
+    // Group text never reaches the server in the clear.
+    let db = std::fs::read(srv.dir.join("server.db")).unwrap_or_default();
+    let wal = std::fs::read(srv.dir.join("server.db-wal")).unwrap_or_default();
+    for needle in ["welcome all", "thanks", "just us now"] {
+        assert!(!db.windows(needle.len()).any(|w| w == needle.as_bytes()) && !wal.windows(needle.len()).any(|w| w == needle.as_bytes()), "plaintext {needle:?} found in the server database");
+    }
+}

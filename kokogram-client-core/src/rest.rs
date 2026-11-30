@@ -50,6 +50,10 @@ pub fn put(server: &str, token: &str, path: &str, body: &serde_json::Value) -> R
     json(agent().put(&format!("{}{path}", http_base(server))).set("Authorization", &format!("Bearer {token}")).send_json(body).map_err(map_err)?)
 }
 
+pub fn delete(server: &str, token: &str, path: &str) -> Result<serde_json::Value, CoreError> {
+    json(agent().delete(&format!("{}{path}", http_base(server))).set("Authorization", &format!("Bearer {token}")).call().map_err(map_err)?)
+}
+
 pub fn get_json(server: &str, token: &str, path: &str) -> Result<serde_json::Value, CoreError> {
     get(server, token, path)
 }

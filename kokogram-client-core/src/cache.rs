@@ -4,8 +4,18 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use std::sync::Mutex;
 
-/// Bump when the schema changes. Older databases are dropped, not migrated: nothing shipped before this.
+/// Bump only for a change that cannot be added as a new table: older databases are dropped, not migrated,
+/// and that costs a user their history. Tables added since version 3 live in `EXTRA` and are created in place.
 const SCHEMA_VERSION: i64 = 3;
+
+/// Group sender keys. Created if missing on every open, so adding them kept existing histories.
+/// `group_out` is our own sending session per group, `group_shared` records which devices were given its key,
+/// `group_in` holds the sessions other devices sent us.
+const EXTRA: &str = "
+CREATE TABLE IF NOT EXISTS group_out(chat_id INTEGER PRIMARY KEY, pickle TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS group_shared(chat_id INTEGER NOT NULL, username TEXT NOT NULL, device INTEGER NOT NULL, session_id TEXT NOT NULL, PRIMARY KEY(chat_id, username, device, session_id));
+CREATE TABLE IF NOT EXISTS group_in(chat_id INTEGER NOT NULL, username TEXT NOT NULL, device INTEGER NOT NULL, session_id TEXT NOT NULL, pickle TEXT NOT NULL, PRIMARY KEY(chat_id, username, device, session_id));
+";
 
 const SCHEMA: &str = "
 CREATE TABLE kv(k TEXT PRIMARY KEY, v TEXT NOT NULL);
@@ -103,6 +113,7 @@ impl Cache {
             c.execute_batch(SCHEMA)?;
             c.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
+        c.execute_batch(EXTRA)?;
         Ok(Cache(Mutex::new(c)))
     }
 
@@ -173,13 +184,13 @@ impl Cache {
     }
 
     pub fn clear_all(&self) {
-        let _ = self.c().execute_batch("DELETE FROM messages; DELETE FROM outbox; DELETE FROM kv; DELETE FROM sessions; DELETE FROM pins; DELETE FROM reads; DELETE FROM processed;");
+        let _ = self.c().execute_batch("DELETE FROM messages; DELETE FROM outbox; DELETE FROM kv; DELETE FROM sessions; DELETE FROM pins; DELETE FROM reads; DELETE FROM processed; DELETE FROM group_out; DELETE FROM group_shared; DELETE FROM group_in;");
     }
 
     /// A new login is a new server device: its own identity, no sessions, no device id yet.
     pub fn reset_device(&self) {
         let c = self.c();
-        let _ = c.execute_batch("DELETE FROM sessions; DELETE FROM kv WHERE k IN ('identity','published','device_id');");
+        let _ = c.execute_batch("DELETE FROM sessions; DELETE FROM group_out; DELETE FROM group_shared; DELETE FROM group_in; DELETE FROM kv WHERE k IN ('identity','published','device_id');");
     }
 
     pub fn outbox_add(&self, o: &OutRow) {
@@ -251,6 +262,42 @@ impl Cache {
         let c = self.c();
         let _ = c.execute("DELETE FROM pins WHERE username=?", [user]);
         let _ = c.execute("DELETE FROM sessions WHERE username=?", [user]);
+        let _ = c.execute("DELETE FROM group_in WHERE username=?", [user]);
+        let _ = c.execute("DELETE FROM group_shared WHERE username=?", [user]);
+    }
+
+    pub fn group_out_get(&self, chat: i64) -> Option<String> {
+        self.c().query_row("SELECT pickle FROM group_out WHERE chat_id=?", [chat], |r| r.get(0)).optional().ok().flatten()
+    }
+
+    pub fn group_out_put(&self, chat: i64, pickle: &str) {
+        let _ = self.c().execute("INSERT INTO group_out VALUES(?1,?2) ON CONFLICT(chat_id) DO UPDATE SET pickle=?2", params![chat, pickle]);
+    }
+
+    /// Starts a new sending session: the old one and who held its key are forgotten.
+    pub fn group_out_reset(&self, chat: i64) {
+        let c = self.c();
+        let _ = c.execute("DELETE FROM group_out WHERE chat_id=?", [chat]);
+        let _ = c.execute("DELETE FROM group_shared WHERE chat_id=?", [chat]);
+    }
+
+    pub fn group_shared_add(&self, chat: i64, user: &str, device: i64, session: &str) {
+        let _ = self.c().execute("INSERT OR IGNORE INTO group_shared VALUES(?,?,?,?)", params![chat, user, device, session]);
+    }
+
+    /// Every device that holds the key of `session`.
+    pub fn group_shared_of(&self, chat: i64, session: &str) -> Vec<(String, i64)> {
+        let c = self.c();
+        let Ok(mut s) = c.prepare("SELECT username,device FROM group_shared WHERE chat_id=? AND session_id=?") else { return vec![] };
+        s.query_map(params![chat, session], |r| Ok((r.get(0)?, r.get(1)?))).map(|it| it.flatten().collect()).unwrap_or_default()
+    }
+
+    pub fn group_in_get(&self, chat: i64, user: &str, device: i64, session: &str) -> Option<String> {
+        self.c().query_row("SELECT pickle FROM group_in WHERE chat_id=? AND username=? AND device=? AND session_id=?", params![chat, user, device, session], |r| r.get(0)).optional().ok().flatten()
+    }
+
+    pub fn group_in_put(&self, chat: i64, user: &str, device: i64, session: &str, pickle: &str) {
+        let _ = self.c().execute("INSERT INTO group_in VALUES(?1,?2,?3,?4,?5) ON CONFLICT(chat_id,username,device,session_id) DO UPDATE SET pickle=?5", params![chat, user, device, session, pickle]);
     }
 
     pub fn is_processed(&self, id: i64) -> bool {

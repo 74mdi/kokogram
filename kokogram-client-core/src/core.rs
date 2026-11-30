@@ -225,6 +225,13 @@ impl Inner {
         lock(&self.state).as_ref()?.chats.iter().find(|c| c.id == id).map(|c| (c.kind, c.peer.clone()))
     }
 
+    /// The usernames in a group chat, you included, or None for any other chat.
+    fn group_members(&self, id: i64) -> Option<Vec<String>> {
+        let st = lock(&self.state);
+        let c = st.as_ref()?.chats.iter().find(|c| c.id == id)?;
+        (c.kind == ChatKind::Group).then(|| c.members.clone())
+    }
+
     fn save_identity(&self, id: &DeviceIdentity) {
         self.cache.kv_set("identity", &id.to_encrypted(&self.key));
     }
@@ -260,6 +267,11 @@ impl Inner {
 
     /// Puts one sealed-later item in the outbox and nudges the sender. Returns its client id.
     fn queue(self: &Arc<Self>, chat_id: i64, kind: &str, content: &str, reply_to: Option<i64>, payload: impl FnOnce(&str) -> Payload) -> String {
+        if kind != "read" && self.group_members(chat_id).is_some() {
+            // Hand the group key to any device that lacks it first. It sends nothing when everyone already has it.
+            let key_id = format!("{:x}-{}", self.nonce, self.counter.fetch_add(1, Ordering::Relaxed));
+            self.cache.outbox_add(&OutRow { client_id: key_id, chat_id, kind: "gkey".into(), content: String::new(), reply_to: None, payload: String::new(), prepared: None });
+        }
         let client_id = format!("{:x}-{}", self.nonce, self.counter.fetch_add(1, Ordering::Relaxed));
         let p = serde_json::to_string(&payload(&client_id)).unwrap_or_default();
         self.cache.outbox_add(&OutRow { client_id: client_id.clone(), chat_id, kind: kind.into(), content: content.into(), reply_to, payload: p, prepared: None });
@@ -360,27 +372,29 @@ impl Inner {
         Ok(d)
     }
 
-    /// Seals one outbox item for every device that should get it. The list is empty when nobody else needs a copy.
-    async fn prepare(self: &Arc<Self>, o: &OutRow) -> Result<Vec<OutEnvelope>, Prep> {
+    /// Every device of `users` the server lists, except this one, with the identity key it holds.
+    async fn device_targets(self: &Arc<Self>, users: &[String], own: i64, must_have_device: Option<&str>) -> Result<Vec<(String, i64, String)>, Prep> {
         let me = self.me();
-        let Some((_, peer)) = self.chat_info(o.chat_id) else { return Err(Prep::Retry) };
-        let own = self.own_device().await.map_err(|_| Prep::Retry)?;
-        let users: Vec<String> = if o.kind == "read" || peer == me { vec![me.clone()] } else { vec![peer.clone(), me.clone()] };
-        let mut targets: Vec<(String, i64, String)> = vec![];
-        for u in &users {
+        let mut targets = vec![];
+        for u in users {
             let (s, name) = (self.need_session().map_err(|_| Prep::Retry)?, u.clone());
             let list = match self.blocking(move || rest::device_keys(&s.server, &s.token, &name)).await {
                 Ok(l) => l,
                 Err(CoreError::Server(m)) => return Err(Prep::Fail(m)),
                 Err(_) => return Err(Prep::Retry),
             };
-            if list.is_empty() && *u == peer && peer != me {
-                return Err(Prep::Fail(format!("{peer} has no device that can receive encrypted messages yet")));
+            if list.is_empty() && must_have_device == Some(u.as_str()) {
+                return Err(Prep::Fail(format!("{u} has no device that can receive encrypted messages yet")));
             }
             targets.extend(list.into_iter().filter(|d| !(*u == me && d.device_id == own)).map(|d| (u.clone(), d.device_id, d.identity_key)));
         }
+        Ok(targets)
+    }
+
+    /// Seals `plaintext` pairwise for each target, fetching a bundle first where there is no session yet.
+    async fn seal_each(self: &Arc<Self>, targets: &[(String, i64, String)], plaintext: &[u8]) -> Result<Vec<OutEnvelope>, Prep> {
         let mut bundles = std::collections::HashMap::new();
-        for (u, d, _) in &targets {
+        for (u, d, _) in targets {
             if !e2e::has_session(&self.cache, u, *d) {
                 let (s, name, dev) = (self.need_session().map_err(|_| Prep::Retry)?, u.clone(), *d);
                 match self.blocking(move || rest::bundle(&s.server, &s.token, &name, dev)).await {
@@ -395,8 +409,8 @@ impl Inner {
         let guard = lock(&self.identity);
         let Some(identity) = guard.as_ref() else { return Err(Prep::Retry) };
         let mut out = Vec::with_capacity(targets.len());
-        for (u, d, idk) in &targets {
-            match e2e::seal(&self.cache, &self.key, identity, u, *d, idk, bundles.get(&(u.clone(), *d)), o.payload.as_bytes()) {
+        for (u, d, idk) in targets {
+            match e2e::seal(&self.cache, &self.key, identity, u, *d, idk, bundles.get(&(u.clone(), *d)), plaintext) {
                 Ok(e) => out.push(e),
                 Err(E2eError::KeyChanged(user)) => {
                     drop(guard);
@@ -407,6 +421,44 @@ impl Inner {
             }
         }
         Ok(out)
+    }
+
+    /// Seals one outbox item for every device that should get it. The list is empty when nobody else needs a copy.
+    async fn prepare(self: &Arc<Self>, o: &OutRow) -> Result<Vec<OutEnvelope>, Prep> {
+        let me = self.me();
+        let Some((_, peer)) = self.chat_info(o.chat_id) else { return Err(Prep::Retry) };
+        let own = self.own_device().await.map_err(|_| Prep::Retry)?;
+        if o.kind != "read" {
+            if let Some(members) = self.group_members(o.chat_id) {
+                return self.prepare_group(o, &members, own).await;
+            }
+        }
+        let users: Vec<String> = if o.kind == "read" || peer == me { vec![me.clone()] } else { vec![peer.clone(), me.clone()] };
+        let must = (peer != me).then_some(peer.as_str());
+        let targets = self.device_targets(&users, own, must).await?;
+        self.seal_each(&targets, o.payload.as_bytes()).await
+    }
+
+    /// A group item is either the key hand-out (`gkey`, pairwise, only to devices that lack the key) or a
+    /// payload encrypted once with the group's sender key and copied to every member device.
+    async fn prepare_group(self: &Arc<Self>, o: &OutRow, members: &[String], own: i64) -> Result<Vec<OutEnvelope>, Prep> {
+        let all = self.device_targets(members, own, None).await?;
+        let devices: Vec<(String, i64)> = all.iter().map(|(u, d, _)| (u.clone(), *d)).collect();
+        let (sid, skey, missing) = e2e::group_keys_needed(&self.cache, &self.key, o.chat_id, &devices);
+        if o.kind == "gkey" {
+            let need: Vec<(String, i64, String)> = all.into_iter().filter(|(u, d, _)| missing.contains(&(u.clone(), *d))).collect();
+            let plain = serde_json::to_vec(&Payload::GroupKey { session_id: sid.clone(), session_key: skey }).map_err(|_| Prep::Fail("could not encrypt the message".into()))?;
+            let out = self.seal_each(&need, &plain).await?;
+            for (u, d, _) in &need {
+                e2e::group_key_given(&self.cache, o.chat_id, u, *d, &sid);
+            }
+            return Ok(out);
+        }
+        if !missing.is_empty() {
+            return Err(Prep::Fail("could not share the group key with every member".into()));
+        }
+        let body = e2e::group_seal(&self.cache, &self.key, o.chat_id, o.payload.as_bytes());
+        Ok(devices.iter().map(|(_, d)| OutEnvelope { device_id: *d, prekey: false, body: body.clone() }).collect())
     }
 
     /// Seals and sends everything waiting in the outbox. Items already sealed are resent as they are.
@@ -511,6 +563,18 @@ impl Inner {
         if lock(&self.identity).is_none() {
             self.ensure_keys().await;
         }
+        if e.body.starts_with(e2e::GROUP_PREFIX) {
+            match e2e::group_open(&self.cache, &self.key, e.chat_id, &e.sender, e.sender_device, &e.body) {
+                Ok(plain) => match serde_json::from_slice::<Payload>(&plain) {
+                    Ok(p) => self.apply(&e, p),
+                    Err(_) => self.emit(Event::DecryptFailed { username: e.sender.clone() }),
+                },
+                Err(_) => self.emit(Event::DecryptFailed { username: e.sender.clone() }),
+            }
+            self.cache.mark_processed(e.id);
+            self.frame(ClientMsg::Ack { ids: vec![e.id] });
+            return;
+        }
         let wire = WireMessage { prekey: e.prekey, body: e.body.clone() };
         let mut identity_key: Option<String> = None;
         let opened = loop {
@@ -572,7 +636,7 @@ impl Inner {
                     self.mark_read(chat);
                 } else {
                     self.emit(Event::StateChanged);
-                    let direct = self.chat_info(chat).map(|(k, _)| k == ChatKind::Dm).unwrap_or(true);
+                    let direct = self.chat_info(chat).map(|(k, _)| k != ChatKind::SelfChat).unwrap_or(true);
                     self.emit(Event::Notify { chat_id: chat, message_id: local, mention: mentions(&text, &me), direct, author: e.sender.clone(), content: text });
                 }
             }
@@ -586,6 +650,11 @@ impl Inner {
                 if let Some(m) = self.cache.find(chat, &e.sender, &target) {
                     self.cache.mark_deleted(m.id);
                     self.emit(Event::MessagesChanged { chat_id: chat });
+                }
+            }
+            Payload::GroupKey { session_id, session_key } => {
+                if e2e::group_accept(&self.cache, &self.key, chat, &e.sender, e.sender_device, &session_id, &session_key).is_err() {
+                    self.emit(Event::DecryptFailed { username: e.sender.clone() });
                 }
             }
             Payload::Ignored => {}
@@ -977,6 +1046,30 @@ impl Core {
     pub async fn open_chat(&self, username: &str) -> Result<i64, CoreError> {
         let v = self.api_post("/api/chats".into(), serde_json::json!({ "username": username })).await?;
         v["chat_id"].as_i64().ok_or_else(|| CoreError::Internal("bad reply".into()))
+    }
+
+    /// Makes a group you own with `members` (you are added). Returns the chat id.
+    pub async fn create_group(&self, name: &str, members: &[String]) -> Result<i64, CoreError> {
+        let v = self.api_post("/api/groups".into(), serde_json::json!({ "name": name, "members": members })).await?;
+        v["chat_id"].as_i64().ok_or_else(|| CoreError::Internal("bad reply".into()))
+    }
+
+    /// Owner only.
+    pub async fn add_group_member(&self, chat_id: i64, username: &str) -> Result<(), CoreError> {
+        self.api_post(format!("/api/groups/{chat_id}/members"), serde_json::json!({ "username": username })).await.map(|_| ())
+    }
+
+    /// The owner removes `username`, or any member removes themselves to leave.
+    pub async fn remove_group_member(&self, chat_id: i64, username: &str) -> Result<(), CoreError> {
+        let inner = self.inner.clone();
+        let path = format!("/api/groups/{chat_id}/members/{username}");
+        self.run(async move {
+            let s = inner.need_session()?;
+            inner.blocking(move || rest::delete(&s.server, &s.token, &path)).await?;
+            inner.refresh_state().await;
+            Ok(())
+        })
+        .await
     }
 
     /// Per-user flags on one chat. `None` leaves a flag alone.
