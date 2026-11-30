@@ -58,10 +58,10 @@ final class ChatDetailsViewController: UITableViewController {
             if numbers.isEmpty { cell.textLabel?.text = "no devices known yet"; cell.textLabel?.textColor = p.ink2; break }
             let n = numbers[ip.row]
             cell.textLabel?.text = "device \(n.device)"
-            cell.detailTextLabel?.text = stride(from: 0, to: n.number.count, by: 5).map { i -> String in
-                let a = n.number.index(n.number.startIndex, offsetBy: i)
-                return String(n.number[a..<n.number.index(a, offsetBy: 5, limitedBy: n.number.endIndex) ?? n.number.endIndex])
-            }.joined(separator: " ")
+            var groups: [String] = []
+            var rest = Substring(n.number)
+            while !rest.isEmpty { groups.append(String(rest.prefix(5))); rest = rest.dropFirst(5) }
+            cell.detailTextLabel?.text = groups.joined(separator: " ")
             cell.detailTextLabel?.font = UIFont(name: "Menlo-Regular", size: 15)
             cell.selectionStyle = .none
         case 1:
