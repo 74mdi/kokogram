@@ -153,9 +153,20 @@ its API layer still targets v1 routes and is rewritten in phase 3.
 
 ## Phases 5-8
 
-In progress. Server Web Push is done (RFC 8291 test vector, VAPID, delivery
-test); the web client subscription is next. Remaining: groups +
-packaging + site; full audit; v0.1.0 tag.
+v0.1.0 is tagged. What is in it: server web push (RFC 8291 test vector, VAPID,
+delivery test) and UnifiedPush, the web push subscription and settings toggle,
+the chat list with previews, pin, mute and archive, the install script (service
+and portable modes), the release workflow (Linux tarball and deb, Android APK,
+unsigned iOS ipa), and the rewritten site and docs.
+
+Not built in v0.1.0: image messages and avatars on the web client, small groups.
+Images and avatars are the v0.2.0 slice.
+
+Untested, stated plainly: real Web Push delivery through a browser push service,
+the Android app and the iOS app on any device, the Linux desktop window, the
+install script against a published release, Windows and macOS desktop builds.
+Android releases are signed with the debug key until a keystore is added. That
+key is the owner's to create, and the build reads it from the environment.
 
 ## Standing constraints
 
