@@ -25,7 +25,7 @@
   <span class="time">{time(m.created)}</span>
   <span class={'who c' + slot(m.author).color} title={m.author}>{m.author}</span>
   <div class="text">
-    {#if m.deleted}<em class="gone">message deleted</em>{:else}{#if quote}<button type="button" class="quote" onclick={onquote} aria-label="Go to the message {quote.author} wrote"><b class={'c' + slot(quote.author).color}>{quote.author}</b> <span>{quote.content}</span></button>{/if}{#if m.image}<button class="pic-open" type="button" aria-label="Open full-size image" onclick={() => onimage?.(m.image!)}><img class="pic" src="data:{m.image.mime};base64,{m.image.data}" width={m.image.w} height={m.image.h} alt="Sent by {m.author}" loading="lazy" /></button>{/if}{#if !(m.image && m.content === IMAGE_TEXT)}<div use:body={{ text: m.content, mention }} dir={isRtl(m.content) ? 'rtl' : 'ltr'}></div>{/if}{#if m.edited}<span class="ed">edited</span>{/if}{/if}
+    {#if m.deleted}<em class="gone">message deleted</em>{:else}{#if quote}<button type="button" class="quote" onclick={onquote} aria-label="Go to the message {quote.author} wrote"><b class={'c' + slot(quote.author).color}>{quote.author}</b> <span>{quote.content}</span></button>{/if}{#if m.image}<button class="pic-open" type="button" aria-label="Open full-size image" onclick={() => onimage?.(m.image!)}><img class="pic" src="data:{m.image.mime};base64,{m.image.data}" alt="Sent by {m.author}" loading="lazy" /></button>{/if}{#if !(m.image && m.content === IMAGE_TEXT)}<div use:body={{ text: m.content, mention }} dir={isRtl(m.content) ? 'rtl' : 'ltr'}></div>{/if}{#if m.edited}<span class="ed">edited</span>{/if}{/if}
   </div>
   {#if !m.deleted && (onreply || (mine && onedit))}
     <span class="acts">
