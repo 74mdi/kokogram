@@ -139,8 +139,8 @@ its API layer still targets v1 routes and is rewritten in phase 3.
       `assembleDebug` produces a 14.6 MB debug APK.
 - Android gaps: not run on a device or emulator, so the UI, the
       foreground service and the Keystore token store are compile-and-unit
-      tested only. The UnifiedPush registration still posts to an
-      endpoint the Bun server does not have yet (phase 5). The Gradle job
+      tested only. UnifiedPush is wired to the server's
+      existing push endpoint but has not been tried with a real distributor. The Gradle job
       in CI is manual-only.
 - [x] iOS ported the same way: chat list, chat, details with safety
       numbers, pin/mute/archive and accept-new-key, create account. The
@@ -153,7 +153,8 @@ its API layer still targets v1 routes and is rewritten in phase 3.
 
 ## Phases 5-8
 
-Not started. Background delivery (UnifiedPush, web push); groups +
+In progress. Server Web Push is done (RFC 8291 test vector, VAPID, delivery
+test); the web client subscription is next. Remaining: groups +
 packaging + site; full audit; v0.1.0 tag.
 
 ## Standing constraints
