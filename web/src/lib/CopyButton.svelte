@@ -32,6 +32,11 @@
     font: inherit;
     font-weight: 500;
     cursor: pointer;
+    white-space: nowrap;
+  }
+  .copy span {
+    min-width: 0;
+    white-space: nowrap;
   }
   .copy:focus-visible {
     outline: 2px solid var(--accent);
