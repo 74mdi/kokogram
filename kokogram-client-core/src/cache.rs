@@ -6,19 +6,19 @@ use std::sync::Mutex;
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, channel_id INTEGER NOT NULL, author TEXT NOT NULL, client_id TEXT NOT NULL, content TEXT NOT NULL, reply_to INTEGER, created INTEGER NOT NULL, edited INTEGER, deleted INTEGER NOT NULL DEFAULT 0);
-CREATE INDEX IF NOT EXISTS msg_ch ON messages(channel_id, id);
+CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, chat_id INTEGER NOT NULL, author TEXT NOT NULL, client_id TEXT NOT NULL, content TEXT NOT NULL, reply_to INTEGER, created INTEGER NOT NULL, edited INTEGER, deleted INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS msg_ch ON messages(chat_id, id);
 CREATE VIRTUAL TABLE IF NOT EXISTS msg_fts USING fts5(content, content='messages', content_rowid='id');
 CREATE TRIGGER IF NOT EXISTS msg_ai AFTER INSERT ON messages BEGIN INSERT INTO msg_fts(rowid, content) VALUES(new.id, new.content); END;
 CREATE TRIGGER IF NOT EXISTS msg_ad AFTER DELETE ON messages BEGIN INSERT INTO msg_fts(msg_fts, rowid, content) VALUES('delete', old.id, old.content); END;
 CREATE TRIGGER IF NOT EXISTS msg_au AFTER UPDATE ON messages BEGIN INSERT INTO msg_fts(msg_fts, rowid, content) VALUES('delete', old.id, old.content); INSERT INTO msg_fts(rowid, content) VALUES(new.id, new.content); END;
-CREATE TABLE IF NOT EXISTS outbox(client_id TEXT PRIMARY KEY, channel_id INTEGER NOT NULL, content TEXT NOT NULL, reply_to INTEGER, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS outbox(client_id TEXT PRIMARY KEY, chat_id INTEGER NOT NULL, content TEXT NOT NULL, reply_to INTEGER, created INTEGER NOT NULL);
 ";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OutboxItem {
     pub client_id: String,
-    pub channel_id: i64,
+    pub chat_id: i64,
     pub content: String,
     pub reply_to: Option<i64>,
 }
@@ -28,7 +28,7 @@ pub struct Cache(Mutex<Connection>);
 fn row_msg(r: &rusqlite::Row) -> rusqlite::Result<Message> {
     Ok(Message {
         id: r.get(0)?,
-        channel_id: r.get(1)?,
+        chat_id: r.get(1)?,
         author: r.get(2)?,
         client_id: r.get(3)?,
         content: r.get(4)?,
@@ -39,7 +39,7 @@ fn row_msg(r: &rusqlite::Row) -> rusqlite::Result<Message> {
     })
 }
 
-const COLS: &str = "id,channel_id,author,client_id,content,reply_to,created,edited,deleted";
+const COLS: &str = "id,chat_id,author,client_id,content,reply_to,created,edited,deleted";
 
 /// Turns user text into a safe FTS5 query: every word quoted, the last one a prefix match.
 pub fn fts_query(q: &str) -> Option<String> {
@@ -76,8 +76,8 @@ impl Cache {
         for m in list {
             let content = if m.deleted { "" } else { m.content.as_str() };
             let _ = tx.execute(
-                "INSERT INTO messages(id,channel_id,author,client_id,content,reply_to,created,edited,deleted) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET content=excluded.content, edited=excluded.edited, deleted=excluded.deleted",
-                params![m.id, m.channel_id, m.author, m.client_id, content, m.reply_to, m.created, m.edited, m.deleted as i64],
+                "INSERT INTO messages(id,chat_id,author,client_id,content,reply_to,created,edited,deleted) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET content=excluded.content, edited=excluded.edited, deleted=excluded.deleted",
+                params![m.id, m.chat_id, m.author, m.client_id, content, m.reply_to, m.created, m.edited, m.deleted as i64],
             );
         }
         let _ = tx.commit();
@@ -90,14 +90,14 @@ impl Cache {
     /// Newest `limit` messages older than `before`, returned oldest first.
     pub fn messages(&self, channel: i64, before: Option<i64>, limit: usize) -> Vec<Message> {
         let c = self.c();
-        let Ok(mut s) = c.prepare(&format!("SELECT {COLS} FROM messages WHERE channel_id=? AND id<? ORDER BY id DESC LIMIT ?")) else { return vec![] };
+        let Ok(mut s) = c.prepare(&format!("SELECT {COLS} FROM messages WHERE chat_id=? AND id<? ORDER BY id DESC LIMIT ?")) else { return vec![] };
         let mut v: Vec<Message> = s.query_map(params![channel, before.unwrap_or(i64::MAX), limit as i64], row_msg).map(|it| it.flatten().collect()).unwrap_or_default();
         v.reverse();
         v
     }
 
     pub fn newest_id(&self, channel: i64) -> i64 {
-        self.c().query_row("SELECT COALESCE(MAX(id),0) FROM messages WHERE channel_id=?", [channel], |r| r.get(0)).unwrap_or(0)
+        self.c().query_row("SELECT COALESCE(MAX(id),0) FROM messages WHERE chat_id=?", [channel], |r| r.get(0)).unwrap_or(0)
     }
 
     pub fn clear_messages(&self) {
@@ -109,7 +109,7 @@ impl Cache {
     }
 
     pub fn outbox_add(&self, o: &OutboxItem) {
-        let _ = self.c().execute("INSERT OR IGNORE INTO outbox VALUES(?,?,?,?,strftime('%s','now'))", params![o.client_id, o.channel_id, o.content, o.reply_to]);
+        let _ = self.c().execute("INSERT OR IGNORE INTO outbox VALUES(?,?,?,?,strftime('%s','now'))", params![o.client_id, o.chat_id, o.content, o.reply_to]);
     }
 
     pub fn outbox_remove(&self, client_id: &str) -> bool {
@@ -118,15 +118,15 @@ impl Cache {
 
     pub fn outbox(&self, channel: Option<i64>) -> Vec<OutboxItem> {
         let c = self.c();
-        let Ok(mut s) = c.prepare("SELECT client_id,channel_id,content,reply_to FROM outbox WHERE (?1 IS NULL OR channel_id=?1) ORDER BY created, rowid") else { return vec![] };
-        s.query_map([channel], |r| Ok(OutboxItem { client_id: r.get(0)?, channel_id: r.get(1)?, content: r.get(2)?, reply_to: r.get(3)? })).map(|it| it.flatten().collect()).unwrap_or_default()
+        let Ok(mut s) = c.prepare("SELECT client_id,chat_id,content,reply_to FROM outbox WHERE (?1 IS NULL OR chat_id=?1) ORDER BY created, rowid") else { return vec![] };
+        s.query_map([channel], |r| Ok(OutboxItem { client_id: r.get(0)?, chat_id: r.get(1)?, content: r.get(2)?, reply_to: r.get(3)? })).map(|it| it.flatten().collect()).unwrap_or_default()
     }
 
     /// Full-text search over cached messages. `channels` limits the scope (a server's channels or one channel).
     pub fn search(&self, query: &str, channels: &[i64], limit: usize) -> Vec<Message> {
         let Some(q) = fts_query(query) else { return vec![] };
         let ids = channels.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(",");
-        let scope = if channels.is_empty() { String::new() } else { format!("AND m.channel_id IN ({ids})") };
+        let scope = if channels.is_empty() { String::new() } else { format!("AND m.chat_id IN ({ids})") };
         let c = self.c();
         let sql = format!("SELECT {} FROM msg_fts f JOIN messages m ON m.id=f.rowid WHERE msg_fts MATCH ?1 AND m.deleted=0 {scope} ORDER BY m.id DESC LIMIT ?2", COLS.split(',').map(|x| format!("m.{x}")).collect::<Vec<_>>().join(","));
         let Ok(mut s) = c.prepare(&sql) else { return vec![] };
@@ -139,7 +139,7 @@ mod tests {
     use super::*;
 
     fn m(id: i64, ch: i64, text: &str) -> Message {
-        Message { id, channel_id: ch, author: "a".into(), client_id: format!("c{id}"), content: text.into(), reply_to: None, created: id, edited: None, deleted: false }
+        Message { id, chat_id: ch, author: "a".into(), client_id: format!("c{id}"), content: text.into(), reply_to: None, created: id, edited: None, deleted: false }
     }
 
     #[test]
@@ -181,7 +181,7 @@ mod tests {
     #[test]
     fn outbox_is_ordered_and_dedupes_client_ids() {
         let c = Cache::open(":memory:").unwrap();
-        let o = |id: &str, ch| OutboxItem { client_id: id.into(), channel_id: ch, content: "t".into(), reply_to: None };
+        let o = |id: &str, ch| OutboxItem { client_id: id.into(), chat_id: ch, content: "t".into(), reply_to: None };
         c.outbox_add(&o("a", 1));
         c.outbox_add(&o("b", 2));
         c.outbox_add(&o("a", 1));

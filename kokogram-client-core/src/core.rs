@@ -1,6 +1,6 @@
 use crate::cache::{Cache, OutboxItem};
 use crate::rest;
-use kokogram_protocol::{decode, encode, ChannelInfo, ClientMsg, Message, ServerMsg, State};
+use kokogram_protocol::{decode, encode, ChatKind, ClientMsg, DeviceInfo, Message, ServerMsg, State, PROTOCOL_VERSION};
 use futures_util::{FutureExt, SinkExt, StreamExt};
 use std::fmt;
 use std::future::Future;
@@ -43,19 +43,19 @@ pub enum Event {
     Connected,
     Disconnected,
     SignedOut { reason: String },
-    /// Servers, channels, members, roles or unread counts changed. Read `Core::state`.
+    /// Chats, settings, blocks or unread counts changed. Read `Core::state`.
     StateChanged,
-    /// Cached messages of a channel changed. `channel_id` 0 means the whole cache was reset.
-    MessagesChanged { channel_id: i64 },
-    OutboxChanged { channel_id: i64 },
-    /// The channel was read here or on another device; clear its notifications.
-    ChannelRead { channel_id: i64 },
-    Typing { channel_id: i64, username: String },
+    /// Cached messages of a chat changed. `chat_id` 0 means the whole cache was reset.
+    MessagesChanged { chat_id: i64 },
+    OutboxChanged { chat_id: i64 },
+    /// The chat was read here or on another device; clear its notifications.
+    ChatRead { chat_id: i64 },
+    Typing { chat_id: i64, username: String },
     /// Someone came online or went offline. Read `Core::user_online`.
     PresenceChanged,
-    SendFailed { client_id: String, channel_id: i64, message: String },
-    /// A message arrived over the socket for a channel the user is not looking at.
-    Notify { channel_id: i64, message_id: i64, author: String, content: String, mention: bool, direct: bool },
+    SendFailed { client_id: String, chat_id: i64, message: String },
+    /// A message arrived over the socket for a chat the user is not looking at.
+    Notify { chat_id: i64, message_id: i64, author: String, content: String, mention: bool, direct: bool },
 }
 
 /// Blocking event reader for hosts without an async runtime (the FFI layer).
@@ -63,7 +63,7 @@ pub struct EventStream(broadcast::Receiver<Event>);
 
 pub enum Recv {
     Event(Event),
-    /// Events were dropped because the reader was slow. Re-read state and the foreground channel.
+    /// Events were dropped because the reader was slow. Re-read state and the foreground chat.
     Lagged,
     Closed,
 }
@@ -77,18 +77,6 @@ impl EventStream {
             Err(broadcast::error::RecvError::Closed) => Recv::Closed,
         }
     }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct MemberInfo {
-    pub username: String,
-    pub role: String,
-    /// Unix ms.
-    pub joined: i64,
-    /// Unix ms.
-    pub account_created: i64,
-    pub messages: i64,
-    pub online: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -184,27 +172,22 @@ impl Inner {
         }
     }
 
-    fn with_channel<R>(&self, id: i64, f: impl FnOnce(&mut ChannelInfo, bool) -> R) -> Option<R> {
+    fn with_chat<R>(&self, id: i64, f: impl FnOnce(&mut kokogram_protocol::ChatInfo, bool) -> R) -> Option<R> {
         let mut g = lock(&self.state);
         let st = g.as_mut()?;
-        for s in st.servers.iter_mut() {
-            if let Some(c) = s.channels.iter_mut().find(|c| c.id == id) {
-                return Some(f(c, false));
-            }
-        }
-        st.dms.iter_mut().find(|c| c.id == id).map(|c| f(c, true))
+        st.chats.iter_mut().find(|c| c.id == id).map(|c| f(c, c.kind == ChatKind::Dm))
     }
 
-    fn mark_read(&self, channel_id: i64) {
-        let newest = self.cache.newest_id(channel_id).max(self.with_channel(channel_id, |c, _| c.last_id).unwrap_or(0));
-        let had = self.with_channel(channel_id, |c, _| std::mem::replace(&mut c.unread, 0)).unwrap_or(0);
+    fn mark_read(&self, chat_id: i64) {
+        let newest = self.cache.newest_id(chat_id).max(self.with_chat(chat_id, |c, _| c.last_id).unwrap_or(0));
+        let had = self.with_chat(chat_id, |c, _| std::mem::replace(&mut c.unread, 0)).unwrap_or(0);
         if newest > 0 {
-            self.frame(ClientMsg::Read { channel_id, message_id: newest });
+            self.frame(ClientMsg::Read { chat_id, message_id: newest });
         }
         if had > 0 {
             self.emit(Event::StateChanged);
         }
-        self.emit(Event::ChannelRead { channel_id });
+        self.emit(Event::ChatRead { chat_id });
     }
 
     fn sign_out_local(&self, reason: &str) {
@@ -236,25 +219,25 @@ impl Inner {
         }
     }
 
-    async fn fetch_page(self: &Arc<Self>, channel: i64, before: Option<i64>) -> Result<usize, CoreError> {
+    async fn fetch_page(self: &Arc<Self>, chat: i64, before: Option<i64>) -> Result<usize, CoreError> {
         let s = self.need_session()?;
-        let list = self.blocking(move || rest::history(&s.server, &s.token, channel, before, PAGE)).await?;
+        let list = self.blocking(move || rest::history(&s.server, &s.token, chat, before, PAGE)).await?;
         let n = list.len();
         if let Some(max) = list.iter().map(|m| m.id).max() {
             self.bump_last_seen(max);
         }
         self.cache.put_messages(&list);
-        self.emit(Event::MessagesChanged { channel_id: channel });
+        self.emit(Event::MessagesChanged { chat_id: chat });
         Ok(n)
     }
 
     fn on_frame(self: &Arc<Self>, f: ServerMsg) {
         match f {
             ServerMsg::New { message } => {
-                let ch = message.channel_id;
+                let ch = message.chat_id;
                 self.bump_last_seen(message.id);
                 self.cache.put_messages(std::slice::from_ref(&message));
-                self.emit(Event::MessagesChanged { channel_id: ch });
+                self.emit(Event::MessagesChanged { chat_id: ch });
                 let me = self.session().map(|s| s.username).unwrap_or_default();
                 if message.author == me {
                     return;
@@ -262,7 +245,7 @@ impl Inner {
                 if *lock(&self.foreground) == Some(ch) {
                     self.mark_read(ch);
                 } else {
-                    let direct = self.with_channel(ch, |c, dm| {
+                    let direct = self.with_chat(ch, |c, dm| {
                         // A state refresh that raced this frame may already count the message, and its last_id says so.
                         if message.id > c.last_id {
                             c.unread += 1;
@@ -271,26 +254,26 @@ impl Inner {
                         dm
                     });
                     self.emit(Event::StateChanged);
-                    self.emit(Event::Notify { channel_id: ch, message_id: message.id, mention: mentions(&message.content, &me), direct: direct.unwrap_or(false), author: message.author, content: message.content });
+                    self.emit(Event::Notify { chat_id: ch, message_id: message.id, mention: mentions(&message.content, &me), direct: direct.unwrap_or(true), author: message.author, content: message.content });
                 }
             }
             ServerMsg::Ack { message } => {
-                let ch = message.channel_id;
+                let ch = message.chat_id;
                 self.bump_last_seen(message.id);
                 self.cache.put_messages(std::slice::from_ref(&message));
                 self.cache.outbox_remove(&message.client_id);
-                self.with_channel(ch, |c, _| c.last_id = c.last_id.max(message.id));
-                self.emit(Event::OutboxChanged { channel_id: ch });
-                self.emit(Event::MessagesChanged { channel_id: ch });
+                self.with_chat(ch, |c, _| c.last_id = c.last_id.max(message.id));
+                self.emit(Event::OutboxChanged { chat_id: ch });
+                self.emit(Event::MessagesChanged { chat_id: ch });
             }
             ServerMsg::Edited { message } => {
-                let ch = message.channel_id;
+                let ch = message.chat_id;
                 self.cache.put_messages(&[message]);
-                self.emit(Event::MessagesChanged { channel_id: ch });
+                self.emit(Event::MessagesChanged { chat_id: ch });
             }
-            ServerMsg::Deleted { id, channel_id } => {
+            ServerMsg::Deleted { id, chat_id } => {
                 self.cache.mark_deleted(id);
-                self.emit(Event::MessagesChanged { channel_id });
+                self.emit(Event::MessagesChanged { chat_id });
             }
             ServerMsg::Presence { username, online } => {
                 let changed = {
@@ -301,18 +284,18 @@ impl Inner {
                     self.emit(Event::PresenceChanged);
                 }
             }
-            ServerMsg::Typing { channel_id, username } => self.emit(Event::Typing { channel_id, username }),
+            ServerMsg::Typing { chat_id, username } => self.emit(Event::Typing { chat_id, username }),
             ServerMsg::Rejected { client_id, message, .. } => {
-                let channel_id = self.cache.outbox(None).iter().find(|o| o.client_id == client_id).map(|o| o.channel_id).unwrap_or(0);
+                let chat_id = self.cache.outbox(None).iter().find(|o| o.client_id == client_id).map(|o| o.chat_id).unwrap_or(0);
                 self.cache.outbox_remove(&client_id);
-                self.emit(Event::OutboxChanged { channel_id });
-                self.emit(Event::SendFailed { client_id, channel_id, message });
+                self.emit(Event::OutboxChanged { chat_id });
+                self.emit(Event::SendFailed { client_id, chat_id, message });
             }
-            ServerMsg::ReadUpTo { channel_id, .. } => {
-                if self.with_channel(channel_id, |c, _| std::mem::replace(&mut c.unread, 0)).unwrap_or(0) > 0 {
+            ServerMsg::ReadUpTo { chat_id, .. } => {
+                if self.with_chat(chat_id, |c, _| std::mem::replace(&mut c.unread, 0)).unwrap_or(0) > 0 {
                     self.emit(Event::StateChanged);
                 }
-                self.emit(Event::ChannelRead { channel_id });
+                self.emit(Event::ChatRead { chat_id });
             }
             ServerMsg::StateChanged => {
                 let me = self.clone();
@@ -322,6 +305,9 @@ impl Inner {
             ServerMsg::Error { code, message } => {
                 if code == "auth" {
                     self.sign_out_local(&message);
+                }
+                if code == "update" {
+                    self.sign_out_local("This app is too old for the server. Update Kokogram.");
                 }
             }
         }
@@ -337,7 +323,7 @@ impl Inner {
             let _ = self.wake.notified().now_or_never(); // drop a stale wake-up
             if let Ok((ws, _)) = tokio_tungstenite::connect_async(rest::ws_url(&sess.server)).await {
                 let (mut sink, mut stream) = ws.split();
-                let hello = ClientMsg::Hello { token: sess.token.clone(), last_seen };
+                let hello = ClientMsg::Hello { token: sess.token.clone(), last_seen, version: PROTOCOL_VERSION };
                 if sink.send(T::Binary(encode(&hello))).await.is_ok() {
                     let (tx, mut rx) = mpsc::unbounded_channel::<ClientMsg>();
                     let mut ping = tokio::time::interval_at(tokio::time::Instant::now() + PING_EVERY, PING_EVERY);
@@ -355,10 +341,10 @@ impl Inner {
                                     self.online.store(true, Ordering::SeqCst);
                                     if *gap {
                                         self.cache.clear_messages();
-                                        self.emit(Event::MessagesChanged { channel_id: 0 });
+                                        self.emit(Event::MessagesChanged { chat_id: 0 });
                                     }
                                     for o in self.cache.outbox(None) {
-                                        self.frame(ClientMsg::Send { channel_id: o.channel_id, client_id: o.client_id, content: o.content, reply_to: o.reply_to });
+                                        self.frame(ClientMsg::Send { chat_id: o.chat_id, client_id: o.client_id, content: o.content, reply_to: o.reply_to });
                                     }
                                     let me = self.clone();
                                     self.handle.spawn(async move {
@@ -503,14 +489,14 @@ impl Core {
         lock(&self.inner.state).clone()
     }
 
-    pub async fn sign_in(&self, server: String, username: String, password: String, register: bool) -> Result<(), CoreError> {
+    pub async fn sign_in(&self, server: String, username: String, password: String, register: bool, device: Option<String>) -> Result<(), CoreError> {
         let inner = self.inner.clone();
         self.run(async move {
             if register {
                 kokogram_core::normalize_username(&username).map_err(|e| CoreError::Invalid(format!("username: {e:?}")))?;
             }
             let (srv, u) = (server.clone(), username.clone());
-            let t = inner.blocking(move || rest::auth(&srv, register, &u, &password)).await?;
+            let t = inner.blocking(move || rest::auth(&srv, register, &u, &password, device.as_deref())).await?;
             if inner.session().map(|s| s.username != t.username || s.server != server).unwrap_or(false) {
                 inner.cache.clear_all();
             }
@@ -552,48 +538,48 @@ impl Core {
         self.inner.wake.notify_one();
     }
 
-    /// The channel the user is looking at. Messages there are marked read instead of notified.
-    pub fn set_foreground(&self, channel: Option<i64>) {
-        *lock(&self.inner.foreground) = channel;
-        if let Some(ch) = channel {
+    /// The chat the user is looking at. Messages there are marked read instead of notified.
+    pub fn set_foreground(&self, chat: Option<i64>) {
+        *lock(&self.inner.foreground) = chat;
+        if let Some(ch) = chat {
             self.inner.mark_read(ch);
         }
     }
 
-    pub fn mark_read(&self, channel_id: i64) {
-        self.inner.mark_read(channel_id);
+    pub fn mark_read(&self, chat_id: i64) {
+        self.inner.mark_read(chat_id);
     }
 
     /// A page of messages ending before `before` (newest page when `None`), oldest first.
     /// Reads the cache and asks the server only when the cache cannot fill the page.
-    pub async fn page(&self, channel_id: i64, before: Option<i64>, limit: usize) -> Result<Vec<Message>, CoreError> {
+    pub async fn page(&self, chat_id: i64, before: Option<i64>, limit: usize) -> Result<Vec<Message>, CoreError> {
         let inner = self.inner.clone();
         self.run(async move {
-            let cached = inner.cache.messages(channel_id, before, limit);
+            let cached = inner.cache.messages(chat_id, before, limit);
             if before.is_none() || cached.len() < limit {
                 // Newest page always refreshes so edits and deletes made while away are applied.
-                if let Err(e) = inner.fetch_page(channel_id, before).await {
+                if let Err(e) = inner.fetch_page(chat_id, before).await {
                     if cached.is_empty() {
                         return Err(e);
                     }
                 }
             }
-            Ok(inner.cache.messages(channel_id, before, limit))
+            Ok(inner.cache.messages(chat_id, before, limit))
         })
         .await
     }
 
     /// Cache-only read for fast first paint and event-driven refresh.
-    pub fn cached(&self, channel_id: i64, before: Option<i64>, limit: usize) -> Vec<Message> {
-        self.inner.cache.messages(channel_id, before, limit)
+    pub fn cached(&self, chat_id: i64, before: Option<i64>, limit: usize) -> Vec<Message> {
+        self.inner.cache.messages(chat_id, before, limit)
     }
 
-    pub fn outbox(&self, channel_id: Option<i64>) -> Vec<OutboxItem> {
-        self.inner.cache.outbox(channel_id)
+    pub fn outbox(&self, chat_id: Option<i64>) -> Vec<OutboxItem> {
+        self.inner.cache.outbox(chat_id)
     }
 
     /// Queues a message and sends it when connected. Returns its client id. Retries are idempotent.
-    pub fn send(&self, channel_id: i64, content: &str, reply_to: Option<i64>) -> Result<String, CoreError> {
+    pub fn send(&self, chat_id: i64, content: &str, reply_to: Option<i64>) -> Result<String, CoreError> {
         let inner = &self.inner;
         inner.need_session()?;
         if content.trim().is_empty() {
@@ -603,10 +589,10 @@ impl Core {
             return Err(CoreError::Invalid(format!("message is longer than {} bytes", kokogram_core::MESSAGE_MAX_BYTES)));
         }
         let client_id = format!("{:x}-{}", inner.nonce, inner.counter.fetch_add(1, Ordering::Relaxed));
-        let item = OutboxItem { client_id: client_id.clone(), channel_id, content: content.to_string(), reply_to };
+        let item = OutboxItem { client_id: client_id.clone(), chat_id, content: content.to_string(), reply_to };
         inner.cache.outbox_add(&item);
-        inner.emit(Event::OutboxChanged { channel_id });
-        inner.frame(ClientMsg::Send { channel_id, client_id: client_id.clone(), content: item.content, reply_to });
+        inner.emit(Event::OutboxChanged { chat_id });
+        inner.frame(ClientMsg::Send { chat_id, client_id: client_id.clone(), content: item.content, reply_to });
         Ok(client_id)
     }
 
@@ -623,21 +609,18 @@ impl Core {
         self.online_frame(ClientMsg::Delete { id })
     }
 
-    pub fn typing(&self, channel_id: i64) {
-        self.inner.frame(ClientMsg::Typing { channel_id });
+    pub fn typing(&self, chat_id: i64) {
+        self.inner.frame(ClientMsg::Typing { chat_id });
     }
 
-    /// Searches cached messages. Scope: one channel, or all channels of one server, or everything.
-    pub fn search(&self, query: &str, channel_id: Option<i64>, server_id: Option<i64>, limit: usize) -> Vec<Message> {
-        let channels: Vec<i64> = match (channel_id, server_id, self.state()) {
-            (Some(c), _, _) => vec![c],
-            (None, Some(s), Some(st)) => st.servers.iter().find(|x| x.id == s).map(|x| x.channels.iter().map(|c| c.id).collect()).unwrap_or_default(),
+    /// Searches cached messages, in one chat or across all of them.
+    pub fn search(&self, query: &str, chat_id: Option<i64>, limit: usize) -> Vec<Message> {
+        let chats: Vec<i64> = match (chat_id, self.state()) {
+            (Some(c), _) => vec![c],
+            (None, Some(st)) => st.chats.iter().map(|c| c.id).collect(),
             _ => vec![],
         };
-        if channel_id.is_none() && server_id.is_some() && channels.is_empty() {
-            return vec![];
-        }
-        self.inner.cache.search(query, &channels, limit)
+        self.inner.cache.search(query, &chats, limit)
     }
 
     async fn api_post(&self, path: String, body: serde_json::Value) -> Result<serde_json::Value, CoreError> {
@@ -651,35 +634,18 @@ impl Core {
         .await
     }
 
-    /// Facts about one member of a server (role, join date, message count, online now).
-    pub async fn member_info(&self, server_id: i64, name: &str) -> Result<MemberInfo, CoreError> {
+    async fn api_get(&self, path: String) -> Result<serde_json::Value, CoreError> {
         let inner = self.inner.clone();
-        let path = format!("/api/servers/{server_id}/members/{name}");
-        let v = self
-            .run(async move {
-                let s = inner.need_session()?;
-                inner.blocking(move || rest::get_json(&s.server, &s.token, &path)).await
-            })
-            .await?;
-        Ok(MemberInfo {
-            username: v["username"].as_str().unwrap_or_default().into(),
-            role: v["role"].as_str().unwrap_or("member").into(),
-            joined: v["joined"].as_i64().unwrap_or(0),
-            account_created: v["account_created"].as_i64().unwrap_or(0),
-            messages: v["messages"].as_i64().unwrap_or(0),
-            online: v["online"].as_bool().unwrap_or(false),
+        self.run(async move {
+            let s = inner.need_session()?;
+            inner.blocking(move || rest::get_json(&s.server, &s.token, &path)).await
         })
+        .await
     }
 
     /// The account's synced appearance as `(theme, shape, accent)`, or None if never set or the server is unreachable.
     pub async fn appearance_get(&self) -> Option<(String, String, String)> {
-        let inner = self.inner.clone();
-        let v = self.run(async move {
-            let s = inner.need_session()?;
-            inner.blocking(move || rest::get_json(&s.server, &s.token, "/api/appearance")).await
-        })
-        .await
-        .ok()?;
+        let v = self.api_get("/api/appearance".into()).await.ok()?;
         let a = v.get("appearance")?;
         Some((a["theme"].as_str()?.into(), a["shape"].as_str()?.into(), a["accent"].as_str().unwrap_or("").into()))
     }
@@ -695,109 +661,111 @@ impl Core {
         .await
     }
 
-    pub async fn create_server(&self, name: &str) -> Result<i64, CoreError> {
-        let v = self.api_post("/api/servers".into(), serde_json::json!({ "name": name })).await?;
-        v["server_id"].as_i64().ok_or_else(|| CoreError::Internal("bad reply".into()))
+    /// Opens the dm with `username` (or the note to self for your own name). Idempotent. Returns the chat id.
+    pub async fn open_chat(&self, username: &str) -> Result<i64, CoreError> {
+        let v = self.api_post("/api/chats".into(), serde_json::json!({ "username": username })).await?;
+        v["chat_id"].as_i64().ok_or_else(|| CoreError::Internal("bad reply".into()))
     }
 
-    pub async fn create_channel(&self, server_id: i64, name: &str) -> Result<i64, CoreError> {
-        let v = self.api_post(format!("/api/servers/{server_id}/channels"), serde_json::json!({ "name": name })).await?;
-        v["channel_id"].as_i64().ok_or_else(|| CoreError::Internal("bad reply".into()))
-    }
-
-    /// Rename the server and/or set its icon. `icon`: None leaves it, Some(None) clears it.
-    pub async fn update_server(&self, server_id: i64, name: Option<String>, icon: Option<Option<kokogram_protocol::ServerIcon>>) -> Result<(), CoreError> {
+    /// Per-user flags on one chat. `None` leaves a flag alone.
+    pub async fn set_chat_flags(&self, chat_id: i64, pinned: Option<bool>, muted: Option<bool>, archived: Option<bool>) -> Result<(), CoreError> {
         let mut body = serde_json::Map::new();
-        if let Some(n) = name {
-            body.insert("name".into(), n.into());
+        if let Some(p) = pinned {
+            body.insert("pinned".into(), p.into());
         }
-        if let Some(i) = icon {
-            body.insert("icon".into(), serde_json::to_value(i).unwrap_or(serde_json::Value::Null));
+        if let Some(m) = muted {
+            body.insert("muted".into(), m.into());
         }
-        self.api_post(format!("/api/servers/{server_id}/settings"), serde_json::Value::Object(body)).await.map(|_| ())
-    }
-
-    pub async fn rename_channel(&self, channel_id: i64, name: &str) -> Result<(), CoreError> {
-        self.api_post(format!("/api/channels/{channel_id}/rename"), serde_json::json!({ "name": name })).await.map(|_| ())
-    }
-
-    pub async fn delete_channel(&self, channel_id: i64) -> Result<(), CoreError> {
-        self.api_post(format!("/api/channels/{channel_id}/delete"), serde_json::json!({})).await.map(|_| ())
-    }
-
-    pub async fn create_category(&self, server_id: i64, name: &str) -> Result<(), CoreError> {
-        self.api_post(format!("/api/servers/{server_id}/categories"), serde_json::json!({ "name": name })).await.map(|_| ())
-    }
-
-    pub async fn rename_category(&self, id: i64, name: &str) -> Result<(), CoreError> {
-        self.api_post(format!("/api/categories/{id}/rename"), serde_json::json!({ "name": name })).await.map(|_| ())
-    }
-
-    pub async fn delete_category(&self, id: i64) -> Result<(), CoreError> {
-        self.api_post(format!("/api/categories/{id}/delete"), serde_json::json!({})).await.map(|_| ())
-    }
-
-    pub async fn set_channel_category(&self, channel_id: i64, category: Option<i64>) -> Result<(), CoreError> {
-        self.api_post(format!("/api/channels/{channel_id}/category"), serde_json::json!({ "category": category })).await.map(|_| ())
-    }
-
-    /// Adds a webhook to a server channel (admins and owners). Returns the full URL to POST
-    /// `{"content": "..."}` to. The secret in it is shown only now.
-    pub async fn create_webhook(&self, channel_id: i64, name: &str) -> Result<String, CoreError> {
-        let server = self.session_info().ok_or(CoreError::NotSignedIn)?.server;
-        let v = self.api_post(format!("/api/channels/{channel_id}/webhooks"), serde_json::json!({ "name": name })).await?;
-        let path = v["path"].as_str().ok_or_else(|| CoreError::Internal("bad reply".into()))?;
-        Ok(format!("{}{path}", server.trim_end_matches('/')))
-    }
-
-    pub async fn create_invite(&self, server_id: i64) -> Result<String, CoreError> {
-        let v = self.api_post(format!("/api/servers/{server_id}/invites"), serde_json::json!({})).await?;
-        v["code"].as_str().map(String::from).ok_or_else(|| CoreError::Internal("bad reply".into()))
-    }
-
-    pub async fn join_server(&self, code: &str) -> Result<i64, CoreError> {
-        let v = self.api_post("/api/join".into(), serde_json::json!({ "code": code.trim() })).await?;
-        v["server_id"].as_i64().ok_or_else(|| CoreError::Internal("bad reply".into()))
-    }
-
-    /// Owner only. `name` must be the server's exact name, so a stray call cannot wipe a server.
-    pub async fn delete_server(&self, server_id: i64, name: &str) -> Result<(), CoreError> {
-        self.api_post(format!("/api/servers/{server_id}/delete"), serde_json::json!({ "name": name })).await.map(|_| ())
-    }
-
-    pub async fn leave_server(&self, server_id: i64) -> Result<(), CoreError> {
-        self.api_post(format!("/api/servers/{server_id}/leave"), serde_json::json!({})).await.map(|_| ())
-    }
-
-    pub async fn open_dm(&self, username: &str) -> Result<i64, CoreError> {
-        let v = self.api_post("/api/dms".into(), serde_json::json!({ "username": username })).await?;
-        v["channel_id"].as_i64().ok_or_else(|| CoreError::Internal("bad reply".into()))
+        if let Some(a) = archived {
+            body.insert("archived".into(), a.into());
+        }
+        self.api_post(format!("/api/chats/{chat_id}/settings"), serde_json::Value::Object(body)).await.map(|_| ())
     }
 
     /// Usernames starting with `q` (empty on any failure: this only feeds a suggestion list).
     pub async fn search_users(&self, q: &str) -> Vec<String> {
-        let inner = self.inner.clone();
         let enc: String = q.trim().chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-')).collect();
-        let path = format!("/api/users?q={enc}");
-        let v = self.run(async move {
-            let s = inner.need_session()?;
-            inner.blocking(move || rest::get_json(&s.server, &s.token, &path)).await
-        }).await;
+        let v = self.api_get(format!("/api/users?q={enc}")).await;
         v.ok().and_then(|v| v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())).unwrap_or_default()
     }
 
-    pub async fn set_admin(&self, server_id: i64, username: &str, admin: bool) -> Result<(), CoreError> {
-        self.api_post(format!("/api/servers/{server_id}/members/{username}/role"), serde_json::json!({ "role": if admin { "admin" } else { "member" } })).await.map(|_| ())
+    pub async fn block(&self, username: &str) -> Result<(), CoreError> {
+        self.api_post(format!("/api/users/{username}/block"), serde_json::json!({})).await.map(|_| ())
     }
 
-    pub async fn kick(&self, server_id: i64, username: &str) -> Result<(), CoreError> {
+    pub async fn unblock(&self, username: &str) -> Result<(), CoreError> {
+        self.api_post(format!("/api/users/{username}/unblock"), serde_json::json!({})).await.map(|_| ())
+    }
+
+    /// The blocked usernames, sorted.
+    pub async fn blocked(&self) -> Vec<String> {
+        self.api_get("/api/blocks".into()).await.ok().and_then(|v| v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())).unwrap_or_default()
+    }
+
+    /// The account's devices, current first.
+    pub async fn devices(&self) -> Result<Vec<DeviceInfo>, CoreError> {
+        let v = self.api_get("/api/devices".into()).await?;
+        serde_json::from_value(v).map_err(|e| CoreError::Internal(e.to_string()))
+    }
+
+    pub async fn revoke_device(&self, id: i64) -> Result<(), CoreError> {
+        self.api_post("/api/devices/revoke".into(), serde_json::json!({ "id": id })).await.map(|_| ())
+    }
+
+    /// Revokes every device but the current one. Returns how many were revoked.
+    pub async fn revoke_other_devices(&self) -> Result<i64, CoreError> {
+        let v = self.api_post("/api/devices/revoke-others".into(), serde_json::json!({})).await?;
+        Ok(v["revoked"].as_i64().unwrap_or(0))
+    }
+
+    pub async fn change_password(&self, current: &str, next: &str) -> Result<(), CoreError> {
+        self.api_post("/api/account/password".into(), serde_json::json!({ "current": current, "next": next })).await.map(|_| ())
+    }
+
+    /// Deletes the account for good. `name` must be the exact username. Signs out locally on success.
+    pub async fn delete_account(&self, name: &str) -> Result<(), CoreError> {
         let inner = self.inner.clone();
-        let u = username.to_string();
+        let username = self.session_info().ok_or(CoreError::NotSignedIn)?.username;
+        if !username.eq_ignore_ascii_case(name) {
+            return Err(CoreError::Invalid("type your username to confirm".into()));
+        }
+        let name = name.to_string();
         self.run(async move {
             let s = inner.need_session()?;
-            inner.blocking(move || rest::delete(&s.server, &s.token, &format!("/api/servers/{server_id}/members/{u}"))).await?;
-            inner.refresh_state().await;
+            inner.blocking(move || {
+                let agent = ureq::AgentBuilder::new().timeout(std::time::Duration::from_secs(15)).build();
+                let r = agent
+                    .delete(&format!("{}/api/account", rest::http_base(&s.server)))
+                    .set("Authorization", &format!("Bearer {}", s.token))
+                    .send_json(serde_json::json!({ "username": name }));
+                match r {
+                    Ok(_) => Ok(()),
+                    Err(ureq::Error::Status(_, resp)) => Err(CoreError::Server(resp.into_json::<serde_json::Value>().ok().and_then(|v| v["error"].as_str().map(String::from)).unwrap_or_else(|| "request failed".into()))),
+                    Err(ureq::Error::Transport(t)) => Err(CoreError::Network(t.to_string())),
+                }
+            })
+            .await?;
+            inner.sign_out_local("Account deleted");
             Ok(())
+        })
+        .await
+    }
+
+    /// The privacy settings as `(presence, read_receipts, typing)`. Defaults to all on when unreachable.
+    pub async fn settings_get(&self) -> (bool, bool, bool) {
+        let v = self.api_get("/api/settings".into()).await;
+        match v {
+            Ok(v) => (v["presence"].as_bool().unwrap_or(true), v["read_receipts"].as_bool().unwrap_or(true), v["typing"].as_bool().unwrap_or(true)),
+            Err(_) => (true, true, true),
+        }
+    }
+
+    pub async fn settings_set(&self, presence: bool, read_receipts: bool, typing: bool) -> Result<(), CoreError> {
+        let inner = self.inner.clone();
+        let body = serde_json::json!({ "presence": presence, "read_receipts": read_receipts, "typing": typing });
+        self.run(async move {
+            let s = inner.need_session()?;
+            inner.blocking(move || rest::put(&s.server, &s.token, "/api/settings", &body)).await.map(|_| ())
         })
         .await
     }

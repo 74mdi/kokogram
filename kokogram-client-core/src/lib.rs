@@ -7,6 +7,6 @@ pub mod markdown;
 pub mod update;
 mod rest;
 
-pub use crate::core::{mentions, Core, CoreError, Event, EventStream, MemberInfo, Recv, SessionInfo};
+pub use crate::core::{mentions, Core, CoreError, Event, EventStream, Recv, SessionInfo};
 pub use cache::OutboxItem;
-pub use kokogram_protocol::{ChannelInfo, Message, Role, ServerIcon, ServerInfo, State, ICON_FONTS};
+pub use kokogram_protocol::{ChatInfo, ChatKind, DeviceInfo, Message, State};

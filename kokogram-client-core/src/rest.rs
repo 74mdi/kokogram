@@ -61,8 +61,12 @@ fn get<T: DeserializeOwned>(server: &str, token: &str, path: &str) -> Result<T, 
     json(agent().get(&format!("{}{path}", http_base(server))).set("Authorization", &format!("Bearer {token}")).call().map_err(map_err)?)
 }
 
-pub fn auth(server: &str, register: bool, username: &str, password: &str) -> Result<TokenReply, CoreError> {
-    let v = post(server, None, if register { "/api/register" } else { "/api/login" }, &serde_json::json!({ "username": username, "password": password }))?;
+pub fn auth(server: &str, register: bool, username: &str, password: &str, device: Option<&str>) -> Result<TokenReply, CoreError> {
+    let mut body = serde_json::json!({ "username": username, "password": password });
+    if let Some(d) = device {
+        body["device"] = d.into();
+    }
+    let v = post(server, None, if register { "/api/register" } else { "/api/login" }, &body)?;
     serde_json::from_value(v).map_err(|e| CoreError::Internal(e.to_string()))
 }
 
@@ -70,9 +74,9 @@ pub fn state(server: &str, token: &str) -> Result<State, CoreError> {
     get(server, token, "/api/state")
 }
 
-pub fn history(server: &str, token: &str, channel: i64, before: Option<i64>, limit: usize) -> Result<Vec<Message>, CoreError> {
+pub fn history(server: &str, token: &str, chat: i64, before: Option<i64>, limit: usize) -> Result<Vec<Message>, CoreError> {
     let q = before.map(|b| format!("&before={b}")).unwrap_or_default();
-    get(server, token, &format!("/api/channels/{channel}/messages?limit={limit}{q}"))
+    get(server, token, &format!("/api/chats/{chat}/messages?limit={limit}{q}"))
 }
 
 #[cfg(test)]
