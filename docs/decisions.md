@@ -56,8 +56,9 @@ Decided with the v0.2.0 slice.
 
 Android uses a foreground service plus UnifiedPush, with no Firebase. The web uses Web
 Push (RFC 8291, VAPID), which goes through the browser vendor's push service. The
-payload only names the chat. iOS 12 has no push: there is no Apple push key, and a
-suspended app cannot hear the server.
+payload only names the chat. iOS has no push: there is no Apple push key. The iOS 12
+app asks for the voip background mode instead, which wakes it every 10 minutes to
+reconnect and fetch (docs/ios-background.md).
 
 ## D5 (2026-11-30) - web client in the browser, same crypto crate
 

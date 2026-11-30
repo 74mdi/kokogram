@@ -40,6 +40,7 @@ jobs:
           plutil -extract CFBundleIcons xml1 -o - "$app/Info.plist" | grep -q AppIcon
           test -d "$app/LaunchScreen.storyboardc"
           test "$(plutil -extract UILaunchStoryboardName raw "$app/Info.plist")" = LaunchScreen
+          plutil -extract UIBackgroundModes xml1 -o - "$app/Info.plist" | grep -q voip
       - name: ad-hoc sign with the application-identifier entitlement
         run: |
           brew install ldid

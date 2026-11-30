@@ -16,8 +16,8 @@ final class Listener: EventListener {
     }
 }
 
-/// Local alerts while the app is running. There is no push on iOS yet (no APNs, no Google),
-/// so nothing arrives once the system suspends the app.
+/// Local alerts made on the device. There is no push on iOS (no APNs, no Google): while the app is in the background the
+/// voip background mode wakes it about every 10 minutes (see AppDelegate), so alerts can be that late.
 enum Alerts {
     static var enabled: Bool {
         get { UserDefaults.standard.object(forKey: "notify") as? Bool ?? true }

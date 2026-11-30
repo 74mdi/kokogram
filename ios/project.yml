@@ -26,3 +26,4 @@ targets:
         NSHumanReadableCopyright: "7amdi, https://7amdi.is-a.dev"
         UILaunchStoryboardName: LaunchScreen
         UIApplicationSceneManifest: {}
+        UIBackgroundModes: [voip]

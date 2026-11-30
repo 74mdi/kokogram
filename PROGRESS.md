@@ -148,7 +148,7 @@ its API layer still targets v1 routes and is rewritten in phase 3.
       passes, including the checks that the app targets iOS 12 and links no
       Swift concurrency, and that the icon is in the bundle.
 - iOS gaps: never run on a device or simulator, so the UI is build-verified
-      only. There is no push on iOS, so alerts show only while the app runs.
+      only. There is no push on iOS: see docs/ios-background.md for the background wake that replaces it, built but never run.
       The workflow is manual, not on every push.
 
 ## Phases 5-8
