@@ -137,6 +137,9 @@
 
     <p class="note">Saved on your account so your other devices follow. Only these three choices are stored, never messages.</p>
 
+    <h3 class="group">Shortcuts</h3>
+    <p class="note">Ctrl/⌘ N opens a new chat. Ctrl/⌘ , opens settings. Escape closes an open panel. Enter sends a message; Shift+Enter adds a line.</p>
+
     <h3 class="group">Profile picture</h3>
     <div class="field">
       <div class="seg" role="group" aria-label="Profile picture">

@@ -47,6 +47,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         reload()
     }
 
+    override var keyCommands: [UIKeyCommand]? {
+        [UIKeyCommand(input: "f", modifierFlags: .command, action: #selector(searchTapped))]
+    }
+
     @objc private func event(_ n: Notification) {
         guard let e = n.userInfo?["event"] as? FfiEvent else { return }
         switch e {

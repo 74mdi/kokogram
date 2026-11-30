@@ -117,11 +117,33 @@ export function parse(src: string): Block[] {
   return blocks;
 }
 
-function inlineNodes(doc: Document, items: Inline[]): Node[] {
-  return items.map((n) => {
+function mentionNodes(doc: Document, value: string, mention?: string): Node[] {
+  if (!mention) return [doc.createTextNode(value)];
+  const escaped = mention.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(^|[^A-Za-z0-9_.-])(@${escaped})(?=$|[^A-Za-z0-9_.-])`, 'gi');
+  const out: Node[] = [];
+  let last = 0;
+  for (const m of value.matchAll(re)) {
+    const start = m.index ?? 0;
+    const marker = m[1] ?? '';
+    const at = start + marker.length;
+    if (start > last) out.push(doc.createTextNode(value.slice(last, start)));
+    if (marker) out.push(doc.createTextNode(marker));
+    const e = doc.createElement('mark');
+    e.className = 'mention';
+    e.textContent = m[2];
+    out.push(e);
+    last = at + m[2].length;
+  }
+  if (last < value.length) out.push(doc.createTextNode(value.slice(last)));
+  return out.length ? out : [doc.createTextNode(value)];
+}
+
+function inlineNodes(doc: Document, items: Inline[], mention?: string): Node[] {
+  return items.flatMap((n) => {
     switch (n.k) {
       case 'text':
-        return doc.createTextNode(n.v);
+        return mentionNodes(doc, n.v, mention);
       case 'code': {
         const e = doc.createElement('code');
         e.textContent = n.v;
@@ -141,19 +163,19 @@ function inlineNodes(doc: Document, items: Inline[]): Node[] {
         e.setAttribute('role', 'button');
         e.setAttribute('tabindex', '0');
         e.setAttribute('aria-label', 'Spoiler, activate to reveal');
-        e.append(...inlineNodes(doc, n.c));
+        e.append(...inlineNodes(doc, n.c, mention));
         return e;
       }
       default: {
         const e = doc.createElement(n.k === 'bold' ? 'strong' : n.k === 'strike' ? 's' : 'em');
-        e.append(...inlineNodes(doc, n.c));
+        e.append(...inlineNodes(doc, n.c, mention));
         return e;
       }
     }
   });
 }
 
-export function render(doc: Document, blocks: Block[]): DocumentFragment {
+export function render(doc: Document, blocks: Block[], mention?: string): DocumentFragment {
   const f = doc.createDocumentFragment();
   for (const b of blocks) {
     if (b.k === 'pre') {
@@ -166,13 +188,13 @@ export function render(doc: Document, blocks: Block[]): DocumentFragment {
       const q = doc.createElement('blockquote');
       b.c.forEach((line, i) => {
         if (i) q.append(doc.createElement('br'));
-        q.append(...inlineNodes(doc, line));
+        q.append(...inlineNodes(doc, line, mention));
       });
       f.append(q);
     } else {
       const p = doc.createElement('div');
       p.className = 'para';
-      p.append(...inlineNodes(doc, b.c));
+      p.append(...inlineNodes(doc, b.c, mention));
       f.append(p);
     }
   }

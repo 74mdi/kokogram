@@ -12,6 +12,13 @@ hardware keyboard. Group messages highlight an exact mention of the signed-in us
 missing avatars use a small initial fallback. Android Gradle/device verification is
 **untested** here because Java/JAVA_HOME is unavailable.
 
+Shortcut and mention pass: desktop, web, Android and iOS now share the same compact
+keyboard vocabulary where the platform supports it. Web group messages highlight only
+an exact current-user mention through the safe DOM renderer; Android does the same in
+its annotated text. Desktop and iOS home rows now carry last-message context and the
+account/profile status. Web checks and iOS compilation are **untested** in this shell;
+the installed Java/Android toolchain is also still missing.
+
 Motion pass, web slice: added shared page, overlay, drawer and press motion
 using opacity and transforms only. Reduced motion keeps the interface stable.
 The iOS slice now gates UIKit navigation, sheets, alerts and message jumps on

@@ -12,6 +12,7 @@ final class ChatListViewController: UITableViewController {
         NotificationCenter.default.addObserver(self, selector: #selector(applyTheme), name: Theme.changed, object: nil)
         navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .add, target: self, action: #selector(newChat))
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "settings", style: .plain, target: self, action: #selector(settings))
+        tableView.tableHeaderView = profileHeader()
         NotificationCenter.default.addObserver(self, selector: #selector(event(_:)), name: .kokogramEvent, object: nil)
         Alerts.ask()
         // Follow the theme saved on the account, like the other clients.
@@ -59,6 +60,38 @@ final class ChatListViewController: UITableViewController {
         present(UINavigationController(rootViewController: SettingsViewController(style: .grouped)), animated: Theme.shouldAnimate)
     }
 
+    override var keyCommands: [UIKeyCommand]? {
+        [
+            UIKeyCommand(input: "n", modifierFlags: .command, action: #selector(newChat)),
+            UIKeyCommand(input: ",", modifierFlags: .command, action: #selector(settings)),
+        ]
+    }
+
+    private func profileHeader() -> UIView {
+        let p = Theme.palette
+        let header = UIView(frame: CGRect(x: 0, y: 0, width: tableView.bounds.width, height: 56))
+        header.backgroundColor = p.surface
+        let name = UILabel()
+        name.text = Core.shared.core?.state()?.username ?? ""
+        name.textColor = p.ink
+        name.font = .preferredFont(forTextStyle: .headline)
+        let status = UILabel()
+        status.text = Core.shared.core?.isOnline() == true ? "online" : "offline"
+        status.textColor = Core.shared.core?.isOnline() == true ? p.ok : p.ink3
+        status.font = .preferredFont(forTextStyle: .caption1)
+        let stack = UIStackView(arrangedSubviews: [name, status])
+        stack.axis = .vertical
+        stack.spacing = 1
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        header.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -16),
+            stack.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+        ])
+        return header
+    }
+
     @objc private func event(_ n: Notification) {
         guard let e = n.userInfo?["event"] as? FfiEvent else { return }
         switch e {
@@ -90,11 +123,23 @@ final class ChatListViewController: UITableViewController {
         let cell = UITableViewCell(style: .value1, reuseIdentifier: nil)
         let c = chats[indexPath.row]
         let unread = Core.shared.core?.unread(chatId: c.id) ?? 0
-        cell.textLabel?.text = (c.pinned ? "\u{1F4CC} " : "") + ChatListViewController.title(c)
-        cell.detailTextLabel?.text = unread > 0 && !c.muted ? String(unread) : (c.muted ? "muted" : nil)
+        cell.textLabel?.text = ChatListViewController.title(c)
+        let latest = Core.shared.core?.cached(chatId: c.id, before: nil, limit: 1).last
+        let preview = latest.map { $0.deleted ? "message deleted" : String($0.content.split(separator: "\n", maxSplits: 1).first ?? "") } ?? ""
+        let badges = [preview, unread > 0 && !c.muted ? "(unread) unread" : "", c.muted ? "muted" : ""].filter { !$0.isEmpty }
+        cell.detailTextLabel?.text = badges.joined(separator: " · ")
         cell.backgroundColor = Theme.palette.bg
         cell.textLabel?.textColor = Theme.palette.ink
         cell.detailTextLabel?.textColor = unread > 0 && !c.muted ? Theme.palette.accent : Theme.palette.ink2
+        if c.pinned {
+            let pinned = UILabel()
+            pinned.text = "pinned"
+            pinned.textColor = Theme.palette.ink3
+            pinned.font = .preferredFont(forTextStyle: .caption2)
+            cell.accessoryView = pinned
+        } else {
+            cell.accessoryView = nil
+        }
         return cell
     }
 

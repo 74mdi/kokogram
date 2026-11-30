@@ -1284,11 +1284,12 @@ impl App {
             }
             iced::Event::Window(iced::window::Event::FileDropped(path)) => Some(Msg::Picture(path)),
             iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape), .. }) => Some(Msg::Escape),
-            // Ctrl+K search, Ctrl+, settings, Alt+Up / Alt+Down previous and next chat.
+            // Ctrl+K search, Ctrl+N new chat, Ctrl+, settings, Alt+Up / Alt+Down previous and next chat.
             iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key, modifiers, .. }) => {
                 use iced::keyboard::{key::Named, Key};
                 match key.as_ref() {
                     Key::Character("k") if modifiers.command() => Some(Msg::OpenDialog(Dialog::Search)),
+                    Key::Character("n") if modifiers.command() => Some(Msg::OpenDialog(Dialog::NewChat)),
                     Key::Character(",") if modifiers.command() => Some(Msg::OpenDialog(Dialog::Settings)),
                     Key::Named(Named::ArrowUp) if modifiers.alt() => Some(Msg::CycleChat(-1)),
                     Key::Named(Named::ArrowDown) if modifiers.alt() => Some(Msg::CycleChat(1)),
@@ -1580,7 +1581,12 @@ impl App {
                 ChatKind::Group => MEMBERS,
                 ChatKind::Dm => DM,
             };
-            let mut r = row![icon(glyph, SIZE_ICON, tint), text(label).size(TEXT_BASE).color(tint).font(if unread > 0 { MEDIUM } else { FAMILY }).width(Fill).wrapping(text::Wrapping::None)].spacing(SPACE_2).height(Fill).align_y(iced::Center);
+            let preview = self.core.cached(c.id, None, 1).first().map(|m| if m.deleted { "message deleted".to_string() } else { m.content.lines().next().unwrap_or_default().chars().take(64).collect() }).unwrap_or_default();
+            let mut copy = column![text(label).size(TEXT_BASE).color(tint).font(if unread > 0 { MEDIUM } else { FAMILY }).wrapping(text::Wrapping::None)].spacing(1);
+            if !preview.is_empty() {
+                copy = copy.push(text(preview).size(TEXT_XS).color(p.ink3).wrapping(text::Wrapping::None));
+            }
+            let mut r = row![icon(glyph, SIZE_ICON, tint), copy.width(Fill)].spacing(SPACE_2).height(Fill).align_y(iced::Center);
             if c.kind == ChatKind::Dm {
                 r = r.push(self.presence_dot(self.core.user_online(&c.peer)));
             }
@@ -1610,7 +1616,12 @@ impl App {
             Some(_) => stack![rows, column![space().height(self.hl.value()), container(space()).width(Fill).height(h).style(move |_| container::Style { background: flat(Color { a: 0.45, ..p.highlight }), border: Border { radius: r_row().into(), ..Default::default() }, ..Default::default() })]].into(),
             None => rows.into(),
         };
-        let foot = row![text(me.clone()).size(TEXT_SM).color(user_color(p, &me)).width(Fill).wrapping(text::Wrapping::None), self.conn_pill(), self.ibtn_at(SETTINGS, "settings", Some(Msg::OpenDialog(Dialog::Settings)), tooltip::Position::Top), self.ibtn_at(LOGOUT, "sign out", Some(Msg::SignOut), tooltip::Position::Top)].align_y(iced::Center).padding([SPACE_2, SPACE_3]);
+        let mut profile = row![].spacing(SPACE_2).align_y(iced::Center);
+        if let Some(a) = self.avatar_chip(&me) {
+            profile = profile.push(a);
+        }
+        profile = profile.push(text(me.clone()).size(TEXT_SM).color(user_color(p, &me)).wrapping(text::Wrapping::None));
+        let foot = row![profile.width(Fill), self.conn_pill(), self.ibtn_at(SETTINGS, "settings", Some(Msg::OpenDialog(Dialog::Settings)), tooltip::Position::Top), self.ibtn_at(LOGOUT, "sign out", Some(Msg::SignOut), tooltip::Position::Top)].align_y(iced::Center).padding([SPACE_2, SPACE_3]);
         let w: Length = if phone { Fill } else { self.panel_w().into() };
         container(column![container(head).padding([SPACE_1, SPACE_2]), scrollable(container(list).padding([0.0, SPACE_2])).height(Fill), foot]).width(w).height(Fill).style(move |_| fill(p.surface)).into()
     }

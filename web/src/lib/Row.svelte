@@ -5,12 +5,12 @@
   import { slot } from './identity';
   import type { Msg } from './idb';
   import { IMAGE_TEXT } from './rules';
-  let { m, id, flash = false, quote = null, onquote, onreply, mine, dim = false, onedit, ondelete }: { m: Pick<Msg, 'author' | 'content' | 'created' | 'edited' | 'deleted' | 'image'>; id?: number; flash?: boolean; quote?: { author: string; content: string } | null; onquote?: () => void; onreply?: () => void; mine: boolean; dim?: boolean; onedit?: () => void; ondelete?: () => void } = $props();
+  let { m, id, flash = false, quote = null, onquote, onreply, mine, dim = false, onedit, ondelete, mention }: { m: Pick<Msg, 'author' | 'content' | 'created' | 'edited' | 'deleted' | 'image'>; id?: number; flash?: boolean; quote?: { author: string; content: string } | null; onquote?: () => void; onreply?: () => void; mine: boolean; dim?: boolean; onedit?: () => void; ondelete?: () => void; mention?: string } = $props();
   const time = (t: number) => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
   /** Builds DOM nodes, never markup. See markdown.ts. */
-  function body(node: HTMLElement, text: string) {
-    const draw = (t: string) => node.replaceChildren(render(document, parse(t)));
-    draw(text);
+  function body(node: HTMLElement, params: { text: string; mention?: string }) {
+    const draw = ({ text, mention: currentMention }: typeof params) => node.replaceChildren(render(document, parse(text), currentMention));
+    draw(params);
     const reveal = (e: Event) => {
       const el = (e.target as HTMLElement).closest('.spoiler');
       if (el && (e.type === 'click' || (e as KeyboardEvent).key === 'Enter' || (e as KeyboardEvent).key === ' ')) el.classList.add('shown');
@@ -25,7 +25,7 @@
   <span class="time">{time(m.created)}</span>
   <span class={'who c' + slot(m.author).color} title={m.author}><Avatar user={m.author} size={16} /> {m.author}</span>
   <div class="text">
-    {#if m.deleted}<em class="gone">message deleted</em>{:else}{#if quote}<button type="button" class="quote" onclick={onquote} aria-label="Go to the message {quote.author} wrote"><b class={'c' + slot(quote.author).color}>{quote.author}</b> <span>{quote.content}</span></button>{/if}{#if m.image}<img class="pic" src="data:{m.image.mime};base64,{m.image.data}" width={m.image.w} height={m.image.h} alt="Sent by {m.author}" loading="lazy" />{/if}{#if !(m.image && m.content === IMAGE_TEXT)}<div use:body={m.content} dir={isRtl(m.content) ? 'rtl' : 'ltr'}></div>{/if}{#if m.edited}<span class="ed">edited</span>{/if}{/if}
+    {#if m.deleted}<em class="gone">message deleted</em>{:else}{#if quote}<button type="button" class="quote" onclick={onquote} aria-label="Go to the message {quote.author} wrote"><b class={'c' + slot(quote.author).color}>{quote.author}</b> <span>{quote.content}</span></button>{/if}{#if m.image}<img class="pic" src="data:{m.image.mime};base64,{m.image.data}" width={m.image.w} height={m.image.h} alt="Sent by {m.author}" loading="lazy" />{/if}{#if !(m.image && m.content === IMAGE_TEXT)}<div use:body={{ text: m.content, mention }} dir={isRtl(m.content) ? 'rtl' : 'ltr'}></div>{/if}{#if m.edited}<span class="ed">edited</span>{/if}{/if}
   </div>
   {#if !m.deleted && (onreply || (mine && onedit))}
     <span class="acts">
