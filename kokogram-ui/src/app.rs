@@ -1646,7 +1646,8 @@ impl App {
             let picture = self.picture_of(m.id);
             let mut t = row![];
             if !(picture.is_some() && m.content == "[image]") {
-                t = t.push(self.message_body(&m.content));
+                let mention = self.current.and_then(|id| self.chat(id)).filter(|c| c.kind == ChatKind::Group).map(|_| me.as_str());
+                t = t.push(self.message_body(&m.content, mention));
             }
             if m.edited.is_some() {
                 t = t.push(container(text("edited").size(TEXT_XS).color(p.ink2)).padding([0.0, 6.0]).style(move |_| container::Style { background: flat(p.surface2), border: Border { radius: 8.0.into(), ..Default::default() }, ..Default::default() }));
@@ -1730,7 +1731,7 @@ impl App {
         self.avatar_of(name).map(|h| iced::widget::image(h).width(AVATAR_PX).height(AVATAR_PX).border_radius(AVATAR_PX / 2.0).content_fit(iced::ContentFit::Cover).into())
     }
 
-    fn message_body<'a>(&'a self, content: &'a str) -> Element<'a, Msg> {
+    fn message_body<'a>(&'a self, content: &'a str, mention: Option<&str>) -> Element<'a, Msg> {
         use kokogram_client_core::markdown::{self, BlockKind};
         let p = self.pal();
         let mut spans: Vec<iced::widget::text::Span<'a, String>> = Vec::new();
@@ -1764,6 +1765,14 @@ impl App {
             for s in &block.spans {
                 if let Some(url) = &s.link {
                     spans.push(styled(s.text.clone(), s, false).color(p.accent).underline(true).link(url.clone()));
+                } else if let Some(name) = mention {
+                    for (part, hit) in mention_parts(&s.text, name) {
+                        let mut span = styled(part, s, quote);
+                        if hit {
+                            span = span.background(Background::Color(p.mention));
+                        }
+                        spans.push(span);
+                    }
                 } else {
                     spans.push(styled(s.text.clone(), s, quote));
                 }
@@ -2162,6 +2171,31 @@ impl App {
         let card = container(card).style(move |_| container::Style { background: flat(p.surface), border: Border { radius: r_lg().into(), ..Default::default() }, shadow: iced::Shadow { color: Color { a: 0.35, ..Color::BLACK }, offset: iced::Vector::new(0.0, 16.0), blur_radius: 48.0 }, ..Default::default() });
         mouse_area(container(mouse_area(card).on_press(Msg::Keep)).center(Fill).style(move |_| fill(p.scrim))).on_press(Msg::DialogCancel).into()
     }
+}
+
+/// Splits one markdown text run around an exact @username without changing the underlying text.
+fn mention_parts(text: &str, username: &str) -> Vec<(String, bool)> {
+    let needle = format!("@{}", username).to_ascii_lowercase();
+    if needle.len() < 2 { return vec![(text.to_string(), false)]; }
+    let lower = text.to_ascii_lowercase();
+    let mut out = Vec::new();
+    let mut cursor = 0;
+    while let Some(found) = lower[cursor..].find(&needle) {
+        let start = cursor + found;
+        let end = start + needle.len();
+        let before_ok = start == 0 || !lower.as_bytes()[start - 1].is_ascii_alphanumeric() && !matches!(lower.as_bytes()[start - 1], b'_' | b'.' | b'-');
+        let after_ok = end == lower.len() || !lower.as_bytes()[end].is_ascii_alphanumeric() && !matches!(lower.as_bytes()[end], b'_' | b'.' | b'-');
+        if !before_ok || !after_ok {
+            if end > cursor { out.push((text[cursor..end].to_string(), false)); cursor = end; }
+            continue;
+        }
+        if start > cursor { out.push((text[cursor..start].to_string(), false)); }
+        out.push((text[start..end].to_string(), true));
+        cursor = end;
+    }
+    if cursor < text.len() { out.push((text[cursor..].to_string(), false)); }
+    if out.is_empty() { out.push((text.to_string(), false)); }
+    out
 }
 
 #[cfg(test)]

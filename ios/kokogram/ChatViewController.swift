@@ -140,7 +140,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             // A picture sent without a caption carries only this placeholder text for clients that cannot draw it.
             cell.body.attributedText = nil
         } else {
-            cell.body.attributedText = Markdown.render(m.content, ink: p.ink, dim: p.ink2, accent: p.accent, surface: p.surface2)
+            let mention = Core.shared.core?.state()?.chats.first(where: { $0.id == chatId && $0.kind == "group" }) != nil ? Core.shared.core?.state()?.username : nil
+            cell.body.attributedText = Markdown.render(m.content, ink: p.ink, dim: p.ink2, accent: p.accent, surface: p.surface2, mentionColor: p.mention, mention: mention)
         }
         let rtl = !m.deleted && isRtl(text: m.content)
         cell.body.textAlignment = rtl ? .right : .left

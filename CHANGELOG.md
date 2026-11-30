@@ -13,7 +13,7 @@ uses [semantic versioning](https://semver.org/).
 - Web and native clients now expose the same compact shortcut vocabulary: Ctrl/⌘ N for a new chat, Ctrl/⌘ , for settings, and chat search on Ctrl/⌘ F where that surface exists.
 - iOS chat rows now show a last-message preview, unread/muted state and a quiet pinned label without emoji decoration; the account header shows local online state.
 - Desktop chat rows now show the last local message, the account avatar when available, and the same new-chat shortcut.
-- Web group messages highlight an exact current-user mention inside the existing safe DOM renderer; code, links and near-matches remain untouched.
+- Web, desktop and iOS group messages highlight an exact current-user mention inside their existing safe renderers; code, links and near-matches remain untouched.
 - Web pages and app surfaces now enter with a short fade-and-rise, overlays
   settle into place, the mobile chat drawer eases in, and primary controls give
   a small press response. Large layout properties stay out of the animation
