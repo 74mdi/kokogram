@@ -128,11 +128,26 @@ its API layer still targets v1 routes and is rewritten in phase 3.
   (no release exists until the v0.1.0 tag). The Dockerfile has not been
   built with Docker.
 
-## Phases 4-8
+## Phase 4 - Android and iOS
 
-Not started. Desktop and Android rebuilds on the new core (their sources
-are still pre-rewrite koko code), iOS build and verify; background
-delivery; groups + packaging + site; full audit; v0.1.0 tag.
+- [x] Android ported to the chat model: chat list, chat, new chat, search,
+      a chat sheet with safety numbers, pin/mute/archive and block, and
+      the key-changed hold. Servers, channels, members, invites, roles and
+      mentions are gone. Kotlin bindings regenerated from the current FFI.
+      23 JVM unit tests pass (including Robolectric Compose tests). The
+      native library builds for arm64-v8a with cargo-ndk and
+      `assembleDebug` produces a 14.6 MB debug APK.
+- Android gaps: not run on a device or emulator, so the UI, the
+      foreground service and the Keystore token store are compile-and-unit
+      tested only. The UnifiedPush registration still posts to an
+      endpoint the Bun server does not have yet (phase 5). The Gradle job
+      in CI is manual-only.
+- [ ] iOS: still the pre-rewrite Swift. Build and verify only, no device.
+
+## Phases 5-8
+
+Not started. Background delivery (UnifiedPush, web push); groups +
+packaging + site; full audit; v0.1.0 tag.
 
 ## Standing constraints
 
