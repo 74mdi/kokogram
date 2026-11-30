@@ -188,7 +188,7 @@
     <form class="composer" onsubmit={submit}>
       <label class="sr" for="msg">Message</label>
       <textarea id="msg" bind:this={area} rows="1" placeholder={editing !== null ? 'Edit message, Esc to cancel' : 'Message'} bind:value={draft} onkeydown={keydown} oninput={() => { saveDraft(); if (store.chatId !== null) store.sendTyping(store.chatId); }}></textarea>
-      <label class="mini attach" title="Attach a picture">Image<input type="file" accept="image/*" class="sr" onchange={pick} disabled={editing !== null} /></label>
+      <label class="attach" class:unavailable={editing !== null} title="Attach a picture" aria-label="Attach a picture"><Icon name="image" /><input type="file" accept="image/*" class="sr" onchange={pick} disabled={editing !== null} /></label>
       <button class="send" aria-label="Send" title="Send" disabled={!(messageOk(draft) || (picked && draft.trim() === '' && editing === null))}><Icon name="send" /></button>
     </form>
   </section>

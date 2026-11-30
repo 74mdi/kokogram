@@ -52,10 +52,12 @@ textarea{padding:var(--s3);resize:none;field-sizing:content;max-height:30vh;line
 .ic{display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:var(--r-sm);background:none;color:var(--ink2);cursor:pointer}
 .ic:hover{background:var(--surface2);color:var(--ink)}
 .typing{margin:0;padding:0 var(--s4);min-height:1.5em;color:var(--ink3);font-size:var(--t-sm)}
-.composer{display:flex;gap:var(--s2);padding:var(--s2) var(--s3) var(--s3)}
-.composer textarea{flex:1}
-.send{width:var(--sz-touch);height:var(--sz-touch);border:0;border-radius:var(--r-md);background:var(--accent);color:var(--on-accent);display:grid;place-items:center;cursor:pointer}
-.send:disabled{opacity:.35;cursor:default}
+.composer{display:flex;align-items:flex-end;gap:var(--s2);padding:var(--s2) var(--s3) var(--s3)}
+.composer textarea{flex:1;min-width:0}
+.send,.attach{flex:0 0 var(--sz-touch);width:var(--sz-touch);height:var(--sz-touch);border:0;border-radius:var(--r-md);display:grid;place-items:center;cursor:pointer;transition:background var(--d-hover),color var(--d-hover)}
+.send{background:var(--accent);color:var(--on-accent)}
+.send:enabled:hover{filter:brightness(.92)}
+.send:disabled{opacity:1;background:var(--surface2);color:var(--ink3);cursor:default}
 @media (max-width:760px){
   .shell{grid-template-columns:minmax(0,1fr)!important}
   .chans{position:fixed;inset:0;z-index:var(--layer-sheet);transform:translateX(-120%);transition:transform var(--d-ui) var(--ease-out);box-shadow:var(--elev-menu)}
@@ -141,8 +143,10 @@ textarea{padding:var(--s3);resize:none;field-sizing:content;max-height:30vh;line
 
 .pic{display:block;max-width:min(100%,360px);height:auto;margin:2px 0;border-radius:var(--r-row)}
 .thumb{height:56px;width:auto;border-radius:var(--r-row)}
-.attach{align-self:center;cursor:pointer;position:relative}
-.attach:focus-within{outline:2px solid var(--accent, currentColor)}
+.attach{position:relative;background:var(--surface);color:var(--ink2)}
+.attach:not(.unavailable):hover{background:var(--surface2);color:var(--ink)}
+.attach.unavailable{color:var(--ink3);cursor:default}
+.attach:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 
 .avatar{flex:none;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-weight:600;vertical-align:middle}
 i.avatar{border:1px solid currentColor}

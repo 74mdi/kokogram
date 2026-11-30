@@ -288,6 +288,16 @@ is never woken by any broadcast, which is how Android works. So the last hop is 
 v0.6.0 is tagged: the iOS pictures and background wake (built only), the profile picture fix for
 late devices, and the clippy cleanup.
 
+## Composer polish (2026-11-30)
+
+Replaced the tiny Image label with a picture-icon button matching Send in size.
+The empty composer now uses a neutral disabled Send button instead of a 35%-opacity
+accent. Typing restores the full accent. Both buttons align at the bottom as text
+grows, and the textarea can shrink at phone widths. Checked in real Chrome at
+1000px and 390px, light and dark: empty/ready states, send, reset to disabled,
+and no horizontal page overflow. svelte-check: 0 errors/warnings.
+Web suite: 54 tests pass. Screenshots are local development builds, not a deployed change.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
