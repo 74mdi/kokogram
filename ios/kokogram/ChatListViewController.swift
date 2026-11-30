@@ -27,7 +27,7 @@ final class ChatListViewController: UITableViewController {
         guard let err = err else { return reload() }
         let a = UIAlertController(title: "that did not work", message: "\(err)", preferredStyle: .alert)
         a.addAction(UIAlertAction(title: "ok", style: .default))
-        present(a, animated: true)
+        present(a, animated: Theme.shouldAnimate)
     }
 
     @objc private func newChat() {
@@ -39,7 +39,7 @@ final class ChatListViewController: UITableViewController {
         })
         a.addAction(UIAlertAction(title: "make a group", style: .default) { _ in self.newGroup() })
         a.addAction(UIAlertAction(title: "cancel", style: .cancel))
-        present(a, animated: true)
+        present(a, animated: Theme.shouldAnimate)
     }
 
     private func newGroup() {
@@ -52,11 +52,11 @@ final class ChatListViewController: UITableViewController {
             if !name.isEmpty && !members.isEmpty { Core.shared.run({ _ = try $0.createGroup(name: name, members: members) }, done: self.failed) }
         })
         a.addAction(UIAlertAction(title: "cancel", style: .cancel))
-        present(a, animated: true)
+        present(a, animated: Theme.shouldAnimate)
     }
 
     @objc private func settings() {
-        present(UINavigationController(rootViewController: SettingsViewController(style: .grouped)), animated: true)
+        present(UINavigationController(rootViewController: SettingsViewController(style: .grouped)), animated: Theme.shouldAnimate)
     }
 
     @objc private func event(_ n: Notification) {
@@ -100,6 +100,6 @@ final class ChatListViewController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         let c = chats[indexPath.row]
-        navigationController?.pushViewController(ChatViewController(chatId: c.id, name: ChatListViewController.title(c)), animated: true)
+        navigationController?.pushViewController(ChatViewController(chatId: c.id, name: ChatListViewController.title(c)), animated: Theme.shouldAnimate)
     }
 }

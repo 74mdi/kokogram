@@ -12,6 +12,8 @@ uses [semantic versioning](https://semver.org/).
   settle into place, the mobile chat drawer eases in, and primary controls give
   a small press response. Large layout properties stay out of the animation
   path, and reduced-motion users keep an instant, stable layout.
+- iOS navigation, sheets, alerts and message jumps now follow the system's
+  Reduce Motion setting instead of forcing movement.
 
 ### Fixed
 

@@ -5,6 +5,9 @@ import UIKit
 enum Theme {
     static let changed = Notification.Name("kokogram.theme")
 
+    /// Keep UIKit's transitions unless the system asks for less motion.
+    static var shouldAnimate: Bool { !UIAccessibility.isReduceMotionEnabled }
+
     static var name: String { UserDefaults.standard.string(forKey: "theme") ?? "dark" }
     static var accentHex: String? { UserDefaults.standard.string(forKey: "accent") }
 
@@ -50,6 +53,10 @@ enum Theme {
         b.setTitleColor(p.onAccent, for: .normal)
         b.layer.cornerRadius = 5
         if b.constraints.isEmpty { b.heightAnchor.constraint(equalToConstant: 40).isActive = true }
+    }
+
+    static func animate(_ animations: @escaping () -> Void, completion: ((Bool) -> Void)? = nil) {
+        UIView.animate(withDuration: shouldAnimate ? 0.28 : 0.01, delay: 0, options: [.beginFromCurrentState, .curveEaseOut], animations: animations, completion: completion)
     }
 
     /// Colors for the system chrome: navigation bar, keyboard and switches follow light or dark.

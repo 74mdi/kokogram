@@ -115,6 +115,6 @@ final class RecoveryViewController: UIViewController {
     @objc private func finish() {
         guard saved.isOn else { return }
         Core.shared.core?.confirmRecoverySaved()
-        navigationController?.setViewControllers([ChatListViewController()], animated: true)
+        navigationController?.setViewControllers([ChatListViewController()], animated: Theme.shouldAnimate)
     }
 }

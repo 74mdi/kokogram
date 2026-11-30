@@ -81,7 +81,7 @@ final class LoginViewController: UIViewController {
         let done: (Error?) -> Void = { [weak self] err in
             if let err = err { self?.status.text = "failed: \(err)"; return }
             let next: UIViewController = Core.shared.core?.recoveryUnconfirmed() == true ? RecoveryViewController() : ChatListViewController()
-            self?.navigationController?.setViewControllers([next], animated: true)
+            self?.navigationController?.setViewControllers([next], animated: Theme.shouldAnimate)
         }
         if recovering {
             let s = server.text ?? "", u = user.text ?? "", p = pass.text ?? "", words = phrase.text ?? ""

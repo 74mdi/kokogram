@@ -17,7 +17,7 @@ final class SettingsViewController: UITableViewController {
         tableView.reloadData()
     }
 
-    @objc private func close() { dismiss(animated: true) }
+    @objc private func close() { dismiss(animated: Theme.shouldAnimate) }
 
     private let accents = KokogramThemes.accents
 
@@ -91,10 +91,10 @@ final class SettingsViewController: UITableViewController {
             if indexPath.row == 0 {
                 if Core.shared.core?.recoveryPhrase() != nil {
                     let vc = RecoveryViewController(); vc.gate = false
-                    navigationController?.pushViewController(vc, animated: true)
+                    navigationController?.pushViewController(vc, animated: Theme.shouldAnimate)
                 } else {
                     let alert = UIAlertController(title: "No phrase on this device", message: "Use the device that made it, or make a new one here with your password.", preferredStyle: .alert)
-                    alert.addAction(UIAlertAction(title: "OK", style: .default)); present(alert, animated: true)
+                    alert.addAction(UIAlertAction(title: "OK", style: .default)); present(alert, animated: Theme.shouldAnimate)
                 }
             } else {
                 let alert = UIAlertController(title: "New recovery phrase", message: "This stops your old phrase working. Type your password to confirm.", preferredStyle: .alert)
@@ -105,20 +105,20 @@ final class SettingsViewController: UITableViewController {
                     Core.shared.run({ _ = try $0.newRecoveryPhrase(password: pw) }) { err in
                         if let err = err {
                             let a = UIAlertController(title: "Could not make phrase", message: String(describing: err), preferredStyle: .alert)
-                            a.addAction(UIAlertAction(title: "OK", style: .default)); self?.present(a, animated: true)
+                            a.addAction(UIAlertAction(title: "OK", style: .default)); self?.present(a, animated: Theme.shouldAnimate)
                         } else {
                             let vc = RecoveryViewController(); vc.gate = false
-                            self?.navigationController?.pushViewController(vc, animated: true)
+                            self?.navigationController?.pushViewController(vc, animated: Theme.shouldAnimate)
                         }
                     }
                 })
-                present(alert, animated: true)
+                present(alert, animated: Theme.shouldAnimate)
             }
             return
         }
         guard indexPath.section == 4 else { return }
         Core.shared.run({ try $0.signOut() }) { [weak self] _ in
-            self?.dismiss(animated: true) {
+            self?.dismiss(animated: Theme.shouldAnimate) {
                 UIApplication.shared.keyWindow?.rootViewController = UINavigationController(rootViewController: LoginViewController())
             }
         }

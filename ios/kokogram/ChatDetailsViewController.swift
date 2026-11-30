@@ -91,6 +91,6 @@ final class ChatDetailsViewController: UITableViewController {
         Core.shared.core?.acceptKeyChange(username: chat.peer)
         let a = UIAlertController(title: "accepted", message: "Held messages to \(chat.peer) will go out now.", preferredStyle: .alert)
         a.addAction(UIAlertAction(title: "ok", style: .default))
-        present(a, animated: true)
+        present(a, animated: Theme.shouldAnimate)
     }
 }

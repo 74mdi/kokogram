@@ -60,7 +60,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private func warnKeyChanged(_ name: String) {
         let a = UIAlertController(title: "\(name)'s safety number changed", message: "Messages to them are held until you accept the new number. Compare it with them first, in the chat details.", preferredStyle: .alert)
         a.addAction(UIAlertAction(title: "ok", style: .default))
-        present(a, animated: true)
+        present(a, animated: Theme.shouldAnimate)
     }
 
     @objc private func keyboard(_ n: Notification) {
@@ -91,7 +91,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     @objc private func detailsTapped() {
         guard let chat = Core.shared.core?.state()?.chats.first(where: { $0.id == chatId }) else { return }
-        navigationController?.pushViewController(ChatDetailsViewController(chat: chat), animated: true)
+        navigationController?.pushViewController(ChatDetailsViewController(chat: chat), animated: Theme.shouldAnimate)
     }
 
     @objc private func searchTapped() {
@@ -104,7 +104,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         })
         if query != nil { a.addAction(UIAlertAction(title: "clear", style: .destructive) { _ in self.query = nil; self.reload() }) }
         a.addAction(UIAlertAction(title: "cancel", style: .cancel))
-        present(a, animated: true)
+        present(a, animated: Theme.shouldAnimate)
     }
 
     func reload() {
@@ -144,7 +144,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         if let id = m.replyTo, let q = messages.first(where: { $0.id == id }) {
             cell.showQuote("\(q.author)  \(q.content.split(separator: "\n").first.map(String.init) ?? "")", background: p.surface2, color: p.ink2) { [weak self] in
                 guard let self = self, let at = self.messages.firstIndex(where: { $0.id == id }) else { return }
-                self.table.scrollToRow(at: IndexPath(row: at, section: 0), at: .top, animated: true)
+                self.table.scrollToRow(at: IndexPath(row: at, section: 0), at: .top, animated: Theme.shouldAnimate)
             }
         }
         cell.selectionStyle = .none
@@ -289,7 +289,7 @@ final class MessageCell: UITableViewCell {
         let menu = UIMenuController.shared
         menu.menuItems = items
         menu.setTargetRect(contentView.bounds, in: contentView)
-        menu.setMenuVisible(true, animated: true)
+        menu.setMenuVisible(true, animated: Theme.shouldAnimate)
     }
 
     @objc private func koReply() { menuActions[NSStringFromSelector(#selector(koReply))]?() }
