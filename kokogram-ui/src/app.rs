@@ -7,7 +7,7 @@ use crate::tokens::{layout_for, Layout};
 use kokogram_client_core::{ChatKind, Core, CoreError, DeviceInfo, Event, Message, State};
 use kokogram_client_core::update;
 use iced::font::Weight;
-use iced::widget::{button, column, container, mouse_area, row, scrollable, space, stack, text, text_input, tooltip, Column, Row};
+use iced::widget::{button, checkbox, column, container, mouse_area, row, scrollable, space, stack, text, text_input, tooltip, Column, Row};
 use iced::{Background, Border, Color, Element, Fill, Font, Length, Point, Size, Subscription, Task, Theme};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -24,6 +24,8 @@ const WINDOW_STEP: usize = 60;
 /// Error toasts close themselves after this long.
 const NOTICE_TTL: Duration = Duration::from_secs(8);
 const TYPING_TTL: Duration = Duration::from_secs(5);
+/// The "copied" notice, top left, closes itself after this long.
+const COPIED_TTL: Duration = Duration::from_secs(4);
 
 /// A yes/no setting kept as a one-character file in the config dir.
 fn flag(dir: &std::path::Path, name: &str, default: bool) -> bool {
@@ -117,6 +119,8 @@ enum Dialog {
     /// Type your username to confirm.
     DeleteAccount,
     ChangePassword,
+    /// Password in `dialog_text`: makes a new recovery phrase.
+    NewPhrase,
 }
 
 struct CoreKey(Core);
@@ -176,6 +180,16 @@ struct App {
     user_in: String,
     pass_in: String,
     registering: bool,
+    /// The sign-in form takes a recovery phrase and a new password.
+    recovering: bool,
+    phrase_in: String,
+    /// The recovery phrase this device holds, read when it can change.
+    phrase: Option<String>,
+    /// Right after sign-up the phrase page comes before the app.
+    phrase_pending: bool,
+    phrase_saved: bool,
+    phrase_shown: bool,
+    copied: Option<(String, Instant)>,
     busy: bool,
     // view of the core
     state: Option<State>,
@@ -242,6 +256,15 @@ enum Msg {
     UserIn(String),
     PassIn(String),
     ToggleRegister,
+    ToggleRecover,
+    PhraseIn(String),
+    /// Copies text and shows the notice with this label.
+    Copy(String, &'static str),
+    DismissCopied,
+    PhraseSaved(bool),
+    PhraseContinue,
+    PhraseShow,
+    PhraseMade(Result<String, CoreError>),
     Submit,
     Authed(Result<(), CoreError>),
     SignOut,
@@ -417,9 +440,10 @@ impl App {
         crate::anim::set_reduced(reduce_motion);
         let pal: &'static Palette = Box::leak(Box::new(ap.palette()));
         let info = core.session_info();
+        let (signed, held, pending) = (info.is_some(), core.recovery_phrase(), core.recovery_unconfirmed());
         let mut app = App {
             tray_on: false,
-            signed_in: info.is_some(),
+            signed_in: signed,
             server_in: info.map(|i| i.server).unwrap_or_else(|| "http://127.0.0.1:8080".into()),
             state: core.state(),
             online: false,
@@ -427,6 +451,13 @@ impl App {
             user_in: String::new(),
             pass_in: String::new(),
             registering: false,
+            recovering: false,
+            phrase_in: String::new(),
+            phrase: held,
+            phrase_pending: signed && pending,
+            phrase_saved: false,
+            phrase_shown: false,
+            copied: None,
             busy: false,
             current: None,
             msgs: vec![],
@@ -676,7 +707,37 @@ impl App {
             Msg::ServerIn(v) => self.server_in = v,
             Msg::UserIn(v) => self.user_in = v,
             Msg::PassIn(v) => self.pass_in = v,
-            Msg::ToggleRegister => self.registering = !self.registering,
+            Msg::ToggleRegister => {
+                self.registering = !self.registering;
+                self.recovering = false;
+            }
+            Msg::ToggleRecover => {
+                self.recovering = !self.recovering;
+                self.registering = false;
+            }
+            Msg::PhraseIn(v) => self.phrase_in = v,
+            Msg::Copy(t, what) => {
+                self.copied = Some((what.to_string(), Instant::now()));
+                return iced::clipboard::write(t);
+            }
+            Msg::DismissCopied => self.copied = None,
+            Msg::PhraseSaved(on) => self.phrase_saved = on,
+            Msg::PhraseContinue => {
+                if self.phrase_saved {
+                    self.core.confirm_recovery_saved();
+                    self.phrase_pending = false;
+                    self.phrase_saved = false;
+                }
+            }
+            Msg::PhraseShow => self.phrase_shown = !self.phrase_shown,
+            Msg::PhraseMade(r) => match r {
+                Ok(p) => {
+                    self.dialog = None;
+                    self.phrase = Some(p);
+                    self.phrase_shown = true;
+                }
+                Err(e) => self.notice = Some(err(e)),
+            },
             Msg::Submit => {
                 if self.busy {
                     return Task::none();
@@ -684,6 +745,10 @@ impl App {
                 self.busy = true;
                 self.notice = None;
                 let (core, s, u, p, r) = (self.core.clone(), self.server_in.trim().to_string(), self.user_in.clone(), self.pass_in.clone(), self.registering);
+                if self.recovering {
+                    let phrase = self.phrase_in.clone();
+                    return Task::perform(async move { core.recover_account(s, u, phrase, p, Some("desktop".into())).await }, Msg::Authed);
+                }
                 return Task::perform(async move { core.sign_in(s, u, p, r, Some("desktop".into())).await }, Msg::Authed);
             }
             Msg::Authed(r) => {
@@ -692,6 +757,10 @@ impl App {
                     Ok(()) => {
                         self.signed_in = true;
                         self.pass_in.clear();
+                        self.phrase_in.clear();
+                        self.recovering = false;
+                        self.phrase = self.core.recovery_phrase();
+                        self.phrase_pending = self.core.recovery_unconfirmed();
                         self.state = self.core.state();
                         return Task::batch([self.first_chat(), self.sync_pull()]);
                     }
@@ -958,6 +1027,7 @@ impl App {
             }
             Msg::CopyText(t) => {
                 self.msg_menu = None;
+                self.copied = Some(("Copied".into(), Instant::now()));
                 return iced::clipboard::write(t);
             }
             Msg::ClearSelect => self.selected_msg = None,
@@ -972,6 +1042,8 @@ impl App {
                     self.msg_menu = None;
                 } else if self.dialog.is_some() {
                     self.dialog = None;
+                } else if self.copied.is_some() {
+                    self.copied = None;
                 } else if self.notice.is_some() {
                     self.notice = None;
                     self.notice_since = None;
@@ -998,6 +1070,14 @@ impl App {
                         }
                         self.dialog = None;
                         return Task::perform(async move { core.change_password(&v, &next).await }, Msg::Done);
+                    }
+                    Some(Dialog::NewPhrase) => {
+                        if v.len() < 8 {
+                            self.notice = Some("passwords are at least 8 characters".into());
+                            return Task::none();
+                        }
+                        self.dialog = None;
+                        return Task::perform(async move { core.new_recovery_phrase(&v).await }, Msg::PhraseMade);
                     }
                     Some(Dialog::NewGroup) => {
                         let members: Vec<String> = self.group_members.split([',', ' ']).map(|m| m.trim().trim_start_matches('@').to_string()).filter(|m| !m.is_empty()).collect();
@@ -1075,6 +1155,9 @@ impl App {
                     self.notice = None;
                     self.notice_since = None;
                 }
+                if self.copied.as_ref().is_some_and(|(_, t)| t.elapsed() > COPIED_TTL) {
+                    self.copied = None;
+                }
                 self.typing.retain(|(_, _, t)| t.elapsed() < TYPING_TTL);
                 self.hl.settle();
                 if self.jumping {
@@ -1126,6 +1209,9 @@ impl App {
                 self.current = None;
                 self.msgs.clear();
                 self.pane = Pane::Chats;
+                self.phrase = None;
+                self.phrase_pending = false;
+                self.phrase_shown = false;
                 self.notice = Some(reason);
             }
             Event::StateChanged => {
@@ -1179,7 +1265,7 @@ impl App {
         if self.updates && update::current().is_some() {
             subs.push(iced::time::every(Duration::from_secs(24 * 60 * 60)).map(|_| Msg::UpdateCheck));
         }
-        if !self.typing.is_empty() || (self.notice.is_some() && self.signed_in) {
+        if !self.typing.is_empty() || (self.notice.is_some() && self.signed_in) || self.copied.is_some() {
             subs.push(iced::time::every(Duration::from_secs(1)).map(|_| Msg::Tick));
         }
         // Frame ticks exist only while the highlight is moving. At rest nothing wakes the UI.
@@ -1339,7 +1425,12 @@ impl App {
         if !self.signed_in || self.state.is_none() {
             return container(self.view_login()).width(Fill).height(Fill).style(move |_| fill(p.bg)).into();
         }
-        let mut layers: Vec<Element<Msg>> = vec![container(self.view_main()).width(Fill).height(Fill).style(move |_| fill(p.bg)).into()];
+        let base: Element<Msg> = if self.phrase_pending {
+            container(self.view_phrase()).width(Fill).height(Fill).style(move |_| fill(p.bg)).into()
+        } else {
+            container(self.view_main()).width(Fill).height(Fill).style(move |_| fill(p.bg)).into()
+        };
+        let mut layers: Vec<Element<Msg>> = vec![base];
         if let Some(n) = &self.notice {
             let toast = container(
                 row![icon(ALERT, SIZE_ICON, p.bg), text(n.clone()).size(TEXT_BASE).color(p.bg), button(icon(CLOSE, SIZE_ICON, p.bg)).on_press(Msg::DismissNotice).padding(4).style(move |_, st| button::Style { background: matches!(st, button::Status::Hovered | button::Status::Pressed).then(|| Background::Color(Color { a: 0.18, ..p.bg })), border: Border { radius: r_sm().into(), ..Default::default() }, ..Default::default() })]
@@ -1349,6 +1440,16 @@ impl App {
             .padding([SPACE_2, SPACE_3])
             .style(move |_| container::Style { background: flat(p.danger), border: Border { radius: r_md().into(), ..Default::default() }, ..Default::default() });
             layers.push(container(toast).width(Fill).height(Fill).align_x(iced::Center).align_y(iced::alignment::Vertical::Bottom).padding(SPACE_4).into());
+        }
+        if let Some((what, _)) = &self.copied {
+            let toast = container(
+                row![icon(CHECK, SIZE_ICON, p.bg), text(what.clone()).size(TEXT_BASE).color(p.bg), button(icon(CLOSE, SIZE_ICON, p.bg)).on_press(Msg::DismissCopied).padding(4).style(move |_, st| button::Style { background: matches!(st, button::Status::Hovered | button::Status::Pressed).then(|| Background::Color(Color { a: 0.18, ..p.bg })), border: Border { radius: r_sm().into(), ..Default::default() }, ..Default::default() })]
+                    .spacing(SPACE_3)
+                    .align_y(iced::Center),
+            )
+            .padding([SPACE_2, SPACE_3])
+            .style(move |_| container::Style { background: flat(p.ink), border: Border { radius: r_md().into(), ..Default::default() }, ..Default::default() });
+            layers.push(container(toast).width(Fill).height(Fill).align_x(iced::alignment::Horizontal::Left).align_y(iced::alignment::Vertical::Top).padding(SPACE_4).into());
         }
         if let Some(id) = self.msg_menu {
             layers.push(self.view_msg_menu(id));
@@ -1362,18 +1463,23 @@ impl App {
     fn view_login(&self) -> Element<'_, Msg> {
         let p = self.pal();
         let field = |ph: &'static str, v: &str, f: fn(String) -> Msg| text_input(ph, v).on_input(f).on_submit(Msg::Submit).padding(12).size(TEXT_MD).style(move |_, s| field_style(p, s));
-        let label = if self.registering { "create account" } else { "sign in" };
+        let label = if self.recovering { "recover account" } else if self.registering { "create account" } else { "sign in" };
         let mut form = column![
             row![icon(DM, 24.0, p.accent), text("kokogram").size(TEXT_XL).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center),
             text("from \"coucou\", a friendly French hello").size(TEXT_SM).color(p.ink2),
             text(label).size(TEXT_BASE).color(p.ink2),
             field("server address", &self.server_in, Msg::ServerIn),
             field("username", &self.user_in, Msg::UserIn),
-            text_input("password", &self.pass_in).on_input(Msg::PassIn).on_submit(Msg::Submit).secure(true).padding(12).size(TEXT_MD).style(move |_, s| field_style(p, s)),
         ]
         .spacing(SPACE_3)
         .max_width(360);
-        if self.registering {
+        if self.recovering {
+            form = form.push(field("recovery phrase, 12 words", &self.phrase_in, Msg::PhraseIn));
+        }
+        form = form.push(
+            text_input(if self.recovering { "new password" } else { "password" }, &self.pass_in).on_input(Msg::PassIn).on_submit(Msg::Submit).secure(true).padding(12).size(TEXT_MD).style(move |_, s| field_style(p, s)),
+        );
+        if self.registering || self.recovering {
             form = form.push(text(format!("{}-{} characters: a-z 0-9 _ . -   password {}+", kokogram_core::USERNAME_MIN, kokogram_core::USERNAME_MAX, kokogram_core::PASSWORD_MIN)).size(TEXT_XS).color(p.ink2));
         }
         if let Some(n) = &self.notice {
@@ -1386,13 +1492,62 @@ impl App {
             .height(SIZE_TOUCH)
             .width(Fill)
             .style(move |_, s| btn_style(p, false, true, r_md(), s));
-        let (q, act) = if self.registering { ("have an account?", "sign in") } else { ("new here?", "create an account") };
+        let (q, act) = if self.registering || self.recovering { ("have an account?", "sign in") } else { ("new here?", "create an account") };
         let toggle = button(container(row![text(q).size(TEXT_SM).color(p.ink2), text(act).size(TEXT_SM).color(p.accent)].spacing(SPACE_1)).center_x(Fill))
-            .on_press(Msg::ToggleRegister)
+            .on_press(if self.recovering { Msg::ToggleRecover } else { Msg::ToggleRegister })
             .width(Fill)
             .padding([SPACE_2, 0.0])
             .style(move |_, st| btn_style(p, false, false, r_md(), st));
         form = form.push(primary).push(toggle);
+        if !self.registering {
+            let (q, act) = if self.recovering { ("remembered it?", "sign in") } else { ("forgot your password?", "use your recovery phrase") };
+            form = form.push(
+                button(container(row![text(q).size(TEXT_SM).color(p.ink2), text(act).size(TEXT_SM).color(p.accent)].spacing(SPACE_1)).center_x(Fill))
+                    .on_press(Msg::ToggleRecover)
+                    .width(Fill)
+                    .padding([SPACE_2, 0.0])
+                    .style(move |_, st| btn_style(p, false, false, r_md(), st)),
+            );
+        }
+        container(form).center(Fill).padding(SPACE_4).into()
+    }
+
+    /// The recovery phrase right after signup: numbered words, a copy button, and a saved-it gate before the app opens.
+    fn view_phrase(&self) -> Element<'_, Msg> {
+        let p = self.pal();
+        let phrase = self.phrase.clone().unwrap_or_default();
+        let words: Vec<String> = phrase.split_whitespace().map(str::to_string).collect();
+        let mut grid = Column::new().spacing(SPACE_2);
+        for (ri, chunk) in words.chunks(3).enumerate() {
+            let mut r = Row::new().spacing(SPACE_2);
+            for (ci, w) in chunk.iter().enumerate() {
+                let n = ri * 3 + ci + 1;
+                r = r.push(container(text(format!("{n}. {w}")).size(TEXT_BASE).color(p.ink)).padding([SPACE_2, SPACE_3]).width(Fill).style(move |_| container::Style { background: flat(p.surface2), border: Border { radius: r_md().into(), ..Default::default() }, ..Default::default() }));
+            }
+            grid = grid.push(r);
+        }
+        let copy = button(row![icon(COPY, SIZE_ICON, p.ink), text("copy").size(TEXT_BASE).color(p.ink)].spacing(SPACE_2).align_y(iced::Center))
+            .on_press(Msg::Copy(phrase, "Recovery phrase copied"))
+            .padding([8.0, 12.0])
+            .style(move |_, s| btn_style(p, false, false, r_md(), s));
+        let saved = checkbox(self.phrase_saved).label("I saved my recovery phrase").on_toggle(Msg::PhraseSaved).text_size(TEXT_BASE);
+        let go = button(container(text("continue").size(TEXT_MD).color(if self.phrase_saved { p.on_accent } else { p.ink3 })).center_x(Fill))
+            .on_press_maybe((self.phrase_saved && !words.is_empty()).then_some(Msg::PhraseContinue))
+            .padding([0.0, SPACE_4])
+            .height(SIZE_TOUCH)
+            .width(Fill)
+            .style(move |_, s| btn_style(p, false, self.phrase_saved, r_md(), s));
+        let form = column![
+            row![icon(LOCK, 24.0, p.accent), text("save your recovery phrase").size(TEXT_LG).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center),
+            text("If you forget your password, these 12 words get you back into your account. Nobody else can do that, and the server cannot show them to you again. Keep them somewhere safe and private.").size(TEXT_SM).color(p.ink2),
+            grid,
+            row![copy, space().width(Fill)].align_y(iced::Center),
+            text("It restores access only. Your messages and keys stay on your devices, so a phone you lose takes its history with it.").size(TEXT_XS).color(p.ink3),
+            saved,
+            go,
+        ]
+        .spacing(SPACE_3)
+        .max_width(460);
         container(form).center(Fill).padding(SPACE_4).into()
     }
 
@@ -1890,6 +2045,21 @@ impl App {
             card.push(text("Releases are not code-signed. kokogram checks each download against the SHA256SUMS published with the release before it installs anything. Checks run when kokogram starts and once a day.").size(TEXT_XS).color(p.ink3))
         };
         let card = card
+            .push(group("Recovery phrase", true))
+            .push(text("These 12 words get you back into your account if you forget your password. They stay on the device that made them; the server cannot show them.").size(TEXT_XS).color(p.ink3));
+        let card = match &self.phrase {
+            Some(ph) => {
+                let mut c = card;
+                if self.phrase_shown {
+                    c = c.push(container(text(ph.clone()).size(TEXT_BASE).color(p.ink)).padding(SPACE_3).width(Fill).style(move |_| container::Style { background: flat(p.surface2), border: Border { radius: r_md().into(), ..Default::default() }, ..Default::default() }));
+                }
+                c.push(row![seg((if self.phrase_shown { "hide" } else { "show" }).into(), false, Msg::PhraseShow), seg("copy".into(), false, Msg::Copy(ph.clone(), "Recovery phrase copied")), seg("make a new phrase".into(), false, Msg::OpenDialog(Dialog::NewPhrase))].spacing(SPACE_2))
+            }
+            None => card
+                .push(text("The phrase was made on another device and never leaves it. Make a new one here with your password; the old one stops working.").size(TEXT_XS).color(p.ink3))
+                .push(row![seg("make a new phrase".into(), false, Msg::OpenDialog(Dialog::NewPhrase))].spacing(SPACE_2)),
+        };
+        let card = card
             .push(group("Account", true))
             .push(row![danger("change password", Dialog::ChangePassword), danger("delete account", Dialog::DeleteAccount)].spacing(SPACE_2));
         let card = container(scrollable(card)).max_height(660).style(move |_| container::Style { background: flat(p.surface), border: Border { radius: r_lg().into(), ..Default::default() }, shadow: iced::Shadow { color: Color { a: 0.35, ..Color::BLACK }, offset: iced::Vector::new(0.0, 16.0), blur_radius: 48.0 }, ..Default::default() });
@@ -1966,6 +2136,12 @@ impl App {
                 card = card.push(text_input("current password", &self.dialog_text).id("dialog-input").on_input(Msg::DialogIn).secure(true).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
                 card = card.push(text_input("new password", &self.pw_next).on_input(Msg::PwNext).on_submit(Msg::DialogOk).secure(true).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
                 card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel)), self.pbtn(CHECK, "save", Some(Msg::DialogOk))].spacing(SPACE_2).align_y(iced::Center));
+            }
+            Dialog::NewPhrase => {
+                card = card.push(row![icon(LOCK, SIZE_ICON, p.ink2), text("new recovery phrase").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
+                card = card.push(text("This makes a new 12-word phrase and stops the old one working. Type your password to confirm.").size(TEXT_BASE).color(p.ink2));
+                card = card.push(text_input("current password", &self.dialog_text).id("dialog-input").on_input(Msg::DialogIn).on_submit(Msg::DialogOk).secure(true).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
+                card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel)), self.pbtn(CHECK, "make phrase", Some(Msg::DialogOk))].spacing(SPACE_2).align_y(iced::Center));
             }
             Dialog::Settings => unreachable!(),
         }
