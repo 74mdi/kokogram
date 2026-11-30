@@ -6,6 +6,7 @@ uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-30
 ### Added
 
 - Desktop and Android send pictures and set a profile picture. Desktop has a picture button next to the

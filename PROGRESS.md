@@ -252,6 +252,22 @@ group between a web client and a Rust client was run once, both directions, thro
 (a one-off run, not kept as a test). Desktop times are shown in UTC; local time on desktop is not
 done.
 
+## v0.5.0, sending pictures from desktop and Android
+
+The core can now send a picture and set a profile picture (`send_picture`, `set_avatar`, both through
+the ffi). The file is decoded and drawn again at a sendable size, so nothing a camera wrote into it
+goes out. Desktop has a picture button, takes a dropped file and has a profile picture row in
+settings. Android has a picture button in the composer and a profile picture row in settings.
+Desktop times are in local time now.
+Run: unit tests for the picture preparation, and a run between two Rust clients on a real server (a
+picture with and without a caption, a profile picture, and taking it back). Built only: the desktop
+file dialog and drop (the rig has no desktop portal, so neither could be tried), the Android picker
+and settings row (compiled and unit tests green in CI, not tried on the emulator when this was
+tagged), and iOS, which neither sends nor draws pictures yet. Not run: a web client receiving a
+picture a Rust client sent.
+Also fixed: a send the server refused with its rate limit was failed and dropped on the web and Rust
+clients, and is now kept and retried after 3 seconds.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
