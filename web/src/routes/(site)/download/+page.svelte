@@ -10,9 +10,9 @@
   let tag = $state(releases.tag as string | null);
   let failed = $state(false);
   const repo = releases.repo ?? repoUrl.replace(/^https:\/\/github\.com\//, '');
-  const labels: Record<string, string> = { deb: 'Debian, Ubuntu (.deb)', tar: 'Linux (tar.gz)', apk: 'Android (APK)', ipa: 'iPhone (.ipa, unsigned)' };
+  const labels: Record<string, string> = { deb: 'Debian, Ubuntu (.deb)', rpm: 'Fedora, openSUSE (.rpm)', appimage: 'Any Linux (AppImage)', flatpak: 'Flatpak (.flatpak)', apk: 'Android (APK)', ipa: 'iPhone (.ipa, unsigned)' };
   const order = Object.keys(labels);
-  const sorted = $derived([...assets].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.name.localeCompare(b.name)));
+  const sorted = $derived(assets.filter((a) => a.kind in labels).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.name.localeCompare(b.name)));
   const size = (n: number) => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
   const label = (a: Asset) => labels[a.kind];
   onMount(async () => {
@@ -63,7 +63,9 @@
   <h2>Install</h2>
   <ul class="fine">
     <li>Debian, Ubuntu: <code>sudo apt install ./kokogram_*_amd64.deb</code></li>
-    <li>Other Linux: <code>sudo tar -C / -xzf kokogram-*-linux-x86_64.tar.gz</code>, or extract it anywhere and run <code>usr/bin/kokogram</code>.</li>
+    <li>Fedora, openSUSE: <code>sudo dnf install ./kokogram-*.x86_64.rpm</code> (openSUSE: <code>sudo zypper install ./kokogram-*.x86_64.rpm</code>)</li>
+    <li>Any Linux: <code>chmod +x kokogram-*.AppImage &amp;&amp; ./kokogram-*.AppImage</code></li>
+    <li>Flatpak: <code>flatpak install --user ./kokogram-*.flatpak</code>, then run <code>flatpak run chat.kokogram.kokogram</code></li>
     <li>Android: Android 8 or newer, arm64. The APK is signed with a debug key, so Android asks you to allow installs from your browser or file manager. It has not been run on a device.</li>
     <li>iPhone: needs iOS 12 or newer. The .ipa is not signed, so iOS will not install it as is. Use TrollStore, a jailbreak, or sign it yourself with a sideloader. Built in CI, never run on a device.</li>
     <li>Windows and macOS: no packages yet. Build from source. Or use the web app.</li>

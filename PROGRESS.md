@@ -298,6 +298,15 @@ grows, and the textarea can shrink at phone widths. Checked in real Chrome at
 and no horizontal page overflow. svelte-check: 0 errors/warnings.
 Web suite: 54 tests pass. Screenshots are local development builds, not a deployed change.
 
+## Linux packages (2026-11-30)
+
+Added `.rpm`, AppImage and Flatpak builds next to the `.deb` (packaging/linux/{rpm,appimage,flatpak}.sh,
+release workflow). The download page lists deb, rpm, AppImage, Flatpak, APK and IPA and no longer lists
+the plain tar.gz (it is still built and attached to the release). Run so far: the AppImage script
+built an AppImage and it opened the sign-in window on the test desktop (from a debug binary).
+NOT run: rpm.sh (no rpmbuild here), flatpak.sh (no flatpak-builder here), and the new workflow steps.
+Their first real run is a manual release.yml dispatch. The Flatpak tray permission is a guess.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

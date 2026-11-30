@@ -18,7 +18,7 @@ if (!res.ok) {
   process.exit(1);
 }
 const rel = await res.json();
-const kinds = [['deb', /\.deb$/], ['tar', /linux.*\.tar\.gz$/], ['apk', /\.apk$/], ['ipa', /\.ipa$/]];
+const kinds = [['deb', /\.deb$/], ['rpm', /\.rpm$/], ['appimage', /\.AppImage$/], ['flatpak', /\.flatpak$/], ['apk', /\.apk$/], ['ipa', /\.ipa$/]];
 const sums = rel.assets.find((a) => /sha256/i.test(a.name));
 const checks = {};
 if (sums) {

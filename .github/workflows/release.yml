@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-dev libwayland-dev libx11-dev fakeroot
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-dev libwayland-dev libx11-dev fakeroot rpm flatpak flatpak-builder
       - run: cargo build --release --locked -p kokogram-client
       - name: tarball and deb
         run: |
@@ -26,6 +26,26 @@ jobs:
           tar -C stage -czf "out/kokogram-$v-linux-x86_64.tar.gz" usr
           packaging/linux/deb.sh target/release/kokogram-client "$v" "out/kokogram_${v}_amd64.deb"
           dpkg-deb -I "out/kokogram_${v}_amd64.deb" | head -8
+      - name: rpm
+        run: |
+          v=${VERSION#v}
+          packaging/linux/rpm.sh target/release/kokogram-client "$v" "out/kokogram-$v-1.x86_64.rpm"
+          rpm -qpi "out/kokogram-$v-1.x86_64.rpm" | head -8
+          rpm -qpl "out/kokogram-$v-1.x86_64.rpm"
+      - name: appimage
+        run: |
+          v=${VERSION#v}
+          mkdir -p "$HOME/bin"
+          curl -fsSL -o "$HOME/bin/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$HOME/bin/appimagetool"
+          PATH="$HOME/bin:$PATH" packaging/linux/appimage.sh target/release/kokogram-client "$v" "out/kokogram-$v-x86_64.AppImage"
+          ls -l "out/kokogram-$v-x86_64.AppImage"
+      - name: flatpak
+        run: |
+          v=${VERSION#v}
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          packaging/linux/flatpak.sh target/release/kokogram-client "$v" "out/kokogram-$v-x86_64.flatpak"
+          ls -l "out/kokogram-$v-x86_64.flatpak"
       - uses: actions/upload-artifact@v4
         with: { name: linux, path: out/* }
   android:

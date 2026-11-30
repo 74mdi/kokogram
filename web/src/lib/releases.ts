@@ -1,8 +1,8 @@
 export type Asset = { kind: string; name: string; url: string; size: number; sha256: string | null };
 type GhAsset = { name: string; browser_download_url: string; size: number };
 
-/** Which download-page row a release file belongs to. Raw binaries are not listed. */
-const kinds: [string, RegExp][] = [['deb', /\.deb$/], ['tar', /linux.*\.tar\.gz$/], ['apk', /\.apk$/], ['ipa', /\.ipa$/]];
+/** Which download-page row a release file belongs to. Raw binaries and the plain Linux tarball are not listed. */
+const kinds: [string, RegExp][] = [['deb', /\.deb$/], ['rpm', /\.rpm$/], ['appimage', /\.AppImage$/], ['flatpak', /\.flatpak$/], ['apk', /\.apk$/], ['ipa', /\.ipa$/]];
 
 export function checksums(text: string): Record<string, string> {
   const out: Record<string, string> = {};

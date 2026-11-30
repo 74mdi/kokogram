@@ -1,0 +1,22 @@
+app-id: chat.kokogram.kokogram
+runtime: org.freedesktop.Platform
+runtime-version: "24.08"
+sdk: org.freedesktop.Sdk
+command: kokogram
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.kde.StatusNotifierWatcher
+modules:
+  - name: kokogram
+    buildsystem: simple
+    build-commands:
+      - cp -a . /app/
+    sources:
+      # flatpak.sh stages the release binary and its files here, under /app.
+      - type: dir
+        path: stage/app
