@@ -13,6 +13,3 @@ fun chatTitle(c: FfiChat): String = if (c.kind == "self") "notes to self" else c
 fun visibleChats(list: List<FfiChat>): List<FfiChat> = list.filter { !it.archived }.sortedByDescending { it.pinned }
 
 fun badge(n: Long): String = if (n > 99) "99+" else n.toString()
-
-fun fmtDate(ms: Long, zone: java.time.ZoneId): String =
-    if (ms <= 0) "unknown" else java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy").withZone(zone).format(java.time.Instant.ofEpochMilli(ms))

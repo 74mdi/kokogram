@@ -26,9 +26,4 @@ class NavLogicTest {
     @Test fun badgeCaps() {
         assertEquals("7", badge(7)); assertEquals("99+", badge(100))
     }
-
-    @Test fun datesAreShortAndUnknownWhenZero() {
-        assertEquals("unknown", fmtDate(0, java.time.ZoneOffset.UTC))
-        assertEquals("1 Jan 1970", fmtDate(1, java.time.ZoneOffset.UTC))
-    }
 }

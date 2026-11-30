@@ -57,6 +57,8 @@ import uniffi.kokogram_ffi.FfiMessage
 
 private const val TIME_W = 38f
 private const val GAP = 8f
+/** Room a 20 dp profile picture and its gap take beside a name. */
+private const val CHIP_DP = 26f
 
 @Composable
 fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
@@ -89,8 +91,9 @@ fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val fs = LocalDensity.current.fontScale
             val longest = remember(rows) { rows.maxOfOrNull { it.msg.author.length } ?: 4 }
-            val gutter = useGutter(maxWidth.value, fs, longest)
-            val whoW = (longest.coerceIn(3, 16) * 8.2f + 4f) * fs
+            val chip = if (remember(rows, m.state) { rows.any { m.avatar(it.msg.author) != null } }) CHIP_DP else 0f
+            val gutter = useGutter(maxWidth.value, fs, longest, chip)
+            val whoW = (longest.coerceIn(3, 16) * 8.2f + 4f + chip) * fs
             LazyColumn(Modifier.fillMaxSize(), state = listState, reverseLayout = true, contentPadding = PaddingValues(vertical = 4.dp)) {
                 items(rows, key = { it.msg.clientId.ifEmpty { it.msg.id.toString() } }) { r ->
                     SwipeToReply(r.msg.deleted.not(), { m.editing = null; m.reply = r.msg }) {
@@ -169,7 +172,7 @@ private fun MessageItem(
             if (menu) ActionsMenu(actions, mine) { menu = false }
             val quoted = msg.replyTo?.let { id -> all.firstOrNull { it.msg.id == id }?.msg }
             if (quoted != null) Box(Modifier.padding(start = if (gutter) ((TIME_W + GAP) * fs + whoW + GAP).dp else 0.dp, top = 4.dp, bottom = 2.dp)) { Quote(quoted) { onQuote(quoted.id) } }
-            val time = clock.format(java.time.Instant.ofEpochMilli(msg.created))
+            val time = clock.format(java.time.Instant.ofEpochSecond(msg.created))
             val body: @Composable () -> Unit = { Body(m, msg) { menu = true } }
             if (gutter) {
                 Row(Modifier.semantics(mergeDescendants = true) {}) {
