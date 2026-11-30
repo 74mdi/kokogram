@@ -4,6 +4,16 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.2.1] - 2026-11-30
+
+### Fixed
+
+- The Linux client in 0.1.0 and 0.2.0 was built on a runner whose glibc is newer than any Debian or
+  Ubuntu release (it asked for GLIBC 2.43), so it did not start on a normal machine. It is now built
+  on Ubuntu 22.04 and needs glibc 2.35 or newer.
+- The .deb now depends on libxkbcommon-x11-0 (the client crashed at start on X11 without it) and
+  recommends libnotify-bin (desktop notifications call notify-send).
+
 ## [0.2.0] - 2026-11-30
 
 ### Added

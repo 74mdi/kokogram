@@ -14,8 +14,8 @@ Version: $version
 Section: net
 Priority: optional
 Architecture: amd64
-Depends: libc6, libxkbcommon0
-Recommends: libwayland-client0, libx11-6, libgl1, libvulkan1, libayatana-appindicator3-1
+Depends: libc6, libxkbcommon0, libxkbcommon-x11-0
+Recommends: libnotify-bin, libwayland-client0, libx11-6, libgl1, libvulkan1, libayatana-appindicator3-1
 Installed-Size: $size
 Maintainer: 7amdi <https://7amdi.is-a.dev>
 Homepage: https://kokogram.pages.dev

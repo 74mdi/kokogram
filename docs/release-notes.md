@@ -1,4 +1,4 @@
-Kokogram 0.2.0 adds picture messages and profile pictures to the web client.
+Kokogram 0.2.1 fixes the Linux client, which did not start on a normal Linux machine in 0.1.0 and 0.2.0 (glibc too new). It needs glibc 2.35 or newer now, and the .deb pulls in libxkbcommon-x11-0 and recommends libnotify-bin. Everything from 0.2.0 is included: picture messages and profile pictures in the web client.
 
 What is new:
 

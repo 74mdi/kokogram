@@ -191,6 +191,17 @@ sender and text. Not verified: dismissing the app from recents (the emulator's
 launcher did not remove the task, so the test did not run), battery optimisation
 or Doze, a reboot, UnifiedPush. Desktop tray and auto-start are not checked yet.
 
+## Desktop on a real Linux session (instabox Xfce under Xvnc)
+
+Run: the Linux release binary started, created an account on the real server, received messages
+from the web client, showed a desktop notification (after installing libnotify-bin, which the
+client calls as notify-send), and wrote and removed the XDG autostart entry from "Start with the
+computer". Found and fixed on the way: the release binary needed GLIBC 2.43 and did not start
+(now built on Ubuntu 22.04, max GLIBC 2.35 checked with objdump on the CI artifact), and it panicked
+on X11 without libxkbcommon-x11 (now a .deb dependency). Closing the window with no tray host
+quits the app, which is the designed fallback. Not verified: the tray icon itself (the rig has no
+StatusNotifier host), autostart actually launching at login, Wayland, Windows, macOS.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
