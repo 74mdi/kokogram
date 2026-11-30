@@ -6,6 +6,10 @@ uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Desktop shows message times in the local time zone instead of UTC.
+
 ## [0.4.1] - 2026-11-30
 
 ### Fixed

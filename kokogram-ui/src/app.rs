@@ -346,10 +346,14 @@ fn ymd(ms: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-/// Clock time (UTC) of a message timestamp, which the core keeps in seconds.
+/// Clock time of a message timestamp (kept in seconds) in the given time zone.
+fn hhmm_in<Tz: chrono::TimeZone>(secs: i64, zone: &Tz) -> String {
+    use chrono::Timelike;
+    zone.timestamp_opt(secs, 0).single().map(|t| format!("{:02}:{:02}", t.hour(), t.minute())).unwrap_or_default()
+}
+
 fn hhmm(secs: i64) -> String {
-    let s = secs.rem_euclid(86_400);
-    format!("{:02}:{:02}", s / 3600, (s / 60) % 60)
+    hhmm_in(secs, &chrono::Local)
 }
 
 fn err(e: CoreError) -> String {
@@ -1913,8 +1917,9 @@ mod panel_tests {
 
     #[test]
     fn message_times_are_read_as_seconds() {
-        assert_eq!(hhmm(0), "00:00");
-        assert_eq!(hhmm(1_796_050_500), "14:55");
+        assert_eq!(hhmm_in(0, &chrono::Utc), "00:00");
+        assert_eq!(hhmm_in(1_796_050_500, &chrono::Utc), "14:55");
+        assert_eq!(hhmm_in(1_796_050_500, &chrono::FixedOffset::east_opt(3600).unwrap()), "15:55");
     }
 
     #[test]

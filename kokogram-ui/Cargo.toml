@@ -12,6 +12,7 @@ kokogram-platform = { path = "../kokogram-platform" }
 # tiny-skia is the default renderer; the wgpu feature adds the GPU one.
 iced = { version = "0.14", default-features = false, features = ["tiny-skia", "tokio", "x11", "wayland", "crisp", "svg", "image", "advanced"] }
 tokio = { version = "1", default-features = false, features = ["sync"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
 [features]
 default = []
