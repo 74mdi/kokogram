@@ -121,6 +121,8 @@ enum Dialog {
     ChangePassword,
     /// Password in `dialog_text`: makes a new recovery phrase.
     NewPhrase,
+    /// A local image opened from the chat.
+    Image(i64),
 }
 
 struct CoreKey(Core);
@@ -271,6 +273,7 @@ enum Msg {
     Authed(Result<(), CoreError>),
     SignOut,
     Open(i64),
+    OpenImage(i64),
     CycleChat(i32),
     Pane(Pane),
     SetTheme(DTheme),
@@ -297,6 +300,7 @@ enum Msg {
     Attach,
     /// A picture file chosen or dropped on the window, to send to the open chat.
     Picture(PathBuf),
+    SaveImage(i64),
     /// Open a file dialog to pick my profile picture.
     PickAvatar,
     /// Set my profile picture from this file, or take it back with none.
@@ -416,6 +420,15 @@ async fn set_avatar(core: Core, path: Option<PathBuf>) -> Result<(), CoreError> 
     })
     .await
     .map_err(|e| CoreError::Internal(e.to_string()))?
+}
+
+async fn save_picture(core: Core, id: i64) -> Result<(), CoreError> {
+    let picture = core.picture(id).ok_or_else(|| CoreError::Invalid("That picture is no longer available.".into()))?;
+    let ext = picture.mime.rsplit('/').next().unwrap_or("img");
+    let Some(file) = rfd::AsyncFileDialog::new().set_file_name(format!("kokogram-{id}.{ext}")).save_file().await else { return Ok(()); };
+    tokio::task::spawn_blocking(move || std::fs::write(file.path(), picture.bytes).map_err(|e| CoreError::Invalid(format!("Could not save that picture: {e}"))))
+        .await
+        .map_err(|e| CoreError::Internal(e.to_string()))?
 }
 
 fn err(e: CoreError) -> String {
@@ -772,6 +785,9 @@ impl App {
                 return Task::perform(async move { core.sign_out().await }, Msg::Done);
             }
             Msg::Open(ch) => return self.open(ch),
+            Msg::OpenImage(id) => {
+                if self.core.picture(id).is_some() { self.dialog = Some(Dialog::Image(id)); }
+            }
             Msg::CycleChat(step) => {
                 let ids: Vec<i64> = self.visible_chats().iter().map(|c| c.id).collect();
                 if !ids.is_empty() && self.dialog.is_none() {
@@ -898,6 +914,7 @@ impl App {
                 self.input.clear();
                 return Task::perform(send_picture(core, ch, caption, path, reply), Msg::Done);
             }
+            Msg::SaveImage(id) => return Task::perform(save_picture(self.core.clone(), id), Msg::Done),
             Msg::PickAvatar => return Task::perform(pick_picture(), |p| p.map_or(Msg::Tick, |p| Msg::SetAvatar(Some(p)))),
             Msg::SetAvatar(path) => {
                 let core = self.core.clone();
@@ -1654,7 +1671,13 @@ impl App {
             }
             let t: Element<Msg> = t.spacing(SPACE_2).align_y(iced::Center).width(Fill).into();
             match picture {
-                Some(h) => column![t, iced::widget::image(h).width(Length::Shrink).height(Length::Shrink).content_fit(iced::ContentFit::ScaleDown).border_radius(r_sm())].spacing(SPACE_1).into(),
+                Some(h) => {
+                    let image = button(iced::widget::image(h).width(Length::Shrink).height(Length::Shrink).content_fit(iced::ContentFit::ScaleDown).border_radius(r_sm()))
+                        .on_press(Msg::OpenImage(m.id))
+                        .padding(0)
+                        .style(move |_, st| btn_style(p, false, false, r_sm(), st));
+                    column![t, image].spacing(SPACE_1).into()
+                }
                 None => t,
             }
         };
@@ -2092,7 +2115,8 @@ impl App {
             return self.view_settings();
         }
         let p = self.pal();
-        let mut card = Column::new().spacing(SPACE_3).padding(SPACE_4).width(380);
+        let width = if matches!(d, Dialog::Image(_)) { 800 } else { 380 };
+        let mut card = Column::new().spacing(SPACE_3).padding(SPACE_4).width(width);
         match d {
             Dialog::NewChat => {
                 card = card.push(row![icon(AT, SIZE_ICON, p.ink2), text("new chat").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
@@ -2163,6 +2187,15 @@ impl App {
                 card = card.push(text("This makes a new 12-word phrase and stops the old one working. Type your password to confirm.").size(TEXT_BASE).color(p.ink2));
                 card = card.push(text_input("current password", &self.dialog_text).id("dialog-input").on_input(Msg::DialogIn).on_submit(Msg::DialogOk).secure(true).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
                 card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel)), self.pbtn(CHECK, "make phrase", Some(Msg::DialogOk))].spacing(SPACE_2).align_y(iced::Center));
+            }
+            Dialog::Image(id) => {
+                card = card.push(row![icon(IMAGE, SIZE_ICON, p.ink2), text("image").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
+                if let Some(h) = self.picture_of(*id) {
+                    card = card.push(iced::widget::image(h).width(Fill).height(560).content_fit(iced::ContentFit::Contain));
+                } else {
+                    card = card.push(text("That picture is no longer available.").size(TEXT_BASE).color(p.ink2));
+                }
+                card = card.push(row![space().width(Fill), button(text("download").size(TEXT_BASE).color(p.accent)).on_press(Msg::SaveImage(*id)).padding([6.0, 10.0]).style(move |_, st| btn_style(p, false, false, r_sm(), st)), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel))].spacing(SPACE_2).align_y(iced::Center));
             }
             Dialog::Settings => unreachable!(),
         }

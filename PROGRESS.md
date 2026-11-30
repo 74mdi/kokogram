@@ -5,7 +5,7 @@ run, it is marked **untested** or **compile-only**.
 
 Last updated: 2026-11-30 (run 5).
 
-Media/profile pass: web, Android and iOS now have full-size image viewing, and web/iOS
+Media/profile pass: web, Android, iOS and desktop now have full-size image viewing, and web/iOS
 provide direct download/save actions while Android writes through MediaStore with a
 legacy permission fallback. Profile pictures are kept in the chat header rather than
 repeated on every message row. Android detail sheets and the web profile surface now
