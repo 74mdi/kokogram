@@ -14,6 +14,10 @@ native Android/iOS rendering and photo-library flows remain **untested** on devi
 native raster inputs are decoded and normalized before encryption; SVG, AVIF and HEIC remain
 deliberately unsupported.
 
+The shared cache now verifies the actual PNG/JPEG/WebP header and bounds dimensions before a
+native viewer can decode a received image. It ignores untrusted wire dimensions and drops files
+outside the 4096-pixel/16-megapixel limit.
+
 Reliability/distribution pass: the server now has a GHCR image workflow, `/healthz`
 container healthcheck and persistent-volume instructions. The web client has an animated
 SVG splash and custom route/boundary error surfaces with copyable, message/key-free

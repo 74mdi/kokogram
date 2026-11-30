@@ -71,7 +71,7 @@ pub struct Message {
     pub deleted: bool,
 }
 
-/// A decoded picture: the bytes of a PNG, JPEG or WebP file and its size in pixels.
+/// A decoded picture: the bytes of a bounded PNG, JPEG or WebP file and its verified size in pixels.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Picture {
     pub mime: String,
@@ -82,6 +82,34 @@ pub struct Picture {
 
 /// The largest picture kept, the same cap the server puts on a send.
 const PICTURE_MAX: usize = 6 * 1024 * 1024;
+const PICTURE_MAX_SIDE: u32 = 4096;
+const PICTURE_MAX_PIXELS: u64 = 16 * 1024 * 1024;
+
+/// Check the real image header before any UI decoder sees the bytes. The width and height in an
+/// encrypted payload are hints from another client, not a memory-safety boundary.
+fn image_dimensions(mime: &str, bytes: &[u8]) -> Option<(u32, u32)> {
+    use image::{ImageDecoder, ImageReader, Limits};
+    use std::io::Cursor;
+
+    let expected = match mime {
+        "image/png" => image::ImageFormat::Png,
+        "image/jpeg" => image::ImageFormat::Jpeg,
+        "image/webp" => image::ImageFormat::WebP,
+        _ => return None,
+    };
+    let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
+    if reader.format()? != expected {
+        return None;
+    }
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(PICTURE_MAX_SIDE);
+    limits.max_image_height = Some(PICTURE_MAX_SIDE);
+    limits.max_alloc = Some(64 * 1024 * 1024);
+    reader.limits(limits);
+    let decoder = reader.into_decoder().ok()?;
+    let dimensions = decoder.dimensions();
+    (dimensions.0 > 0 && dimensions.1 > 0 && (dimensions.0 as u64) * (dimensions.1 as u64) <= PICTURE_MAX_PIXELS).then_some(dimensions)
+}
 
 impl Picture {
     /// Decodes a picture off the wire. A kind of file we do not draw, or one too large, is dropped.
@@ -91,7 +119,11 @@ impl Picture {
             return None;
         }
         let bytes = base64::engine::general_purpose::STANDARD.decode(i.data.as_bytes()).ok()?;
-        (!bytes.is_empty() && bytes.len() <= PICTURE_MAX).then_some(Picture { mime: i.mime, bytes, w: i.w, h: i.h })
+        if bytes.is_empty() || bytes.len() > PICTURE_MAX {
+            return None;
+        }
+        let (w, h) = image_dimensions(&i.mime, &bytes)?;
+        Some(Picture { mime: i.mime, bytes, w, h })
     }
 }
 
@@ -403,6 +435,14 @@ mod tests {
         Message { id: 0, chat_id: ch, author: author.into(), client_id: cid.into(), content: text.into(), reply_to: None, created: 1, edited: None, deleted: false }
     }
 
+    fn encoded(format: image::ImageFormat) -> String {
+        use base64::Engine as _;
+        let img = image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(2, 3, image::Rgba([10, 20, 30, 255])));
+        let mut out = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut out, format).unwrap();
+        base64::engine::general_purpose::STANDARD.encode(out.into_inner())
+    }
+
     fn wire(mime: &str, data: &str) -> crate::e2e::Image {
         crate::e2e::Image { mime: mime.into(), data: data.into(), w: 2, h: 3 }
     }
@@ -411,8 +451,9 @@ mod tests {
     fn a_picture_decodes_and_belongs_to_its_message_until_it_is_deleted() {
         let c = Cache::open(":memory:").unwrap();
         let id = c.put_message(&m(1, "a", "c1", "look")).unwrap();
-        let p = Picture::from_wire(wire("image/png", "AQID")).unwrap();
-        assert_eq!((p.bytes.as_slice(), p.w, p.h), (&[1u8, 2, 3][..], 2, 3));
+        let p = Picture::from_wire(wire("image/png", &encoded(image::ImageFormat::Png))).unwrap();
+        assert_eq!((p.w, p.h), (2, 3));
+        assert!(!p.bytes.is_empty());
         c.picture_put(id, &p);
         assert_eq!(c.picture_get(id), Some(p));
         c.mark_deleted(id);
@@ -429,7 +470,7 @@ mod tests {
     #[test]
     fn the_newest_profile_picture_wins_and_can_be_taken_back() {
         let c = Cache::open(":memory:").unwrap();
-        let p = Picture::from_wire(wire("image/webp", "AQID")).unwrap();
+        let p = Picture::from_wire(wire("image/webp", &encoded(image::ImageFormat::WebP))).unwrap();
         assert!(c.avatar_put("bob", Some(&p), 10));
         assert_eq!(c.avatar_get("bob"), Some(p.clone()));
         assert!(!c.avatar_put("bob", None, 5), "an older update is ignored");
@@ -437,6 +478,15 @@ mod tests {
         assert!(c.avatar_put("bob", None, 11));
         assert_eq!(c.avatar_get("bob"), None);
         assert_eq!(c.avatar_get("nobody"), None);
+    }
+
+    #[test]
+    fn image_dimensions_come_from_the_file_not_the_payload() {
+        let mut image = wire("image/png", &encoded(image::ImageFormat::Png));
+        image.w = 65_535;
+        image.h = 65_535;
+        let p = Picture::from_wire(image).unwrap();
+        assert_eq!((p.w, p.h), (2, 3));
     }
 
     #[test]
