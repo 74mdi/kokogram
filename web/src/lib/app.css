@@ -165,7 +165,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .mini:hover,.mini[aria-pressed=true]{background:var(--surface2);color:var(--ink)}
 
 .pic-open{display:block;border:0;background:none;padding:0;cursor:zoom-in;text-align:left}
-.pic{display:block;max-width:min(100%,520px);max-height:520px;width:auto;height:auto;margin:2px 0;border-radius:var(--r-row);object-fit:contain;transition:transform var(--d-hover) var(--ease-morph),opacity var(--d-hover) var(--ease-out)}
+.pic{display:block;max-width:min(100%,520px);max-height:520px;width:auto;height:auto;margin:2px 0;border-radius:var(--r-row);object-fit:contain;}
 .pic-open:hover .pic{transform:scale(1.01);opacity:.92}
 .viewer{position:fixed;inset:0;z-index:var(--layer-dialog);display:grid;place-items:center;padding:var(--s4);background:var(--scrim);animation:viewer-in var(--d-ui) var(--ease-out) both}
 .viewer-in{position:relative;display:grid;place-items:center;max-width:min(96vw,1200px);max-height:92dvh}
