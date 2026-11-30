@@ -96,10 +96,43 @@ its API layer still targets v1 routes and is rewritten in phase 3.
       with phase 4. The Android and iOS apps are still the pre-rewrite
       code and do not build against the new core until phase 4.
 
-## Phases 3-8
+## Phase 3 - web client
 
-Not started. Web client, then desktop, Android, iOS; background delivery;
-groups + packaging + site; full audit; v0.1.0 tag.
+- [x] `kokogram-crypto` builds to WASM (about 450 KB) behind the `wasm`
+      feature. The web client uses that and nothing else for cryptography.
+      The page CSP gained `wasm-unsafe-eval` for it.
+- [x] Protocol v3 in TypeScript with the same golden frames as Rust and Bun.
+- [x] `engine.ts`: the client brain, the same design as the Rust core
+      (per-device fanout, TOFU pins with a hard stop on a changed key,
+      sealed message/edit/delete/read payloads, outbox with prepared
+      envelopes, replay guard, own-device read sync). History, sessions and
+      pins live in IndexedDB; the sealing key is wrapped by a
+      non-extractable WebCrypto key. There is no fallback when IndexedDB is
+      missing: the app says so instead of losing keys.
+- [x] One tab at a time owns the engine (Web Lock); a second tab waits.
+- [x] The Discord-style UI is gone: chat list, chat view, new chat, safety
+      number screen, settings with appearance and device list.
+- [x] Tested: 49 unit tests (codec, golden frames, E2EE glue, IndexedDB
+      store), 3 engine tests against the real Bun server (two users, second
+      device, offline delivery), and `web/e2e/chat.mjs`: two real Chrome
+      sessions through the UI against the real server and the built site
+      (register, chat, send, reply, edit, delete, safety numbers match,
+      reload keeps keys). All run in the CI `web` job.
+- [x] Bug found by driving a browser: with CORS on, a WebSocket upgrade
+      crashed the server. Fixed with a unit test.
+- Gaps: no web push yet (the server does not implement Web Push; phase 5).
+  No images or avatars yet. Only Chrome was driven; Firefox and Safari are
+  untested. Chat pin, mute and archive have API support but no web UI.
+  Read receipts to the other person are not sent. The install script is
+  Debian and systemd only and has not been run against a real release yet
+  (no release exists until the v0.1.0 tag). The Dockerfile has not been
+  built with Docker.
+
+## Phases 4-8
+
+Not started. Desktop and Android rebuilds on the new core (their sources
+are still pre-rewrite koko code), iOS build and verify; background
+delivery; groups + packaging + site; full audit; v0.1.0 tag.
 
 ## Standing constraints
 
