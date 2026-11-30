@@ -125,9 +125,16 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         cell.backgroundColor = p.bg
         cell.author.text = m.author
         cell.author.textColor = p.ink2
+        let core = Core.shared.core
+        cell.setAvatar(core?.avatar(username: m.author).flatMap { UIImage(data: $0.bytes) })
+        let picture = m.deleted || m.id <= 0 ? nil : core?.picture(messageId: m.id).flatMap { p in UIImage(data: p.bytes) }
+        cell.setPicture(picture)
         if m.deleted {
             cell.body.text = "(deleted)"
             cell.body.textColor = p.ink
+        } else if picture != nil && m.content == "[image]" {
+            // A picture sent without a caption carries only this placeholder text for clients that cannot draw it.
+            cell.body.attributedText = nil
         } else {
             cell.body.attributedText = Markdown.render(m.content, ink: p.ink, dim: p.ink2, accent: p.accent, surface: p.surface2)
         }
@@ -179,6 +186,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 final class MessageCell: UITableViewCell {
     let author = UILabel()
     let body = UILabel()
+    private let avatar = UIImageView()
+    private let picture = UIImageView()
     private let quoteBox = UIView()
     private let quoteLabel = UILabel()
     private var onQuote: (() -> Void)?
@@ -200,7 +209,19 @@ final class MessageCell: UITableViewCell {
             quoteLabel.leadingAnchor.constraint(equalTo: quoteBox.leadingAnchor, constant: 6),
             quoteLabel.trailingAnchor.constraint(equalTo: quoteBox.trailingAnchor, constant: -6),
         ])
-        let stack = UIStackView(arrangedSubviews: [author, quoteBox, body])
+        avatar.layer.cornerRadius = 8
+        avatar.clipsToBounds = true
+        avatar.contentMode = .scaleAspectFill
+        avatar.isHidden = true
+        picture.layer.cornerRadius = 4
+        picture.clipsToBounds = true
+        picture.contentMode = .scaleAspectFit
+        picture.isHidden = true
+        let who = UIStackView(arrangedSubviews: [avatar, author])
+        who.spacing = 4
+        who.alignment = .center
+        NSLayoutConstraint.activate([avatar.widthAnchor.constraint(equalToConstant: 16), avatar.heightAnchor.constraint(equalToConstant: 16)])
+        let stack = UIStackView(arrangedSubviews: [who, quoteBox, picture, body])
         stack.axis = .vertical
         stack.alignment = .leading
         stack.spacing = 2
@@ -223,6 +244,22 @@ final class MessageCell: UITableViewCell {
         quoteBox.backgroundColor = background
         quoteBox.isHidden = false
         onQuote = onTap
+    }
+
+    func setAvatar(_ image: UIImage?) {
+        avatar.image = image
+        avatar.isHidden = image == nil
+    }
+
+    /// The picture under the message, at most 240 points wide and 240 tall, in its own proportions.
+    func setPicture(_ image: UIImage?) {
+        picture.image = image
+        picture.isHidden = image == nil
+        picture.constraints.forEach { picture.removeConstraint($0) }
+        guard let image = image, image.size.width > 0, image.size.height > 0 else { return }
+        let scale = min(1, 240 / image.size.width, 240 / image.size.height)
+        picture.widthAnchor.constraint(equalToConstant: image.size.width * scale).isActive = true
+        picture.heightAnchor.constraint(equalToConstant: image.size.height * scale).isActive = true
     }
 
     @objc private func quoteTapped() { onQuote?() }
