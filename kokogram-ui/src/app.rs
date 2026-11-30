@@ -224,6 +224,8 @@ struct App {
     upd: Upd,
     msg_menu: Option<i64>,
     hl: Tween,
+    /// Smoothly opens and closes the desktop chat panel without waking the UI at rest.
+    panel: Tween,
     /// Smooth scroll to a quoted message: eased distance from the bottom, and the last offset the list reported.
     jump: Tween,
     jumping: bool,
@@ -488,6 +490,7 @@ impl App {
             jump: Tween::new(0.0, MS_UI, EASE_OUT),
             jumping: false,
             scroll_off: 0.0,
+            panel: Tween::new(if panels.1 { 1.0 } else { 0.0 }, MS_UI, EASE_OUT),
             hl: Tween::new(0.0, if kokogram_core::env_var_os("KOKOGRAM_REDUCED_MOTION").is_some() { 0 } else { MS_UI }, EASE_IN_OUT),
             dialog: None,
             dialog_text: String::new(),
@@ -576,11 +579,8 @@ impl App {
 
     /// Effective chats panel width, clamped so the message column keeps at least MSG_MIN.
     fn panel_w(&self) -> f32 {
-        if !self.chan_open {
-            return 0.0;
-        }
         let avail = (self.width - MSG_MIN).max(PANEL_MIN);
-        self.chan_w.clamp(PANEL_MIN, PANEL_MAX).min(avail)
+        self.chan_w.clamp(PANEL_MIN, PANEL_MAX).min(avail) * self.panel.value()
     }
 
     /// Width of the author column: the longest author in the open chat, capped at 16 characters.
@@ -1160,6 +1160,7 @@ impl App {
                 }
                 self.typing.retain(|(_, _, t)| t.elapsed() < TYPING_TTL);
                 self.hl.settle();
+                self.panel.settle();
                 if self.jumping {
                     let y = self.jump.value();
                     self.jumping = self.jump.running();
@@ -1174,6 +1175,7 @@ impl App {
             }
             Msg::ToggleChats => {
                 self.chan_open = !self.chan_open;
+                self.panel.go(if self.chan_open { 1.0 } else { 0.0 });
                 self.save_panels();
             }
             Msg::GripDown => self.drag = true,
@@ -1190,6 +1192,7 @@ impl App {
             Msg::GripCollapse => {
                 self.drag = false;
                 self.chan_open = false;
+                self.panel.go(0.0);
                 self.save_panels();
             }
         }
@@ -1269,7 +1272,7 @@ impl App {
             subs.push(iced::time::every(Duration::from_secs(1)).map(|_| Msg::Tick));
         }
         // Frame ticks exist only while the highlight is moving. At rest nothing wakes the UI.
-        if self.hl.running() || self.jumping {
+        if self.hl.running() || self.jumping || self.panel.running() {
             subs.push(iced::time::every(Duration::from_millis(16)).map(|_| Msg::Tick));
         }
         // listen_with sees every event, including Escape pressed while a text input has focus (which captures it).

@@ -17,6 +17,8 @@ uses [semantic versioning](https://semver.org/).
 - Android root-screen changes now use a short cross-fade, while Android's
   animation scale setting still removes the transition when reduced motion is
   enabled.
+- Desktop chat navigation now eases the chats panel open and closed, using the
+  existing tween driver and keeping the event loop asleep when it settles.
 
 ### Fixed
 
