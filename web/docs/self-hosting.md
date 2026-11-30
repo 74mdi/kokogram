@@ -16,7 +16,7 @@ Anywhere else (other Linux, macOS, a container, a shared box) it runs without ro
 curl -fsSL https://kokogram.pages.dev/install.sh | bash
 ```
 
-Portable mode listens on `$PORT` (default 8080) and runs in the foreground, so a container command or process manager can keep it alive. Run the script again to update. Read it first: it is `web/static/install.sh` in this repo. Portable mode was run here from a local checkout. Service mode was only syntax-checked. Neither has run against a published release yet.
+Portable mode listens on `$PORT` (default 8080) and runs in the foreground, so a container command or process manager can keep it alive. Run the script again to update. Read it first: it is `web/static/install.sh` in this repo. Portable mode was run against the published v0.1.0 release and the server came up. Service mode was only syntax-checked: it needs root and systemd, which I did not have.
 
 ## By hand
 

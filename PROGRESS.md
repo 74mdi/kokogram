@@ -153,7 +153,7 @@ its API layer still targets v1 routes and is rewritten in phase 3.
 
 ## Phases 5-8
 
-v0.1.0 is tagged. What is in it: server web push (RFC 8291 test vector, VAPID,
+v0.1.0 is tagged and released, and the site is deployed at https://kokogram.pages.dev. What is in it: server web push (RFC 8291 test vector, VAPID,
 delivery test) and UnifiedPush, the web push subscription and settings toggle,
 the chat list with previews, pin, mute and archive, the install script (service
 and portable modes), the release workflow (Linux tarball and deb, Android APK,
