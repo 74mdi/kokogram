@@ -43,7 +43,7 @@
 
   const chat = $derived(store.chats.find((c) => c.id === store.chatId));
   const msgs = $derived(store.chatId === null ? [] : (store.messages[store.chatId] ?? []));
-  const who = $derived(Math.min(16, Math.max(4, ...msgs.map((m) => m.author.length), store.me.length)));
+  const who = $derived(Math.min(20, Math.max(7, ...msgs.map((m) => m.author.length), store.me.length)) + 5);
   const typers = $derived(Object.entries(store.typing[store.chatId ?? -1] ?? {}).filter(([n, t]) => t > now && n !== store.me).map(([n]) => n));
   const byId = $derived(new Map(msgs.map((x) => [x.id, x])));
   const replying = $derived(replyTo === null ? null : (byId.get(replyTo) ?? null));
