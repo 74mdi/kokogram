@@ -2020,11 +2020,10 @@ impl App {
             picture_row = picture_row.push(a);
         }
         let picture_row: Element<'_, Msg> = picture_row.push(seg("choose a picture".into(), false, Msg::PickAvatar)).push(seg("remove".into(), false, Msg::SetAvatar(None))).into();
+        let head = row![icon(SETTINGS, SIZE_ICON, p.ink2), text("settings").size(TEXT_MD).font(MEDIUM).color(p.ink), space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel))].spacing(SPACE_2).align_y(iced::Center);
         let mut card = Column::new()
             .spacing(SPACE_4)
-            .padding(SPACE_4)
-            .width(420)
-            .push(row![icon(SETTINGS, SIZE_ICON, p.ink2), text("settings").size(TEXT_MD).font(MEDIUM).color(p.ink), space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel))].spacing(SPACE_2).align_y(iced::Center))
+            .width(420.0 - 2.0 * SPACE_4)
             .push(group("Profile picture", false))
             .push(column![text("Shown beside your name").size(TEXT_SM).font(MEDIUM).color(p.ink2), picture_row].spacing(SPACE_2))
             .push(text("Your chats get it, and your other devices. The middle square of the picture is used, at 128 pixels.").size(TEXT_XS).color(p.ink3))
@@ -2110,8 +2109,22 @@ impl App {
         let card = card
             .push(group("Account", true))
             .push(row![danger("change password", Dialog::ChangePassword), danger("delete account", Dialog::DeleteAccount)].spacing(SPACE_2));
-        let card = container(scrollable(card)).max_height(660).style(move |_| container::Style { background: flat(p.surface), border: Border { radius: r_lg().into(), ..Default::default() }, shadow: iced::Shadow { color: Color { a: 0.35, ..Color::BLACK }, offset: iced::Vector::new(0.0, 16.0), blur_radius: 48.0 }, ..Default::default() });
-        mouse_area(container(mouse_area(card).on_press(Msg::Keep)).center(Fill).style(move |_| fill(p.scrim))).on_press(Msg::DialogCancel).into()
+        // The header holds still while the sections under it scroll, so close is always reachable.
+        let card = container(
+            column![
+                container(head).padding(iced::Padding { top: SPACE_4, right: SPACE_4, bottom: 0.0, left: SPACE_4 }).width(420),
+                scrollable(container(card).padding(iced::Padding { top: 0.0, right: SPACE_4, bottom: SPACE_4, left: SPACE_4 })),
+            ]
+            .spacing(SPACE_4),
+        )
+        .max_height(660)
+        .style(move |_| container::Style { background: flat(p.surface), border: Border { radius: r_lg().into(), ..Default::default() }, shadow: iced::Shadow { color: Color { a: 0.35, ..Color::BLACK }, offset: iced::Vector::new(0.0, 16.0), blur_radius: 48.0 }, ..Default::default() });
+        // A dialog is modal: any click outside it only closes it, nothing behind it runs.
+        mouse_area(container(mouse_area(card).on_press(Msg::Keep).on_right_press(Msg::Keep).on_middle_press(Msg::Keep)).center(Fill).style(move |_| fill(p.scrim)))
+            .on_press(Msg::DialogCancel)
+            .on_right_press(Msg::DialogCancel)
+            .on_middle_press(Msg::DialogCancel)
+            .into()
     }
 
     fn view_dialog<'a>(&'a self, d: &'a Dialog) -> Element<'a, Msg> {
@@ -2204,7 +2217,12 @@ impl App {
             Dialog::Settings => unreachable!(),
         }
         let card = container(card).style(move |_| container::Style { background: flat(p.surface), border: Border { radius: r_lg().into(), ..Default::default() }, shadow: iced::Shadow { color: Color { a: 0.35, ..Color::BLACK }, offset: iced::Vector::new(0.0, 16.0), blur_radius: 48.0 }, ..Default::default() });
-        mouse_area(container(mouse_area(card).on_press(Msg::Keep)).center(Fill).style(move |_| fill(p.scrim))).on_press(Msg::DialogCancel).into()
+        // A dialog is modal: any click outside it only closes it, nothing behind it runs.
+        mouse_area(container(mouse_area(card).on_press(Msg::Keep).on_right_press(Msg::Keep).on_middle_press(Msg::Keep)).center(Fill).style(move |_| fill(p.scrim)))
+            .on_press(Msg::DialogCancel)
+            .on_right_press(Msg::DialogCancel)
+            .on_middle_press(Msg::DialogCancel)
+            .into()
     }
 }
 
