@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=koko
+GenericName=Chat
+Comment=Private chat client
+Exec=koko
+Icon=chat.koko.koko
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+Keywords=chat;messaging;koko;

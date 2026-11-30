@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Koko design gallery</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="gallery.css">
+</head>
+<body>
+{{SPRITE}}
+<div class="bar">
+  <h1>Koko design</h1>
+  <div class="row">
+    <button class="btn ghost" data-theme-set="dark" aria-label="Dark theme" title="Dark">{{i:moon}}</button>
+    <button class="btn ghost" data-theme-set="light" aria-label="Light theme" title="Light">{{i:sun}}</button>
+    <button class="btn ghost" data-theme-set="amoled" aria-label="AMOLED theme" title="AMOLED">{{i:moon}}<span class="chip">0</span></button>
+    <button class="btn ghost" data-theme-set="contrast" aria-label="High contrast theme" title="High contrast">{{i:shield}}</button>
+  </div>
+</div>
+<p>Every component, every state, all four themes. Hover and focus the live ones. Switch theme above. Reduced motion is honored.</p>
+
+<h2>Palette</h2>
+<div class="pal" id="pal"></div>
+<h3>Username colors (12, contrast checked at build, no avatars)</h3>
+<div class="row" id="ucolors"></div>
+
+<h2>Type</h2>
+<div class="card">
+<table class="spec">
+<tr><td style="font-size:var(--t-display);font-weight:400">Paper Mono 26</td><td>display</td></tr>
+<tr><td style="font-size:var(--t-xl)">Paper Mono 22</td><td>title</td></tr>
+<tr><td style="font-size:var(--t-lg)">Paper Mono 16</td><td>large</td></tr>
+<tr><td style="font-size:var(--t-base)">Paper Mono 13, the default size 0123456789</td><td>base</td></tr>
+<tr><td style="font-size:var(--t-sm)">Paper Mono 12 secondary</td><td>small</td></tr>
+<tr><td style="font-size:var(--t-xs)">Paper Mono 11 meta 23:39</td><td>meta</td></tr>
+</table>
+<p style="margin-top:var(--s3)">Hierarchy comes from weight (400, 500) and grey, not size. Tabular, zero-slashed digits. OFL 1.1 font, subset to Latin, 20 KB.</p>
+</div>
+
+<h2>Icons</h2>
+<div class="row" id="icons" style="gap:var(--s3)"></div>
+
+<h2>Buttons</h2>
+<div class="grid">
+  <div class="card"><span class="lbl">default / hover / pressed / focus / disabled / loading</span>
+    <div class="row">
+      <button class="btn" aria-label="Settings" title="Settings">{{i:settings}}</button>
+      <button class="btn is-hover" aria-label="Settings hover">{{i:settings}}</button>
+      <button class="btn is-pressed" aria-label="Settings pressed">{{i:settings}}</button>
+      <button class="btn is-focus" aria-label="Settings focus">{{i:settings}}</button>
+      <button class="btn" disabled aria-label="Settings disabled">{{i:settings}}</button>
+      <button class="btn is-loading" aria-label="Loading">{{i:loader}}</button>
+    </div></div>
+  <div class="card"><span class="lbl">primary / ghost / danger</span>
+    <div class="row">
+      <button class="btn primary" aria-label="Send">{{i:send}}</button>
+      <button class="btn primary">{{i:join}}Sign in</button>
+      <button class="btn ghost" aria-label="More">{{i:more}}</button>
+      <button class="btn danger" aria-label="Delete">{{i:trash}}</button>
+    </div></div>
+</div>
+
+<h2>Inputs</h2>
+<div class="grid">
+  <div class="card"><span class="lbl">default / focus</span>
+    <div class="field">{{i:at}}<input placeholder="username" aria-label="Username" autocomplete="off"></div><br>
+    <div class="field is-focus">{{i:lock}}<input type="password" value="hunter2hunter2" aria-label="Password"></div></div>
+  <div class="card"><span class="lbl">error / disabled</span>
+    <div class="field is-error">{{i:at}}<input value="Al" aria-label="Username"></div><div class="hint err">3 to 32 characters: a-z 0-9 _ . -</div><br>
+    <div class="field is-disabled">{{i:lock}}<input disabled placeholder="password" aria-label="Password disabled"></div></div>
+</div>
+
+<h2>Server switcher</h2>
+<p>Identity from the name only: a deterministic tint and one of 8 glyphs. No images. Selected morphs to a pill, hover to a larger radius.</p>
+<div class="card" style="display:inline-block"><div class="rail" id="rail"></div></div>
+
+<h2>Channel list and DM list</h2>
+<p>One highlight slides to the selected row. Unread is weight plus a dot. Mentions show a count.</p>
+<div class="grid">
+  <div class="card"><span class="lbl">channels</span>
+    <div class="list" data-hl>
+      <div class="hl"></div>
+      <button class="item" aria-current="true">{{i:hash}}<span class="grow">general</span></button>
+      <button class="item unread">{{i:hash}}<span class="grow">dev</span><span class="badge mention">2</span></button>
+      <button class="item unread">{{i:hash}}<span class="grow">random</span><span class="dot"></span></button>
+      <button class="item">{{i:hash}}<span class="grow">announcements</span>{{i:bell-off}}</button>
+      <button class="item">{{i:plus}}<span class="grow">new channel</span></button>
+    </div></div>
+  <div class="card"><span class="lbl">direct messages</span>
+    <div class="list" data-hl>
+      <div class="hl"></div>
+      <button class="item unread" aria-current="true">{{i:dm}}<span class="grow">bob</span><span class="badge mention">1</span></button>
+      <button class="item">{{i:dm}}<span class="grow">carol</span></button>
+      <button class="item">{{i:dm}}<span class="grow">dave.2</span></button>
+    </div></div>
+</div>
+
+<h2>Message rows</h2>
+<p>Fixed gutter: time, then the username right-aligned, then the text. Monospace keeps it straight. Phone: stacks.</p>
+<div class="card">
+  <div id="msgs"></div>
+  <h3>states: mention, pending (outbox), continuation, reply, edited</h3>
+  <div class="msg mention"><time>23:39</time><span class="u" style="color:var(--u8)">bob</span><span class="b">@alice can you add me to the dev channel notes?</span></div>
+  <div class="msg pending"><time>23:41</time><span class="u" style="color:var(--u2)">alice</span><span class="b">sending when the connection returns</span></div>
+  <div class="msg cont"><time>23:41</time><span class="u"></span><span class="b">second line from the same user, gutter hidden</span></div>
+  <div class="quote">{{i:reply}}<span><b style="font-weight:500;color:var(--u8)">bob</b> can you add me to the dev…</span></div>
+  <div class="msg"><time>23:44</time><span class="u" style="color:var(--u2)">alice</span><span class="b">done <span class="chip" style="margin-left:6px">edited</span></span></div>
+  <div class="msg"><span style="grid-column:1/-1" class="note">Skeleton while loading</span></div>
+  <div style="display:grid;gap:10px;padding:0 var(--s3)"><div class="sk" style="width:60%"></div><div class="sk" style="width:80%"></div><div class="sk" style="width:40%"></div></div>
+</div>
+
+<h2>Composer</h2>
+<div class="grid">
+  <div class="card"><span class="lbl">default</span>
+    <div class="composer"><button class="btn ghost" aria-label="Command" title="Commands">{{i:command}}</button><textarea rows="1" aria-label="Message" placeholder="message #general"></textarea><button class="btn primary" aria-label="Send">{{i:send}}</button></div></div>
+  <div class="card"><span class="lbl">replying (the context strip morphs in above)</span>
+    <div class="ctx">{{i:reply}}<span class="grow" style="flex:1">bob</span><button class="btn ghost" style="min-height:28px;min-width:28px" aria-label="Cancel reply">{{i:close}}</button></div>
+    <div class="composer" style="border-radius:0 0 var(--r-lg) var(--r-lg)"><textarea rows="2" aria-label="Message">yes, adding you now</textarea><button class="btn primary" aria-label="Send">{{i:send}}</button></div></div>
+  <div class="card"><span class="lbl">editing</span>
+    <div class="ctx">{{i:edit}}<span style="flex:1">editing</span><button class="btn ghost" style="min-height:28px;min-width:28px" aria-label="Cancel edit">{{i:close}}</button></div>
+    <div class="composer" style="border-radius:0 0 var(--r-lg) var(--r-lg)"><textarea rows="1" aria-label="Message">done</textarea><button class="btn primary" aria-label="Save">{{i:check}}</button></div></div>
+  <div class="card"><span class="lbl">disabled (offline sends are queued, never disabled; this is no permission)</span>
+    <div class="composer" style="opacity:.5"><textarea rows="1" disabled aria-label="Message disabled" placeholder="you can't post here"></textarea><button class="btn" disabled aria-label="Send">{{i:send}}</button></div></div>
+</div>
+
+<h2>Header actions and connection state</h2>
+<p>The old amber banner is a 32 px dot that expands only when something is wrong. Click to cycle.</p>
+<div class="card"><div class="row" style="justify-content:space-between">
+  <div class="row">{{i:hash}}<b style="font-weight:500">general</b></div>
+  <div class="row">
+    <button class="conn" id="conn" data-s="online" aria-live="polite"><span class="ic">{{i:wifi}}</span><span class="tx">offline, sending later</span></button>
+    <button class="btn ghost" aria-label="Search" title="Search (/)">{{i:search}}</button>
+    <button class="btn ghost" aria-label="Members" title="Members">{{i:members}}</button>
+    <button class="btn ghost" aria-label="Invite" title="Invite">{{i:invite}}</button>
+    <button class="btn ghost" aria-label="More" title="More">{{i:more}}</button>
+  </div></div>
+  <div class="row" style="margin-top:var(--s3)">
+    <button class="conn" data-s="online"><span class="ic">{{i:wifi}}</span><span class="tx">online</span></button>
+    <button class="conn" data-s="connecting"><span class="ic">{{i:refresh}}</span><span class="tx">connecting</span></button>
+    <button class="conn" data-s="offline"><span class="ic">{{i:wifi-off}}</span><span class="tx">offline, sending later</span></button>
+    <button class="conn" data-s="error"><span class="ic">{{i:alert}}</span><span class="tx">sign in again</span></button>
+  </div></div>
+
+<h2>Member list and context menu</h2>
+<p>No inline Admin / Kick text. Right-click (desktop), long-press (phone, opens the sheet).</p>
+<div class="grid">
+  <div class="card"><span class="lbl">members</span>
+    <div class="list" data-hl><div class="hl"></div>
+      <button class="item" style="color:var(--ink)"><span class="grow" style="color:var(--u2)">alice</span>{{i:shield}}</button>
+      <button class="item"><span class="grow" style="color:var(--u8)">bob</span></button>
+      <button class="item"><span class="grow" style="color:var(--u5)">carol</span></button>
+    </div></div>
+  <div class="card"><span class="lbl">context menu (desktop)</span>
+    <div class="menu" role="menu">
+      <button class="item" role="menuitem" style="color:var(--ink)">{{i:dm}}<span class="grow">message</span></button>
+      <button class="item" role="menuitem" style="color:var(--ink)">{{i:shield}}<span class="grow">make admin</span></button>
+      <button class="item" role="menuitem" style="color:var(--danger)">{{i:kick}}<span class="grow">remove from server</span></button>
+    </div></div>
+  <div class="card" style="padding-bottom:0;overflow:hidden"><span class="lbl">bottom sheet (phone)</span>
+    <div class="sheet"><div class="grab"></div>
+      <button class="item" style="color:var(--ink);min-height:var(--sz-touch)">{{i:dm}}<span class="grow">message</span></button>
+      <button class="item" style="color:var(--ink);min-height:var(--sz-touch)">{{i:shield}}<span class="grow">make admin</span></button>
+      <button class="item" style="color:var(--danger);min-height:var(--sz-touch)">{{i:kick}}<span class="grow">remove from server</span></button>
+    </div></div>
+</div>
+
+<h2>Search and command palette</h2>
+<div class="grid">
+  <div class="card"><span class="lbl">search</span>
+    <div class="field">{{i:search}}<input value="reconnect" aria-label="Search"><kbd>esc</kbd></div>
+    <div class="list" data-hl style="margin-top:var(--s2)"><div class="hl"></div>
+      <button class="item" style="color:var(--ink)">{{i:hash}}<span class="grow">general</span><time class="note">23:39</time></button>
+      <button class="item">{{i:hash}}<span class="grow">dev</span><time class="note">23:51</time></button>
+    </div></div>
+  <div class="card"><span class="lbl">command palette / quick switcher (<kbd>ctrl</kbd> <kbd>k</kbd>)</span>
+    <div class="field">{{i:command}}<input placeholder="go to" aria-label="Go to"></div>
+    <div class="list" data-hl style="margin-top:var(--s2)"><div class="hl"></div>
+      <button class="item" style="color:var(--ink)">{{i:hash}}<span class="grow">general</span><kbd>1</kbd></button>
+      <button class="item">{{i:hash}}<span class="grow">dev</span><kbd>2</kbd></button>
+      <button class="item">{{i:dm}}<span class="grow">bob</span></button>
+      <button class="item">{{i:settings}}<span class="grow">settings</span><kbd>,</kbd></button>
+    </div></div>
+</div>
+
+<h2>Login, invite, settings, dialog</h2>
+<div class="grid">
+  <div class="card dialog"><span class="lbl">login / register</span>
+    <div class="field">{{i:at}}<input placeholder="username" aria-label="Username"></div>
+    <div class="field">{{i:lock}}<input type="password" placeholder="password" aria-label="Password"></div>
+    <div class="row"><button class="btn primary" style="flex:1">{{i:join}}Sign in</button><button class="btn" aria-label="Create account" title="Create account">{{i:plus}}</button></div>
+    <div class="hint">No email. No profile. A username and a password.</div></div>
+  <div class="card dialog"><span class="lbl">invite / join</span>
+    <div class="field">{{i:link}}<input value="k7p2-m9xq" readonly aria-label="Invite code"><button class="btn ghost" aria-label="Copy" title="Copy">{{i:copy}}</button></div>
+    <div class="field">{{i:invite}}<input placeholder="paste an invite code" aria-label="Invite code"></div>
+    <button class="btn primary">{{i:join}}Join</button></div>
+  <div class="card"><span class="lbl">settings</span>
+    <div class="list" data-hl><div class="hl"></div>
+      <button class="item" style="color:var(--ink)">{{i:moon}}<span class="grow">theme</span><span class="chip">dark</span></button>
+      <button class="item">{{i:bell}}<span class="grow">notifications</span><span class="chip">on</span></button>
+      <button class="item">{{i:wifi}}<span class="grow">keep connected</span><span class="chip">off</span></button>
+      <button class="item" style="color:var(--danger)">{{i:logout}}<span class="grow">sign out</span></button>
+    </div></div>
+  <div class="card dialog" style="max-width:340px"><span class="lbl">confirm dialog</span>
+    <b style="font-weight:500">Remove bob?</b><span class="note">bob loses access to this server.</span>
+    <div class="row" style="justify-content:flex-end"><button class="btn ghost">Cancel</button><button class="btn danger">{{i:kick}}Remove</button></div></div>
+</div>
+
+<h2>Toast, empty, error</h2>
+<div class="grid">
+  <div class="card"><span class="lbl">toast</span><div class="toast">{{i:check}}<span style="flex:1">invite copied</span><button class="btn ghost">Undo</button></div><br>
+    <div class="toast" style="background:var(--danger);color:var(--bg)">{{i:alert}}<span style="flex:1">not sent</span><button class="btn ghost" style="color:var(--bg)">Retry</button></div></div>
+  <div class="card"><span class="lbl">empty</span><div class="empty">{{i:hash}}<span>Nothing here yet.</span><button class="btn">{{i:plus}}New channel</button></div></div>
+  <div class="card"><span class="lbl">error</span><div class="empty">{{i:wifi-off}}<span>Can't reach the server.</span><button class="btn">{{i:refresh}}Try again</button></div></div>
+</div>
+
+<h2>Notifications</h2>
+<p>Only username and the first line. No avatar. Same layout on Android (channel "messages"), web push and desktop.</p>
+<div class="grid">
+  <div class="card"><span class="lbl">message / mention</span>
+    <div class="notif">{{i:hash}}<div><div class="tt">bob in #general</div><div class="ss">@alice can you add me to the dev…</div></div></div></div>
+  <div class="card"><span class="lbl">dm</span>
+    <div class="notif">{{i:dm}}<div><div class="tt">carol</div><div class="ss">are you around?</div></div></div></div>
+</div>
+
+<h2>Layouts</h2>
+<p>Same components at every size. Phone is a stack with a drawer and swipes, tablet two panes plus rail, desktop adds the member pane. Touch targets 44 px.</p>
+<div class="grid">
+  <div class="card"><span class="lbl">desktop, 1080 and up</span><div class="layout l-desk"><div>servers</div><div>channels</div><div>messages</div><div>members</div></div></div>
+  <div class="card"><span class="lbl">tablet, 720 to 1079</span><div class="layout l-tab"><div>servers</div><div>channels</div><div>messages</div></div></div>
+  <div class="card"><span class="lbl">phone</span><div class="layout l-ph"><div>messages (drawer for servers and channels, sheet for members)</div></div></div>
+</div>
+
+<h2>Motion</h2>
+<div class="card"><table class="spec" id="motion"></table>
+<p style="margin-top:var(--s3)">Selection moves one highlight. Panels fade and rise 8px. Nothing bounces, no blur. With reduced motion everything is instant.</p></div>
+
+<script src="gallery.js"></script>
+</body></html>

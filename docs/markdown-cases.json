@@ -1,0 +1,21 @@
+{
+  "inline": [
+    { "in": "a **b** *c* `d` ||e||", "out": [["a ", ""], ["b", "b"], [" ", ""], ["c", "i"], [" ", ""], ["d", "c"], [" ", ""], ["e", "x"]] },
+    { "in": "~~gone~~ kept", "out": [["gone", "s"], [" kept", ""]] },
+    { "in": "**bold *and italic* too**", "out": [["bold ", "b"], ["and italic", "bi"], [" too", "b"]] },
+    { "in": "go to https://example.org/x.", "out": [["go to ", ""], ["https://example.org/x", "@https://example.org/x"], [".", ""]] },
+    { "in": "see javascript:alert(1) now", "out": [["see javascript:alert(1) now", ""]] },
+    { "in": "2 * 3 * 4", "out": [["2 * 3 * 4", ""]] },
+    { "in": "<script>alert(1)</script>", "out": [["<script>alert(1)</script>", ""]] },
+    { "in": "**unclosed", "out": [["**unclosed", ""]] },
+    { "in": "مرحبا **بك**", "out": [["مرحبا ", ""], ["بك", "b"]] }
+  ],
+  "rtl": [
+    { "in": "مرحبا بك", "out": true },
+    { "in": "مرحبا 123 !", "out": true },
+    { "in": "hello", "out": false },
+    { "in": "مرحبا hello", "out": false },
+    { "in": "123", "out": false },
+    { "in": "", "out": false }
+  ]
+}

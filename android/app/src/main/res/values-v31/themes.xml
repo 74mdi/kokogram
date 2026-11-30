@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Koko" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/koko_splash_bg</item>
+        <item name="android:statusBarColor">@color/koko_splash_bg</item>
+        <item name="android:navigationBarColor">@color/koko_splash_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/koko_splash_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_koko_fg</item>
+    </style>
+</resources>

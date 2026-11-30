@@ -1,0 +1,28 @@
+name: koko
+options:
+  bundleIdPrefix: app.koko
+  deploymentTarget:
+    iOS: "12.0"
+targets:
+  koko:
+    type: application
+    platform: iOS
+    sources: [koko, Generated, ../design/generated/KokoTokens.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.koko.ios
+        PRODUCT_NAME: koko
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ARCHS: arm64
+        OTHER_LDFLAGS: ["-lkoko_ffi"]
+        LIBRARY_SEARCH_PATHS: ["$(SRCROOT)/lib"]
+        SWIFT_INCLUDE_PATHS: ["$(SRCROOT)/Generated"]
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: koko/Info.plist
+      properties:
+        CFBundleDisplayName: koko
+        NSHumanReadableCopyright: "7amdi, https://7amdi.is-a.dev"
+        UILaunchStoryboardName: ""
+        UIApplicationSceneManifest: {}

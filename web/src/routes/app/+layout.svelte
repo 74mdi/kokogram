@@ -1,0 +1,31 @@
+<script lang="ts">
+  import '$lib/site.css';
+  import '$lib/app.css';
+  import { onMount } from 'svelte';
+  import { apply } from '$lib/ui.svelte';
+  let { children } = $props();
+  /** Wipe what this browser keeps for koko (session, settings, cache) and start clean. */
+  async function reset() {
+    localStorage.clear();
+    sessionStorage.clear();
+    for (const d of (await indexedDB.databases?.()) ?? []) if (d.name) indexedDB.deleteDatabase(d.name);
+    location.reload();
+  }
+  onMount(() => {
+    apply();
+    if (!import.meta.env.DEV && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+  });
+</script>
+
+<svelte:head><title>Koko</title><meta name="robots" content="noindex" /></svelte:head>
+<svelte:boundary>
+  {@render children()}
+  {#snippet failed(error)}
+    <main class="crash">
+      <h1>koko hit an error</h1>
+      <p>{error instanceof Error ? error.message : String(error)}</p>
+      <button onclick={() => location.reload()}>reload</button>
+      <button onclick={reset}>reset local data</button>
+    </main>
+  {/snippet}
+</svelte:boundary>

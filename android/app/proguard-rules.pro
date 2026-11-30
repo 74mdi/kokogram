@@ -1,0 +1,5 @@
+-keep class com.sun.jna.** { *; }
+-keep class uniffi.** { *; }
+-dontwarn java.awt.*
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**

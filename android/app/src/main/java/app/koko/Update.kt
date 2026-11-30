@@ -1,0 +1,49 @@
+package app.koko
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.koko.design.Koko
+import app.koko.design.KokoType
+
+/** Where the in-app update is. Shown by [UpdateBar]. */
+sealed interface UpdateUi {
+    data object Idle : UpdateUi
+    data class Available(val tag: String) : UpdateUi
+    data class Downloading(val tag: String, val progress: Float) : UpdateUi
+    data class Failed(val tag: String, val reason: String) : UpdateUi
+    data class Installing(val tag: String) : UpdateUi
+}
+
+/** A one-line strip above the app: "update" or "dismiss", then a progress bar, retry on failure. */
+@Composable
+fun UpdateBar(m: Model) {
+    val c = Koko.colors
+    val u = m.update
+    if (u is UpdateUi.Idle) return
+    Column(Modifier.fillMaxWidth().background(c.surface2)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = COMPACT).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val text = when (u) {
+                is UpdateUi.Available -> "update ${u.tag} is out"
+                is UpdateUi.Downloading -> "downloading ${u.tag}, ${(u.progress * 100).toInt()}%"
+                is UpdateUi.Failed -> u.reason
+                is UpdateUi.Installing -> "installing ${u.tag}"
+                UpdateUi.Idle -> ""
+            }
+            Label(text, KokoType.sm, if (u is UpdateUi.Failed) c.danger else c.ink, Modifier.weight(1f))
+            when (u) {
+                is UpdateUi.Available -> { TextAction("update", { m.applyUpdate(u.tag) }, primary = true); TextAction("dismiss", { m.dismissUpdate() }) }
+                is UpdateUi.Failed -> { TextAction("retry", { m.applyUpdate(u.tag) }, primary = true); TextAction("dismiss", { m.dismissUpdate() }) }
+                is UpdateUi.Downloading -> TextAction("cancel", { m.dismissUpdate() })
+                is UpdateUi.Installing -> TextAction("dismiss", { m.dismissUpdate() })
+                UpdateUi.Idle -> {}
+            }
+        }
+        if (u is UpdateUi.Downloading) Box(Modifier.fillMaxWidth().height(2.dp).background(c.line)) {
+            Box(Modifier.fillMaxWidth(u.progress.coerceIn(0f, 1f)).fillMaxHeight().background(c.accent))
+        }
+    }
+}

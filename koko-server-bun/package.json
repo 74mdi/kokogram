@@ -1,0 +1,19 @@
+{
+  "name": "koko-server-bun",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An alternative Koko server in TypeScript on Bun. The Rust server (koko-server) is the canonical one.",
+  "type": "module",
+  "scripts": {
+    "start": "bun src/main.ts",
+    "check": "tsc --noEmit",
+    "test": "bun test ./test/",
+    "conformance": "bun test ./conformance/ --timeout 60000",
+    "conformance:rust": "KOKO_SERVER=rust bun test ./conformance/ --timeout 60000",
+    "conformance:both": "bun run conformance && bun run conformance:rust"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^5.6.0"
+  }
+}

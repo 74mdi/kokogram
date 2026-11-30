@@ -1,0 +1,34 @@
+{
+  "name": "koko-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "sync-design": "node scripts/sync-design.mjs",
+    "releases": "node scripts/releases.mjs",
+    "dev": "npm run sync-design && vite dev",
+    "build": "npm run sync-design && npm run releases && vite build && node scripts/og-tags.mjs",
+    "preview": "vite preview",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "e2e": "node e2e/chat.mjs && node e2e/w3.mjs",
+    "og": "node scripts/og.mjs"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-static": "^3.0.0",
+    "@sveltejs/kit": "^2.0.0",
+    "@sveltejs/vite-plugin-svelte": "^5.0.0",
+    "@types/node": "^22.20.7",
+    "fake-indexeddb": "^6.2.8",
+    "marked": "^15.0.0",
+    "playwright-core": "^1.65.1",
+    "svelte": "^5.0.0",
+    "svelte-check": "^4.0.0",
+    "typescript": "^5.0.0",
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0"
+  }
+}

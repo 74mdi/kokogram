@@ -1,0 +1,16 @@
+[package]
+name = "koko-client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+koko-ui = { path = "../koko-ui" }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = { version = "0.1", default-features = false }
+
+[features]
+default = []
+wgpu = ["koko-ui/wgpu"]

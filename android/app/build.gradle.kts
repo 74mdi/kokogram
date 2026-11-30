@@ -1,0 +1,63 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "app.koko"
+    compileSdk = 34
+    defaultConfig {
+        applicationId = "app.koko"
+        minSdk = 26
+        targetSdk = 34
+        // CI passes the run number and the tag, so every release installs over the last one. Local builds stay at 1.
+        versionCode = (System.getenv("KOKO_VERSION_CODE") ?: "1").toInt()
+        versionName = System.getenv("KOKO_VERSION_NAME") ?: "0.1.0"
+        ndk { abiFilters += listOf("arm64-v8a") }
+    }
+    // The release key comes from the environment (CI secrets), never from the repo. Without it a local build falls back to the debug key.
+    val releaseKey = System.getenv("KOKO_KEYSTORE_FILE")
+    signingConfigs {
+        if (releaseKey != null) create("release") {
+            storeFile = file(releaseKey)
+            storePassword = System.getenv("KOKO_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("KOKO_KEY_ALIAS")
+            keyPassword = System.getenv("KOKO_KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName(if (releaseKey != null) "release" else "debug")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+    buildFeatures { compose = true }
+    sourceSets["main"].kotlin.srcDir("../../design/generated")
+    sourceSets["main"].res.srcDir("../../design/res")
+    testOptions { unitTests.isIncludeAndroidResources = true }
+    packaging { jniLibs { useLegacyPackaging = false } }
+}
+
+dependencies {
+    implementation("net.java.dev.jna:jna:5.14.0@aar")
+    implementation(platform("androidx.compose:compose-bom:2024.09.00"))
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.activity:activity-compose:1.9.2")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.5")
+    implementation("org.unifiedpush.android:connector:2.5.0")
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    testImplementation("junit:junit:4.13.2")
+    // Compose UI tests run on the JVM with Robolectric, so CI needs no emulator. Test-only, never in the APK.
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+}

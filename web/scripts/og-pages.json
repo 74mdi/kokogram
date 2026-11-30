@@ -1,0 +1,16 @@
+{
+  "site": "https://kokoz.pages.dev",
+  "pages": [
+    { "path": "/", "key": "home", "label": "", "title": "Chat that stays small.", "description": "Servers, channels, direct messages and invites. A username is your whole identity. One small server you can host yourself." },
+    { "path": "/download/", "key": "download", "label": "download", "title": "Download koko", "description": "Desktop, Android and iPhone clients, and the server. Linux, Windows, macOS." },
+    { "path": "/app/", "key": "app", "label": "web app", "title": "Koko in your browser", "description": "Sign in with a username and a server address. Works offline, sends when you are back." },
+    { "path": "/docs/self-hosting/", "key": "docs-self-hosting", "label": "docs", "title": "Self-hosting", "description": "One binary and one SQLite file. Run the koko server on a small VPS." },
+    { "path": "/docs/clients/", "key": "docs-clients", "label": "docs", "title": "Clients", "description": "The desktop, Android, iPhone and web clients, and what each one does." },
+    { "path": "/docs/free-hosting/", "key": "docs-free-hosting", "label": "docs", "title": "Free hosting, no credit card", "description": "Where to run the server and the web client for free, with the limits listed." },
+    { "path": "/docs/build/", "key": "docs-build", "label": "docs", "title": "Build from source", "description": "Build the server, the desktop client and the web client from this repository." },
+    { "path": "/docs/configuration/", "key": "docs-configuration", "label": "docs", "title": "Configuration", "description": "Environment variables the server reads, and its fixed limits." },
+    { "path": "/docs/api/", "key": "docs-api", "label": "docs", "title": "API", "description": "The REST routes and the MessagePack WebSocket protocol." },
+    { "path": "/docs/faq/", "key": "docs-faq", "label": "docs", "title": "FAQ", "description": "Short answers about koko, accounts, hosting and privacy." },
+    { "path": "/docs/privacy/", "key": "docs-privacy", "label": "docs", "title": "Privacy", "description": "What the server stores, what it can read, and what version 1 does not encrypt." }
+  ]
+}

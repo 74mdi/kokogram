@@ -1,0 +1,6 @@
+node_modules
+.svelte-kit
+build
+static/tokens.css
+static/icons.svg
+static/fonts

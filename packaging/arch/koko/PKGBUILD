@@ -1,0 +1,30 @@
+# Maintainer: 7amdi <https://7amdi.is-a.dev>
+# Builds koko from source.
+pkgname=koko
+pkgver=0.4.0
+pkgrel=1
+pkgdesc='Private chat client'
+arch=('x86_64')
+url='https://kokoz.pages.dev'
+license=('MIT')
+depends=('libxkbcommon')
+makedepends=('cargo' 'libxkbcommon' 'wayland' 'libx11')
+options=('!lto')
+optdepends=('wayland: Wayland sessions' 'libx11: X11 sessions' 'vulkan-icd-loader: GPU rendering' 'libayatana-appindicator: tray icon on some desktops')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/74mdi/koko/archive/refs/tags/v4.2.1.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "koko-4.2.1"
+  cargo fetch --locked
+}
+
+build() {
+  cd "koko-4.2.1"
+  cargo build --release --locked -p koko-client
+}
+
+package() {
+  cd "koko-4.2.1"
+  packaging/linux/stage.sh target/release/koko-client "$pkgdir" /usr "$pkgver"
+}
