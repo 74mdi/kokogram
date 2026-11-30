@@ -130,3 +130,11 @@ textarea{padding:var(--s3);resize:none;field-sizing:content;max-height:30vh;line
 .pick button{display:block;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:var(--s2) var(--s3);border-radius:var(--r-row);cursor:pointer}
 .pick button:hover{background:var(--surface2)}
 .safety{font-family:ui-monospace,monospace;font-size:var(--t-md);letter-spacing:.04em;word-spacing:.5em;margin:0;overflow-wrap:anywhere}
+
+.chan span b.t{display:block;font-weight:inherit;overflow:hidden;text-overflow:ellipsis}
+.chan span small{display:block;color:var(--ink3);font-size:.8em;overflow:hidden;text-overflow:ellipsis}
+.chan .flag{font-style:normal;font-size:.7em;color:var(--ink3);text-transform:uppercase}
+.badge.quiet{background:var(--surface2);color:var(--ink2)}
+.chan.arch{cursor:default}
+.mini{border:1px solid var(--line, var(--surface2));background:none;color:var(--ink2);font:inherit;font-size:.8em;padding:2px var(--s2);border-radius:var(--r-row);cursor:pointer}
+.mini:hover,.mini[aria-pressed=true]{background:var(--surface2);color:var(--ink)}

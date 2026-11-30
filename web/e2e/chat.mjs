@@ -81,6 +81,19 @@ await pb.click(`.chan:has-text("${alice}")`);
 await pb.waitForSelector('.msg:has-text("after your reload")');
 await pb.waitForSelector('.msg:has-text("hi alice")');
 
+// The list shows the newest message, and pin, mute and archive stick.
+await pb.waitForSelector(`.chan:has-text("${alice}"):has-text("after your reload")`);
+await pb.click(`.chan:has-text("${alice}")`);
+await pb.click('button.mini:has-text("Pin")');
+await pb.waitForSelector(`.chan:has-text("${alice}") .flag:has-text("pin")`);
+await pb.click('button.mini:has-text("Mute")');
+await pb.waitForSelector(`.chan:has-text("${alice}") .flag:has-text("muted")`);
+await pb.click('button.mini:has-text("Archive")');
+await pb.waitForSelector('.chan:has-text("Archived (1)")');
+await pb.click('.chan:has-text("Archived (1)")');
+await pb.click('button.mini:has-text("Restore")');
+await pb.waitForSelector(`.chan[aria-current]:has-text("${alice}")`);
+
 await pa.screenshot({ path: '/tmp/kokogram-web-alice.png' });
 await browser.close();
 assert.deepEqual(errors.filter((e) => !/favicon|manifest/.test(e)), []);

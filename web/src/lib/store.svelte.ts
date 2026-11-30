@@ -28,6 +28,9 @@ class Store {
   link = $state<LinkState>('offline');
   chats = $state<ChatInfo[]>([]);
   unread = $state<Record<number, number>>({});
+  /** Newest message text per chat, for the list. Never leaves this device. */
+  preview = $state<Record<number, string>>({});
+  archived = $state<ChatInfo[]>([]);
   chatId = $state<number | null>(null);
   messages = $state<Record<number, Msg[]>>({});
   pending = $state<OutRow[]>([]);
@@ -128,14 +131,22 @@ class Store {
     const s = this.engine!.state;
     if (s) {
       this.me = s.username;
-      this.chats = s.chats.filter((c) => !c.archived);
+      // Pinned chats first, then the server's order.
+      this.chats = s.chats.filter((c) => !c.archived).sort((a, b) => Number(b.pinned) - Number(a.pinned));
+      this.archived = s.chats.filter((c) => c.archived);
     }
   }
 
   private async refreshUnread(): Promise<void> {
     const next: Record<number, number> = {};
-    for (const c of this.chats) next[c.id] = await this.engine!.unread(c.id);
+    const prev: Record<number, string> = {};
+    for (const c of this.chats) {
+      next[c.id] = await this.engine!.unread(c.id);
+      const last = (await this.engine!.history(c.id, null, 1))[0];
+      if (last && !last.deleted) prev[c.id] = (last.author === this.me ? 'You: ' : '') + last.content.replace(/\s+/g, ' ').slice(0, 80);
+    }
     this.unread = next;
+    this.preview = prev;
   }
 
   private async load(chat: number): Promise<void> {
@@ -221,6 +232,7 @@ class Store {
   }
 
   searchUsers = (q: string) => this.engine!.api.searchUsers(q);
+  setChat = (chat: number, b: { pinned?: boolean; muted?: boolean; archived?: boolean }) => this.engine!.api.chatSettings(chat, b).then(() => this.engine!.refreshState());
   devices = () => this.engine!.api.devices();
   pushKey = () => this.engine!.api.pushKey();
   pushAdd = (b: { kind: string; endpoint: string; p256dh?: string; auth?: string }) => this.engine!.api.pushAdd(b);

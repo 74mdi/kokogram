@@ -31,6 +31,7 @@
   const replying = $derived(replyTo === null ? null : (byId.get(replyTo) ?? null));
   let flash = $state<number | null>(null);
 
+  let showArchived = $state(false);
   const title = (c: ChatInfo) => (c.kind === 'self' ? 'Note to self' : c.peer);
 
   $effect(() => setBadge(store.unreadTotal()));
@@ -116,9 +117,17 @@
     {#each store.chats as c (c.id)}
       {@const n = store.unread[c.id] ?? 0}
       <button class="chan" aria-current={c.id === store.chatId} onclick={() => { drawer = false; void store.select(c.id); }}>
-        {#if c.kind === 'dm'}<i class="dot" class:on={store.isOnline(c.peer)} role="img" aria-label={store.isOnline(c.peer) ? 'online' : 'offline'}></i>{/if}<span>{title(c)}</span>{#if n > 0}<b class="badge" aria-label="{n} unread">{n}</b>{/if}
+        {#if c.kind === 'dm'}<i class="dot" class:on={store.isOnline(c.peer)} role="img" aria-label={store.isOnline(c.peer) ? 'online' : 'offline'}></i>{/if}<span><b class="t">{title(c)}</b>{#if store.preview[c.id]}<small dir="auto">{store.preview[c.id]}</small>{/if}</span>{#if c.pinned}<em class="flag" title="Pinned">pin</em>{/if}{#if c.muted}<em class="flag" title="Muted">muted</em>{/if}{#if n > 0}<b class="badge" class:quiet={c.muted} aria-label="{n} unread">{n}</b>{/if}
       </button>
     {/each}
+    {#if store.archived.length}
+      <button class="chan" aria-expanded={showArchived} onclick={() => (showArchived = !showArchived)}><span>Archived ({store.archived.length})</span></button>
+      {#if showArchived}
+        {#each store.archived as c (c.id)}
+          <div class="chan arch"><span>{title(c)}</span><button class="mini" onclick={() => void store.setChat(c.id, { archived: false })}>Restore</button></div>
+        {/each}
+      {/if}
+    {/if}
     <button class="chan" onclick={() => (newChat = true)}><Icon name="plus" /><span>New chat</span></button>
     <div class="grow"></div>
     <button class="chan" onclick={() => (settings = true)}><Icon name="settings" /><span>Settings</span></button>
@@ -131,6 +140,11 @@
       <span class="link" data-state={store.link} title={store.link === 'online' ? 'online' : undefined} role="status" aria-live="polite">
         <i class="dot" aria-hidden="true"></i>{#if store.link === 'connecting'}<span>connecting</span>{:else if store.link === 'offline'}<span>offline, sending later</span>{:else if store.link === 'auth'}<span>sign in again</span>{/if}
       </span>
+      {#if chat}
+        <button class="mini" aria-pressed={chat.pinned} onclick={() => void store.setChat(chat.id, { pinned: !chat.pinned })}>{chat.pinned ? 'Unpin' : 'Pin'}</button>
+        <button class="mini" aria-pressed={chat.muted} onclick={() => void store.setChat(chat.id, { muted: !chat.muted })}>{chat.muted ? 'Unmute' : 'Mute'}</button>
+        <button class="mini" onclick={() => void store.setChat(chat.id, { archived: true })}>Archive</button>
+      {/if}
       {#if chat?.kind === 'dm'}<button class="ic tog" aria-label="Safety number" title="Safety number" onclick={() => (verify = true)}><Icon name="shield" /></button>{/if}
     </header>
     <ol class="msgs" bind:this={list} {onscroll} aria-live="polite" aria-relevant="additions" aria-label="Message list">
