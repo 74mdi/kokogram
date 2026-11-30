@@ -1,4 +1,4 @@
-// server: an alternative implementation of the Kokogram server. The Rust server is the canonical one.
+// The Kokogram server: a blind ciphertext mailbox. Reads its settings from the environment, then serves.
 import { existsSync, renameSync } from "node:fs";
 import { Db } from "./db.ts";
 import { serve } from "./server.ts";

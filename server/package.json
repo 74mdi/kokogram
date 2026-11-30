@@ -2,15 +2,13 @@
   "name": "kokogram-server",
   "version": "0.1.0",
   "private": true,
-  "description": "An alternative Kokogram server in TypeScript on Bun. The Rust server (kokogram-server) is the canonical one.",
+  "description": "The Kokogram server: a blind ciphertext mailbox on Bun and TypeScript.",
   "type": "module",
   "scripts": {
     "start": "bun src/main.ts",
     "check": "tsc --noEmit",
     "test": "bun test ./test/",
-    "conformance": "bun test ./conformance/ --timeout 60000",
-    
-    
+    "conformance": "bun test ./conformance/ --timeout 60000"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
