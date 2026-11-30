@@ -6,6 +6,16 @@ uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-30
+
+### Added
+
+- Desktop and Android draw the pictures people send from the web client, and show profile pictures
+  next to names. The client keeps PNG, JPEG and WebP pictures up to 6 MB; anything else still shows
+  as its caption. A picture is stored with its message and goes when the message is deleted, and a
+  profile picture is replaced or removed by the newer one the sender sends.
+- iOS keeps the pictures too (they arrive through the shared core) but does not draw them yet.
+
 ## [0.3.0] - 2026-11-30
 
 ### Added

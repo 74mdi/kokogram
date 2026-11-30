@@ -225,6 +225,18 @@ Built only: the desktop group screens (compiled, not opened), Android (compiled 
 the emulator), iOS (not built in CI for this commit unless the iOS workflow was run). Not tested:
 a group between a web client and a Rust client. Old clients cannot parse a chat list with a group.
 
+## v0.4.0, pictures and profile pictures on desktop and Android
+
+The Rust core now keeps the picture of a message and the profile picture of a person (two new cache
+tables, history kept), the ffi exposes them, and desktop (iced) and Android (Compose) draw them.
+Run: unit tests for storing, replacing, taking back and refusing a picture, and a run across two real
+clients on a real server: the web engine sent a PNG picture and a PNG profile picture and the Rust
+core stored both, byte for byte equal to the files sent. Built only: the desktop drawing (compiled,
+and a window under Xvfb opened to the sign-in screen, but I could not type into it there, so the chat
+view with a picture has not been looked at), the Android drawing (compiled and unit tests green in CI,
+not run on the emulator), and iOS, which draws nothing yet. Sending a picture from desktop or
+Android is not built either.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
