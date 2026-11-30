@@ -1,6 +1,6 @@
 // Two real browsers, the real Bun server, the built site. Everything goes through the UI: create two accounts,
 // open a chat, send, receive, reply, edit, delete, compare safety numbers and reload with keys intact.
-// Run: KOKOGRAM_CORS_ORIGIN=http://127.0.0.1:4173 KOKOGRAM_BIND=127.0.0.1:18090 bun ../server/src/main.ts, `npx vite preview --port 4173`, then `node e2e/chat.mjs`.
+// Run: KOKOGRAM_CORS_ORIGIN=http://127.0.0.1:4173 KOKOGRAM_BIND=127.0.0.1:18090 bun ../server/src/main.ts, `npx vite preview --host 127.0.0.1 --port 4173`, then `node e2e/chat.mjs`.
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 

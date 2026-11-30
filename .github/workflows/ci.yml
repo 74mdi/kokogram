@@ -65,8 +65,8 @@ jobs:
       - working-directory: web
         run: |
           KOKOGRAM_CORS_ORIGIN=http://127.0.0.1:4173 KOKOGRAM_BIND=127.0.0.1:18090 KOKOGRAM_DB=/tmp/e2e.db bun ../server/src/main.ts &
-          npx vite preview --port 4173 &
-          sleep 5
+          npx vite preview --host 127.0.0.1 --port 4173 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/app/ >/dev/null && curl -sf http://127.0.0.1:18090/healthz >/dev/null && break; sleep 1; done
           node e2e/chat.mjs
   # Gradle plus Robolectric is the slowest job, so it runs by hand (Actions tab, Run workflow), not on every push.
   android-tests:
