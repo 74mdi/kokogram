@@ -246,3 +246,23 @@ fn pictures_and_profile_pictures_travel_from_one_client_to_another() {
     wait_for("bob sees it taken back", || bob.avatar("alicepic").is_none());
     assert!(alice.send_picture(chat, "", b"not a picture", None).is_err());
 }
+
+#[test]
+fn a_device_that_signs_in_later_still_gets_the_profile_picture() {
+    let srv = start_server("late-device-avatar");
+    let alice = client(&srv, "alicelate", "laptop");
+    let bob = client(&srv, "boblate", "phone");
+    let chat = alice.block_on(alice.open_chat("boblate")).unwrap();
+    bob.block_on(bob.open_chat("alicelate")).unwrap();
+    let mut file = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(image::RgbImage::from_fn(200, 200, |x, y| image::Rgb([x as u8, y as u8, 7]))).write_to(&mut file, image::ImageFormat::Png).unwrap();
+    alice.set_avatar(Some(&file.into_inner())).unwrap();
+    wait_for("the phone gets it", || bob.avatar("alicelate").is_some());
+
+    let tablet = login(&srv, "boblate", "tablet");
+    tablet.block_on(tablet.open_chat("alicelate")).unwrap();
+    assert!(tablet.avatar("alicelate").is_none(), "the tablet was not there when it was sent");
+    alice.send(chat, "hello tablet", None).unwrap();
+    wait_for("the tablet gets the message", || tablet.cached(chat, None, 10).len() == 1);
+    wait_for("and the picture sent before it existed", || tablet.avatar("alicelate").is_some());
+}

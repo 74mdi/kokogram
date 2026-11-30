@@ -128,6 +128,14 @@ describe('encrypted conversation across devices', () => {
     expect((await hal.avatars()).alice).toEqual(pic);
     await until('ivy gets it', async () => (await ivy.avatars()).alice !== undefined);
     expect((await ivy.avatars()).alice).toEqual(pic);
+    // A device that signs in after the picture went out still gets it, with the first message it receives.
+    const ivy2 = await client('bob', false);
+    await ivy2.refreshState();
+    expect((await ivy2.avatars()).alice).toBeUndefined();
+    await hal.send(await hal.openChat('bob'), 'hello new device');
+    await until('the new device gets the picture', async () => (await ivy2.avatars()).alice !== undefined);
+    expect((await ivy2.avatars()).alice).toEqual(pic);
+    ivy2.stop();
     // Nobody can set a picture for someone else: ivy's own entry stays empty.
     expect((await ivy.avatars()).bob).toBeUndefined();
     await expect(hal.setAvatar({ ...pic, w: 129 })).rejects.toThrow(/usable/);

@@ -429,6 +429,10 @@ impl Inner {
                 }
             }
         }
+        if !bundles.is_empty() {
+            // A device this one has never sent to: it missed every profile picture sent before, so send them again.
+            self.cache.kv_set("avatar-resend", "1");
+        }
         let guard = lock(&self.identity);
         let Some(identity) = guard.as_ref() else { return Err(Prep::Retry) };
         let mut out = Vec::with_capacity(targets.len());
@@ -530,7 +534,7 @@ impl Inner {
     }
 
     /// The server took the item, or nobody else needed it: a sent message joins the history now.
-    fn complete_outbox(&self, client_id: &str) {
+    fn complete_outbox(self: &Arc<Self>, client_id: &str) {
         let Some(o) = self.cache.outbox_get(client_id) else { return };
         self.cache.outbox_remove(client_id);
         if o.kind == "msg" {
@@ -543,6 +547,14 @@ impl Inner {
                 }
             }
             self.emit(Event::MessagesChanged { chat_id: o.chat_id });
+            if self.cache.kv_get("avatar-resend").as_deref() == Some("1") {
+                self.cache.kv_set("avatar-resend", "0");
+                let chats = lock(&self.state).as_ref().map(|s| s.chats.iter().map(|c| c.id).collect::<Vec<_>>()).unwrap_or_default();
+                for chat in chats {
+                    self.cache.kv_set(&format!("avatar-sent:{chat}"), "");
+                }
+                self.sync_avatar();
+            }
         }
         if o.kind == "avatar" {
             self.cache.kv_set(&format!("avatar-sent:{}", o.chat_id), &o.content);

@@ -272,9 +272,10 @@ clients, and is now kept and retried after 3 seconds.
 
 Picture slice, run on the Android emulator with the 0.5.0 APK: the system picker opened from
 the composer and from settings, a picture sent, the profile picture set and shown beside the
-name, and a web client received both the picture and the 128 px profile picture. Known gap: a
-device that signs in after someone set their profile picture does not get it until they set it
-again, because each chat gets it once.
+name, and a web client received both the picture and the 128 px profile picture. Found there: the
+Rust core sent a profile picture once per chat, so a device that signed in later never got it. Fixed
+(the core sends it again when it first sends to a device it had no session with), with a real-server
+test that fails without the fix. The web engine already handled it; a test now guards that too.
 
 UnifiedPush, run end to end with a real distributor (the ntfy 1.25.2 Android app from F-Droid
 and the public ntfy.sh server, on the redroid emulator): the app registered, the server stored
