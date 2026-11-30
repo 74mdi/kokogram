@@ -15,6 +15,6 @@
   <p>Nothing was sent. Try again, or copy a diagnostic without message text or encryption keys.</p>
   <div class="error-actions">
     <button class="btn" onclick={() => location.reload()}>Try again</button>
-    <button class="switch" onclick={() => void copyText(diagnostic(), 'Diagnostic copied')}>Copy diagnostic</button>
+    <button class="btn quiet" onclick={() => void copyText(diagnostic(), 'Diagnostic copied')}>Copy diagnostic</button>
   </div>
 </main>
