@@ -133,6 +133,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .crash h1{font-size:18px;margin:0}
 .crash p{margin:0;color:var(--muted,inherit);word-break:break-word}
 .crash button{border:1px solid currentColor;background:none;color:inherit;padding:8px 14px;border-radius:0;font:inherit;cursor:pointer}
+.splash,.error-page{min-height:100dvh;display:grid;place-items:center;align-content:center;gap:var(--s3);padding:var(--s4);text-align:center;color:var(--ink)}
+.splash img,.error-page img{animation:splash-breathe 1.2s var(--ease-out) infinite alternate}
+.splash p,.error-page p{margin:0;color:var(--ink2)}
+.error-page h1{margin:0;font-size:var(--t-lg)}
+.error-actions{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;justify-content:center}
+.error-actions .btn{background:var(--accent);color:var(--on-accent);padding:0 var(--s3);min-height:var(--sz-touch);border-radius:var(--r-md)}
+@keyframes splash-breathe{from{opacity:.7;transform:scale(.98)}to{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.splash img,.error-page img{animation-duration:.01ms;animation-iteration-count:1}}
 
 .pick{display:grid;gap:var(--s1)}
 .pick button{display:block;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:var(--s2) var(--s3);border-radius:var(--r-row);cursor:pointer}

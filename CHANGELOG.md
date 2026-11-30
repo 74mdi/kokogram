@@ -8,6 +8,8 @@ uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
+- The server now has a published GHCR container workflow (`ghcr.io/74mdi/kokogram-server:edge`), image healthcheck and graceful stop signal; the server README includes a persistent-volume run command.
+- Web startup now uses an animated SVG splash, and route/boundary failures offer a custom recovery page plus a copyable diagnostic that excludes message text and keys.
 - Images now open in a full-size viewer on web, Android and iOS, with download/save actions; Android uses MediaStore and asks for legacy photo permission only on older devices.
 - Chat rows no longer repeat profile pictures beside every message. The active chat header carries the person’s avatar, while profile/detail surfaces expose presence, encryption context, members and chat controls.
 - Desktop and Android message media can use the larger chat width instead of the previous thumbnail-sized cap.

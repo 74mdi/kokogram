@@ -14,6 +14,16 @@ KOKOGRAM_BIND=127.0.0.1:8080 KOKOGRAM_DB=kokogram.db bun src/main.ts
 
 Configuration is environment variables: `KOKOGRAM_BIND`, `KOKOGRAM_DB`, `KOKOGRAM_TRUST_PROXY`, `KOKOGRAM_CORS_ORIGIN`.
 
+## Container
+
+Every push to `main` builds `ghcr.io/74mdi/kokogram-server:edge` through GitHub Actions.
+The image keeps its database in `/data`, exposes port 8080 and has a `/healthz`
+healthcheck. For a local run:
+
+```
+docker run --name kokogram --restart unless-stopped -p 8080:8080 -v kokogram-data:/data ghcr.io/74mdi/kokogram-server:edge
+```
+
 ## One-line install
 
 ```

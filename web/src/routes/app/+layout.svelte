@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { apply } from '$lib/ui.svelte';
   import Toast from '$lib/Toast.svelte';
+  import { copyText } from '$lib/toast.svelte';
   let { children } = $props();
   /** Wipe what this browser keeps for kokogram (session, settings, cache) and start clean. */
   async function reset() {
@@ -27,6 +28,7 @@
       <h1>kokogram hit an error</h1>
       <p>{error instanceof Error ? error.message : String(error)}</p>
       <button onclick={() => location.reload()}>reload</button>
+      <button onclick={() => void copyText([`kokogram web error`, `message: ${error instanceof Error ? error.message : String(error)}`, `path: ${location.pathname}`, `user-agent: ${navigator.userAgent}`].join('\n'), 'Diagnostic copied')}>copy diagnostic</button>
       <button onclick={reset}>reset local data</button>
     </main>
   {/snippet}

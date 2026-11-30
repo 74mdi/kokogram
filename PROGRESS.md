@@ -12,6 +12,12 @@ repeated on every message row. Android detail sheets and the web profile surface
 show presence and encryption context. Desktop source changes are compile-checked;
 native Android/iOS rendering and photo-library flows remain **untested** on devices.
 
+Reliability/distribution pass: the server now has a GHCR image workflow, `/healthz`
+container healthcheck and persistent-volume instructions. The web client has an animated
+SVG splash and custom route/boundary error surfaces with copyable, message/key-free
+diagnostics. Docker image execution is **untested** here because Docker is not installed;
+the server release and native update flows still require CI/release artifacts.
+
 Navigation pass, Android slice: the signed-in home has a compact profile/status header,
 last-message previews, unread counters and a three-action bottom bar. Settings is now a
 full-page surface with system back handling. Ctrl/⌘ N and Ctrl/⌘ , are available with a
