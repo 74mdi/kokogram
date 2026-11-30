@@ -2,6 +2,24 @@
 
 Why things are the way they are. Newest first.
 
+## D7 (2026-11-30) - pictures and profile pictures live inside the sealed payload
+
+Decided with the v0.2.0 slice.
+
+- A picture message is a normal `msg` payload with an optional `image` field
+  (WebP, JPEG, PNG or GIF, at most 800 KB, at most 4096 px a side). Older
+  clients ignore the field and show the text, so nothing about the server or
+  the envelope format changed.
+- A profile picture is a new payload kind, `avatar`, with a 128 px square and
+  a millisecond timestamp. It is sent to each chat and to the sender's own
+  devices. A receiver applies it only to the person who sent it and keeps the
+  newest by timestamp. The server sees ciphertext only, as with any message.
+- Every client now parses an unknown kind as "ignored" rather than as a decrypt
+  failure, so a newer client can add kinds without older ones showing errors.
+  A payload with no kind at all is still a decrypt failure.
+- The server's per-send limit rose to 6 MB (frame limit 8 MiB), because a
+  sealed picture is one envelope per device.
+
 ## D6 (2026-11-30) - push without Google
 
 Android uses a foreground service plus UnifiedPush, with no Firebase. The web uses Web

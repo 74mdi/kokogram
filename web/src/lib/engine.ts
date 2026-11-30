@@ -2,10 +2,10 @@
 // code runs under Node against the real server in the tests. The design is kokogram-client-core/src/core.rs.
 import { Api, ApiError, wsUrl, type DeviceKey } from './api';
 import { Connection, type LinkState } from './connection';
-import { E2eError, Identity, hasSession, isImg, open, parsePayload, payloadBytes, seal, type Img, type Payload, type BundleJson } from './e2e';
+import { E2eError, Identity, hasSession, imgBytes, isImg, open, parsePayload, payloadBytes, seal, type Img, type Payload, type BundleJson } from './e2e';
 import type { Msg, OutRow, Store } from './idb';
 import type { AppState, InEnvelope, OutEnvelope, ServerMsg } from './protocol';
-import { IMAGE_TEXT, MESSAGE_MAX_BYTES } from './rules';
+import { AVATAR_MAX_BYTES, AVATAR_SIDE, IMAGE_TEXT, MESSAGE_MAX_BYTES } from './rules';
 import { sealingKey } from './keystore';
 
 /** One-time prekeys uploaded per batch, and the level below which the device tops them up. */
@@ -18,6 +18,7 @@ export type EngineEvent =
   | { t: 'outbox'; chat: number }
   | { t: 'chat-read'; chat: number }
   | { t: 'presence' }
+  | { t: 'avatars' }
   | { t: 'typing'; chat: number; user: string }
   | { t: 'notify'; chat: number; message: Msg; direct: boolean }
   | { t: 'key-changed'; user: string }
@@ -193,6 +194,49 @@ export class Engine {
       this.emit({ t: 'state' });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) await this.signedOut('Your session ended. Sign in again.');
+      return;
+    }
+    await this.syncAvatar();
+  }
+
+  /** The profile pictures this device knows, by username. */
+  async avatars(): Promise<Record<string, Img>> {
+    return (await this.db.kvGet<Record<string, Img>>('avatars')) ?? {};
+  }
+
+  /** Sets or removes your picture here and sends it to every chat, including your own other devices. */
+  async setAvatar(image: Img | null): Promise<void> {
+    const me = this.needSession();
+    if (image) {
+      image = { mime: image.mime, data: image.data, w: image.w, h: image.h };
+      if (!isImg(image) || image.w !== image.h || image.w > AVATAR_SIDE || imgBytes(image) > AVATAR_MAX_BYTES) throw new Error('That is not a usable profile picture.');
+    }
+    // Milliseconds, so a change right after another one still wins.
+    const ts = Date.now();
+    await this.db.kvSet('avatar-mine', { image, ts });
+    await this.db.kvSet('avatar-ts', { ...((await this.db.kvGet<Record<string, number>>('avatar-ts')) ?? {}), [me]: ts });
+    await this.keepAvatar(me, image);
+    await this.syncAvatar();
+  }
+
+  private async keepAvatar(user: string, image: Img | null): Promise<void> {
+    const all = await this.avatars();
+    if (image) all[user] = image;
+    else delete all[user];
+    await this.db.kvSet('avatars', all);
+    this.emit({ t: 'avatars' });
+  }
+
+  /** Sends your current picture to each chat that has not got this version of it yet. A send that failed is tried again on the next refresh. */
+  private async syncAvatar(): Promise<void> {
+    const mine = await this.db.kvGet<{ image: Img | null; ts: number }>('avatar-mine');
+    if (!mine || !this.state) return;
+    const pending = (await this.db.outboxAll()).filter((o) => o.kind === 'avatar');
+    for (const c of this.state.chats) {
+      const queued = pending.filter((o) => o.chat_id === c.id);
+      if (queued.some((o) => o.content === String(mine.ts)) || (await this.db.kvGet<string>(`avatar-sent:${c.id}`)) === String(mine.ts)) continue;
+      // An older picture still waiting goes out first. The receiver keeps the newest by its timestamp.
+      await this.queue(c.id, 'avatar', String(mine.ts), null, () => ({ kind: 'avatar', image: mine.image, ts: mine.ts }));
     }
   }
 
@@ -409,7 +453,7 @@ export class Engine {
     if (!o) return;
     await this.db.outboxDel(clientId);
     this.emit({ t: 'outbox', chat: o.chat_id });
-    if (o.kind !== 'read') this.emit({ t: 'send-failed', client_id: clientId, chat: o.chat_id, message });
+    if (o.kind !== 'read' && o.kind !== 'avatar') this.emit({ t: 'send-failed', client_id: clientId, chat: o.chat_id, message });
   }
 
   private async outboxGet(clientId: string): Promise<OutRow | undefined> {
@@ -421,6 +465,7 @@ export class Engine {
     const o = await this.outboxGet(clientId);
     if (!o) return;
     await this.db.outboxDel(clientId);
+    if (o.kind === 'avatar') await this.db.kvSet(`avatar-sent:${o.chat_id}`, o.content);
     if (o.kind === 'msg') {
       await this.db.putMessage({ chat_id: o.chat_id, author: this.username ?? '', client_id: o.client_id, content: o.content, ...(o.image ? { image: o.image } : {}), reply_to: o.reply_to, created: nowSecs(), edited: null, deleted: false });
       this.emit({ t: 'messages', chat: o.chat_id });
@@ -511,6 +556,20 @@ export class Engine {
           await this.db.markDeleted(m.id);
           this.emit({ t: 'messages', chat });
         }
+        return;
+      }
+      case 'ignored':
+        return;
+      case 'avatar': {
+        // A picture only ever applies to the person who sent it. Your own devices keep yours in sync this way.
+        if (p.image && !(p.image.w === p.image.h && p.image.w <= AVATAR_SIDE && imgBytes(p.image) <= AVATAR_MAX_BYTES)) return;
+        // The same picture arrives once per chat, and out of order across chats. Keep the newest.
+        const seen = (await this.db.kvGet<Record<string, number>>('avatar-ts')) ?? {};
+        if ((seen[e.sender] ?? 0) >= p.ts) return;
+        seen[e.sender] = p.ts;
+        await this.db.kvSet('avatar-ts', seen);
+        if (e.sender === me) await this.db.kvSet('avatar-mine', { image: p.image, ts: p.ts });
+        await this.keepAvatar(e.sender, p.image);
         return;
       }
       case 'read': {

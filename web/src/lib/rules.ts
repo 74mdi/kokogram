@@ -9,6 +9,9 @@ export const MESSAGE_MAX_BYTES = 4000;
 export const IMAGE_MAX_BYTES = 800_000;
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const IMAGE_MAX_SIDE = 4096;
+/** Profile pictures are small squares. */
+export const AVATAR_SIDE = 128;
+export const AVATAR_MAX_BYTES = 40_000;
 /** What other clients show as the text of an image message, since they only know text. */
 export const IMAGE_TEXT = '[image]';
 

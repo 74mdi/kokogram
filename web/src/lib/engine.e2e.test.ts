@@ -118,6 +118,28 @@ describe('encrypted conversation across devices', () => {
     await until('dave catches up', async () => (await texts(dave, chat)).includes('while you were away'));
   }, 60000);
 
+  it('sends a profile picture to the people you chat with, and takes it back', async () => {
+    const hal = await client('alice', false);
+    const ivy = await client('bob', false);
+    await hal.openChat('bob');
+    await ivy.refreshState();
+    const pic = { mime: 'image/webp', data: Buffer.from(new Uint8Array(3000).map((_, i) => i * 7)).toString('base64'), w: 128, h: 128 };
+    await hal.setAvatar(pic);
+    expect((await hal.avatars()).alice).toEqual(pic);
+    await until('ivy gets it', async () => (await ivy.avatars()).alice !== undefined);
+    expect((await ivy.avatars()).alice).toEqual(pic);
+    // Nobody can set a picture for someone else: ivy's own entry stays empty.
+    expect((await ivy.avatars()).bob).toBeUndefined();
+    await expect(hal.setAvatar({ ...pic, w: 129 })).rejects.toThrow(/usable/);
+    const fails: string[] = [];
+    hal.on((e) => e.t === 'send-failed' && fails.push(e.message));
+    await hal.setAvatar(null);
+    await until('ivy sees it removed', async () => fails.length > 0 || (await ivy.avatars()).alice === undefined);
+    expect(fails).toEqual([]);
+    // The picture is not a message: no chat shows it.
+    expect((await ivy.history(await ivy.openChat('alice'), null, 50)).some((m) => m.content.includes('avatar'))).toBe(false);
+  }, 60000);
+
   it('sends a picture at the size limit through the real server, and refuses bad ones', async () => {
     // Registration is limited to 5 per hour per address, so this reuses carol and dave on fresh devices.
     const fay = await client('carol', false);

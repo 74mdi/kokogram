@@ -588,6 +588,7 @@ impl Inner {
                     self.emit(Event::MessagesChanged { chat_id: chat });
                 }
             }
+            Payload::Ignored => {}
             Payload::Read { upto } => {
                 // Only your own devices may move your read marker.
                 if e.sender != me {

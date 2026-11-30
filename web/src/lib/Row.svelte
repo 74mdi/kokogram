@@ -1,6 +1,7 @@
 <script lang="ts">
   import { parse, render, isRtl } from './markdown';
   import Icon from './Icon.svelte';
+  import Avatar from './Avatar.svelte';
   import { slot } from './identity';
   import type { Msg } from './idb';
   import { IMAGE_TEXT } from './rules';
@@ -22,7 +23,7 @@
 
 <li class="msg" id={id === undefined ? undefined : 'm' + id} class:flash class:dim>
   <span class="time">{time(m.created)}</span>
-  <span class={'who c' + slot(m.author).color} title={m.author}>{m.author}</span>
+  <span class={'who c' + slot(m.author).color} title={m.author}><Avatar user={m.author} size={16} /> {m.author}</span>
   <div class="text">
     {#if m.deleted}<em class="gone">message deleted</em>{:else}{#if quote}<button type="button" class="quote" onclick={onquote} aria-label="Go to the message {quote.author} wrote"><b class={'c' + slot(quote.author).color}>{quote.author}</b> <span>{quote.content}</span></button>{/if}{#if m.image}<img class="pic" src="data:{m.image.mime};base64,{m.image.data}" width={m.image.w} height={m.image.h} alt="Sent by {m.author}" loading="lazy" />{/if}{#if !(m.image && m.content === IMAGE_TEXT)}<div use:body={m.content} dir={isRtl(m.content) ? 'rtl' : 'ltr'}></div>{/if}{#if m.edited}<span class="ed">edited</span>{/if}{/if}
   </div>

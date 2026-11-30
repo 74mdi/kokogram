@@ -168,6 +168,17 @@ install script against a published release, Windows and macOS desktop builds.
 Android releases are signed with the debug key until a keystore is added. That
 key is the owner's to create, and the build reads it from the environment.
 
+## v0.2.0
+
+Web picture messages and profile pictures, both sealed inside the envelope
+(docs/decisions.md D7). Run: engine tests against the real server, and a
+two-Chrome end-to-end that sends a picture, draws it at 1280x720 on the other
+side, sets and removes a profile picture. Desktop, Android and iOS do not draw
+either one: they show the caption or "[image]" and ignore the profile picture,
+and now skip any envelope kind they do not know (Rust test).
+Unchanged and untested: the Android and iOS apps on a device, real Web Push
+delivery, the Linux desktop window.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

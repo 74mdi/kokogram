@@ -4,7 +4,7 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-11-30
 
 ### Added
 
@@ -12,6 +12,15 @@ uses [semantic versioning](https://semver.org/).
   location), and sealed inside the message like text. The server's per-send cap is now 6 MB
   and the frame limit 8 MB, because a picture is sealed once per device. Desktop, Android and
   iOS show the caption, or "[image]", and do not draw the picture yet.
+- Web: profile pictures. Cropped to 128 px and sealed to each chat and to your own devices,
+  never visible to the server. Set or remove it in Settings.
+
+### Changed
+
+- Desktop, Android and iOS (through the shared client core) now skip an envelope whose kind they
+  do not know instead of showing "could not be decrypted", so a newer client can add kinds.
+
+## [0.1.0] - 2026-11-30
 
 ### Added
 

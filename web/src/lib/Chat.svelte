@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import Icon from './Icon.svelte';
+  import Avatar from './Avatar.svelte';
   import Row from './Row.svelte';
   import { store, KEEP } from './store.svelte';
   import { messageOk } from './rules';
@@ -133,7 +134,7 @@
     {#each store.chats as c (c.id)}
       {@const n = store.unread[c.id] ?? 0}
       <button class="chan" aria-current={c.id === store.chatId} onclick={() => { drawer = false; void store.select(c.id); }}>
-        {#if c.kind === 'dm'}<i class="dot" class:on={store.isOnline(c.peer)} role="img" aria-label={store.isOnline(c.peer) ? 'online' : 'offline'}></i>{/if}<span><b class="t">{title(c)}</b>{#if store.preview[c.id]}<small dir="auto">{store.preview[c.id]}</small>{/if}</span>{#if c.pinned}<em class="flag" title="Pinned">pin</em>{/if}{#if c.muted}<em class="flag" title="Muted">muted</em>{/if}{#if n > 0}<b class="badge" class:quiet={c.muted} aria-label="{n} unread">{n}</b>{/if}
+        {#if c.kind === 'dm'}<Avatar user={c.peer} size={18} /><i class="dot" class:on={store.isOnline(c.peer)} role="img" aria-label={store.isOnline(c.peer) ? 'online' : 'offline'}></i>{/if}<span><b class="t">{title(c)}</b>{#if store.preview[c.id]}<small dir="auto">{store.preview[c.id]}</small>{/if}</span>{#if c.pinned}<em class="flag" title="Pinned">pin</em>{/if}{#if c.muted}<em class="flag" title="Muted">muted</em>{/if}{#if n > 0}<b class="badge" class:quiet={c.muted} aria-label="{n} unread">{n}</b>{/if}
       </button>
     {/each}
     {#if store.archived.length}

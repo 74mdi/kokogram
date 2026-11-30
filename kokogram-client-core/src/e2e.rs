@@ -29,6 +29,9 @@ pub enum Payload {
     Delete { target: String },
     /// Sent to your own devices: this chat is read up to `upto`.
     Read { upto: Ref },
+    /// A kind this version does not know, such as the web client's profile picture. Dropped quietly.
+    #[serde(other)]
+    Ignored,
 }
 
 #[derive(Debug)]
@@ -132,6 +135,12 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_kind_this_version_does_not_know_is_ignored_not_a_decrypt_failure() {
+        let json = br#"{"kind":"avatar","image":{"mime":"image/webp","data":"AAAA","w":128,"h":128},"ts":5}"#;
+        assert_eq!(serde_json::from_slice::<Payload>(json).unwrap(), Payload::Ignored);
+    }
+
     struct Side {
         cache: Cache,
         id: DeviceIdentity,
@@ -160,7 +169,8 @@ mod tests {
         assert_eq!(serde_json::from_str::<Payload>(&j).unwrap(), p);
         let no_reply = serde_json::to_string(&Payload::Delete { target: "c1".into() }).unwrap();
         assert_eq!(no_reply, r#"{"kind":"delete","target":"c1"}"#);
-        assert!(serde_json::from_str::<Payload>(r#"{"kind":"nope"}"#).is_err());
+        assert_eq!(serde_json::from_str::<Payload>(r#"{"kind":"nope"}"#).unwrap(), Payload::Ignored);
+        assert!(serde_json::from_str::<Payload>(r#"{"text":"no kind"}"#).is_err());
     }
 
     #[test]

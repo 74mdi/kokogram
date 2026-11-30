@@ -1,6 +1,7 @@
 // Turns a picked file into something that fits in a sealed message: scaled down, re-encoded (which also drops EXIF and
 // location data), and small enough for the 1.7 MB envelope. Browser only; the engine takes the finished Img.
 import type { Img } from './e2e';
+import { AVATAR_MAX_BYTES, AVATAR_SIDE } from './rules';
 
 const MAX_SIDE = 1280;
 /** A send seals the picture once per device and the server takes 6 MB per send, so aim well under the 800 KB the format allows. */
@@ -39,4 +40,28 @@ export async function prepareImage(file: File): Promise<Img> {
     }
   }
   throw new Error('That picture is too detailed to send. Try a smaller one.');
+}
+
+/** A profile picture: the middle square of the file at 128 px, as WebP or JPEG under 40 KB. */
+export async function prepareAvatar(file: File): Promise<Img> {
+  if (!file.type.startsWith('image/')) throw new Error('Pick a picture.');
+  let bmp: ImageBitmap;
+  try {
+    bmp = await createImageBitmap(file);
+  } catch {
+    throw new Error('This browser cannot open that picture.');
+  }
+  const c = document.createElement('canvas');
+  c.width = c.height = AVATAR_SIDE;
+  const side = Math.min(bmp.width, bmp.height);
+  c.getContext('2d')!.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, AVATAR_SIDE, AVATAR_SIDE);
+  bmp.close();
+  for (const type of ['image/webp', 'image/jpeg']) {
+    for (const q of [0.85, 0.7, 0.5, 0.35]) {
+      const b = await blobOf(c, type, q);
+      if (!b || b.type !== type) break;
+      if (b.size <= AVATAR_MAX_BYTES) return { mime: type, data: b64(new Uint8Array(await b.arrayBuffer())), w: AVATAR_SIDE, h: AVATAR_SIDE };
+    }
+  }
+  throw new Error('That picture is too detailed for a profile picture.');
 }

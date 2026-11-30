@@ -105,6 +105,16 @@ await pb.click('.chan:has-text("Archived (1)")');
 await pb.click('button.mini:has-text("Restore")');
 await pb.waitForSelector(`.chan[aria-current]:has-text("${alice}")`);
 
+// A profile picture is cropped to 128 px, sealed, and shows up beside Alice's name on Bob's side.
+await pa.click('.chan:has-text("Settings")');
+await pa.setInputFiles('dialog input[type=file]', new URL('./picture.png', import.meta.url).pathname);
+await pb.waitForSelector(`.chan:has-text("${alice}") img.avatar`);
+const av = await pb.locator(`.chan:has-text("${alice}") img.avatar`).evaluate((i) => ({ ok: i.complete && i.naturalWidth > 0, w: i.naturalWidth, h: i.naturalHeight }));
+assert.deepEqual(av, { ok: true, w: 128, h: 128 });
+await pa.click('dialog button:has-text("Remove")');
+await pb.waitForSelector(`.chan:has-text("${alice}") img.avatar`, { state: 'detached' });
+await pa.keyboard.press('Escape');
+
 await pa.screenshot({ path: '/tmp/kokogram-web-alice.png' });
 await browser.close();
 assert.deepEqual(errors.filter((e) => !/favicon|manifest/.test(e)), []);

@@ -41,7 +41,11 @@ describe('payloads', () => {
   });
   it('rejects unknown and malformed payloads', () => {
     const enc = (s: string) => new TextEncoder().encode(s);
-    for (const bad of ['{"kind":"nope"}', 'x', '[]', '{"kind":"msg","id":1,"text":"a","ts":1}', '{"kind":"read","upto":{"author":"a"}}', '{"kind":"msg","id":"a","text":"b","ts":1,"reply":3}', '{"kind":"msg","id":"a","text":"b","ts":1,"image":{"mime":"image/svg+xml","data":"AAAA","w":1,"h":1}}', '{"kind":"msg","id":"a","text":"b","ts":1,"image":{"mime":"image/png","data":"A*AA","w":1,"h":1}}', '{"kind":"msg","id":"a","text":"b","ts":1,"image":{"mime":"image/png","data":"AAAA","w":0,"h":1}}']) expect(parsePayload(enc(bad))).toBeNull();
+    expect(parsePayload(enc('{"kind":"nope"}'))).toEqual({ kind: 'ignored' });
+    const av = { mime: 'image/webp', data: 'AAAA', w: 128, h: 128 };
+    expect(parsePayload(enc(JSON.stringify({ kind: 'avatar', image: av, ts: 3 })))).toEqual({ kind: 'avatar', image: av, ts: 3 });
+    expect(parsePayload(enc('{"kind":"avatar","image":null,"ts":3}'))).toEqual({ kind: 'avatar', image: null, ts: 3 });
+    for (const bad of ['{"text":"no kind"}', '{"kind":"avatar","ts":3}', '{"kind":"avatar","image":{"mime":"image/svg+xml","data":"AAAA","w":1,"h":1},"ts":3}', 'x', '[]', '{"kind":"msg","id":1,"text":"a","ts":1}', '{"kind":"read","upto":{"author":"a"}}', '{"kind":"msg","id":"a","text":"b","ts":1,"reply":3}', '{"kind":"msg","id":"a","text":"b","ts":1,"image":{"mime":"image/svg+xml","data":"AAAA","w":1,"h":1}}', '{"kind":"msg","id":"a","text":"b","ts":1,"image":{"mime":"image/png","data":"A*AA","w":1,"h":1}}', '{"kind":"msg","id":"a","text":"b","ts":1,"image":{"mime":"image/png","data":"AAAA","w":0,"h":1}}']) expect(parsePayload(enc(bad))).toBeNull();
   });
 });
 

@@ -46,7 +46,11 @@ export type Payload =
   | { kind: 'edit'; target: string; text: string; ts: number }
   | { kind: 'delete'; target: string }
   /** Sent to your own devices: this chat is read up to `upto`. */
-  | { kind: 'read'; upto: Ref };
+  | { kind: 'read'; upto: Ref }
+  /** The sender's profile picture, or null to remove it. Only ever applies to the sender. */
+  | { kind: 'avatar'; image: Img | null; ts: number }
+  /** A well-formed payload of a kind this version does not know. Dropped quietly so newer clients can add kinds. */
+  | { kind: 'ignored' };
 
 const isRef = (v: unknown): v is Ref => typeof v === 'object' && v !== null && typeof (v as Ref).author === 'string' && typeof (v as Ref).id === 'string';
 
@@ -72,8 +76,10 @@ export function parsePayload(bytes: Uint8Array): Payload | null {
       return str('target') ? { kind: 'delete', target: o.target as string } : null;
     case 'read':
       return isRef(o.upto) ? { kind: 'read', upto: o.upto } : null;
+    case 'avatar':
+      return num('ts') && (o.image === null || isImg(o.image)) ? { kind: 'avatar', image: o.image as Img | null, ts: o.ts as number } : null;
     default:
-      return null;
+      return typeof o.kind === 'string' ? { kind: 'ignored' } : null;
   }
 }
 

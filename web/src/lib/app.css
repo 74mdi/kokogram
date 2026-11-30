@@ -143,3 +143,6 @@ textarea{padding:var(--s3);resize:none;field-sizing:content;max-height:30vh;line
 .thumb{height:56px;width:auto;border-radius:var(--r-row)}
 .attach{align-self:center;cursor:pointer;position:relative}
 .attach:focus-within{outline:2px solid var(--accent, currentColor)}
+
+.avatar{flex:none;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-weight:600;vertical-align:middle}
+i.avatar{border:1px solid currentColor}

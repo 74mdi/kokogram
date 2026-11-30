@@ -1,5 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import Avatar from './Avatar.svelte';
+  import { prepareAvatar } from './image';
   import { ui, commit, THEMES, SHAPES } from './ui.svelte';
 
   import { onMount } from 'svelte';
@@ -20,6 +22,19 @@
       push = !push;
     } catch (e) {
       pushErr = e instanceof Error ? e.message : 'Could not change notifications.';
+    }
+  }
+  let avatarErr = $state('');
+  async function pickAvatar(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    avatarErr = '';
+    try {
+      await store.setAvatar(await prepareAvatar(file));
+    } catch (err) {
+      avatarErr = err instanceof Error ? err.message : 'Could not set the picture.';
     }
   }
   let { onclose }: { onclose: () => void } = $props();
@@ -100,6 +115,17 @@
     </div>
 
     <p class="note">Saved on your account so your other devices follow. Only these three choices are stored, never messages.</p>
+
+    <h3 class="group">Profile picture</h3>
+    <div class="field">
+      <div class="seg" role="group" aria-label="Profile picture">
+        <Avatar user={store.me} size={32} />
+        <label class="mini"><input type="file" accept="image/*" hidden onchange={pickAvatar} />Choose</label>
+        {#if store.avatars[store.me]}<button onclick={() => void store.setAvatar(null)}>Remove</button>{/if}
+      </div>
+      {#if avatarErr}<p class="note" role="alert">{avatarErr}</p>{/if}
+      <p class="note">Cropped to a small square and sent sealed to the people you chat with. The server never sees it.</p>
+    </div>
 
     {#if pushSupported()}
       <h3 class="group">Notifications</h3>
