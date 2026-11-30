@@ -46,7 +46,7 @@ tbody tr td:first-child{border-radius:var(--r-sm) 0 0 var(--r-sm)}tbody tr td:la
 .scroll{overflow-x:auto}
 code,pre{font-family:var(--font)}
 code{background:var(--surface);padding:1px 5px;border-radius:6px}
-pre{background:var(--surface);border-radius:var(--r-md);padding:var(--s3) var(--s4);overflow-x:auto;margin:0 0 var(--s4)}
+pre{max-width:100%;background:var(--surface);border-radius:var(--r-md);padding:var(--s3) var(--s4);overflow-x:auto;margin:0 0 var(--s4)}
 pre code{background:none;padding:0}
 footer{padding:var(--s7) 0 var(--s6);color:var(--ink3);font-size:var(--t-sm)}
 footer .wrap{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5)}

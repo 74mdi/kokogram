@@ -24,17 +24,14 @@
   code {
     background: none;
     padding: 0;
-    overflow-x: auto;
-    white-space: nowrap;
-    scrollbar-width: none;
-  }
-  code::-webkit-scrollbar {
-    display: none;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   @media (max-width: 600px) {
-    code {
-      white-space: normal;
-      overflow-wrap: anywhere;
+    .install {
+      flex-direction: column;
+      align-items: stretch;
+      padding: var(--s3);
     }
   }
 </style>
