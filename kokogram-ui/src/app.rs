@@ -106,6 +106,10 @@ enum Pane {
 #[derive(Debug, Clone, PartialEq)]
 enum Dialog {
     NewChat,
+    /// Name in `dialog_text`, members in `group_members`.
+    NewGroup,
+    /// Members of the open group; `dialog_text` is the name to add.
+    Members,
     Search,
     Settings,
     /// Type your username to confirm.
@@ -211,6 +215,7 @@ struct App {
     dialog: Option<Dialog>,
     dialog_text: String,
     pw_next: String,
+    group_members: String,
     dm_hits: Vec<String>,
     results: Vec<Message>,
     notice: Option<String>,
@@ -273,6 +278,9 @@ enum Msg {
     DialogCancel,
     Done(Result<(), CoreError>),
     Chat(Result<i64, CoreError>),
+    GroupMembers(String),
+    GroupRemove(String),
+    GroupDone(Result<(), CoreError>),
     Tick,
     /// A clicked link in a message: an http(s) address opens in the browser.
     Link(String),
@@ -404,6 +412,7 @@ impl App {
             dialog: None,
             dialog_text: String::new(),
             pw_next: String::new(),
+            group_members: String::new(),
             dm_hits: Vec::new(),
             results: vec![],
             notice: None,
@@ -816,6 +825,7 @@ impl App {
             Msg::OpenDialog(d) => {
                 self.dialog_text.clear();
                 self.pw_next.clear();
+                self.group_members.clear();
                 self.results.clear();
                 self.dm_hits.clear();
                 let opening_settings = d == Dialog::Settings;
@@ -847,6 +857,23 @@ impl App {
                 self.dm_hits.clear();
             }
             Msg::PwNext(v) => self.pw_next = v,
+            Msg::GroupMembers(v) => self.group_members = v,
+            Msg::GroupRemove(name) => {
+                if let Some(ch) = self.current {
+                    let core = self.core.clone();
+                    return Task::perform(async move { core.remove_group_member(ch, &name).await }, Msg::GroupDone);
+                }
+            }
+            Msg::GroupDone(r) => {
+                self.state = self.core.state();
+                if let Err(e) = r {
+                    self.notice = Some(err(e));
+                }
+                if self.current.is_some_and(|c| self.chat(c).is_none()) {
+                    self.current = None;
+                    self.dialog = None;
+                }
+            }
             Msg::DmHits(q, h) => {
                 if q == self.dialog_text {
                     self.dm_hits = h;
@@ -904,6 +931,23 @@ impl App {
                         }
                         self.dialog = None;
                         return Task::perform(async move { core.change_password(&v, &next).await }, Msg::Done);
+                    }
+                    Some(Dialog::NewGroup) => {
+                        let members: Vec<String> = self.group_members.split([',', ' ']).map(|m| m.trim().trim_start_matches('@').to_string()).filter(|m| !m.is_empty()).collect();
+                        if v.is_empty() || members.is_empty() {
+                            return Task::none();
+                        }
+                        self.dialog = None;
+                        return Task::perform(async move { core.create_group(&v, &members).await }, Msg::Chat);
+                    }
+                    Some(Dialog::Members) => {
+                        let Some(ch) = self.current else { return Task::none() };
+                        let name = v.trim_start_matches('@').to_string();
+                        if name.is_empty() {
+                            return Task::none();
+                        }
+                        self.dialog_text.clear();
+                        return Task::perform(async move { core.add_group_member(ch, &name).await }, Msg::GroupDone);
                     }
                     Some(Dialog::NewChat) => {
                         if v.is_empty() {
@@ -1303,7 +1347,11 @@ impl App {
             let unread = self.core.unread(c.id);
             let tint = if sel || unread > 0 { p.ink } else { p.ink2 };
             let label = if c.kind == ChatKind::SelfChat { format!("{} (you)", c.peer) } else { c.peer.clone() };
-            let glyph = if c.kind == ChatKind::SelfChat { LOCK } else { DM };
+            let glyph = match c.kind {
+                ChatKind::SelfChat => LOCK,
+                ChatKind::Group => MEMBERS,
+                ChatKind::Dm => DM,
+            };
             let mut r = row![icon(glyph, SIZE_ICON, tint), text(label).size(TEXT_BASE).color(tint).font(if unread > 0 { MEDIUM } else { FAMILY }).width(Fill).wrapping(text::Wrapping::None)].spacing(SPACE_2).height(Fill).align_y(iced::Center);
             if c.kind == ChatKind::Dm {
                 r = r.push(self.presence_dot(self.core.user_online(&c.peer)));
@@ -1473,13 +1521,17 @@ impl App {
         let info = self.chat(ch);
         let self_chat = info.map(|c| c.kind == ChatKind::SelfChat).unwrap_or(false);
         let peer = info.map(|c| c.peer.clone()).unwrap_or_default();
+        let group = info.map(|c| c.kind == ChatKind::Group).unwrap_or(false);
         let online = self.core.user_online(&peer);
         let title = if self_chat { format!("{peer} (you)") } else { peer.clone() };
-        let mut t = row![icon(if self_chat { LOCK } else { DM }, SIZE_ICON, p.ink2), text(title).size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center);
-        if !self_chat {
+        let mut t = row![icon(if self_chat { LOCK } else if group { MEMBERS } else { DM }, SIZE_ICON, p.ink2), text(title).size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center);
+        if !self_chat && !group {
             t = t.push(container(text(if online { "online" } else { "offline" }).size(TEXT_XS).color(if online { p.ok } else { p.ink3 })).padding([1.0, 6.0]).style(move |_| container::Style { background: flat(p.surface2), border: Border { radius: 8.0.into(), ..Default::default() }, ..Default::default() }));
         }
         head = head.push(t.width(Fill));
+        if group {
+            head = head.push(self.ibtn(MEMBERS, "members", Some(Msg::OpenDialog(Dialog::Members))));
+        }
         head = head.push(self.ibtn(SEARCH, "search", Some(Msg::OpenDialog(Dialog::Search))));
         let start = self.msgs.len().saturating_sub(self.window);
         let mut list = Column::new().spacing(0).padding([0.0, SPACE_2]);
@@ -1753,7 +1805,34 @@ impl App {
                     }
                     card = card.push(list);
                 }
-                card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel)), self.pbtn(CHECK, "open", Some(Msg::DialogOk))].spacing(SPACE_2).align_y(iced::Center));
+                card = card.push(row![button(text("make a group").size(TEXT_SM).color(p.ink2)).on_press(Msg::OpenDialog(Dialog::NewGroup)).padding([4.0, 8.0]).style(move |_, st| btn_style(p, false, false, r_sm(), st)), space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel)), self.pbtn(CHECK, "open", Some(Msg::DialogOk))].spacing(SPACE_2).align_y(iced::Center));
+            }
+            Dialog::NewGroup => {
+                card = card.push(row![icon(MEMBERS, SIZE_ICON, p.ink2), text("new group").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
+                card = card.push(text_input("group name", &self.dialog_text).id("dialog-input").on_input(Msg::DialogIn).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
+                card = card.push(text_input("members, separated by commas (up to 7)", &self.group_members).on_input(Msg::GroupMembers).on_submit(Msg::DialogOk).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
+                card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel)), self.pbtn(CHECK, "make group", Some(Msg::DialogOk))].spacing(SPACE_2).align_y(iced::Center));
+            }
+            Dialog::Members => {
+                let me = self.me();
+                let info = self.current.and_then(|c| self.chat(c));
+                let owner = info.and_then(|c| c.owner.clone()).unwrap_or_default();
+                let is_owner = owner == me;
+                card = card.push(row![icon(MEMBERS, SIZE_ICON, p.ink2), text(info.map(|c| c.peer.clone()).unwrap_or_default()).size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
+                let mut list = Column::new().spacing(2);
+                for n in info.map(|c| c.members.clone()).unwrap_or_default() {
+                    let tag = if n == owner { format!("{n} (owner)") } else { n.clone() };
+                    let mut r = row![text(tag).size(TEXT_BASE).color(user_color(p, &n)).width(Fill)].align_y(iced::Center);
+                    if n != owner && (is_owner || n == me) {
+                        r = r.push(self.ibtn(KICK, if n == me { "leave" } else { "remove" }, Some(Msg::GroupRemove(n.clone()))));
+                    }
+                    list = list.push(container(r).padding([SPACE_1, SPACE_3]));
+                }
+                card = card.push(list);
+                if is_owner {
+                    card = card.push(text_input("add a member", &self.dialog_text).id("dialog-input").on_input(Msg::DialogIn).on_submit(Msg::DialogOk).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
+                }
+                card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel))].align_y(iced::Center));
             }
             Dialog::Search => {
                 card = card.push(row![icon(SEARCH, SIZE_ICON, p.ink2), text("search").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
