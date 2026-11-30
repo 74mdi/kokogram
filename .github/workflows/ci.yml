@@ -1,0 +1,43 @@
+name: ci
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'web/**', 'packaging/**']
+  pull_request:
+    paths-ignore: ['**.md', 'web/**', 'packaging/**']
+  workflow_dispatch:
+# A newer push cancels the run it replaces, so quick follow-up commits are billed once.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: gitleaks/gitleaks-action@v2
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev
+      - run: python3 design/tools/gen.py --check
+      - run: cargo build --workspace --locked
+      - run: cargo test --workspace --locked
+  bun-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: oven-sh/setup-bun@v2
+      - run: cargo build -p koko-server --locked
+      - working-directory: koko-server-bun
+        run: |
+          bun install --frozen-lockfile
+          bun run check
+          bun run test
+          bun run conformance
+          bun run conformance:rust
