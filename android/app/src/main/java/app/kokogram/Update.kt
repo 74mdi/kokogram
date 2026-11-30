@@ -14,6 +14,7 @@ sealed interface UpdateUi {
     data object Idle : UpdateUi
     data class Available(val tag: String) : UpdateUi
     data class Downloading(val tag: String, val progress: Float) : UpdateUi
+    data class Ready(val tag: String, val apk: java.io.File) : UpdateUi
     data class Failed(val tag: String, val reason: String) : UpdateUi
     data class Installing(val tag: String) : UpdateUi
 }
@@ -29,6 +30,7 @@ fun UpdateBar(m: Model) {
             val text = when (u) {
                 is UpdateUi.Available -> "update ${u.tag} is out"
                 is UpdateUi.Downloading -> "downloading ${u.tag}, ${(u.progress * 100).toInt()}%"
+                is UpdateUi.Ready -> "update ${u.tag} is ready to install"
                 is UpdateUi.Failed -> u.reason
                 is UpdateUi.Installing -> "installing ${u.tag}"
                 UpdateUi.Idle -> ""
@@ -38,6 +40,7 @@ fun UpdateBar(m: Model) {
                 is UpdateUi.Available -> { TextAction("update", { m.applyUpdate(u.tag) }, primary = true); TextAction("dismiss", { m.dismissUpdate() }) }
                 is UpdateUi.Failed -> { TextAction("retry", { m.applyUpdate(u.tag) }, primary = true); TextAction("dismiss", { m.dismissUpdate() }) }
                 is UpdateUi.Downloading -> TextAction("cancel", { m.dismissUpdate() })
+                is UpdateUi.Ready -> { TextAction("install", { m.installUpdate(u) }, primary = true); TextAction("dismiss", { m.dismissUpdate() }) }
                 is UpdateUi.Installing -> TextAction("dismiss", { m.dismissUpdate() })
                 UpdateUi.Idle -> {}
             }

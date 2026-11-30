@@ -300,11 +300,11 @@ class Model(private val app: App) : ViewModel() {
         if (!updateCheckOn || update !is UpdateUi.Idle) return
         updateJob = viewModelScope.launch {
             val tag = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Updater.latestTag() } } catch (_: Exception) { return@launch }
-            if (Updater.newer(tag, Updater.currentVersion(app))) update = UpdateUi.Available(tag)
+            if (Updater.newer(tag, Updater.currentVersion(app))) applyUpdate(tag)
         }
     }
 
-    /** Downloads and installs `tag`. A failure leaves a Retry button; progress is 0..1. */
+    /** Downloads and verifies `tag`, then leaves installation to an explicit user action. */
     fun applyUpdate(tag: String) {
         updateJob?.cancel()
         update = UpdateUi.Downloading(tag, 0f)
@@ -313,10 +313,14 @@ class Model(private val app: App) : ViewModel() {
                 val apk = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     Updater.download(app, tag) { p -> update = UpdateUi.Downloading(tag, p) }
                 }
-                update = if (Updater.install(app, apk)) UpdateUi.Installing(tag) else UpdateUi.Failed(tag, "allow installs from kokogram, then tap retry")
+                update = UpdateUi.Ready(tag, apk)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (e: Exception) { update = UpdateUi.Failed(tag, e.message ?: "download failed") }
         }
+    }
+
+    fun installUpdate(u: UpdateUi.Ready) {
+        update = if (Updater.install(app, u.apk)) UpdateUi.Installing(u.tag) else UpdateUi.Failed(u.tag, "allow installs from kokogram, then tap install")
     }
 
     fun dismissUpdate() { updateJob?.cancel(); update = UpdateUi.Idle }

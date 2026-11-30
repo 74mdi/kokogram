@@ -18,6 +18,11 @@ SVG splash and custom route/boundary error surfaces with copyable, message/key-f
 diagnostics. Docker image execution is **untested** here because Docker is not installed;
 the server release and native update flows still require CI/release artifacts.
 
+Android update pass: enabled update checks now download and checksum-verify the latest
+APK in the background, show progress, then wait for the user to install it. The Android
+installer and permission path is still **untested** on a device; iOS updates remain
+distribution-managed rather than self-installed.
+
 Navigation pass, Android slice: the signed-in home has a compact profile/status header,
 last-message previews, unread counters and a three-action bottom bar. Settings is now a
 full-page surface with system back handling. Ctrl/⌘ N and Ctrl/⌘ , are available with a

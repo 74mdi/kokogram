@@ -159,8 +159,8 @@ fun AppearanceSheet(m: Model) {
                 "With the second switch on they say \"New message\" and nothing else.",
         )
         Group("Updates")
-        Toggle("Check for updates when I sign in", m.updateCheckOn) { m.changeUpdateCheck(it) }
-        Note("Updates come from the newest release on GitHub and are checked against its published checksum before they are installed.")
+        Toggle("Download updates when I sign in", m.updateCheckOn) { m.changeUpdateCheck(it) }
+        Note("A newer APK is downloaded and checked against its published checksum. Kokogram still asks before Android opens the installer.")
         Group("Recovery phrase")
         var shown by remember { mutableStateOf(false) }
         var password by remember { mutableStateOf("") }
