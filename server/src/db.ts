@@ -368,6 +368,14 @@ export class Db {
     return uids.flatMap((u) => this.all<PushSub>("SELECT user_id,kind,endpoint,p256dh,auth FROM push_subs WHERE user_id=?", u));
   }
 
+  getVapid(): { priv: Uint8Array; pub: string } | null {
+    return this.get<{ priv: Uint8Array; pub: string }>("SELECT priv, pub FROM push_vapid WHERE id=1");
+  }
+
+  setVapid(priv: Uint8Array, pub: string): void {
+    this.run("INSERT OR IGNORE INTO push_vapid(id,priv,pub) VALUES(1,?,?)", priv, pub);
+  }
+
   forgetPush(endpoint: string): void {
     this.run("DELETE FROM push_subs WHERE endpoint=?", endpoint);
   }

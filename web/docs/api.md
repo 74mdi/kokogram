@@ -34,6 +34,7 @@ Errors are `{"error": "message"}` with a status code: 400 invalid input, 401 not
 | `GET /api/appearance` | | `{"appearance": {"theme", "shape", "accent", "updated"}}` or null |
 | `PUT /api/appearance` | `{"theme", "shape"}` and optional `"accent"` | `{"appearance": {...}}` |
 | `POST /api/push` | `{"kind": "unifiedpush" or "webpush", "endpoint", "p256dh", "auth"}` | `{}` stores a push endpoint (`p256dh` and `auth` only for webpush). Up to 10 per user |
+| `GET /api/push/vapid` | none | `{"key"}` the server public key for Web Push |
 | `POST /api/push/remove` | `{"endpoint"}` | `{}` |
 | `PUT /api/keys/bundle` | `{"identity_key", "signing_key", "signed_prekey": {"id", "key", "signature"}, "one_time_prekeys": [{"id", "key"}]}` | `{}` stores this device's key bundle, replacing older keys. Keys are base64; identity and prekeys are 32 bytes, the signature 64. At most 100 one-time prekeys per call |
 | `POST /api/keys/otks` | `{"one_time_prekeys": [{"id", "key"}]}` | `{}` adds more one-time prekeys, up to 200 stored per device |
@@ -48,7 +49,7 @@ A blocked user can no longer open a dm with you, and you see them under your blo
 A send fires only for devices with no live socket; online devices get the envelope over the WebSocket and nothing else. The payload is a bare nudge, `{"chat": <id>}`: never message text, never a sender name, never a message id.
 
 - `unifiedpush`: a plain POST of that JSON to the endpoint. The distributor (ntfy, a Nextcloud server, and so on) sees the two ids.
-- `webpush`: stored and accepted so web clients keep working, but payload encryption and VAPID are not implemented in the Bun server, so nothing is sent.
+- `webpush`: the same bytes, encrypted for the browser (RFC 8291, `aes128gcm`) and signed with the server's VAPID key (RFC 8292). Get the public key from `GET /api/push/vapid` as `{"key"}`, base64url, to pass to `pushManager.subscribe`. The key is made on first use and stored in the database.
 
 An endpoint that answers 404 or 410 is deleted. Pushes to one user are capped at a short burst per minute.
 

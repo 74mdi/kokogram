@@ -6,6 +6,7 @@ import { ApiError, bad, errorResponse, jsonBody, jsonResponse, optStr, pathInt, 
 import { Hub } from "./hub.ts";
 import { Limiter } from "./limit.ts";
 import { afterEnvelopes } from "./push.ts";
+import { loadVapid } from "./webpush.ts";
 import { encodeServer } from "./protocol.ts";
 
 export interface AppOptions {
@@ -302,6 +303,11 @@ route("POST", "/api/push", async ({ app, req }) => {
   const p256dh = optStr(b, "p256dh"), auth = optStr(b, "auth");
   app.db.addPush(app.auth(req), kind, endpoint, p256dh, auth);
   return {};
+});
+
+route("GET", "/api/push/vapid", async ({ app, req }) => {
+  app.auth(req);
+  return { key: (await loadVapid(app.db)).publicB64 };
 });
 
 route("POST", "/api/push/remove", async ({ app, req }) => {
