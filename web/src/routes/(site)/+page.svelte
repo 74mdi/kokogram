@@ -1,7 +1,3 @@
-<script lang="ts">
-  import InstallCmd from "$lib/InstallCmd.svelte";
-</script>
-
 <svelte:head>
   <title>Kokogram, a private messenger</title>
   <meta name="description" content="Kokogram is a small private messenger. End-to-end encrypted chats, a username and a password, and a server you can host yourself." />
@@ -15,7 +11,7 @@
     <div class="row">
       <a class="btn" href="/app/" data-sveltekit-reload>Open web app</a>
       <a class="btn quiet" href="/download">Download</a>
-      <a class="btn quiet" href="/docs/self-hosting">Host it yourself</a>
+      <a class="btn quiet" href="/download#server">Host it yourself</a>
     </div>
     <p class="fine">The server still sees who talks to whom and when. <a href="/docs/privacy">What that means</a>. The name is from "coucou", a friendly French hello.</p>
   </div>
@@ -37,11 +33,4 @@
     <li><b>Four clients, one design</b><span>Web, desktop, Android and iPhone. <a href="/docs/clients">What is tested and what is only built</a>.</span></li>
     <li><b>Small to host</b><span>A Bun server and one SQLite file. No Postgres, no Redis. It idles at about 32 MB of memory.</span></li>
   </ul>
-</section>
-
-<section class="host">
-  <h2>Run your own server</h2>
-  <p>One script. As root on Debian it installs a service that survives reboots. Anywhere else, run it without sudo and it keeps everything in one folder and runs in the foreground.</p>
-  <InstallCmd />
-  <p class="fine">Without sudo, drop <code>sudo</code> from the command. Needs Linux or macOS. <a href="/docs/self-hosting">Self-hosting guide</a>. <a href="/install.sh">Read the script first</a>.</p>
 </section>

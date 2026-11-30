@@ -83,4 +83,3 @@ footer a{color:var(--ink2)}
 @media (max-width:600px){.prose td:first-child{white-space:normal}}
 
 .shots{display:grid;gap:var(--s3);margin:var(--s3) 0}.shots img{display:block;width:100%;height:auto;border-radius:var(--r-row)}.shots.phones{grid-template-columns:repeat(2,minmax(0,1fr))}
-.host p{max-width:60ch}

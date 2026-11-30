@@ -4,6 +4,7 @@
   import { repoUrl } from '$lib/links';
   import { latest, type Asset } from '$lib/releases';
   import { icons } from '$lib/icons';
+  import InstallCmd from '$lib/InstallCmd.svelte';
   // The list built into the site is the starting point. The page then asks GitHub for the newest release, so a new tag shows up without a redeploy.
   let assets = $state(releases.assets as Asset[]);
   let tag = $state(releases.tag as string | null);
@@ -68,6 +69,10 @@
     <li>Windows and macOS: no packages yet. Build from source. Or use the web app.</li>
   </ul>
   <p class="fine">The Linux client adds kokogram to the app menu. The tray icon needs a StatusNotifier host: KDE has one, GNOME needs the AppIndicator extension.</p>
+  <h2 id="server">Run your own server</h2>
+  <p>One script. As root on Debian it installs a service that survives reboots. Anywhere else, run it without sudo and it keeps everything in one folder and runs in the foreground.</p>
+  <InstallCmd />
+  <p class="fine">Without sudo, drop <code>sudo</code> from the command. Needs Linux or macOS. <a href="/docs/self-hosting">Self-hosting guide</a>. <a href="/install.sh">Read the script first</a>.</p>
   <h2>Build from source</h2>
   <p>You need Rust stable and a C compiler.</p>
   <pre><code>git clone {repoUrl || '<repository url>'}
