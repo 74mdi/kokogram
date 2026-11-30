@@ -60,6 +60,8 @@ pub enum E2eError {
     NeedIdentity,
     /// The ciphertext was malformed, replayed or for another session.
     Crypto,
+    /// A group message arrived before the sender's key for it.
+    NoGroupKey,
 }
 
 impl From<CryptoError> for E2eError {
@@ -191,10 +193,15 @@ pub fn group_accept(cache: &Cache, key: &[u8; 32], chat: i64, user: &str, device
 }
 
 /// Opens a group message body (`g1.<session>.<ciphertext>`) from `user`'s `device`.
+/// Whether the key for this group message body is stored now.
+pub fn group_key_held(cache: &Cache, chat: i64, user: &str, device: i64, body: &str) -> bool {
+    body.strip_prefix(GROUP_PREFIX).and_then(|r| r.split_once('.')).is_some_and(|(sid, _)| cache.group_in_get(chat, user, device, sid).is_some())
+}
+
 pub fn group_open(cache: &Cache, key: &[u8; 32], chat: i64, user: &str, device: i64, body: &str) -> Result<Vec<u8>, E2eError> {
     let rest = body.strip_prefix(GROUP_PREFIX).ok_or(E2eError::Crypto)?;
     let (sid, ct) = rest.split_once('.').ok_or(E2eError::Crypto)?;
-    let pickle = cache.group_in_get(chat, user, device, sid).ok_or(E2eError::Crypto)?;
+    let pickle = cache.group_in_get(chat, user, device, sid).ok_or(E2eError::NoGroupKey)?;
     let mut r = GroupReceiver::from_encrypted(&pickle, key)?;
     let (plain, _) = r.decrypt(ct)?;
     cache.group_in_put(chat, user, device, sid, &r.to_encrypted(key));

@@ -121,6 +121,8 @@ struct Inner {
     events: broadcast::Sender<Event>,
     ws_tx: Mutex<Option<mpsc::UnboundedSender<ClientMsg>>>,
     inbox: mpsc::UnboundedSender<InEnvelope>,
+    /// Group messages that came before their key. They stay unacknowledged, so a restart gets them again from the server.
+    keyless: Mutex<Vec<InEnvelope>>,
     online: AtomicBool,
     present: Mutex<std::collections::HashSet<String>>,
     foreground: Mutex<Option<i64>>,
@@ -560,6 +562,16 @@ impl Inner {
     async fn inbox_worker(self: Arc<Self>, mut rx: mpsc::UnboundedReceiver<InEnvelope>) {
         while let Some(e) = rx.recv().await {
             self.handle_envelope(e).await;
+            // A key may just have arrived for messages that were waiting on it.
+            let ready: Vec<InEnvelope> = {
+                let mut held = lock(&self.keyless);
+                let (ready, waiting) = std::mem::take(&mut *held).into_iter().partition(|k| e2e::group_key_held(&self.cache, k.chat_id, &k.sender, k.sender_device, &k.body));
+                *held = waiting;
+                ready
+            };
+            for k in ready {
+                self.handle_envelope(k).await;
+            }
         }
     }
 
@@ -577,6 +589,13 @@ impl Inner {
                     Ok(p) => self.apply(&e, p),
                     Err(_) => self.emit(Event::DecryptFailed { username: e.sender.clone() }),
                 },
+                Err(E2eError::NoGroupKey) => {
+                    let mut held = lock(&self.keyless);
+                    if !held.iter().any(|k| k.id == e.id) {
+                        held.push(e);
+                    }
+                    return;
+                }
                 Err(_) => self.emit(Event::DecryptFailed { username: e.sender.clone() }),
             }
             self.cache.mark_processed(e.id);
@@ -604,8 +623,15 @@ impl Inner {
                             Some(d) => identity_key = Some(d.identity_key),
                             None => break Err(E2eError::NeedIdentity),
                         },
-                        // Leave it unacked: the server redelivers on the next connection.
-                        Err(_) => return,
+                        // Leave it unacked, so a restart gets it again, and look again shortly (the server may just have said 429).
+                        Err(_) => {
+                            let tx = self.inbox.clone();
+                            self.handle.spawn(async move {
+                                tokio::time::sleep(Duration::from_secs(3)).await;
+                                let _ = tx.send(e);
+                            });
+                            return;
+                        }
                     }
                 }
                 other => break other,
@@ -806,6 +832,7 @@ impl Core {
             events,
             ws_tx: Mutex::new(None),
             inbox,
+            keyless: Mutex::new(Vec::new()),
             online: AtomicBool::new(false),
             present: Mutex::new(Default::default()),
             foreground: Mutex::new(None),
@@ -1234,6 +1261,35 @@ mod tests {
         assert!(c.avatar("bob").is_some() && c.avatar("alice").is_none());
         c.inner.apply(&env, Payload::Avatar { image: None, ts: 11 });
         assert!(c.avatar("bob").is_none());
+    }
+
+    #[test]
+    fn a_group_message_that_comes_before_its_key_waits_and_is_read_when_the_key_arrives() {
+        let c = Core::open(None, false).unwrap();
+        c.restore_session("http://127.0.0.1:1".into(), "alice".into(), "t".into());
+        let bob = Cache::open(":memory:").unwrap();
+        let bob_key = [9u8; 32];
+        let (sid, skey, _) = e2e::group_keys_needed(&bob, &bob_key, 1, &[("alice".into(), 1)]);
+        let plain = serde_json::to_vec(&Payload::Msg { id: "g1".into(), text: "early".into(), reply: None, ts: 5, image: None }).unwrap();
+        let body = e2e::group_seal(&bob, &bob_key, 1, &plain);
+        let env = InEnvelope { id: 7, chat_id: 1, sender: "bob".into(), sender_device: 2, client_id: String::new(), prekey: false, body };
+
+        c.block_on(c.inner.handle_envelope(env));
+        assert!(c.inner.cache.messages(1, None, 10).is_empty());
+        assert!(!c.inner.cache.is_processed(7), "it stays unacknowledged until it can be read");
+        assert_eq!(lock(&c.inner.keyless).len(), 1);
+
+        e2e::group_accept(&c.inner.cache, &c.inner.key, 1, "bob", 2, &sid, &skey).unwrap();
+        // Any later envelope wakes the worker; this one was already handled.
+        c.inner.cache.mark_processed(8);
+        c.inner.inbox.send(InEnvelope { id: 8, chat_id: 1, sender: "bob".into(), sender_device: 2, client_id: String::new(), prekey: false, body: String::new() }).unwrap();
+        let start = std::time::Instant::now();
+        while c.inner.cache.messages(1, None, 10).is_empty() {
+            assert!(start.elapsed() < Duration::from_secs(5), "the waiting message was never read");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(c.inner.cache.messages(1, None, 10)[0].content, "early");
+        assert!(lock(&c.inner.keyless).is_empty());
     }
 
     #[test]
