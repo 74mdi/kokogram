@@ -835,6 +835,10 @@ internal open class UniffiVTableCallbackInterfaceEventListener(
 
 
 
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -912,9 +916,13 @@ fun uniffi_kokogram_ffi_checksum_method_kokogramcore_search_users(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_send(
 ): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_send_picture(
+): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_session(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_session_token(
+): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_set_avatar(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_set_chat_flags(
 ): Short
@@ -1062,10 +1070,14 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_search_users(`ptr`: Pointer,`quer
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_send(`ptr`: Pointer,`chatId`: Long,`content`: RustBuffer.ByValue,`replyTo`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_send_picture(`ptr`: Pointer,`chatId`: Long,`caption`: RustBuffer.ByValue,`file`: RustBuffer.ByValue,`replyTo`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_session(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_session_token(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_avatar(`ptr`: Pointer,`file`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_chat_flags(`ptr`: Pointer,`chatId`: Long,`pinned`: RustBuffer.ByValue,`muted`: RustBuffer.ByValue,`archived`: RustBuffer.ByValue,
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_foreground(`ptr`: Pointer,`chatId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1313,10 +1325,16 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_send() != 21226.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_send_picture() != 54429.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_session() != 48585.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_session_token() != 38931.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_set_avatar() != 17365.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_set_chat_flags() != 14260.toShort()) {
@@ -2186,9 +2204,19 @@ public interface KokogramCoreInterface {
      */
     fun `send`(`chatId`: kotlin.Long, `content`: kotlin.String, `replyTo`: kotlin.Long?): kotlin.String
     
+    /**
+     * Queues a picture file with an optional caption. The file is decoded and sent drawn again, so run this off the UI thread.
+     */
+    fun `sendPicture`(`chatId`: kotlin.Long, `caption`: kotlin.String, `file`: kotlin.ByteArray, `replyTo`: kotlin.Long?): kotlin.String
+    
     fun `session`(): FfiSession?
     
     fun `sessionToken`(): kotlin.String?
+    
+    /**
+     * Sets my profile picture from a picture file, or takes it back with none. Run this off the UI thread.
+     */
+    fun `setAvatar`(`file`: kotlin.ByteArray?)
     
     /**
      * Per-user flags on one chat. Pass none to leave a flag alone.
@@ -2810,6 +2838,22 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     }
     
 
+    
+    /**
+     * Queues a picture file with an optional caption. The file is decoded and sent drawn again, so run this off the UI thread.
+     */
+    @Throws(FfiException::class)override fun `sendPicture`(`chatId`: kotlin.Long, `caption`: kotlin.String, `file`: kotlin.ByteArray, `replyTo`: kotlin.Long?): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_send_picture(
+        it, FfiConverterLong.lower(`chatId`),FfiConverterString.lower(`caption`),FfiConverterByteArray.lower(`file`),FfiConverterOptionalLong.lower(`replyTo`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `session`(): FfiSession? {
             return FfiConverterOptionalTypeFfiSession.lift(
     callWithPointer {
@@ -2832,6 +2876,21 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     }
     )
     }
+    
+
+    
+    /**
+     * Sets my profile picture from a picture file, or takes it back with none. Run this off the UI thread.
+     */
+    @Throws(FfiException::class)override fun `setAvatar`(`file`: kotlin.ByteArray?)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_set_avatar(
+        it, FfiConverterOptionalByteArray.lower(`file`),_status)
+}
+    }
+    
     
 
     
@@ -4186,6 +4245,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
         } else {
             buf.put(1)
             FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteArray?> {
+    override fun read(buf: ByteBuffer): kotlin.ByteArray? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterByteArray.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.ByteArray?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterByteArray.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.ByteArray?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterByteArray.write(value, buf)
         }
     }
 }
