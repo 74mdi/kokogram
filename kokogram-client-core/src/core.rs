@@ -566,8 +566,15 @@ impl Inner {
                 }
             }
             ServerMsg::Typing { chat_id, username } => self.emit(Event::Typing { chat_id, username }),
-            ServerMsg::Rejected { client_id, message, .. } => {
-                if let Some(o) = self.cache.outbox_get(&client_id) {
+            ServerMsg::Rejected { client_id, code, message } => {
+                if code == "rate" {
+                    // A rate limit is not a refusal: the item stays queued and goes out again shortly.
+                    let me = self.clone();
+                    self.handle.spawn(async move {
+                        tokio::time::sleep(Duration::from_secs(3)).await;
+                        me.kick_flush();
+                    });
+                } else if let Some(o) = self.cache.outbox_get(&client_id) {
                     self.fail_outbox(&o, &message);
                 }
             }

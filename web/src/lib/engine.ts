@@ -179,7 +179,9 @@ export class Engine {
         this.emit({ t: 'typing', chat: m.chat_id, user: m.username });
         break;
       case 'Rejected':
-        void this.failOut(m.client_id, m.message);
+        // A rate limit is not a refusal: the item stays queued and goes out again shortly.
+        if (m.code === 'rate') this.retrySoon();
+        else void this.failOut(m.client_id, m.message);
         break;
       case 'StateChanged':
         void this.refreshState();
@@ -478,6 +480,14 @@ export class Engine {
     return this.flushing;
   }
 
+  private retrySoon(): void {
+    if (this.retryTimer) return;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      void this.flush();
+    }, 3000);
+  }
+
   private async flushOnce(): Promise<void> {
     for (const o of await this.db.outboxAll()) {
       if (!this.online || !this.conn) return;
@@ -491,12 +501,7 @@ export class Engine {
             continue;
           }
           // The server may just have asked us to slow down: look again shortly.
-          if (!this.retryTimer) {
-            this.retryTimer = setTimeout(() => {
-              this.retryTimer = null;
-              void this.flush();
-            }, 3000);
-          }
+          this.retrySoon();
           return;
         }
         await this.db.outboxPut({ ...o, prepared: envs });

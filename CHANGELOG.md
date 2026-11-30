@@ -6,9 +6,19 @@ uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Desktop and Android send pictures and set a profile picture. Desktop has a picture button next to the
+  message box and takes a dropped file, Android a picture button in the composer, and both have a
+  profile picture row in settings. The core decodes the file and draws it again (at most 1280 pixels
+  and 800 KB, a 128 pixel square for a profile picture), so nothing a camera wrote into the file,
+  such as the location, is sent.
+
 ### Fixed
 
 - Desktop shows message times in the local time zone instead of UTC.
+- A send the server refused with its rate limit (`slow down`) was reported as failed and dropped.
+  The web and Rust clients now keep it and send it again after a few seconds.
 
 ## [0.4.1] - 2026-11-30
 
