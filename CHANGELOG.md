@@ -13,6 +13,7 @@ uses [semantic versioning](https://semver.org/).
 - Images now open in a full-size viewer on web, Android and iOS, with download/save actions; Android uses MediaStore and asks for legacy photo permission only on older devices.
 - Desktop images now open in a larger viewer and can be saved through the native file picker.
 - Android now downloads and verifies a newer APK automatically when update checks are enabled, shows progress, and waits for an explicit install action before opening Android’s installer and permission screen.
+- Native image picking now accepts common BMP, GIF, TIFF, ICO, PNM, QOI and TGA files, while the sealed wire format remains normalized to bounded PNG/JPEG output.
 - Chat rows no longer repeat profile pictures beside every message. The active chat header carries the person’s avatar, while profile/detail surfaces expose presence, encryption context, members and chat controls.
 - Desktop and Android message media can use the larger chat width instead of the previous thumbnail-sized cap.
 - Android's signed-in home now has a compact profile/status header, message previews and a three-action bottom bar; settings is a full-page surface with back handling, and Ctrl/⌘ N plus Ctrl/⌘ , work when a hardware keyboard is attached.

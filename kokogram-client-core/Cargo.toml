@@ -19,4 +19,7 @@ getrandom = "0.4"
 serde_json = "1"
 sha2 = "0.10"
 base64 = "0.22"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+# Accept common raster files from native pickers, then normalize them to PNG/JPEG before sealing.
+# SVG/AVIF/HEIC stay out of the native path: SVG is not a bounded raster input and the latter
+# codecs would add a large decode cost for formats not supported consistently by every client.
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "pnm", "qoi", "tga", "tiff", "webp"] }

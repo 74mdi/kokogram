@@ -395,7 +395,11 @@ fn hhmm(secs: i64) -> String {
 
 /// The file the person picks in the system dialog, or none when they cancel.
 async fn pick_picture() -> Option<PathBuf> {
-    rfd::AsyncFileDialog::new().add_filter("pictures", &["png", "jpg", "jpeg", "webp"]).pick_file().await.map(|f| f.path().to_path_buf())
+    rfd::AsyncFileDialog::new()
+        .add_filter("pictures", &["png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff", "ico", "pnm", "ppm", "pgm", "pbm", "qoi", "tga"])
+        .pick_file()
+        .await
+        .map(|f| f.path().to_path_buf())
 }
 
 /// The largest file read for a picture. The core draws it again at a sendable size.

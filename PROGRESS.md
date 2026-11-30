@@ -10,7 +10,9 @@ provide direct download/save actions while Android writes through MediaStore wit
 legacy permission fallback. Profile pictures are kept in the chat header rather than
 repeated on every message row. Android detail sheets and the web profile surface now
 show presence and encryption context. Desktop source changes are compile-checked;
-native Android/iOS rendering and photo-library flows remain **untested** on devices.
+native Android/iOS rendering and photo-library flows remain **untested** on devices. Common
+native raster inputs are decoded and normalized before encryption; SVG, AVIF and HEIC remain
+deliberately unsupported.
 
 Reliability/distribution pass: the server now has a GHCR image workflow, `/healthz`
 container healthcheck and persistent-volume instructions. The web client has an animated

@@ -26,7 +26,7 @@ fn decode(bytes: &[u8]) -> Result<DynamicImage, String> {
     limits.max_alloc = Some(512 * 1024 * 1024);
     let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|_| "That file is not a picture.".to_string())?;
     reader.limits(limits);
-    let mut decoder = reader.into_decoder().map_err(|_| "That is not a PNG, JPEG or WebP picture.".to_string())?;
+    let mut decoder = reader.into_decoder().map_err(|_| "That picture format is not supported.".to_string())?;
     let orientation = decoder.orientation().map_err(|_| "That picture cannot be read.".to_string())?;
     let mut img = DynamicImage::from_decoder(decoder).map_err(|_| "That picture cannot be read.".to_string())?;
     img.apply_orientation(orientation);
@@ -114,6 +114,15 @@ mod tests {
     fn a_small_picture_keeps_its_size_and_webp_is_read() {
         let i = picture(&file(&gradient(96, 64), image::ImageFormat::WebP)).unwrap();
         assert_eq!((i.w, i.h), (96, 64));
+    }
+
+    #[test]
+    fn common_raster_formats_are_read_and_normalized() {
+        for format in [image::ImageFormat::Bmp, image::ImageFormat::Gif, image::ImageFormat::Tiff] {
+            let i = picture(&file(&gradient(96, 64), format)).unwrap();
+            assert_eq!((i.w, i.h), (96, 64));
+            assert!(matches!(i.mime.as_str(), "image/jpeg" | "image/png"));
+        }
     }
 
     #[test]
