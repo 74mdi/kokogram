@@ -140,7 +140,7 @@ its API layer still targets v1 routes and is rewritten in phase 3.
 - Android gaps: not run on a device or emulator, so the UI, the
       foreground service and the Keystore token store are compile-and-unit
       tested only. UnifiedPush is wired to the server's
-      existing push endpoint but has not been tried with a real distributor. The Gradle job
+      existing push endpoint. It was tried with a real distributor later, see Post-0.5.0 notes. The Gradle job
       in CI is manual-only.
 - [x] iOS ported the same way: chat list, chat, details with safety
       numbers, pin/mute/archive and accept-new-key, create account. The
@@ -267,6 +267,22 @@ tagged), and iOS, which neither sends nor draws pictures yet. Not run: a web cli
 picture a Rust client sent.
 Also fixed: a send the server refused with its rate limit was failed and dropped on the web and Rust
 clients, and is now kept and retried after 3 seconds.
+
+## Post-0.5.0 notes
+
+Picture slice, run on the Android emulator with the 0.5.0 APK: the system picker opened from
+the composer and from settings, a picture sent, the profile picture set and shown beside the
+name, and a web client received both the picture and the 128 px profile picture. Known gap: a
+device that signs in after someone set their profile picture does not get it until they set it
+again, because each chat gets it once.
+
+UnifiedPush, run end to end with a real distributor (the ntfy 1.25.2 Android app from F-Droid
+and the public ntfy.sh server, on the redroid emulator): the app registered, the server stored
+the endpoint (`POST /api/push` returned 200), and a message to a user with no live socket made
+the server POST `{"chat":7}` to the endpoint. ntfy received it and sent the MESSAGE broadcast to
+the app. Not proven: the app being woken from a dead process by that broadcast. A killed process
+came back within 2 seconds on its own (the connection service restarts), and a force-stopped app
+is never woken by any broadcast, which is how Android works. So the last hop is untested.
 
 ## Standing constraints
 
