@@ -1,11 +1,13 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { findMessage, forgetPeer, history, isProcessed, keep, kvGet, kvSet, markDeleted, markProcessed, outboxAll, outboxDel, outboxPut, pinsOf, putMessage, readUpto, setContent, setReadUpto, unread, wipe, type Msg, type OutRow } from './idb';
+import { openStore, type Msg, type Store, type OutRow } from './idb';
 import { sealingKey } from './keystore';
 
+let db: Store;
 const m = (chat: number, author: string, cid: string): Omit<Msg, 'id'> => ({ chat_id: chat, author, client_id: cid, content: 'text ' + cid, reply_to: null, created: 1, edited: null, deleted: false });
 const out = (cid: string, created: number): OutRow => ({ client_id: cid, chat_id: 1, kind: 'msg', content: 'hi', reply_to: null, payload: '{}', prepared: null, created });
 
+const { findMessage, forgetPeer, history, isProcessed, keep, kvGet, kvSet, markDeleted, markProcessed, outboxAll, outboxDel, outboxPut, pinsOf, putMessage, readUpto, setContent, setReadUpto, unread, wipe } = (db = openStore('t'));
 beforeEach(() => wipe());
 
 describe('messages', () => {
@@ -82,9 +84,9 @@ describe('keys and the rest', () => {
 
 describe('sealing key', () => {
   it('is 32 random bytes, stable across calls, and never stored in the clear', async () => {
-    const k = await sealingKey();
+    const k = await sealingKey(db);
     expect(k).toHaveLength(32);
-    expect(await sealingKey()).toEqual(k);
+    expect(await sealingKey(db)).toEqual(k);
     const stored = (await kvGet<{ wrapper: CryptoKey; ct: ArrayBuffer }>('sealing-key'))!;
     expect(stored.wrapper.extractable).toBe(false);
     expect(new Uint8Array(stored.ct)).not.toEqual(k);

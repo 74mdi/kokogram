@@ -1,0 +1,566 @@
+// The client brain: sessions, keys, the mailbox, the outbox and local history. No UI and no Svelte, so the same
+// code runs under Node against the real server in the tests. The design is kokogram-client-core/src/core.rs.
+import { Api, ApiError, wsUrl, type DeviceKey } from './api';
+import { Connection, type LinkState } from './connection';
+import { E2eError, Identity, hasSession, open, parsePayload, payloadBytes, seal, type Payload, type BundleJson } from './e2e';
+import type { Msg, OutRow, Store } from './idb';
+import type { AppState, InEnvelope, OutEnvelope, ServerMsg } from './protocol';
+import { MESSAGE_MAX_BYTES } from './rules';
+import { sealingKey } from './keystore';
+
+/** One-time prekeys uploaded per batch, and the level below which the device tops them up. */
+const OTK_LOW = 25;
+
+export type EngineEvent =
+  | { t: 'link'; state: LinkState }
+  | { t: 'state' }
+  | { t: 'messages'; chat: number }
+  | { t: 'outbox'; chat: number }
+  | { t: 'chat-read'; chat: number }
+  | { t: 'presence' }
+  | { t: 'typing'; chat: number; user: string }
+  | { t: 'notify'; chat: number; message: Msg; direct: boolean }
+  | { t: 'key-changed'; user: string }
+  | { t: 'decrypt-failed'; user: string }
+  | { t: 'send-failed'; client_id: string; chat: number; message: string }
+  | { t: 'signed-out'; reason: string };
+
+interface Saved {
+  username: string;
+  token: string;
+}
+
+class Retry extends Error {}
+class Fail extends Error {}
+
+const nowSecs = () => Math.floor(Date.now() / 1000);
+
+export class Engine {
+  api: Api;
+  state: AppState | null = null;
+  username: string | null = null;
+  link: LinkState = 'offline';
+  private conn: Connection | null = null;
+  private identity: Identity | null = null;
+  private key: Uint8Array | null = null;
+  private ownDevice: number | null = null;
+  private present = new Set<string>();
+  private foreground: number | null = null;
+  private inbox: Promise<void> = Promise.resolve();
+  private flushing: Promise<void> | null = null;
+  private flushAgain = false;
+  private mutex: Promise<unknown> = Promise.resolve();
+  private counter = 0;
+  private nonce = Math.floor(Math.random() * 2 ** 32).toString(16);
+  private listeners = new Set<(e: EngineEvent) => void>();
+
+  constructor(private base: string, private deviceName: string, private db: Store) {
+    this.api = new Api(base);
+  }
+
+  on(f: (e: EngineEvent) => void): () => void {
+    this.listeners.add(f);
+    return () => this.listeners.delete(f);
+  }
+
+  private emit(e: EngineEvent): void {
+    for (const f of this.listeners) f(e);
+  }
+
+  get online(): boolean {
+    return this.link === 'online';
+  }
+
+  userOnline(name: string): boolean {
+    return this.present.has(name);
+  }
+
+  /** Resumes the saved session, if any. Returns whether there was one. */
+  async restore(): Promise<boolean> {
+    const s = await this.db.kvGet<Saved>('session');
+    if (!s) return false;
+    this.api.token = s.token;
+    this.username = s.username;
+    this.state = (await this.db.kvGet<AppState>('state')) ?? null;
+    this.key = await sealingKey(this.db);
+    await this.loadIdentity();
+    this.connect();
+    return true;
+  }
+
+  async signIn(username: string, password: string, register: boolean): Promise<void> {
+    const r = register ? await this.api.register(username, password, this.deviceName) : await this.api.login(username, password, this.deviceName);
+    const lastUser = await this.db.kvGet<string>('last-user');
+    if (lastUser !== undefined && lastUser !== r.username) await this.db.wipe();
+    else await this.db.resetDevice();
+    this.identity = null;
+    this.ownDevice = null;
+    this.key = await sealingKey(this.db);
+    this.api.token = r.token;
+    this.username = r.username;
+    await this.db.kvSet('session', { username: r.username, token: r.token } satisfies Saved);
+    await this.db.kvSet('last-user', r.username);
+    await this.ensureKeys();
+    await this.refreshState();
+    this.connect();
+  }
+
+  async signOut(): Promise<void> {
+    try {
+      await this.api.logout();
+    } catch {
+      /* the token may already be dead; the local sign out is what matters */
+    }
+    await this.signedOut('Signed out');
+  }
+
+  private async signedOut(reason: string): Promise<void> {
+    this.conn?.stop();
+    this.conn = null;
+    this.api.token = null;
+    this.username = null;
+    this.state = null;
+    this.identity = null;
+    this.ownDevice = null;
+    this.present.clear();
+    await this.db.kvDel('session');
+    await this.db.kvDel('state');
+    this.link = 'offline';
+    this.emit({ t: 'signed-out', reason });
+  }
+
+  stop(): void {
+    this.conn?.stop();
+    this.conn = null;
+  }
+
+  private connect(): void {
+    if (!this.api.token) return;
+    this.conn?.stop();
+    this.conn = new Connection(wsUrl(this.base), this.api.token, {
+      onState: (s) => {
+        this.link = s;
+        if (s !== 'online') this.present.clear();
+        this.emit({ t: 'link', state: s });
+        if (s === 'online') void this.afterConnect();
+        if (s === 'auth') void this.signedOut('Your session ended. Sign in again.');
+      },
+      onFrame: (m) => this.onFrame(m)
+    });
+    this.conn.start();
+  }
+
+  private async afterConnect(): Promise<void> {
+    await this.ensureKeys();
+    await this.refreshState();
+    await this.flush();
+  }
+
+  private onFrame(m: ServerMsg): void {
+    switch (m.t) {
+      case 'Envelope':
+        this.inbox = this.inbox.then(() => this.exclusive(() => this.handleEnvelope(m.envelope))).catch(() => {});
+        break;
+      case 'Ack':
+        void this.complete(m.client_id);
+        break;
+      case 'Presence':
+        if (m.online) this.present.add(m.username);
+        else this.present.delete(m.username);
+        this.emit({ t: 'presence' });
+        break;
+      case 'Typing':
+        this.emit({ t: 'typing', chat: m.chat_id, user: m.username });
+        break;
+      case 'Rejected':
+        void this.failOut(m.client_id, m.message);
+        break;
+      case 'StateChanged':
+        void this.refreshState();
+        break;
+      case 'Error':
+        if (m.code === 'update') void this.signedOut('This app is too old for the server. Reload to update Kokogram.');
+        break;
+      default:
+        break;
+    }
+  }
+
+  async refreshState(): Promise<void> {
+    try {
+      this.state = await this.api.state();
+      await this.db.kvSet('state', this.state);
+      this.emit({ t: 'state' });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) await this.signedOut('Your session ended. Sign in again.');
+    }
+  }
+
+  // ---- keys ----
+
+  private async loadIdentity(): Promise<void> {
+    const p = await this.db.kvGet<string>('identity');
+    if (p && this.key) {
+      try {
+        this.identity = Identity.fromEncrypted(p, this.key);
+      } catch {
+        this.identity = null;
+      }
+    }
+  }
+
+  private async saveIdentity(): Promise<void> {
+    if (this.identity && this.key) await this.db.kvSet('identity', this.identity.toEncrypted(this.key));
+  }
+
+  /** Makes sure this device has an identity and that the server holds its bundle with enough one-time keys. */
+  async ensureKeys(): Promise<void> {
+    if (!this.key || !this.api.token) return;
+    if (!this.identity) {
+      this.identity = new Identity();
+      await this.saveIdentity();
+      await this.db.kvSet('published', false);
+    }
+    try {
+      const published = (await this.db.kvGet<boolean>('published')) === true;
+      if (!published) {
+        const up = JSON.parse(this.identity.uploadBundle());
+        await this.saveIdentity();
+        await this.api.putBundle(up);
+        this.identity.markPublished();
+        await this.saveIdentity();
+        await this.db.kvSet('published', true);
+      } else if ((await this.api.keyCount()) < OTK_LOW) {
+        const up = JSON.parse(this.identity.uploadBundle());
+        await this.saveIdentity();
+        await this.api.addOtks(up.one_time_prekeys);
+        this.identity.markPublished();
+        await this.saveIdentity();
+      }
+    } catch {
+      /* offline or a server hiccup: the next connect tries again */
+    }
+  }
+
+  private async myDevice(): Promise<number> {
+    if (this.ownDevice !== null) return this.ownDevice;
+    const d = (await this.api.devices()).find((x) => x.current);
+    if (!d) throw new Retry();
+    return (this.ownDevice = d.id);
+  }
+
+  // ---- sending ----
+
+  /** Sealing and opening both load, advance and save ratchet pickles, so they never overlap. */
+  private exclusive<T>(f: () => Promise<T>): Promise<T> {
+    const run = this.mutex.then(f, f);
+    this.mutex = run.catch(() => {});
+    return run;
+  }
+
+  private chatPeer(chat: number): string | null {
+    return this.state?.chats.find((c) => c.id === chat)?.peer ?? null;
+  }
+
+  private async queue(chat: number, kind: OutRow['kind'], content: string, replyTo: number | null, payload: (clientId: string) => Payload): Promise<string> {
+    const clientId = `${this.nonce}-${this.counter++}`;
+    await this.db.outboxPut({ client_id: clientId, chat_id: chat, kind, content, reply_to: replyTo, payload: JSON.stringify(payload(clientId)), prepared: null, created: Date.now() * 1000 + (this.counter % 1000) });
+    if (kind === 'msg') this.emit({ t: 'outbox', chat });
+    void this.flush();
+    return clientId;
+  }
+
+  private checkText(text: string): void {
+    if (text.trim() === '') throw new Error('Message is empty.');
+    if (new TextEncoder().encode(text).length > MESSAGE_MAX_BYTES) throw new Error(`Message is longer than ${MESSAGE_MAX_BYTES} bytes.`);
+  }
+
+  async send(chat: number, text: string, replyTo: number | null = null): Promise<string> {
+    this.needSession();
+    this.checkText(text);
+    const r = replyTo === null ? undefined : await this.db.getMessage(replyTo);
+    const reply = r && r.chat_id === chat ? { author: r.author, id: r.client_id } : undefined;
+    return this.queue(chat, 'msg', text, replyTo, (id) => (reply ? { kind: 'msg', id, text, reply, ts: nowSecs() } : { kind: 'msg', id, text, ts: nowSecs() }));
+  }
+
+  private async ownMessage(id: number): Promise<Msg> {
+    const me = this.needSession();
+    const m = await this.db.getMessage(id);
+    if (!m) throw new Error('No such message.');
+    if (m.author !== me || m.deleted) throw new Error('You can only change your own messages.');
+    return m;
+  }
+
+  /** Edits your own message here at once and tells the other devices as soon as there is a connection. */
+  async edit(id: number, text: string): Promise<void> {
+    this.checkText(text);
+    const m = await this.ownMessage(id);
+    const at = nowSecs();
+    await this.db.setContent(id, text, at);
+    this.emit({ t: 'messages', chat: m.chat_id });
+    await this.queue(m.chat_id, 'edit', '', null, () => ({ kind: 'edit', target: m.client_id, text, ts: at }));
+  }
+
+  async delete(id: number): Promise<void> {
+    const m = await this.ownMessage(id);
+    await this.db.markDeleted(id);
+    this.emit({ t: 'messages', chat: m.chat_id });
+    await this.queue(m.chat_id, 'delete', '', null, () => ({ kind: 'delete', target: m.client_id }));
+  }
+
+  private needSession(): string {
+    if (!this.username) throw new Error('Not signed in.');
+    return this.username;
+  }
+
+  /** Seals one item for every device that should get it. */
+  private async prepare(o: OutRow): Promise<OutEnvelope[]> {
+    const me = this.needSession();
+    const peer = this.chatPeer(o.chat_id);
+    if (peer === null || !this.identity || !this.key) throw new Retry();
+    let own: number;
+    try {
+      own = await this.myDevice();
+    } catch {
+      throw new Retry();
+    }
+    const users = o.kind === 'read' || peer === me ? [me] : [peer, me];
+    const targets: { user: string; device: number; identity: string }[] = [];
+    for (const u of users) {
+      let list: DeviceKey[];
+      try {
+        list = await this.api.deviceKeys(u);
+      } catch (e) {
+        if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) throw new Fail(e.message);
+        throw new Retry();
+      }
+      if (list.length === 0 && u === peer && peer !== me) throw new Fail(`${peer} has no device that can receive encrypted messages yet`);
+      for (const d of list) if (!(u === me && d.device_id === own)) targets.push({ user: u, device: d.device_id, identity: d.identity_key });
+    }
+    const out: OutEnvelope[] = [];
+    for (const t of targets) {
+      let bundle: BundleJson | undefined;
+      if (!(await hasSession(this.db.keep, t.user, t.device))) {
+        try {
+          bundle = await this.api.bundle(t.user, t.device);
+        } catch (e) {
+          if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) throw new Fail(e.message);
+          throw new Retry();
+        }
+      }
+      try {
+        out.push(await seal(this.db.keep, this.key, this.identity, t.user, t.device, t.identity, bundle, new TextEncoder().encode(o.payload)));
+      } catch (e) {
+        if (e instanceof E2eError && e.kind === 'key-changed') {
+          this.emit({ t: 'key-changed', user: e.user });
+          throw new Fail(`${e.user}'s safety number changed. Compare it with them, then accept the new key.`);
+        }
+        throw new Fail('Could not encrypt the message.');
+      }
+    }
+    return out;
+  }
+
+  /** Seals and sends everything waiting in the outbox, oldest first. Items already sealed are resent as they are. */
+  flush(): Promise<void> {
+    if (this.flushing) {
+      this.flushAgain = true;
+      return this.flushing;
+    }
+    this.flushing = (async () => {
+      do {
+        this.flushAgain = false;
+        await this.flushOnce();
+      } while (this.flushAgain);
+    })().finally(() => (this.flushing = null));
+    return this.flushing;
+  }
+
+  private async flushOnce(): Promise<void> {
+    for (const o of await this.db.outboxAll()) {
+      if (!this.online || !this.conn) return;
+      let envs = o.prepared;
+      if (!envs) {
+        try {
+          envs = await this.exclusive(() => this.prepare(o));
+        } catch (e) {
+          if (e instanceof Fail) {
+            await this.failOut(o.client_id, e.message);
+            continue;
+          }
+          return;
+        }
+        await this.db.outboxPut({ ...o, prepared: envs });
+      }
+      if (envs.length === 0) await this.complete(o.client_id);
+      else this.conn.send({ t: 'Send', chat_id: o.chat_id, client_id: o.client_id, envelopes: envs });
+    }
+  }
+
+  private async failOut(clientId: string, message: string): Promise<void> {
+    const o = await this.outboxGet(clientId);
+    if (!o) return;
+    await this.db.outboxDel(clientId);
+    this.emit({ t: 'outbox', chat: o.chat_id });
+    if (o.kind !== 'read') this.emit({ t: 'send-failed', client_id: clientId, chat: o.chat_id, message });
+  }
+
+  private async outboxGet(clientId: string): Promise<OutRow | undefined> {
+    return (await this.db.outboxAll()).find((o) => o.client_id === clientId);
+  }
+
+  /** The server took the item, or nobody else needed it: a sent message joins the history now. */
+  private async complete(clientId: string): Promise<void> {
+    const o = await this.outboxGet(clientId);
+    if (!o) return;
+    await this.db.outboxDel(clientId);
+    if (o.kind === 'msg') {
+      await this.db.putMessage({ chat_id: o.chat_id, author: this.username ?? '', client_id: o.client_id, content: o.content, reply_to: o.reply_to, created: nowSecs(), edited: null, deleted: false });
+      this.emit({ t: 'messages', chat: o.chat_id });
+    }
+    this.emit({ t: 'outbox', chat: o.chat_id });
+  }
+
+  pending(chat: number): Promise<OutRow[]> {
+    return this.db.outboxAll().then((all) => all.filter((o) => o.kind === 'msg' && o.chat_id === chat));
+  }
+
+  // ---- receiving ----
+
+  private async handleEnvelope(e: InEnvelope): Promise<void> {
+    if (await this.db.isProcessed(e.id)) {
+      this.conn?.send({ t: 'Ack', ids: [e.id] });
+      return;
+    }
+    if (!this.identity || !this.key) await this.ensureKeys();
+    if (!this.identity || !this.key) return;
+    let identityKey: string | undefined;
+    let plain: Uint8Array | null = null;
+    for (;;) {
+      try {
+        plain = await open(this.db.keep, this.key, this.identity, e.sender, e.sender_device, identityKey, e.prekey, e.body);
+        await this.saveIdentity();
+        break;
+      } catch (err) {
+        if (err instanceof E2eError && err.kind === 'need-identity' && identityKey === undefined) {
+          let list: DeviceKey[];
+          try {
+            list = await this.api.deviceKeys(e.sender);
+          } catch {
+            return; // leave it unacked: the server redelivers on the next connection
+          }
+          identityKey = list.find((d) => d.device_id === e.sender_device)?.identity_key;
+          if (identityKey === undefined) break;
+          continue;
+        }
+        if (err instanceof E2eError && err.kind === 'key-changed') {
+          this.emit({ t: 'key-changed', user: err.user });
+        } else {
+          // The session is broken. Drop it so the next send from either side starts a new one.
+          await this.db.sessionDrop(e.sender, e.sender_device);
+          this.emit({ t: 'decrypt-failed', user: e.sender });
+        }
+        break;
+      }
+    }
+    if (plain) {
+      const p = parsePayload(plain);
+      if (p) await this.apply(e, p);
+      else this.emit({ t: 'decrypt-failed', user: e.sender });
+    }
+    await this.db.markProcessed(e.id);
+    this.conn?.send({ t: 'Ack', ids: [e.id] });
+  }
+
+  private async apply(e: InEnvelope, p: Payload): Promise<void> {
+    const me = this.username ?? '';
+    const chat = e.chat_id;
+    switch (p.kind) {
+      case 'msg': {
+        const replied = p.reply ? await this.db.findMessage(chat, p.reply.author, p.reply.id) : undefined;
+        const created = Math.min(Math.max(p.ts, 0), nowSecs());
+        const m = await this.db.putMessage({ chat_id: chat, author: e.sender, client_id: p.id, content: p.text, reply_to: replied?.id ?? null, created, edited: null, deleted: false });
+        if (!m) return;
+        this.emit({ t: 'messages', chat });
+        if (e.sender === me) return;
+        if (this.foreground === chat) await this.markRead(chat);
+        else {
+          this.emit({ t: 'state' });
+          this.emit({ t: 'notify', chat, message: m, direct: this.state?.chats.find((c) => c.id === chat)?.kind !== 'self' });
+        }
+        return;
+      }
+      case 'edit': {
+        const m = await this.db.findMessage(chat, e.sender, p.target);
+        if (m) {
+          await this.db.setContent(m.id, p.text, Math.min(Math.max(p.ts, 0), nowSecs()));
+          this.emit({ t: 'messages', chat });
+        }
+        return;
+      }
+      case 'delete': {
+        const m = await this.db.findMessage(chat, e.sender, p.target);
+        if (m) {
+          await this.db.markDeleted(m.id);
+          this.emit({ t: 'messages', chat });
+        }
+        return;
+      }
+      case 'read': {
+        // Only your own devices may move your read marker.
+        if (e.sender !== me) return;
+        const m = await this.db.findMessage(chat, p.upto.author, p.upto.id);
+        if (m) {
+          if (await this.db.setReadUpto(chat, m.id)) this.emit({ t: 'state' });
+          this.emit({ t: 'chat-read', chat });
+        }
+        return;
+      }
+    }
+  }
+
+  // ---- reading ----
+
+  /** The chat on screen. Messages arriving in it are read at once. */
+  setForeground(chat: number | null): void {
+    this.foreground = chat;
+    if (chat !== null) void this.markRead(chat);
+  }
+
+  async markRead(chat: number): Promise<void> {
+    const me = this.needSession();
+    const newest = (await this.db.history(chat, null, 1))[0];
+    const had = (await this.db.unread(chat, me)) > 0;
+    if (newest && (await this.db.setReadUpto(chat, newest.id))) await this.queue(chat, 'read', '', null, () => ({ kind: 'read', upto: { author: newest.author, id: newest.client_id } }));
+    if (had) this.emit({ t: 'state' });
+    this.emit({ t: 'chat-read', chat });
+  }
+
+  history = (chat: number, before: number | null, limit: number) => this.db.history(chat, before, limit);
+  unread = (chat: number): Promise<number> => this.db.unread(chat, this.username ?? '');
+
+  typing(chat: number): void {
+    this.conn?.send({ t: 'Typing', chat_id: chat });
+  }
+
+  async openChat(username: string): Promise<number> {
+    const r = await this.api.openChat(username);
+    await this.refreshState();
+    return r.chat_id;
+  }
+
+  // ---- safety numbers ----
+
+  /** One safety number per pinned device of `user`, to compare out of band. */
+  async safetyNumbers(user: string): Promise<{ device: number; number: string }[]> {
+    if (!this.identity) return [];
+    const mine = this.identity.identityKey();
+    const { safetyNumber } = await import('./wasm/kokogram_crypto');
+    return (await this.db.pinsOf(user)).map((p) => ({ device: p.device, number: safetyNumber(mine, p.identity) }));
+  }
+
+  /** After comparing the new number with them: forget the old pins and sessions so the next send starts clean. */
+  async acceptKeyChange(user: string): Promise<void> {
+    await this.db.forgetPeer(user);
+  }
+}

@@ -5,7 +5,7 @@
  * Script running on this origin can still unwrap while it runs. That is the limit of any browser client, and
  * docs/crypto.md says so.
  */
-import { kvGet, kvSet } from './idb';
+import type { Store } from './idb';
 
 interface Wrapped {
   wrapper: CryptoKey;
@@ -14,8 +14,8 @@ interface Wrapped {
 }
 
 /** The 32-byte sealing key for this browser profile. Creates it on first use. */
-export async function sealingKey(): Promise<Uint8Array> {
-  const w = await kvGet<Wrapped>('sealing-key');
+export async function sealingKey(db: Store): Promise<Uint8Array> {
+  const w = await db.kvGet<Wrapped>('sealing-key');
   if (w) {
     const raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: w.iv as BufferSource }, w.wrapper, w.ct);
     return new Uint8Array(raw);
@@ -24,6 +24,6 @@ export async function sealingKey(): Promise<Uint8Array> {
   const wrapper = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, wrapper, key);
-  await kvSet('sealing-key', { wrapper, iv, ct } satisfies Wrapped);
+  await db.kvSet('sealing-key', { wrapper, iv, ct } satisfies Wrapped);
   return key;
 }

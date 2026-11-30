@@ -29,15 +29,15 @@ export class Connection {
   start(): void {
     if (!this.stopped) return;
     this.stopped = false;
-    addEventListener('online', this.kick);
-    document.addEventListener('visibilitychange', this.kick);
+    if (typeof addEventListener === 'function') addEventListener('online', this.kick);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.kick);
     this.open();
   }
 
   stop(): void {
     this.stopped = true;
-    removeEventListener('online', this.kick);
-    document.removeEventListener('visibilitychange', this.kick);
+    if (typeof removeEventListener === 'function') removeEventListener('online', this.kick);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.kick);
     this.clear();
     this.ws?.close();
     this.ws = null;
@@ -51,7 +51,7 @@ export class Connection {
   }
 
   private kick = (): void => {
-    if (this.stopped || document.visibilityState === 'hidden') return;
+    if (this.stopped || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
     if (this.ws?.readyState === WebSocket.OPEN && this.ready) {
       // Prove the link is alive after sleep or a network change.
       this.armPong();
