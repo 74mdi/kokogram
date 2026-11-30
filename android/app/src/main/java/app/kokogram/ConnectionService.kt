@@ -44,8 +44,8 @@ class ConnectionService : Service() {
     private fun notify(e: FfiEvent.Notify) {
         if (!app.prefs.notify) return
         val hide = app.prefs.hideText
-        val open = PendingIntent.getActivity(this, e.channelId.toInt(),
-            Intent(this, MainActivity::class.java).putExtra("channel", e.channelId), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(this, e.chatId.toInt(),
+            Intent(this, MainActivity::class.java).putExtra("chat", e.chatId), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(this, App.CH_MSG)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(if (hide) "New message" else e.author)
@@ -53,7 +53,7 @@ class ConnectionService : Service() {
             .setAutoCancel(true).setContentIntent(open)
             .setPriority(if (e.mention || e.direct) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .build()
-        try { NotificationManagerCompat.from(this).notify(e.channelId.toInt(), n) } catch (_: SecurityException) {}
+        try { NotificationManagerCompat.from(this).notify(e.chatId.toInt(), n) } catch (_: SecurityException) {}
     }
 
     /** Swiped away from recents. Unless the user chose to stay connected, drop the socket so the server shows them offline. */

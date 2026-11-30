@@ -10,36 +10,6 @@ class ChatLogicTest {
     private fun msg(id: Long, who: String, at: Long, text: String = "x", reply: Long? = null) =
         FfiMessage(id, 1, who, "c$id", text, reply, at, null, false)
 
-    @Test fun mentionIsWholeWord() {
-        assertTrue(mentionsMe("yo @Alice check", "alice"))
-        assertTrue(mentionsMe("@alice", "alice"))
-        assertFalse(mentionsMe("@alicia hi", "alice"))
-        assertFalse(mentionsMe("email@alice.com", "bob"))
-        assertTrue(mentionsMe("@alicia and @alice!", "alice"))
-    }
-
-    @Test fun mentionRangesOnlyKnownNames() {
-        val r = mentionRanges("hi @bob and @nobody and @everyone", setOf("bob"), true)
-        assertEquals(listOf(3..6, 24..32), r)
-        assertEquals(listOf(3..6), mentionRanges("hi @bob and @everyone", setOf("bob"), false))
-        assertTrue(mentionRanges("a@bob", setOf("bob"), false).isEmpty())
-    }
-
-    @Test fun inviteCodeNeedsTwelveHex() {
-        assertEquals("a1b2c3d4e5f6", inviteCode("Join HQ with invite code a1b2c3d4e5f6"))
-        assertNull(inviteCode("Join HQ with invite code nothex"))
-        assertNull(inviteCode("just chatting"))
-    }
-
-    @Test fun autocomplete() {
-        assertEquals(listOf("bob", "bella"), mentionCandidates("hello @b", listOf("alice", "bob", "bella"), false))
-        assertEquals(listOf("everyone"), mentionCandidates("@ev", listOf("alice"), true))
-        assertTrue(mentionCandidates("@bob", listOf("bob"), false).isEmpty())
-        assertTrue(mentionCandidates("no mention", listOf("bob"), false).isEmpty())
-        assertEquals("hello @bob ", pickMention("hello @b", "bob"))
-        assertEquals("@bob ", pickMention("@b", "bob"))
-    }
-
     @Test fun daysAndUnread() {
         val day = 86_400_000L
         val list = listOf(

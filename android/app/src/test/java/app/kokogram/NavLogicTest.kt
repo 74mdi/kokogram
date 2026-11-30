@@ -2,57 +2,33 @@ package app.kokogram
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import uniffi.kokogram_ffi.*
+import uniffi.kokogram_ffi.FfiChat
 
 class NavLogicTest {
-    private fun ch(id: Long, cat: Long? = null) = FfiChannel(id, 1L, "c$id", 0L, 0L, cat)
-    private fun srv(id: Long, vararg ids: Long) = FfiServer(id, "s$id", FfiRole.MEMBER, ids.map { ch(it) }, emptyList(), emptyList(), null)
+    private fun chat(id: Long, peer: String, pinned: Boolean = false, archived: Boolean = false, kind: String = "dm") =
+        FfiChat(id, kind, peer, pinned, false, archived)
 
-    @Test fun panesFollowTheBreakpoints() {
-        assertEquals(Panes.COMPACT, Panes.of(599f))
-        assertEquals(Panes.RAIL, Panes.of(600f))
-        assertEquals(Panes.MEMBERS, Panes.of(840f))
-        assertEquals(Panes.DESKTOP, Panes.of(1200f))
+    @Test fun twoPanesStartAt600dp() {
+        assertEquals(false, twoPanes(599f))
+        assertEquals(true, twoPanes(600f))
     }
 
-    @Test fun sectionsPutUncategorisedFirstThenNewestCategory() {
-        val s = FfiServer(1, "s", FfiRole.OWNER, listOf(ch(1, 7), ch(2), ch(3, 7), ch(4, 8)), emptyList(), listOf(FfiCategory(7, "a"), FfiCategory(8, "b")), null)
-        val out = sections(s)
-        assertEquals(listOf(null, "b", "a"), out.map { it.title })
-        assertEquals(listOf(listOf(2L), listOf(4L), listOf(1L, 3L)), out.map { sec -> sec.channels.map { it.id } })
+    @Test fun selfChatIsNamedNotesToSelf() {
+        assertEquals("notes to self", chatTitle(chat(1, "me", kind = "self")))
+        assertEquals("amy", chatTitle(chat(2, "amy")))
     }
 
-    @Test fun membersAreOrderedByRoleThenName() {
-        val l = listOf(FfiMember("zed", FfiRole.MEMBER), FfiMember("Bob", FfiRole.ADMIN), FfiMember("amy", FfiRole.MEMBER), FfiMember("cy", FfiRole.OWNER))
-        assertEquals(listOf("cy", "Bob", "amy", "zed"), orderedMembers(l).map { it.username })
-    }
-
-    @Test fun activeServerPrefersChoiceThenOpenChannel() {
-        val l = listOf(srv(1, 10), srv(2, 20))
-        assertEquals(2L, activeServer(l, 2, 10)?.id)
-        assertEquals(2L, activeServer(l, null, 20)?.id)
-        assertEquals(1L, activeServer(l, null, null)?.id)
-        assertEquals(null, activeServer(emptyList(), null, null))
+    @Test fun pinnedFirstAndArchivedHidden() {
+        val l = listOf(chat(1, "a"), chat(2, "b", pinned = true), chat(3, "c", archived = true), chat(4, "d", pinned = true))
+        assertEquals(listOf(2L, 4L, 1L), visibleChats(l).map { it.id })
     }
 
     @Test fun badgeCaps() {
         assertEquals("7", badge(7)); assertEquals("99+", badge(100))
     }
 
-    @Test fun iconRules() {
-        assertEquals(true, iconOk("K", "#111110", "#e6c274"))
-        assertEquals(false, iconOk("", "#111110", "#e6c274"))
-        assertEquals(false, iconOk("KO", "#111110", "#e6c274"))
-        assertEquals(false, iconOk(" ", "#111110", "#e6c274"))
-        assertEquals(false, iconOk("K", "red", "#e6c274"))
-    }
-
-    @Test fun onlyStaffManage() {
-        assertEquals(true, canManage(FfiRole.OWNER)); assertEquals(true, canManage(FfiRole.ADMIN)); assertEquals(false, canManage(FfiRole.MEMBER))
-    }
-
-    @Test fun datesRead() {
+    @Test fun datesAreShortAndUnknownWhenZero() {
         assertEquals("unknown", fmtDate(0, java.time.ZoneOffset.UTC))
-        assertEquals("1 Jan 2021", fmtDate(1609459200000, java.time.ZoneOffset.UTC))
+        assertEquals("1 Jan 1970", fmtDate(1, java.time.ZoneOffset.UTC))
     }
 }

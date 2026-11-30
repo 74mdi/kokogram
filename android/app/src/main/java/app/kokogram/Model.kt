@@ -1,6 +1,5 @@
 package app.kokogram
 
-import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,9 +22,7 @@ class Model(private val app: App) : ViewModel() {
     var online by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
-    var serverId by mutableStateOf<Long?>(null)
-    var channelId by mutableStateOf<Long?>(null)
-    var dmMode by mutableStateOf(false)
+    var chatId by mutableStateOf<Long?>(null)
     val messages = mutableStateListOf<FfiMessage>()
     var notice by mutableStateOf<String?>(null)
     var typing by mutableStateOf<String?>(null)
@@ -38,21 +35,22 @@ class Model(private val app: App) : ViewModel() {
     var stayConnected by mutableStateOf(app.prefs.stayConnected)
     var update by mutableStateOf<UpdateUi>(UpdateUi.Idle)
     var settingsOpen by mutableStateOf(false)
-    var serverSettings by mutableStateOf<Long?>(null)
     var loadingFirst by mutableStateOf(false)
     var searchOpen by mutableStateOf(false)
-    var membersOf by mutableStateOf<Long?>(null)
-    var memberOf by mutableStateOf<Pair<Long, String>?>(null)
-    var newMessageOpen by mutableStateOf(false)
-    var addServerOpen by mutableStateOf(false)
+    var newChatOpen by mutableStateOf(false)
+    var chatSheetOpen by mutableStateOf(false)
     var reply by mutableStateOf<FfiMessage?>(null)
     var editing by mutableStateOf<FfiMessage?>(null)
+    /** Whose key changed and has not been accepted yet. */
+    var keyChanged by mutableStateOf<String?>(null)
+    var blocked by mutableStateOf<List<String>>(emptyList())
     private var presenceTick by mutableStateOf(0)
+    private var unreadTick by mutableStateOf(0)
     /** Bumped to ask the composer to take focus (and so raise the keyboard) again. */
     var refocus by mutableStateOf(0)
-    /** Unread count the channel had when it was opened, for the divider. */
+    /** Unread count the chat had when it was opened, for the divider. */
     var openUnread by mutableStateOf(0)
-    /** Unsent text per channel. Kept for the life of the process. */
+    /** Unsent text per chat. Kept for the life of the process. */
     val drafts = HashMap<Long, String>()
 
     init {
@@ -71,9 +69,13 @@ class Model(private val app: App) : ViewModel() {
                 is FfiEvent.Disconnected -> online = false
                 is FfiEvent.SignedOut -> { store.clear(); loggedIn = false; state = null; error = event.reason }
                 is FfiEvent.StateChanged -> refresh()
-                is FfiEvent.MessagesChanged -> if (event.channelId == channelId) { typingJob?.cancel(); typing = null; reload() }
+                is FfiEvent.MessagesChanged -> { unreadTick++; if (event.chatId == chatId) { typingJob?.cancel(); typing = null; reload() } }
+                is FfiEvent.ChatRead -> unreadTick++
                 is FfiEvent.PresenceChanged -> presenceTick++
-                is FfiEvent.Typing -> if (event.channelId == channelId) showTyping(event.username)
+                is FfiEvent.Typing -> if (event.chatId == chatId) showTyping(event.username)
+                is FfiEvent.KeyChanged -> { keyChanged = event.username; notice = "${event.username}'s safety number changed. Check it before you accept." }
+                is FfiEvent.DecryptFailed -> notice = "A message from ${event.username} could not be decrypted."
+                is FfiEvent.SendFailed -> error = event.message
                 else -> {}
             }
         }
@@ -83,6 +85,11 @@ class Model(private val app: App) : ViewModel() {
     fun userOnline(name: String): Boolean {
         presenceTick // read so composables that call this redraw on a presence event
         return if (name == state?.username) online else core.userOnline(name)
+    }
+
+    fun unread(chat: Long): Long {
+        unreadTick // read so the list redraws when counts change
+        return core.unread(chat)
     }
 
     private var typingJob: kotlinx.coroutines.Job? = null
@@ -97,35 +104,30 @@ class Model(private val app: App) : ViewModel() {
     /** The generated errors print as "reason=...", show only the reason. */
     private fun clean(e: Exception): String? = e.message?.removePrefix("reason=")
 
-    private fun refresh() { state = core.state(); online = core.isOnline() }
+    private fun refresh() { state = core.state(); online = core.isOnline(); unreadTick++ }
 
     private var window = 100u
-    private var paging = false
 
     private fun reload() {
-        val id = channelId ?: return
+        val id = chatId ?: return
         val list = core.cached(id, null, window).sortedBy { it.id.takeIf { i -> i > 0 } ?: Long.MAX_VALUE }
         messages.clear(); messages.addAll(list)
         core.markRead(id)
+        unreadTick++
     }
 
-    /** Called when the list is scrolled to its oldest row. Fetches 50 older messages if a full window is showing. */
+    /** Called when the list is scrolled to its oldest row. History lives on this device, so it just widens the window. */
     fun older() {
-        val id = channelId ?: return
-        val oldest = messages.firstOrNull { it.id > 0 }?.id ?: return
-        if (paging || messages.size < window.toInt()) return
-        paging = true
-        viewModelScope.launch {
-            try { core.page(id, oldest, 50u); window += 50u; reload() } catch (e: Exception) { error = clean(e) }
-            paging = false
-        }
+        if (messages.size < window.toInt()) return
+        window += 50u
+        reload()
     }
 
     fun signIn(server: String, user: String, pass: String, register: Boolean) {
         busy = true; error = null
         viewModelScope.launch {
             try {
-                core.signIn(server.trim(), user.trim(), pass, register)
+                core.signIn(server.trim(), user.trim(), pass, register, android.os.Build.MODEL)
                 core.sessionToken()?.let { store.save(server.trim(), user.trim(), it) }
                 loggedIn = true; syncAppearance(); refresh(); ConnectionService.start(app); Push.register(app); checkUpdate()
             } catch (e: Exception) { error = clean(e) ?: "sign in failed" }
@@ -135,72 +137,24 @@ class Model(private val app: App) : ViewModel() {
 
     fun signOut() = viewModelScope.launch {
         try { Push.unregister(app); core.signOut() } catch (_: Exception) {}
-        store.clear(); app.stopService(android.content.Intent(app, ConnectionService::class.java)); loggedIn = false; state = null; serverId = null; channelId = null; dmMode = false
+        store.clear(); app.stopService(android.content.Intent(app, ConnectionService::class.java)); loggedIn = false; state = null; chatId = null
     }
 
-    fun open(channel: Long?) {
-        openUnread = state?.let { st -> (st.servers.flatMap { it.channels } + st.dms).firstOrNull { it.id == channel }?.unread?.toInt() } ?: 0
-        channelId = channel
-        reply = null; editing = null
-        core.setForeground(channel)
+    fun open(chat: Long?) {
+        openUnread = chat?.let { core.unread(it).toInt() } ?: 0
+        chatId = chat
+        reply = null; editing = null; chatSheetOpen = false
+        core.setForeground(chat)
         window = 100u
         messages.clear()
         typing = null
-        if (channel != null) {
-            reload()
-            loadingFirst = messages.isEmpty()
-            viewModelScope.launch {
-                try { core.page(channel, null, 50u); reload() } catch (e: Exception) { error = clean(e) }
-                loadingFirst = false
-            }
-        }
-    }
-
-    val inviteRe = Regex("""invite code ([A-Za-z0-9]+)""")
-
-    fun join(code: String) = viewModelScope.launch {
-        try { core.joinServer(code); refresh() } catch (e: Exception) { error = clean(e) }
-    }
-
-    /** /invite shows a code, /invite name DMs it, /kick name removes a member. Same grammar as desktop. */
-    private fun slash(id: Long, text: String): Boolean {
-        val parts = text.trim().split(Regex("\\s+"))
-        val server = state?.servers?.firstOrNull { sv -> sv.channels.any { it.id == id } }
-        when (parts[0]) {
-            "/invite" -> viewModelScope.launch {
-                try {
-                    val sv = server ?: throw IllegalStateException("not in a server channel")
-                    val code = core.createInvite(sv.id)
-                    if (parts.size == 1) notice = "Invite code: $code"
-                    else {
-                        val dm = core.openDm(parts[1])
-                        core.send(dm, "Join ${sv.name} with invite code $code", null)
-                        notice = "Invite sent to ${parts[1]}"
-                    }
-                } catch (e: Exception) { error = clean(e) }
-            }
-            "/kick" -> viewModelScope.launch {
-                try {
-                    val sv = server ?: throw IllegalStateException("not in a server channel")
-                    if (parts.size < 2) throw IllegalArgumentException("usage: /kick name")
-                    core.kick(sv.id, parts[1]); notice = "Kicked ${parts[1]}"
-                } catch (e: Exception) { error = clean(e) }
-            }
-            "/webhook" -> viewModelScope.launch {
-                try {
-                    if (parts.size < 2) throw IllegalArgumentException("usage: /webhook name")
-                    notice = "Webhook URL, shown once: " + core.createWebhook(id, parts[1])
-                } catch (e: Exception) { error = clean(e) }
-            }
-            else -> return false
-        }
-        return true
+        if (chat != null) reload()
+        unreadTick++
     }
 
     fun send(text: String) {
-        val id = channelId ?: return
+        val id = chatId ?: return
         if (text.isBlank()) return
-        if (text.startsWith("/") && editing == null && slash(id, text)) return
         try {
             val e = editing
             if (e != null) core.edit(e.id, text.trim()) else core.send(id, text.trim(), reply?.id?.takeIf { it > 0 })
@@ -231,20 +185,26 @@ class Model(private val app: App) : ViewModel() {
         try { call(); refresh(); done() } catch (e: Exception) { error = clean(e) }
     }
 
-    suspend fun memberInfo(server: Long, name: String): FfiMemberInfo = core.memberInfo(server, name)
     fun searchMessages(q: String): List<FfiMessage> {
-        val id = channelId ?: return emptyList()
-        return core.search(q, id, null, 50u)
+        val id = chatId ?: return emptyList()
+        return core.search(q, id, 50u)
     }
 
     suspend fun searchUsers(q: String): List<String> = core.searchUsers(q)
 
-    /** Opens the server the user just made or joined. */
-    private fun landOn(id: Long) { serverId = id; dmMode = false; addServerOpen = false }
-    fun createServer(name: String) = act { landOn(core.createServer(name)) }
-    fun joinWithCode(code: String) = act { landOn(core.joinServer(code)) }
+    fun startChat(name: String) = act { open(core.openChat(name.trim())); newChatOpen = false }
 
-    fun startDm(name: String) = act { open(core.openDm(name)); dmMode = true; newMessageOpen = false }
+    fun setFlag(chat: Long, pinned: Boolean? = null, muted: Boolean? = null, archived: Boolean? = null) =
+        act { core.setChatFlags(chat, pinned, muted, archived) }
+
+    fun setBlocked(name: String, on: Boolean) = act {
+        if (on) core.block(name) else core.unblock(name)
+        blocked = core.blocked()
+    }
+
+    suspend fun loadBlocked() { blocked = core.blocked() }
+
+    fun acceptKeyChange(name: String) { core.acceptKeyChange(name); keyChanged = null; notice = null }
 
     fun changeNotify(on: Boolean) { notifyOn = on; app.prefs.notify = on }
     fun changeHideText(on: Boolean) { hideText = on; app.prefs.hideText = on }

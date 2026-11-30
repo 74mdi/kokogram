@@ -15,8 +15,8 @@ import app.kokogram.design.KokogramPalette
 import uniffi.kokogram_ffi.FfiMdKind
 import uniffi.kokogram_ffi.parseMarkdown
 
-/** Appends a message as styled runs. The parsing is kokogram-client-core's, so every client reads the same grammar. @mentions colour in the plain parts. */
-fun AnnotatedString.Builder.appendMarkdown(content: String, known: Set<String>, authorAdmin: Boolean, c: KokogramPalette) {
+/** Appends a message as styled runs. The parsing is kokogram-client-core's, so every client reads the same grammar. */
+fun AnnotatedString.Builder.appendMarkdown(content: String, c: KokogramPalette) {
     val blocks = parseMarkdown(content)
     blocks.forEachIndexed { n, block ->
         if (n > 0) append("\n")
@@ -36,16 +36,7 @@ fun AnnotatedString.Builder.appendMarkdown(content: String, known: Set<String>, 
                     withStyle(st.merge(SpanStyle(color = c.accent, textDecoration = TextDecoration.Underline))) { append(s.text) }
                     pop()
                 }
-                s.code -> withStyle(st) { append(s.text) }
-                else -> {
-                    var at = 0
-                    for (rg in mentionRanges(s.text, known, authorAdmin)) {
-                        withStyle(st) { append(s.text.substring(at, rg.first)) }
-                        withStyle(st.merge(SpanStyle(color = c.accent))) { append(s.text.substring(rg.first, rg.last + 1)) }
-                        at = rg.last + 1
-                    }
-                    withStyle(st) { append(s.text.substring(at)) }
-                }
+                else -> withStyle(st) { append(s.text) }
             }
         }
     }

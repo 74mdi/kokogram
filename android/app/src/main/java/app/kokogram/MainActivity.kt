@@ -39,14 +39,14 @@ class MainActivity : ComponentActivity() {
         viewModelFactory { initializer { Model(applicationContext as App) } }
     }
 
-    override fun onStart() { super.onStart(); Foreground.visible = true; model.core.setForeground(model.channelId) }
-    // Leaving the screen must clear the core's foreground channel, or its messages never notify.
+    override fun onStart() { super.onStart(); Foreground.visible = true; model.core.setForeground(model.chatId) }
+    // Leaving the screen must clear the core's foreground chat, or its messages never notify.
     override fun onStop() { Foreground.visible = false; model.core.setForeground(null); super.onStop() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
-        intent.getLongExtra("channel", -1L).takeIf { it > 0 }?.let { model.open(it) }
+        intent.getLongExtra("chat", -1L).takeIf { it > 0 }?.let { model.open(it) }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Bg, surface = Panel)) {
                 val night = androidx.compose.foundation.isSystemInDarkTheme()
@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-                    val settingsUp = model.settingsOpen || model.serverSettings != null
+                    val settingsUp = model.settingsOpen
                     LaunchedEffect(settingsUp) { if (settingsUp) { focusManager.clearFocus(); androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime()) } }
                     Surface(Modifier.fillMaxSize().systemBarsPadding().imePadding(), color = bg, contentColor = Kokogram.colors.ink) {
                         androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
@@ -72,12 +72,9 @@ class MainActivity : ComponentActivity() {
                         }
                         if (model.loggedIn) {
                             if (model.settingsOpen) AppearanceSheet(model)
-                            model.serverSettings?.let { ServerSettingsSheet(model, it) }
                             if (model.searchOpen) SearchSheet(model)
-                            model.membersOf?.let { MembersSheet(model, it) }
-                            model.memberOf?.let { MemberSheet(model, it.first, it.second) }
-                            if (model.newMessageOpen) NewMessageSheet(model)
-                            if (model.addServerOpen) AddServerSheet(model)
+                            if (model.newChatOpen) NewChatSheet(model)
+                            if (model.chatSheetOpen) model.state?.chats?.firstOrNull { it.id == model.chatId }?.let { ChatSheet(model, it) }
                         }
                     }
                 }
