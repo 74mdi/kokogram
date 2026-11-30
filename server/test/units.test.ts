@@ -158,6 +158,11 @@ describe("cors", () => {
     expect(c.allow("https://c.example")).toBeNull();
     expect(new Cors("*").allow("https://anything")).toBe("*");
   });
+  test("a WebSocket upgrade returns nothing and is passed through", async () => {
+    const req = new Request("http://x/ws", { headers: { origin: "https://a.example" } });
+    const out = await new Cors("https://a.example").apply(req, async () => undefined as unknown as Response);
+    expect(out).toBeUndefined();
+  });
 });
 
 describe("db", () => {

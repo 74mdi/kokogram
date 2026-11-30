@@ -24,7 +24,8 @@ export class Cors {
     const preflight = req.method === "OPTIONS" && req.headers.has("access-control-request-method");
     const allowed = origin ? this.allow(origin) : null;
     const finish = (resp: Response): Response => {
-      if (allowed === null) return resp;
+      // A WebSocket upgrade has already answered on the socket and returns nothing to decorate.
+      if (allowed === null || resp === undefined) return resp;
       const h = new Headers(resp.headers);
       h.set("access-control-allow-origin", allowed);
       h.append("vary", "Origin");
