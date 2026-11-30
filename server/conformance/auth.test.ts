@@ -28,7 +28,9 @@ describe(`auth (${KIND})`, () => {
     const u = await makeUser(api);
     const r = await api.get("/api/state", u.token);
     expect(r.status).toBe(200);
-    expect(r.json).toEqual({ username: u.name, servers: [], dms: [] });
+    expect(r.json.username).toBe(u.name);
+    // A fresh account has one chat: the note to self.
+    expect(r.json.chats.map((c: any) => c.kind)).toEqual(["self"]);
   });
 
   test("duplicate usernames conflict, ignoring case", async () => {

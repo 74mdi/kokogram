@@ -2,7 +2,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { decodeServer, encodeClient, type ClientMsg, type ServerMsg } from "../src/protocol.ts";
+import { decodeServer, encodeClient, PROTOCOL_VERSION, type ClientMsg, type ServerMsg } from "../src/protocol.ts";
 
 
 const root = resolve(import.meta.dir, "..");
@@ -109,20 +109,11 @@ export async function makeUser(api: Api, name = uname()): Promise<User> {
   return { name: r.json.username, token: r.json.token };
 }
 
-/** Owner with a server (and its default #general channel). */
-export async function makeServer(api: Api, owner: User, name = "home") {
-  const r = await api.post("/api/servers", { name }, owner.token);
-  if (r.status !== 200) throw new Error(`create server: ${r.status} ${r.text}`);
-  const sid: number = r.json.server_id;
-  const st = await api.get("/api/state", owner.token);
-  const server = st.json.servers.find((s: any) => s.id === sid);
-  return { sid, general: server.channels[0].id as number };
-}
-
-export async function invite(api: Api, owner: User, sid: number, who: User): Promise<void> {
-  const c = await api.post(`/api/servers/${sid}/invites`, {}, owner.token);
-  const j = await api.post("/api/join", { code: c.json.code }, who.token);
-  if (j.status !== 200) throw new Error(`join: ${j.status} ${j.text}`);
+/** Opens the dm between two users and returns its chat id. */
+export async function makeChat(api: Api, from: User, other: User): Promise<number> {
+  const r = await api.post("/api/chats", { username: other.name }, from.token);
+  if (r.status !== 200) throw new Error(`open chat: ${r.status} ${r.text}`);
+  return r.json.chat_id as number;
 }
 
 export class Socket {
@@ -215,7 +206,7 @@ export class Socket {
 export async function connect(run: Running, token: string, lastSeen = 0): Promise<{ s: Socket; gap: boolean; username: string }> {
   const s = new Socket(run.ws);
   await s.opened;
-  s.send({ t: "Hello", token, last_seen: lastSeen });
+  s.send({ t: "Hello", token, last_seen: lastSeen, version: PROTOCOL_VERSION });
   const w = await s.nextOf("Welcome");
   return { s, gap: w.gap, username: w.username };
 }

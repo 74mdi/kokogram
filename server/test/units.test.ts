@@ -54,38 +54,38 @@ describe("msgpack", () => {
 
 describe("protocol frames match the Rust golden frames", () => {
   test("client frames", () => {
-    expect(hex(encodeClient({ t: "Hello", token: "t", last_seen: 5 }))).toBe("81a548656c6c6f92a17405");
+    expect(hex(encodeClient({ t: "Hello", token: "t", last_seen: 5, version: 2 }))).toBe("81a548656c6c6f93a1740502");
     expect(hex(encodeClient({ t: "Ping" }))).toBe("a450696e67");
-    expect(hex(encodeClient({ t: "Send", channel_id: 1, client_id: "c", content: "hi", reply_to: null }))).toBe("81a453656e649401a163a26869c0");
+    expect(hex(encodeClient({ t: "Send", chat_id: 1, client_id: "c", content: "hi", reply_to: null }))).toBe("81a453656e649401a163a26869c0");
   });
 
   test("server frames", () => {
     expect(hex(encodeServer({ t: "Pong" }))).toBe("a4506f6e67");
     expect(hex(encodeServer({ t: "Welcome", username: "a", gap: false }))).toBe("81a757656c636f6d6592a161c2");
-    expect(hex(encodeServer({ t: "Typing", channel_id: 1, username: "a" }))).toBe("81a6547970696e679201a161");
+    expect(hex(encodeServer({ t: "Typing", chat_id: 1, username: "a" }))).toBe("81a6547970696e679201a161");
   });
 
   test("every server frame decodes back to itself", () => {
-    const message = { id: 3, channel_id: 1, author: "a", client_id: "c", content: "hi", reply_to: null, created: 1795943862456, edited: null, deleted: false };
+    const message = { id: 3, chat_id: 1, author: "a", client_id: "c", content: "hi", reply_to: null, created: 1795943862456, edited: null, deleted: false };
     const all = [
       { t: "Welcome", username: "a", gap: true }, { t: "Ack", message }, { t: "New", message }, { t: "Edited", message },
-      { t: "Deleted", id: 3, channel_id: 1 }, { t: "Typing", channel_id: 1, username: "a" },
-      { t: "Rejected", client_id: "c", code: "invalid", message: "m" }, { t: "ReadUpTo", channel_id: 1, message_id: 2 },
+      { t: "Deleted", id: 3, chat_id: 1 }, { t: "Typing", chat_id: 1, username: "a" },
+      { t: "Rejected", client_id: "c", code: "invalid", message: "m" }, { t: "ReadUpTo", chat_id: 1, message_id: 2 },
       { t: "StateChanged" }, { t: "Pong" }, { t: "Error", code: "rate", message: "slow down" },
     ] as const;
     for (const m of all) expect(decodeServer(encodeServer(m as any))).toEqual(m as any);
   });
 
   test("a message is a nine element array", () => {
-    const message = { id: 1, channel_id: 1, author: "a", client_id: "c", content: "x", reply_to: 2, created: 5, edited: 6, deleted: true };
+    const message = { id: 1, chat_id: 1, author: "a", client_id: "c", content: "x", reply_to: 2, created: 5, edited: 6, deleted: true };
     const v = decode(encodeServer({ t: "New", message })) as any;
     expect(v.New[0]).toEqual([1, 1, "a", "c", "x", 2, 5, 6, true]);
   });
 
   test("client frames decode, malformed ones do not", () => {
     for (const m of [
-      { t: "Hello", token: "t", last_seen: 0 }, { t: "Send", channel_id: 1, client_id: "c", content: "x", reply_to: 4 },
-      { t: "Edit", id: 1, content: "x" }, { t: "Delete", id: 1 }, { t: "Typing", channel_id: 1 }, { t: "Read", channel_id: 1, message_id: 2 }, { t: "Ping" },
+      { t: "Hello", token: "t", last_seen: 0, version: 2 }, { t: "Send", chat_id: 1, client_id: "c", content: "x", reply_to: 4 },
+      { t: "Edit", id: 1, content: "x" }, { t: "Delete", id: 1 }, { t: "Typing", chat_id: 1 }, { t: "Read", chat_id: 1, message_id: 2 }, { t: "Ping" },
     ] as const) expect(decodeClient(encodeClient(m as any))).toEqual(m as any);
     expect(decodeClient(encode("Pong"))).toBeNull();
     expect(decodeClient(encode({ Send: [1, "c", "x"] }))).toBeNull();
@@ -170,9 +170,8 @@ describe("db", () => {
     const db = new Db(":memory:");
     await db.register("alice", "correct-horse");
     const uid = db.uidOf("alice")!;
-    const sid = db.createServer(uid, "home");
-    const cid = db.state(uid).servers[0]!.channels[0]!.id;
-    expect(sid).toBeGreaterThan(0);
+    const [cid] = db.openChat(uid, "alice");
+    expect(cid).toBeGreaterThan(0);
     const [m1, new1] = db.insertMessage(uid, cid, "c1", "one", null);
     const [m1b, new1b] = db.insertMessage(uid, cid, "c1", "one", null);
     expect([new1, new1b, m1b.id]).toEqual([true, false, m1.id]);
@@ -215,12 +214,12 @@ describe("unifiedpush", () => {
   }
   const settle = () => Bun.sleep(30);
 
-  test("an offline member gets a bare channel and message id, nothing else", async () => {
+  test("an offline member gets a bare chat and message id, nothing else", async () => {
     const s = await setup();
     s.db.addPush(s.b, "unifiedpush", "https://push.example/b", null, null);
     afterMessage(s.deps, s.a, [s.a, s.b], 7, 42);
     await settle();
-    expect(s.calls).toEqual([{ url: "https://push.example/b", body: '{"channel":7,"message":42}' }]);
+    expect(s.calls).toEqual([{ url: "https://push.example/b", body: '{"chat":7,"message":42}' }]);
   });
 
   test("online users and the author are skipped", async () => {

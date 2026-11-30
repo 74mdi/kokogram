@@ -1,4 +1,4 @@
-// Push to users with no live socket. UnifiedPush only: a plain POST of {"channel":..,"message":..} to the endpoint,
+// Push to users with no live socket. UnifiedPush only for now: a plain POST of {"chat":..,"message":..} to the endpoint,
 // so the distributor never sees message text. Web Push (VAPID plus payload encryption) is not implemented here;
 // endpoints registered as webpush are stored and ignored. Endpoints that answer 404 or 410 are forgotten.
 import type { Db } from "./db.ts";
@@ -14,12 +14,12 @@ export interface PushDeps {
 }
 
 /** Called after a message is stored and broadcast. Returns at once; sends run in the background. */
-export function afterMessage(d: PushDeps, author: number, users: number[], channel: number, message: number): void {
+export function afterMessage(d: PushDeps, author: number, users: number[], chat: number, message: number): void {
   const offline = users.filter((u) => u !== author && !d.hub.isOnline(u));
   if (offline.length === 0) return;
   const subs = d.db.pushTargets(offline).filter((s) => s.kind === "unifiedpush");
   if (subs.length === 0) return;
-  const payload = JSON.stringify({ channel, message });
+  const payload = JSON.stringify({ chat, message });
   const allowed = new Map<number, boolean>();
   for (const s of subs) {
     let ok = allowed.get(s.user_id);

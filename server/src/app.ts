@@ -1,12 +1,12 @@
-// REST routes, matching kokogram-server/src/rest.rs route for route.
+// REST routes for the chat server: accounts, devices, chats, history, settings, push.
 import type { Server } from "bun";
 import { Cors } from "./cors.ts";
 import { Db, DbError } from "./db.ts";
-import { ApiError, bad, errorResponse, jsonBody, jsonResponse, optInt, optStr, pathInt, queryInt, reqStr, toApiError } from "./http.ts";
+import { ApiError, bad, errorResponse, jsonBody, jsonResponse, optStr, pathInt, queryInt, reqStr, toApiError } from "./http.ts";
 import { Hub } from "./hub.ts";
 import { Limiter } from "./limit.ts";
 import { afterMessage } from "./push.ts";
-import { encodeServer, type Role, type ServerIcon } from "./protocol.ts";
+import { encodeServer } from "./protocol.ts";
 
 export interface AppOptions {
   trustProxy?: boolean;
@@ -29,23 +29,26 @@ export class App {
 
   notify(users: number[]): void {
     this.hub.send(users, encodeServer({ t: "StateChanged" }));
-    // Membership changed, so who each of them can see changed too: tell them who is online now.
+    // Chat membership changed, so who each of them can see changed too: tell them who is online now.
     for (const u of users) this.presenceSnapshot(u);
   }
 
-  /** One Presence frame to `uid` for each peer that has a live socket right now. */
+  /** One Presence frame to `uid` for each peer that has a live socket right now and wants to be seen. */
   presenceSnapshot(uid: number): void {
     for (const p of this.db.peers(uid)) {
-      if (this.hub.isOnline(p.id)) this.hub.send([uid], encodeServer({ t: "Presence", username: p.username, online: true }));
+      if (this.db.userSettings(p.id).presence && this.hub.isOnline(p.id)) this.hub.send([uid], encodeServer({ t: "Presence", username: p.username, online: true }));
     }
   }
 
   announce(uid: number, username: string, online: boolean): void {
-    this.hub.send(this.db.peers(uid).map((p) => p.id), encodeServer({ t: "Presence", username, online }));
+    // Presence off hides the user from their peers.
+    if (!this.db.userSettings(uid).presence) return;
+    const peers = this.db.peers(uid);
+    this.hub.send(peers.map((p) => p.id), encodeServer({ t: "Presence", username, online }));
   }
 
-  afterMessage(author: number, users: number[], channel: number, message: number): void {
-    afterMessage({ db: this.db, hub: this.hub, limiter: this.limiter, fetcher: this.fetcher }, author, users, channel, message);
+  afterMessage(author: number, users: number[], chat: number, message: number): void {
+    afterMessage({ db: this.db, hub: this.hub, limiter: this.limiter, fetcher: this.fetcher }, author, users, chat, message);
   }
 
   ip(req: Request, server: Server<unknown> | null): string {
@@ -86,16 +89,18 @@ const dec = (s: string) => {
 route("POST", "/api/register", async ({ app, req, server }) => {
   const b = await jsonBody(req);
   const username = reqStr(b, "username"), password = reqStr(b, "password");
+  const device = optStr(b, "device");
   if (!app.limiter.allow(`reg:${app.ip(req, server)}`, 5, 5 / 3600)) throw limited();
   await app.db.register(username, password);
-  return { token: app.db.newSession(username), username: username.toLowerCase() };
+  return { token: app.db.newSession(username, device ?? undefined), username: username.toLowerCase() };
 });
 
 route("POST", "/api/login", async ({ app, req, server }) => {
   const b = await jsonBody(req);
   const username = reqStr(b, "username"), password = reqStr(b, "password");
+  const device = optStr(b, "device");
   if (!app.limiter.allow(`login:${app.ip(req, server)}`, 10, 10 / 60) || !app.limiter.allow(`loginu:${username.toLowerCase()}`, 10, 10 / 300)) throw limited();
-  return { token: await app.db.login(username, password), username: username.toLowerCase() };
+  return { token: await app.db.login(username, password, device ?? undefined), username: username.toLowerCase() };
 });
 
 route("POST", "/api/logout", ({ app, req }) => {
@@ -106,162 +111,34 @@ route("POST", "/api/logout", ({ app, req }) => {
 
 route("GET", "/api/state", ({ app, req }) => app.db.state(app.auth(req)));
 
-route("POST", "/api/servers", async ({ app, req }) => {
-  const b = await jsonBody(req);
-  const name = reqStr(b, "name");
-  const uid = app.auth(req);
-  const id = app.db.createServer(uid, name);
-  app.notify([uid]);
-  return { server_id: id };
-});
-
-route("POST", "/api/servers/:id/channels", async ({ app, req, p }) => {
-  const sid = pathInt(p[0]!);
-  const name = reqStr(await jsonBody(req), "name");
-  const uid = app.auth(req);
-  const id = app.db.createChannel(uid, sid, name);
-  app.notify(app.db.serverMembers(sid));
-  return { channel_id: id };
-});
-
-route("POST", "/api/channels/:id/rename", async ({ app, req, p }) => {
-  const cid = pathInt(p[0]!);
-  const name = reqStr(await jsonBody(req), "name");
-  const uid = app.auth(req);
-  const sid = app.db.renameChannel(uid, cid, name);
-  app.notify(app.db.serverMembers(sid));
-  return {};
-});
-
-route("POST", "/api/channels/:id/delete", ({ app, req, p }) => {
-  const cid = pathInt(p[0]!);
-  const uid = app.auth(req);
-  const sid = app.db.deleteChannel(uid, cid);
-  app.notify(app.db.serverMembers(sid));
-  return {};
-});
-
-route("POST", "/api/servers/:id/categories", async ({ app, req, p }) => {
-  const sid = pathInt(p[0]!);
-  const name = reqStr(await jsonBody(req), "name");
-  const uid = app.auth(req);
-  const id = app.db.createCategory(uid, sid, name);
-  app.notify(app.db.serverMembers(sid));
-  return { category_id: id };
-});
-
-route("POST", "/api/categories/:id/rename", async ({ app, req, p }) => {
-  const cat = pathInt(p[0]!);
-  const name = reqStr(await jsonBody(req), "name");
-  const uid = app.auth(req);
-  const sid = app.db.renameCategory(uid, cat, name);
-  app.notify(app.db.serverMembers(sid));
-  return {};
-});
-
-route("POST", "/api/categories/:id/delete", ({ app, req, p }) => {
-  const cat = pathInt(p[0]!);
-  const uid = app.auth(req);
-  const sid = app.db.deleteCategory(uid, cat);
-  app.notify(app.db.serverMembers(sid));
-  return {};
-});
-
-route("POST", "/api/channels/:id/category", async ({ app, req, p }) => {
-  const cid = pathInt(p[0]!);
-  const category = optInt(await jsonBody(req), "category");
-  const uid = app.auth(req);
-  const sid = app.db.setChannelCategory(uid, cid, category);
-  app.notify(app.db.serverMembers(sid));
-  return {};
-});
-
-route("POST", "/api/servers/:id/settings", async ({ app, req, p }) => {
-  const sid = pathInt(p[0]!);
-  const b = await jsonBody(req);
-  const name = optStr(b, "name");
-  // Absent: leave alone. null: clear. object: set.
-  let icon: ServerIcon | null | undefined;
-  if (!("icon" in b)) icon = undefined;
-  else if (b.icon === null) icon = null;
-  else if (typeof b.icon === "object" && !Array.isArray(b.icon)) {
-    const o = b.icon as Record<string, unknown>;
-    icon = { letter: reqStr(o, "letter"), font: reqStr(o, "font"), fg: reqStr(o, "fg"), bg: reqStr(o, "bg") };
-  } else throw bad("invalid field `icon`");
-  const uid = app.auth(req);
-  app.db.updateServer(uid, sid, name ?? undefined, icon);
-  app.notify(app.db.serverMembers(sid));
-  return {};
-});
-
-route("POST", "/api/servers/:id/invites", ({ app, req, p }) => {
-  const sid = pathInt(p[0]!);
-  return { code: app.db.createInvite(app.auth(req), sid) };
-});
-
-route("POST", "/api/join", async ({ app, req }) => {
-  const code = reqStr(await jsonBody(req), "code");
-  const uid = app.auth(req);
-  const sid = app.db.join(uid, code.trim());
-  app.notify(app.db.serverMembers(sid));
-  return { server_id: sid };
-});
-
-route("POST", "/api/servers/:id/leave", ({ app, req, p }) => {
-  const sid = pathInt(p[0]!);
-  const uid = app.auth(req);
-  app.db.leave(uid, sid);
-  app.notify([...app.db.serverMembers(sid), uid]);
-  return {};
-});
-
-route("POST", "/api/servers/:id/delete", async ({ app, req, p }) => {
-  const sid = pathInt(p[0]!);
-  const name = reqStr(await jsonBody(req), "name");
-  const uid = app.auth(req);
-  app.notify(app.db.deleteServer(uid, sid, name));
-  return {};
-});
-
-route("POST", "/api/servers/:id/members/:name/role", async ({ app, req, p }) => {
-  const sid = pathInt(p[0]!);
-  const name = dec(p[1]!);
-  const role = reqStr(await jsonBody(req), "role");
-  const uid = app.auth(req);
-  let r: Role;
-  if (role === "admin") r = "Admin";
-  else if (role === "member") r = "Member";
-  else throw new ApiError(400, "role must be admin or member");
-  app.db.setRole(uid, sid, name, r);
-  app.notify(app.db.serverMembers(sid));
-  return {};
-});
-
-route("DELETE", "/api/servers/:id/members/:name", ({ app, req, p }) => {
-  const sid = pathInt(p[0]!);
-  const name = dec(p[1]!);
-  const uid = app.auth(req);
-  const target = app.db.uidOf(name);
-  app.db.kick(uid, sid, name);
-  const users = app.db.serverMembers(sid);
-  if (target !== null) users.push(target);
-  app.notify(users);
-  return {};
-});
-
-route("GET", "/api/servers/:id/members/:name", ({ app, req, p }) => {
-  const sid = pathInt(p[0]!);
-  const name = dec(p[1]!);
-  const m = app.db.memberInfo(app.auth(req), sid, name);
-  return { username: m.username, role: m.role.toLowerCase(), joined: m.joined, account_created: m.account_created, messages: m.messages, online: app.hub.isOnline(m.user_id) };
-});
-
-route("POST", "/api/dms", async ({ app, req }) => {
+// ---- chats ----
+route("POST", "/api/chats", async ({ app, req }) => {
   const username = reqStr(await jsonBody(req), "username");
   const uid = app.auth(req);
-  const [cid, other] = app.db.openDm(uid, username);
+  const [cid, other] = app.db.openChat(uid, username);
   app.notify([uid, other]);
-  return { channel_id: cid };
+  return { chat_id: cid };
+});
+
+route("GET", "/api/chats/:id/messages", ({ app, req, p, url }) => {
+  const cid = pathInt(p[0]!);
+  const before = queryInt(url, "before", false);
+  const limit = queryInt(url, "limit", true);
+  return app.db.history(app.auth(req), cid, before, limit ?? 50);
+});
+
+route("POST", "/api/chats/:id/settings", async ({ app, req, p }) => {
+  const cid = pathInt(p[0]!);
+  const b = await jsonBody(req);
+  const uid = app.auth(req);
+  for (const flag of ["pinned", "muted", "archived"] as const) {
+    if (flag in b) {
+      if (typeof b[flag] !== "boolean") throw bad(`invalid field \`${flag}\``);
+      app.db.setChatFlag(uid, cid, flag, b[flag]);
+    }
+  }
+  app.notify([uid]);
+  return {};
 });
 
 route("GET", "/api/users", ({ app, req, url }) => {
@@ -269,13 +146,74 @@ route("GET", "/api/users", ({ app, req, url }) => {
   return app.db.searchUsers(url.searchParams.get("q") ?? "", 8);
 });
 
-route("GET", "/api/channels/:id/messages", ({ app, req, p, url }) => {
-  const cid = pathInt(p[0]!);
-  const before = queryInt(url, "before", false);
-  const limit = queryInt(url, "limit", true);
-  return app.db.history(app.auth(req), cid, before, limit ?? 50);
+// ---- blocking ----
+route("POST", "/api/users/:name/block", ({ app, req, p }) => {
+  const uid = app.auth(req);
+  const name = dec(p[0]!);
+  app.db.block(uid, name);
+  app.notify([uid]);
+  return {};
 });
 
+route("POST", "/api/users/:name/unblock", ({ app, req, p }) => {
+  const uid = app.auth(req);
+  const name = dec(p[0]!);
+  app.db.unblock(uid, name);
+  app.notify([uid]);
+  return {};
+});
+
+route("GET", "/api/blocks", ({ app, req }) => app.db.blockedNames(app.auth(req)));
+
+// ---- account ----
+route("POST", "/api/account/password", async ({ app, req }) => {
+  const b = await jsonBody(req);
+  const current = reqStr(b, "current"), next = reqStr(b, "next");
+  await app.db.changePassword(app.auth(req), current, next);
+  return {};
+});
+
+route("GET", "/api/devices", ({ app, req }) => {
+  const t = app.bearer(req);
+  const uid = app.auth(req);
+  return app.db.devices(uid, t as string);
+});
+
+route("POST", "/api/devices/revoke", async ({ app, req }) => {
+  const id = (await jsonBody(req)).id;
+  if (typeof id !== "number" || !Number.isSafeInteger(id)) throw bad("invalid field `id`");
+  app.db.revokeDevice(app.auth(req), id);
+  return {};
+});
+
+route("POST", "/api/devices/revoke-others", ({ app, req }) => {
+  const t = app.bearer(req);
+  const uid = app.auth(req);
+  return { revoked: app.db.revokeOtherDevices(uid, t as string) };
+});
+
+route("DELETE", "/api/account", async ({ app, req }) => {
+  const username = reqStr(await jsonBody(req), "username");
+  const uid = app.auth(req);
+  app.db.deleteAccount(uid, username);
+  return {};
+});
+
+// ---- settings synced across devices ----
+route("GET", "/api/settings", ({ app, req }) => app.db.userSettings(app.auth(req)));
+
+route("PUT", "/api/settings", async ({ app, req }) => {
+  const b = await jsonBody(req);
+  for (const k of ["presence", "read_receipts", "typing"]) {
+    if (!(k in b) || typeof b[k] !== "boolean") throw bad(`missing or invalid field \`${k}\``);
+  }
+  const uid = app.auth(req);
+  app.db.setUserSettings(uid, { presence: b.presence as boolean, read_receipts: b.read_receipts as boolean, typing: b.typing as boolean });
+  app.notify([uid]);
+  return {};
+});
+
+// ---- appearance ----
 const appearanceJson = (a: { theme: string; shape: string; accent: string; updated: number }) => ({ theme: a.theme, shape: a.shape, accent: a.accent, updated: a.updated });
 
 route("GET", "/api/appearance", ({ app, req }) => {
@@ -293,6 +231,7 @@ route("PUT", "/api/appearance", async ({ app, req }) => {
   return { appearance: appearanceJson(a) };
 });
 
+// ---- push ----
 route("POST", "/api/push", async ({ app, req }) => {
   const b = await jsonBody(req);
   const kind = reqStr(b, "kind"), endpoint = reqStr(b, "endpoint");
@@ -305,44 +244,6 @@ route("POST", "/api/push/remove", async ({ app, req }) => {
   const endpoint = reqStr(await jsonBody(req), "endpoint");
   app.db.removePush(app.auth(req), endpoint);
   return {};
-});
-
-// Same as a Rust build without the `push` feature: no Web Push key.
-route("GET", "/api/push/key", () => {
-  throw new ApiError(404, "this server was built without push support");
-});
-
-route("POST", "/api/channels/:id/webhooks", async ({ app, req, p }) => {
-  const cid = pathInt(p[0]!);
-  const name = reqStr(await jsonBody(req), "name");
-  const uid = app.auth(req);
-  const [id, secret] = app.db.createWebhook(uid, cid, name);
-  const sid = app.db.channelServer(cid);
-  if (sid !== null) app.notify(app.db.serverMembers(sid));
-  return { id, secret, path: `/hook/${id}/${secret}` };
-});
-
-route("POST", "/api/webhooks/:id/delete", ({ app, req, p }) => {
-  const id = pathInt(p[0]!);
-  app.db.deleteWebhook(app.auth(req), id);
-  return {};
-});
-
-let hookSeq = 0;
-route("POST", "/hook/:id/:secret", async ({ app, req, p }) => {
-  const id = pathInt(p[0]!);
-  const secret = dec(p[1]!);
-  const content = reqStr(await jsonBody(req), "content");
-  if (!app.limiter.allow(`hook:${id}`, 10, 1)) throw limited();
-  const [bot, cid] = app.db.webhookTarget(id, secret);
-  const clientId = `hook-${id}-${(BigInt(Date.now()) * 1_000_000n + BigInt(hookSeq++)).toString(16)}`;
-  const [m, isNew] = app.db.insertMessage(bot, cid, clientId, content, null);
-  if (isNew) {
-    const users = app.db.channelUsers(cid);
-    app.hub.send(users, encodeServer({ t: "New", message: m }));
-    app.afterMessage(bot, users, cid, m.id);
-  }
-  return { id: m.id };
 });
 
 function match(parts: string[], path: string[]): string[] | null {

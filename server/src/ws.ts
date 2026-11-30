@@ -1,8 +1,8 @@
-// One WebSocket per client. Frames are MessagePack; the first frame must be Hello. Same flow as kokogram-server/src/ws.rs.
+// One WebSocket per client. Frames are MessagePack; the first frame must be Hello.
 import type { ServerWebSocket } from "bun";
 import type { App } from "./app.ts";
 import { DbError } from "./db.ts";
-import { decodeClient, encodeServer, type ServerMsg } from "./protocol.ts";
+import { decodeClient, encodeServer, PROTOCOL_VERSION, type ServerMsg } from "./protocol.ts";
 
 export const HELLO_TIMEOUT_MS = 10_000;
 export const OFFLINE_GRACE_MS = 4000;
@@ -75,6 +75,7 @@ function hello(ws: Ws, bytes: Uint8Array): void {
   const fail = (m: ServerMsg) => { sendMsg(ws, m); ws.close(); };
   const m = decodeClient(bytes);
   if (!m || m.t !== "Hello") return fail(err("hello", "expected Hello"));
+  if (m.version !== PROTOCOL_VERSION) return fail(err("update", `this client speaks protocol ${m.version}, the server speaks ${PROTOCOL_VERSION}: update needed`));
   const u = d.app.db.userForToken(m.token);
   if (!u) return fail(err("auth", "invalid or revoked token"));
   // Register before reading missed messages so nothing falls between the two. Clients dedupe by id.
@@ -109,11 +110,11 @@ function handle(d: WsData, bytes: Uint8Array): ServerMsg | null {
     case "Ping": return { t: "Pong" };
     case "Send": {
       try {
-        const [m, isNew] = app.db.insertMessage(uid, msg.channel_id, msg.client_id, msg.content, msg.reply_to);
+        const [m, isNew] = app.db.insertMessage(uid, msg.chat_id, msg.client_id, msg.content, msg.reply_to);
         if (isNew) {
-          const users = app.db.channelUsers(msg.channel_id);
+          const users = app.db.chatUsers(msg.chat_id);
           app.hub.send(users, encodeServer({ t: "New", message: m }), conn);
-          app.afterMessage(uid, users, msg.channel_id, m.id);
+          app.afterMessage(uid, users, msg.chat_id, m.id);
         }
         return { t: "Ack", message: m };
       } catch (e) {
@@ -124,27 +125,33 @@ function handle(d: WsData, bytes: Uint8Array): ServerMsg | null {
     case "Edit": {
       try {
         const m = app.db.editMessage(uid, msg.id, msg.content);
-        app.hub.send(app.db.channelUsers(m.channel_id), encodeServer({ t: "Edited", message: m }));
+        app.hub.send(app.db.chatUsers(m.chat_id), encodeServer({ t: "Edited", message: m }));
         return null;
       } catch (e) { return dbErr(e); }
     }
     case "Delete": {
       try {
         const cid = app.db.deleteMessage(uid, msg.id);
-        app.hub.send(app.db.channelUsers(cid), encodeServer({ t: "Deleted", id: msg.id, channel_id: cid }));
+        app.hub.send(app.db.chatUsers(cid), encodeServer({ t: "Deleted", id: msg.id, chat_id: cid }));
         return null;
       } catch (e) { return dbErr(e); }
     }
     case "Typing": {
-      if (app.db.canAccess(uid, msg.channel_id) && app.limiter.allow(`typ:${uid}`, 3, 0.5)) {
-        app.hub.send(app.db.channelUsers(msg.channel_id), encodeServer({ t: "Typing", channel_id: msg.channel_id, username }), conn);
+      if (app.db.canAccess(uid, msg.chat_id) && app.limiter.allow(`typ:${uid}`, 3, 0.5)) {
+        const users = app.db.chatUsers(msg.chat_id).filter((u) => app.db.userSettings(u).typing);
+        app.hub.send(users, encodeServer({ t: "Typing", chat_id: msg.chat_id, username }), conn);
       }
       return null;
     }
     case "Read": {
       try {
-        app.db.markRead(uid, msg.channel_id, msg.message_id);
-        app.hub.send([uid], encodeServer({ t: "ReadUpTo", channel_id: msg.channel_id, message_id: msg.message_id }), conn);
+        app.db.markRead(uid, msg.chat_id, msg.message_id);
+        // Own devices always hear it; the peer hears it only when read receipts are on.
+        app.hub.send([uid], encodeServer({ t: "ReadUpTo", chat_id: msg.chat_id, message_id: msg.message_id }), conn);
+        if (app.db.userSettings(uid).read_receipts) {
+          const others = app.db.chatUsers(msg.chat_id).filter((u) => u !== uid);
+          app.hub.send(others, encodeServer({ t: "ReadUpTo", chat_id: msg.chat_id, message_id: msg.message_id }));
+        }
         return null;
       } catch (e) { return dbErr(e); }
     }
