@@ -2195,7 +2195,7 @@ impl App {
             Dialog::Image(id) => {
                 card = card.push(row![icon(IMAGE, SIZE_ICON, p.ink2), text("image").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
                 if let Some(h) = self.picture_of(*id) {
-                    card = card.push(iced::widget::image(h).width(Fill).height(560).content_fit(iced::ContentFit::Contain));
+                    card = card.push(iced::widget::image(h).width(Fill).height(image_viewer_height(self.height)).content_fit(iced::ContentFit::Contain));
                 } else {
                     card = card.push(text("That picture is no longer available.").size(TEXT_BASE).color(p.ink2));
                 }
@@ -2233,9 +2233,21 @@ fn mention_parts(text: &str, username: &str) -> Vec<(String, bool)> {
     out
 }
 
+fn image_viewer_height(window_height: f32) -> f32 {
+    (window_height - 180.0).clamp(80.0, 560.0)
+}
+
 #[cfg(test)]
 mod panel_tests {
     use super::*;
+
+    #[test]
+    fn image_viewer_keeps_the_controls_inside_short_windows() {
+        assert_eq!(image_viewer_height(604.0), 424.0);
+        assert_eq!(image_viewer_height(480.0), 300.0);
+        assert_eq!(image_viewer_height(800.0), 560.0);
+        assert_eq!(image_viewer_height(120.0), 80.0);
+    }
 
     #[test]
     fn message_times_are_read_as_seconds() {
