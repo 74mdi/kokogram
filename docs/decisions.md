@@ -2,6 +2,20 @@
 
 Why things are the way they are. Newest first.
 
+## D6 (2026-11-30) - push without Google
+
+Android uses a foreground service plus UnifiedPush, with no Firebase. The web uses Web
+Push (RFC 8291, VAPID), which goes through the browser vendor's push service. The
+payload only names the chat. iOS 12 has no push: there is no Apple push key, and a
+suspended app cannot hear the server.
+
+## D5 (2026-11-30) - web client in the browser, same crypto crate
+
+The web client runs `kokogram-crypto` as WebAssembly (wasm-bindgen 0.2.130, pinned in
+CI) instead of a TypeScript port. One implementation of every primitive, as the spec
+requires. The msgpack codec in `web/src/lib/msgpack.ts` is hand-written and pinned
+byte for byte to the Rust `rmp-serde` output with golden frames.
+
 ## D4 (2026-11-30) - iOS is build + verify only
 
 The jailbroken iPhone is not available for this project. The iOS 12 client

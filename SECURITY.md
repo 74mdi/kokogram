@@ -8,6 +8,9 @@ problems.
 
 ## Scope
 
-Kokogram is pre-release. The end-to-end encryption design and threat model
-will live in `docs/crypto.md` once the crypto phase lands. Until then, do
-not trust this code with real secrets.
+Kokogram is pre-release and has had no independent audit of its own code. The
+encryption library, vodozemac, has had a public audit; Kokogram's use of it has not.
+The design and threat model are in `docs/crypto.md`, including what is not protected
+(metadata, server-side key substitution until you compare safety numbers, a
+compromised device). Do not trust this code with secrets that matter until it has
+been reviewed.

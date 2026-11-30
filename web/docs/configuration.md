@@ -11,16 +11,19 @@ The server reads these environment variables once at start.
 
 ## Limits
 
-These are fixed in version 1.
+Fixed in this release.
 
 | Limit | Value |
 | --- | --- |
 | Username | 3 to 32 characters, `a-z 0-9 _ . -`, stored lower case |
 | Password | 8 to 128 bytes |
-| Message | 4000 bytes |
-| Request body | 16 KB |
-| WebSocket frame | 16 KB |
+| Message text, checked by the client before it seals | 4000 bytes |
+| One sealed envelope | 1.7 MB |
+| Envelopes in one send | 20, one per recipient device |
+| WebSocket frame | 2 MB |
+| REST request body | 16 KB |
+| Undelivered ciphertext | kept 30 days, then deleted |
 | Registration | 5 per hour per address |
 | Sign in | 10 per minute per address, 10 per five minutes per username |
 | Messages and other socket actions | burst of 20, then 5 per second |
-| History page | up to 100 messages |
+| Push sends | 3 in a burst, then 3 per minute, per user |

@@ -55,9 +55,9 @@ cd web && npm test && npm run check
     cargo install cargo-ndk
     cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --release -p kokogram-ffi
     cargo run -p kokogram-ffi --features bindgen --bin uniffi-bindgen -- generate --library target/debug/libkokogram_ffi.so --language kotlin --out-dir android/core-bindings/generated
-    cd android && ./gradlew assembleRelease
+    cd android && ./gradlew assembleDebug
 
-You need the Android SDK and NDK, and JDK 17. The workflow in `.github/workflows/build.yml` does exactly this.
+You need the Android SDK and NDK, and JDK 17. The `android-tests` job in `.github/workflows/ci.yml` runs the unit tests (by hand from the Actions tab). The debug APK is not signed for release.
 
 ## iPhone
 

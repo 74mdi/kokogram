@@ -2,7 +2,7 @@
 
 The Kokogram server: TypeScript on Bun, `bun:sqlite` (WAL), one WebSocket
 with MessagePack frames plus REST JSON under /api. It is the only server;
-the Rust server was dropped when Kokogram forked off koko.
+there is no other server implementation.
 
 ## Run
 
@@ -14,13 +14,14 @@ KOKOGRAM_BIND=127.0.0.1:8080 KOKOGRAM_DB=kokogram.db bun src/main.ts
 
 Configuration is environment variables: `KOKOGRAM_BIND`, `KOKOGRAM_DB`, `KOKOGRAM_TRUST_PROXY`, `KOKOGRAM_CORS_ORIGIN`.
 
-## One-line install (Debian)
+## One-line install
 
 ```
-curl -fsSL https://kokogram.pages.dev/install.sh | sudo bash
+curl -fsSL https://kokogram.pages.dev/install.sh | sudo bash   # Debian with systemd, as a service
+curl -fsSL https://kokogram.pages.dev/install.sh | bash        # anywhere else, no root, in the foreground
 ```
 
-Installs Bun to `/opt/kokogram`, runs the latest release as a systemd service called `kokogram` (user `kokogram`, database in `/var/lib/kokogram`, settings in `/etc/kokogram.env`) and prints the server link. Run it again to update. The script is `web/static/install.sh`.
+Service mode installs Bun to `/opt/kokogram`, runs the latest release as the systemd service `kokogram` and prints the server link. Portable mode keeps everything in `~/.kokogram`. Run either again to update. The script is `web/static/install.sh`. `server/run.sh` runs the server from a checkout.
 
 ## Model
 
@@ -31,10 +32,10 @@ published at https://kokogram.pages.dev/docs/api.
 
 ## Push
 
-UnifiedPush works: the distributor gets a small JSON payload with the chat
-and message ids, never text. Web Push endpoints are accepted and stored so
-web clients keep working, but payload encryption and VAPID are not
-implemented, so nothing is sent to them. `/api/push/key` answers 404.
+UnifiedPush and Web Push both work. The payload only names the chat, never
+text. Web Push bodies are encrypted for the browser (RFC 8291) and signed with
+a VAPID key the server creates on first use; clients read its public half from
+`GET /api/push/vapid`.
 
 ## Tests
 
@@ -45,7 +46,7 @@ bun run conformance        # black-box tests against a real server process
 ```
 
 The conformance tests start a real server and talk to it over HTTP and
-WebSocket: 81 checks covering auth, chats, messages, resume, typing,
+WebSocket: 63 checks covering auth, chats, messages, resume, typing,
 read state, blocking, devices, settings and rate limits. The wire codec in
 `src/msgpack.ts` is pinned byte-for-byte against the Rust
 `kokogram-protocol` crate by golden-frame tests on both sides.

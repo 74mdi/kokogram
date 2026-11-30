@@ -1,10 +1,10 @@
 {
   "site": "https://kokogram.pages.dev",
   "pages": [
-    { "path": "/", "key": "home", "label": "", "title": "Chat that stays small.", "description": "Servers, channels, direct messages and invites. A username is your whole identity. One small server you can host yourself." },
-    { "path": "/download/", "key": "download", "label": "download", "title": "Download kokogram", "description": "Desktop, Android and iPhone clients, and the server. Linux, Windows, macOS." },
+    { "path": "/", "key": "home", "label": "", "title": "Chat that stays private.", "description": "End-to-end encrypted direct messages. A username is your whole identity. A server you can host yourself." },
+    { "path": "/download/", "key": "download", "label": "download", "title": "Download kokogram", "description": "Web, desktop, Android and iPhone clients, and the server." },
     { "path": "/app/", "key": "app", "label": "web app", "title": "Kokogram in your browser", "description": "Sign in with a username and a server address. Works offline, sends when you are back." },
-    { "path": "/docs/self-hosting/", "key": "docs-self-hosting", "label": "docs", "title": "Self-hosting", "description": "One binary and one SQLite file. Run the kokogram server on a small VPS." },
+    { "path": "/docs/self-hosting/", "key": "docs-self-hosting", "label": "docs", "title": "Self-hosting", "description": "A Bun server and one SQLite file. Run the kokogram server anywhere, with one script." },
     { "path": "/docs/clients/", "key": "docs-clients", "label": "docs", "title": "Clients", "description": "The desktop, Android, iPhone and web clients, and what each one does." },
     { "path": "/docs/free-hosting/", "key": "docs-free-hosting", "label": "docs", "title": "Free hosting, no credit card", "description": "Where to run the server and the web client for free, with the limits listed." },
     { "path": "/docs/build/", "key": "docs-build", "label": "docs", "title": "Build from source", "description": "Build the server, the desktop client and the web client from this repository." },

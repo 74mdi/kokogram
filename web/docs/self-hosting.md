@@ -4,13 +4,19 @@ The server is Bun, TypeScript and one SQLite file. It needs no other service. A 
 
 ## Easy way
 
-The one-line installer does everything below on a Debian host: Bun, the server, a systemd unit, TLS notes in the printed next steps.
+One script, two modes. On a Debian machine as root with systemd it sets up a service:
 
 ```
 curl -fsSL https://kokogram.pages.dev/install.sh | sudo bash
 ```
 
-Run it again to update. The script itself is `web/static/install.sh` in this repo, so you can read it before you run it.
+Anywhere else (other Linux, macOS, a container, a shared box) it runs without root and keeps everything under `~/.kokogram`:
+
+```
+curl -fsSL https://kokogram.pages.dev/install.sh | bash
+```
+
+Portable mode listens on `$PORT` (default 8080) and runs in the foreground, so a container command or process manager can keep it alive. Run the script again to update. Read it first: it is `web/static/install.sh` in this repo. Portable mode was run here from a local checkout. Service mode was only syntax-checked. Neither has run against a published release yet.
 
 ## By hand
 
@@ -18,8 +24,9 @@ You need Bun 1.1 or newer.
 
 ```
 cd server
-bun install
 ```
+
+There is nothing to install: the server has no dependencies.
 
 ## Run
 
@@ -31,7 +38,7 @@ Check it: `curl http://127.0.0.1:8080/healthz` prints `ok`.
 
 ## Put TLS in front
 
-Version 1 has no end-to-end encryption and the server speaks plain HTTP and WebSocket. Put a reverse proxy with TLS in front of it, or passwords and tokens cross the network in the clear. With Caddy this is the whole file:
+Messages are end-to-end encrypted, but the server speaks plain HTTP and WebSocket. Put a reverse proxy with TLS in front of it, or passwords and session tokens cross the network in the clear. With Caddy this is the whole file:
 
 ```
 chat.example.org {

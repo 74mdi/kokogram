@@ -9,10 +9,11 @@ shared Rust core and the low resource budgets stay.
 
 ## Status
 
-Early. [PROGRESS.md](PROGRESS.md) says where things stand and what is tested.
-The server, the Rust core, the desktop client and the web client speak the
-encrypted protocol. The Android and iOS apps are still being rebuilt on it.
-Until v0.1.0, treat everything here as in flux.
+Early. [PROGRESS.md](PROGRESS.md) says where things stand, what was run and
+what was only built. The server, the Rust core, and the desktop, web, Android
+and iOS clients all speak the encrypted protocol. The web client is the most
+tested one. The Android and iOS apps build in CI but have not been run on a
+device. Treat everything here as pre-release.
 
 ## Layout
 

@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
-# kokogram server installer (Bun implementation), Debian only for now.
+# kokogram server installer. One script, two modes.
 #
-#   curl -fsSL https://kokogram.pages.dev/install.sh | sudo bash
+#   curl -fsSL https://kokogram.pages.dev/install.sh | sudo bash     service mode (Debian, systemd, root)
+#   curl -fsSL https://kokogram.pages.dev/install.sh | bash          portable mode (any Linux or macOS, no root)
 #
-# What it does, in order:
+# Service mode is picked on its own when you are root on Debian with systemd. Anything else, or
+# KOKOGRAM_MODE=portable, gets portable mode.
+#
+# Portable mode puts Bun and the latest release under ~/.kokogram (KOKOGRAM_HOME changes that), writes
+# ~/.kokogram/start.sh and runs the server in the foreground. It listens on 0.0.0.0:$PORT (default 8080), keeps its
+# database in ~/.kokogram/data, and never touches anything outside that folder. Keep it alive with whatever your
+# host uses: a container command, a process manager, tmux. KOKOGRAM_START=0 installs without starting.
+# KOKOGRAM_SRC=/path/to/checkout installs from a local checkout instead of a release.
+#
+# Service mode, in order:
 #   1. checks this is Debian (or a Debian derivative) running systemd, as root
 #   2. installs curl, unzip and ca-certificates with apt if they are missing
 #   3. installs Bun into /opt/kokogram/bun, unless a Bun the service user can run is already installed
@@ -42,6 +52,88 @@ AUTO="${KOKOGRAM_AUTOUPDATE:-}"
 say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
+# Download with a progress bar. Gives up if the connection takes over 15 s, or if
+# the speed stays under 10 KB/s for 30 s, so a bad network fails instead of hanging.
+fetch() {
+  curl -fL --progress-bar --connect-timeout 15 --speed-limit 10000 --speed-time 30 --retry 3 --retry-delay 2 -o "$2" "$1"
+}
+
+portable() {
+  local home=${KOKOGRAM_HOME:-$HOME/.kokogram} arch tag t bun
+  case "$(uname -s)-$(uname -m)" in
+    Linux-x86_64) arch=linux-x64; grep -qw avx2 /proc/cpuinfo 2>/dev/null || arch=linux-x64-baseline ;;
+    Linux-aarch64 | Linux-arm64) arch=linux-aarch64 ;;
+    Darwin-arm64) arch=darwin-aarch64 ;;
+    Darwin-x86_64) arch=darwin-x64 ;;
+    *) die "unsupported system $(uname -s) $(uname -m) (Bun runs on Linux and macOS, x86_64 or arm64)" ;;
+  esac
+  for c in curl tar unzip; do command -v "$c" >/dev/null || die "$c is required, install it first"; done
+  case "${PORT:-8080}" in *[!0-9]*) die "PORT must be a number" ;; esac
+  mkdir -p "$home/data"
+  bun=$(command -v bun || true)
+  if [ -z "$bun" ] && [ -x "$HOME/.bun/bin/bun" ]; then bun="$HOME/.bun/bin/bun"; fi
+  if [ -z "$bun" ]; then
+    say "Installing Bun into $home (about 40 MB)"
+    t=$(mktemp -d)
+    fetch "https://github.com/oven-sh/bun/releases/latest/download/bun-$arch.zip" "$t/bun.zip" || { rm -rf "$t"; die "could not download Bun, check your internet connection"; }
+    unzip -q "$t/bun.zip" -d "$t"
+    mkdir -p "$home/bun/bin"
+    install -m 0755 "$t/bun-$arch/bun" "$home/bun/bin/bun"
+    rm -rf "$t"
+    bun="$home/bun/bin/bun"
+  fi
+  "$bun" --version >/dev/null 2>&1 || die "bun does not run here"
+  rm -rf "$home/app.new"
+  mkdir -p "$home/app.new"
+  if [ -n "${KOKOGRAM_SRC:-}" ]; then
+    [ -f "$KOKOGRAM_SRC/server/src/main.ts" ] || die "KOKOGRAM_SRC has no server/src/main.ts"
+    cp -r "$KOKOGRAM_SRC/server/src" "$KOKOGRAM_SRC/server/package.json" "$home/app.new/"
+    tag=local
+  else
+    say "Downloading the latest release"
+    tag=$(curl -fsSIL --connect-timeout 15 --max-time 30 -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest")
+    tag=${tag##*/}
+    case "$tag" in v[0-9]*) ;; *) die "could not find the latest release ($tag)" ;; esac
+    t=$(mktemp -d)
+    fetch "https://github.com/$REPO/archive/refs/tags/$tag.tar.gz" "$t/src.tgz" || { rm -rf "$t"; die "could not download release $tag"; }
+    tar -xzf "$t/src.tgz" -C "$t"
+    cp -r "$t"/*/server/src "$t"/*/server/package.json "$home/app.new/"
+    rm -rf "$t"
+  fi
+  rm -rf "$home/app"
+  mv "$home/app.new" "$home/app"
+  echo "$tag" >"$home/version"
+  # Settings come from the environment at start time; these are only the defaults.
+  cat >"$home/start.sh" <<START
+#!/bin/sh
+# Starts the kokogram server in the foreground. Override any KOKOGRAM_* setting from the environment.
+cd "$home/app"
+: "\${KOKOGRAM_BIND:=0.0.0.0:\${PORT:-8080}}"
+: "\${KOKOGRAM_DB:=$home/data/kokogram.db}"
+export KOKOGRAM_BIND KOKOGRAM_DB
+exec "$bun" src/main.ts
+START
+  chmod 0755 "$home/start.sh"
+  say "kokogram $tag is installed in $home"
+  printf '  Start it:  %s/start.sh\n  Database:  %s/data/kokogram.db\n' "$home" "$home"
+  printf '  It speaks plain http. Put HTTPS (a reverse proxy) in front of it and set KOKOGRAM_TRUST_PROXY=1 before real use.\n'
+  printf '  Update by running this installer again. Your database is kept.\n'
+  [ "${KOKOGRAM_START:-1}" = 0 ] || exec "$home/start.sh"
+  exit 0
+}
+
+service_ok() {
+  [ "$(id -u)" -eq 0 ] && [ "$(uname -s)" = Linux ] && [ -d /run/systemd/system ] && [ -r /etc/os-release ] || return 1
+  case " $(. /etc/os-release; echo "${ID:-} ${ID_LIKE:-}") " in *" debian "*) return 0 ;; esac
+  return 1
+}
+case "${KOKOGRAM_MODE:-}" in
+  portable) portable ;;
+  service) ;;
+  "") service_ok || portable ;;
+  *) die "KOKOGRAM_MODE must be service or portable" ;;
+esac
+
 [ "$(id -u)" -eq 0 ] || die "run as root: curl -fsSL https://kokogram.pages.dev/install.sh | sudo bash"
 [ "$(uname -s)" = Linux ] || die "Linux only"
 case "$(uname -m)" in x86_64 | aarch64) ;; *) die "unsupported CPU $(uname -m) (Bun needs x86_64 or aarch64)" ;; esac
@@ -61,11 +153,6 @@ if [ -n "$need" ]; then
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq $need >/dev/null
 fi
 
-# Download with a progress bar. Gives up if the connection takes over 15 s, or if
-# the speed stays under 10 KB/s for 30 s, so a bad network fails instead of hanging.
-fetch() {
-  curl -fL --progress-bar --connect-timeout 15 --speed-limit 10000 --speed-time 30 --retry 3 --retry-delay 2 -o "$2" "$1"
-}
 
 # Bun comes from its GitHub release (what bun.sh itself uses), and from the npm
 # registry as a fallback. Both are the official build; no installer script is run.
@@ -264,7 +351,7 @@ host=$(curl -4 -fsS --connect-timeout 5 --max-time 8 https://api.ipify.org 2>/de
 [ -n "$host" ] || host=$(hostname -I 2>/dev/null | awk '{print $1}')
 [ -n "$host" ] || host=localhost
 
-printf '\n\033[1mkoko server %s is running.\033[0m\n\n' "$TAG"
+printf '\n\033[1mkokogram server %s is running.\033[0m\n\n' "$TAG"
 printf '  Server link:  http://%s:%s\n\n' "$host" "$port"
 printf '  Paste it into the kokogram app as the server address.\n'
 printf '  It is plain http. Put it behind HTTPS (a reverse proxy) before real use,\n'
