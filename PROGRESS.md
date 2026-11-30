@@ -5,6 +5,10 @@ run, it is marked **untested** or **compile-only**.
 
 Last updated: 2026-11-30 (run 4).
 
+Motion pass, web slice: added shared page, overlay, drawer and press motion
+using opacity and transforms only. Reduced motion keeps the interface stable.
+The desktop, Android and iOS motion slices are still to do.
+
 Security follow-up: server login and recovery input now reject oversized or
 malformed verifier input before expensive password verification. The targeted
 server unit tests pass; full device and client recovery flows remain covered

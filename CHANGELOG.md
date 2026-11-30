@@ -6,6 +6,13 @@ uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Web pages and app surfaces now enter with a short fade-and-rise, overlays
+  settle into place, the mobile chat drawer eases in, and primary controls give
+  a small press response. Large layout properties stay out of the animation
+  path, and reduced-motion users keep an instant, stable layout.
+
 ### Fixed
 
 - The server now rejects overlong login passwords and malformed recovery

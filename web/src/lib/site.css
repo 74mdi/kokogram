@@ -83,3 +83,14 @@ footer a{color:var(--ink2)}
 @media (max-width:600px){.prose td:first-child{white-space:normal}}
 
 .shots{display:grid;gap:var(--s3);margin:var(--s3) 0}.shots img{display:block;width:100%;height:auto;border-radius:var(--r-row)}.shots.phones{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* Motion stays on opacity and transforms so page changes do not reflow the layout. */
+@keyframes page-in{from{opacity:0;transform:translateY(var(--rise))}to{opacity:1;transform:none}}
+@keyframes sheet-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes scrim-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:no-preference){
+  main,.shell{animation:page-in var(--d-ui) var(--ease-out) both}
+  .scrim{animation:scrim-in var(--d-hover) var(--ease-out) both}
+  .settings,.settings dialog{animation:sheet-in var(--d-ui) var(--ease-out) both;transform-origin:center bottom}
+  .btn:active,.ic:active,.mini:active,.chan:active,.send:active,.attach:active{transform:scale(.97);transition:transform var(--d-hover) var(--ease-out)}
+}

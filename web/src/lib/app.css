@@ -15,7 +15,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .btn.danger{color:var(--danger)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .shell{display:grid;grid-template-columns:var(--sz-list) minmax(0,1fr);height:100dvh;overflow:hidden}
-.chans{display:flex;flex-direction:column;gap:var(--s1);padding:var(--s3) var(--s2);background:var(--surface);overflow-y:auto}
+.chans{display:flex;flex-direction:column;gap:var(--s1);padding:var(--s3) var(--s2);background:var(--surface);overflow-y:auto;transition:transform var(--d-ui) var(--ease-out)}
 .chans h2{font-size:var(--t-base);padding:var(--s2) var(--s3);color:var(--ink2)}
 .chan{display:flex;align-items:center;gap:var(--s2);min-height:var(--sz-row-height);padding:0 var(--s3);border:0;border-radius:var(--r-row);background:none;color:var(--ink2);font:inherit;cursor:pointer;text-align:left;transition:background var(--d-hover) var(--ease-out),color var(--d-hover) var(--ease-out)}
 .chan span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -69,7 +69,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 }
 .c0{color:var(--u0)}.c1{color:var(--u1)}.c2{color:var(--u2)}.c3{color:var(--u3)}.c4{color:var(--u4)}.c5{color:var(--u5)}.c6{color:var(--u6)}.c7{color:var(--u7)}.c8{color:var(--u8)}.c9{color:var(--u9)}.c10{color:var(--u10)}.c11{color:var(--u11)}
 .menu-btn{display:none;place-items:center;width:var(--sz-touch);height:var(--sz-touch);margin-left:calc(-1*var(--s3));border:0;border-radius:var(--r-md);background:none;color:var(--ink);cursor:pointer}
-@media (prefers-reduced-motion:reduce){.chans{transition:none}}
+@media (prefers-reduced-motion:reduce){.chans{transition-duration:.01ms}}
 .scrim{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;z-index:var(--layer-dialog);padding:var(--s3)}
 .settings{width:min(420px,100%);max-height:90dvh;overflow-y:auto;background:var(--surface);color:var(--ink);border:0;border-radius:var(--r-lg);padding:var(--s4);display:grid;gap:var(--s4);box-shadow:var(--elev-dialog)}
 .settings header{display:flex;align-items:center;justify-content:space-between}
