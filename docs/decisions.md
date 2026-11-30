@@ -1,0 +1,43 @@
+# Decisions
+
+Why things are the way they are. Newest first.
+
+## D4 (2026-11-30) - iOS is build + verify only
+
+The jailbroken iPhone is not available for this project. The iOS 12 client
+gets built and verified as far as Linux tools allow (compile, package,
+static checks); anything that needs a device is documented as untested.
+Decided by the user on WhatsApp.
+
+## D3 (2026-11-30) - one host-anywhere install script
+
+The hosted server does not run on a fixed box. The server ships with one
+install script that works on any host (plus the systemd service,
+auto-update and rollback from koko). Decided by the user on WhatsApp.
+
+## D2 (2026-11-30) - seed from koko, fresh history
+
+The repo starts as a copy of koko at d349db9 (v4.3.1 plus the Android
+crash-loop fix) with no old commits and no fork link. Credit stays 7amdi.
+A fresh history because Kokogram is a new project, not a fork; the koko
+history is Discord-app history.
+
+## D1 (2026-11-30) - crypto library: vodozemac
+
+The end-to-end encryption uses [vodozemac](https://github.com/matrix-org/vodozemac),
+Matrix's Rust implementation of Olm and Megolm.
+
+Why vodozemac over libsignal:
+
+- One Rust crate must serve the native core, UniFFI (Kotlin/Swift) and a
+  WASM build for the web. vodozemac is pure Rust and builds clean for
+  wasm32-unknown-unknown. libsignal has no supported browser WASM bridge
+  (signalapp/libsignal#350).
+- vodozemac had an independent public audit (Least Authority, 2022).
+- Olm is X3DH plus the Double Ratchet for 1:1; Megolm is sender keys for
+  groups. That is exactly the primitive set the spec asks for.
+- License fit: vodozemac is Apache-2.0, so the repo is Apache-2.0.
+  libsignal is AGPL-3.0, which would force the whole repo AGPL.
+
+Cost we accept: the wire format is the Olm/Megolm family, not compatible
+with Signal's own service. Kokogram runs its own protocol anyway.
