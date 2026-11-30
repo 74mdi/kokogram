@@ -1,14 +1,13 @@
-Kokogram 0.2.1 fixes the Linux client, which did not start on a normal Linux machine in 0.1.0 and 0.2.0 (glibc too new). It needs glibc 2.35 or newer now, and the .deb pulls in libxkbcommon-x11-0 and recommends libnotify-bin. Everything from 0.2.0 is included: picture messages and profile pictures in the web client.
+Kokogram 0.3.0 adds small groups: up to 8 people, end-to-end encrypted with sender keys. The server only sees ciphertext and who is in the group.
 
 What is new:
 
-- Web: send a picture in a chat. It is scaled to 1280 px and re-encoded, which drops EXIF and location, then sealed like any message.
-- Web: set a profile picture in Settings. It is cropped to 128 px and sent sealed to your chats.
-- Every client skips an envelope kind it does not know instead of showing a decrypt error.
-- The server accepts up to 6 MB per send (a picture is sealed once per device). Update the server by running the install script again.
+- Make a group on web, desktop, Android and iOS, from the new chat screen ("make a group").
+- The owner adds and removes members. Anyone but the owner can leave.
+- A 429 from the server's rate limit is now retried instead of failing the message.
 
-Still not built: pictures and profile pictures on desktop, Android and iOS (they show the caption or "[image]"), and small groups.
+Update every client before you join a group: versions older than 0.3.0 cannot read a chat list that contains one. Update the server by running the install script again, since groups need its new database migration.
 
-Files in this release are the same as 0.1.0: Linux tarball and .deb, an Android app signed with a debug key (a real release keystore is for the owner to add later), an unsigned iOS 12 ipa, and SHA256SUMS. The server is not a download: run https://kokogram.pages.dev/install.sh.
+What was and was not run: the crypto, the server, the Rust client core and the web client have real end-to-end tests with groups, including three Chrome sessions on the web. The desktop and Android group screens were built, not driven by hand, and have not been run on a device. iOS has no member screen yet. A group between a web client and an app client has not been tried. Pictures and profile pictures are still not drawn on desktop, Android and iOS. See PROGRESS.md.
 
-What was and was not run: the server, the web client and the crypto have real end-to-end tests, including picture and profile picture delivery in two real Chrome sessions. The Android and iOS apps build in CI and pass their unit checks, but have not been run on a device. Real Web Push delivery has not been seen. See PROGRESS.md.
+Files are the same as before: Linux tarball and .deb, an Android app signed with a debug key, an unsigned iOS 12 ipa, and SHA256SUMS. The server is not a download: run https://kokogram.pages.dev/install.sh.

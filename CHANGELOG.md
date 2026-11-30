@@ -6,8 +6,26 @@ uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-30
+
+### Added
+
+- Small groups, up to 8 members. A group message is encrypted once with a sender key (Megolm, in
+  `kokogram-crypto`), and the key goes to each member device inside an ordinary sealed message. The
+  server stores a group as a chat with members and still sees only ciphertext. The owner adds and
+  removes members, and anyone but the owner can leave. The sender rotates the key when a device that
+  held it is no longer a recipient.
+- Web, desktop and Android can make a group, add and remove members, and leave. iOS can make a group
+  but has no member screen yet.
+
+### Fixed
+
+- A 429 from the server's rate limit is retried after a few seconds instead of failing the message.
+
 ### Changed
 
+- Clients older than 0.3.0 cannot read a chat list that contains a group. Update them before you
+  join one.
 - A new app icon and splash on every target: one speech bubble with a dot, monochrome. Rasters
   come from design/tools/appicon.sh. The Android splash is dark on every version, and iOS now has
   a launch screen (without one iOS 12 ran the app letterboxed).

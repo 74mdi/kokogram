@@ -211,6 +211,20 @@ screen). Looked at as rendered PNGs. The Android and iOS resources compile in CI
 not been seen on a device or simulator yet. The desktop has no splash (it opens straight to the
 sign-in screen).
 
+## v0.3.0, small groups
+
+Sender keys (Megolm) in `kokogram-crypto` (docs/decisions.md D8), server groups with an owner and up
+to 8 members, group send and key hand-out in the Rust client core and in the web engine, and a
+make-a-group and members screen on web, desktop, Android (and make-a-group on iOS).
+Run: crypto unit tests, server unit and conformance tests, a real-server Rust end-to-end (three
+users, a second device, edit, remove, leave, and no plaintext in the server database), web engine
+tests against the real server, and a three-browser Chrome end-to-end that makes a group and
+exchanges messages. Found on the way: the server's 429 failed queued sends, now retried (this also
+affects the 0.2.x Rust client).
+Built only: the desktop group screens (compiled, not opened), Android (compiled in CI, not run on
+the emulator), iOS (not built in CI for this commit unless the iOS workflow was run). Not tested:
+a group between a web client and a Rust client. Old clients cannot parse a chat list with a group.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

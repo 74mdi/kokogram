@@ -1,7 +1,7 @@
 # Kokogram
 
 A private messenger. 1:1 chats and a note to self, end-to-end encrypted,
-with username and password accounts. Small groups are planned.
+with username and password accounts. Small groups (up to 8 people) are end-to-end encrypted with sender keys.
 
 Kokogram grew out of [koko](https://github.com/74mdi/koko), a Discord-style
 chat app. The servers, channels, roles and invites are gone; the look, the
