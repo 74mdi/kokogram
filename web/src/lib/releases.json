@@ -1,34 +1,34 @@
 {
   "repo": "74mdi/kokogram",
-  "tag": "v0.5.0",
+  "tag": "v0.6.0",
   "assets": [
     {
       "kind": "apk",
-      "name": "kokogram-0.5.0-android-arm64.apk",
-      "url": "https://github.com/74mdi/kokogram/releases/download/v0.5.0/kokogram-0.5.0-android-arm64.apk",
-      "size": 7022225,
-      "sha256": "5da314f78e03b810274480fbc3ed5ed369813e22b7255599866fcd74a251f5f1"
+      "name": "kokogram-0.6.0-android-arm64.apk",
+      "url": "https://github.com/74mdi/kokogram/releases/download/v0.6.0/kokogram-0.6.0-android-arm64.apk",
+      "size": 7022673,
+      "sha256": "e8d63c04d789c4ac684b07ad79bbae2a1bab04d40b30b626da8b2888cdcc4e56"
     },
     {
       "kind": "ipa",
-      "name": "kokogram-0.5.0-ios12-unsigned.ipa",
-      "url": "https://github.com/74mdi/kokogram/releases/download/v0.5.0/kokogram-0.5.0-ios12-unsigned.ipa",
-      "size": 18911657,
-      "sha256": "75a7e6fbd95858dd62bebec78b1369968945fbff107ef0d893e87bcf2c9a4fcf"
+      "name": "kokogram-0.6.0-ios12-unsigned.ipa",
+      "url": "https://github.com/74mdi/kokogram/releases/download/v0.6.0/kokogram-0.6.0-ios12-unsigned.ipa",
+      "size": 18915715,
+      "sha256": "8c8d8f397b4fbca8b38d560366d344b361e9a1e3d75ad869ac3b8a1abb6839bf"
     },
     {
       "kind": "tar",
-      "name": "kokogram-0.5.0-linux-x86_64.tar.gz",
-      "url": "https://github.com/74mdi/kokogram/releases/download/v0.5.0/kokogram-0.5.0-linux-x86_64.tar.gz",
-      "size": 5943299,
-      "sha256": "27d5739535f109ea035edbc6de1df626b5038831f3b7562cd5504c461ab02feb"
+      "name": "kokogram-0.6.0-linux-x86_64.tar.gz",
+      "url": "https://github.com/74mdi/kokogram/releases/download/v0.6.0/kokogram-0.6.0-linux-x86_64.tar.gz",
+      "size": 5943818,
+      "sha256": "5f5aa51f34d8e9f21885ccf9c8136b772c6c9adecce0d374ef3f828af8a6d10d"
     },
     {
       "kind": "deb",
-      "name": "kokogram_0.5.0_amd64.deb",
-      "url": "https://github.com/74mdi/kokogram/releases/download/v0.5.0/kokogram_0.5.0_amd64.deb",
-      "size": 4453224,
-      "sha256": "57d196442ec4f2cda037d2f43fdfdb2af675a67e91321b18c5e63618bdb94c80"
+      "name": "kokogram_0.6.0_amd64.deb",
+      "url": "https://github.com/74mdi/kokogram/releases/download/v0.6.0/kokogram_0.6.0_amd64.deb",
+      "size": 4454444,
+      "sha256": "8102b3afcfb08223afda84f5c2f12b0cf88092c4a7d8ed84b7b61007c12c5fb5"
     }
   ]
 }
