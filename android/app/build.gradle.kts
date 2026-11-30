@@ -13,7 +13,7 @@ android {
         targetSdk = 34
         // CI passes the run number and the tag, so every release installs over the last one. Local builds stay at 1.
         versionCode = (System.getenv("KOKOGRAM_VERSION_CODE") ?: "1").toInt()
-        versionName = System.getenv("KOKOGRAM_VERSION_NAME") ?: "0.8.0"
+        versionName = System.getenv("KOKOGRAM_VERSION_NAME") ?: "0.8.1"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     // The release key comes from the environment (CI secrets), never from the repo. Local builds may use debug; release CI must opt into the guard.

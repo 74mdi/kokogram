@@ -1,6 +1,6 @@
 {
   "name": "kokogram-server",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "description": "The Kokogram server: a blind ciphertext mailbox on Bun and TypeScript.",
   "type": "module",

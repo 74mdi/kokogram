@@ -6,9 +6,18 @@ uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
-- Release CI now refuses to publish a debug-signed Android APK. It requires a repository-provided production keystore, verifies the certificate, and preserves the application ID/version-code upgrade path.
-- The server container is public on GitHub Container Registry and can be pulled as `ghcr.io/74mdi/kokogram-server:edge` or pinned to its published digest.
+Nothing unreleased.
+
+## [0.8.1] - 2026-11-30
+
+### Changed
+
+- Android release CI now uses an encrypted production keystore, verifies the APK certificate, and keeps the `app.kokogram` package and increasing version-code path required for in-place updates. The already-published 0.8.0 debug APK still needs a one-time uninstall before this signing identity can be installed.
 - The web chat header now keeps Pin, Mute, Members and Archive inside one compact actions menu.
+
+### Operations
+
+- The server container is public on GitHub Container Registry and can be pulled as `ghcr.io/74mdi/kokogram-server:edge` or pinned to its published digest.
 
 ## [0.8.0] - 2026-11-30
 
