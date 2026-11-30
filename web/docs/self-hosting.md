@@ -1,23 +1,30 @@
 # Self-hosting
 
-The server is one binary and one SQLite file. It needs no other service. A small VPS is enough.
+The server is Bun, TypeScript and one SQLite file. It needs no other service. A small VPS is enough.
 
-## Build
+## Easy way
 
-You need Rust stable and a C compiler (SQLite is bundled).
+The one-line installer does everything below on a Debian host: Bun, the server, a systemd unit, TLS notes in the printed next steps.
 
 ```
-cargo build --release -p kokogram-server
+curl -fsSL https://kokogram.pages.dev/install.sh | sudo bash
 ```
 
-The binary is `target/release/kokogram-server`.
+Run it again to update. The script itself is `web/static/install.sh` in this repo, so you can read it before you run it.
 
-There is also an alternative server written in TypeScript for Bun, in `server`. It speaks the same protocol and uses the same database file, but it has no Web Push and the Rust server is the canonical one. Unless you want TypeScript, use the Rust binary.
+## By hand
+
+You need Bun 1.1 or newer.
+
+```
+cd server
+bun install
+```
 
 ## Run
 
 ```
-KOKOGRAM_BIND=127.0.0.1:8080 KOKOGRAM_DB=/var/lib/kokogram/kokogram.db ./kokogram-server
+KOKOGRAM_BIND=127.0.0.1:8080 KOKOGRAM_DB=/var/lib/kokogram/kokogram.db bun src/main.ts
 ```
 
 Check it: `curl http://127.0.0.1:8080/healthz` prints `ok`.
@@ -55,7 +62,8 @@ Description=Kokogram server
 After=network.target
 
 [Service]
-ExecStart=/usr/local/bin/kokogram-server
+ExecStart=/opt/kokogram/bun src/main.ts
+WorkingDirectory=/opt/kokogram/server
 Environment=KOKOGRAM_BIND=127.0.0.1:8080
 Environment=KOKOGRAM_DB=/var/lib/kokogram/kokogram.db
 Environment=KOKOGRAM_TRUST_PROXY=1
