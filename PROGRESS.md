@@ -8,10 +8,10 @@ Last updated: 2026-11-30 (run 4).
 Motion pass, web slice: added shared page, overlay, drawer and press motion
 using opacity and transforms only. Reduced motion keeps the interface stable.
 The iOS slice now gates UIKit navigation, sheets, alerts and message jumps on
-the system Reduce Motion setting. Desktop and Android motion polish is still to
-do. Android now cross-fades login, recovery and the main shell, with the system
-animation scale respected. Desktop now eases its chats panel with the shared
-no-dependency tween driver.
+the system Reduce Motion setting. Android now cross-fades login, recovery and
+the main shell, with the system animation scale respected. Desktop eases its
+chats panel with the shared no-dependency tween driver. This is a first motion
+pass; richer per-screen transitions still need device/window review.
 
 Security follow-up: server login and recovery input now reject oversized or
 malformed verifier input before expensive password verification. The targeted
