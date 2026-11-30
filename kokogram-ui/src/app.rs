@@ -177,7 +177,6 @@ struct App {
     current: Option<i64>,
     msgs: Vec<Message>,
     window: usize,
-    loading_older: bool,
     typing: Vec<(i64, String, Instant)>,
     selected_msg: Option<i64>,
     // composer
@@ -238,8 +237,6 @@ enum Msg {
     SignOut,
     Open(i64),
     CycleChat(i32),
-    Opened(Result<Vec<Message>, CoreError>),
-    Older(Result<Vec<Message>, CoreError>),
     Pane(Pane),
     SetTheme(DTheme),
     SetShape(Shape),
@@ -379,7 +376,6 @@ impl App {
             current: None,
             msgs: vec![],
             window: WINDOW_STEP,
-            loading_older: false,
             typing: vec![],
             selected_msg: None,
             input: String::new(),
@@ -555,8 +551,7 @@ impl App {
         if self.layout() == Layout::Phone {
             self.pane = Pane::Messages;
         }
-        let core = self.core.clone();
-        Task::perform(async move { core.page(ch, None, WINDOW_STEP).await }, Msg::Opened)
+        Task::none()
     }
 
     fn refresh_msgs(&mut self) {
@@ -658,20 +653,6 @@ impl App {
                         None => 0,
                     };
                     return self.open(ids[next]);
-                }
-            }
-            Msg::Opened(r) => match r {
-                Ok(_) => self.refresh_msgs(),
-                Err(e) => self.notice = Some(err(e)),
-            },
-            Msg::Older(r) => {
-                self.loading_older = false;
-                match r {
-                    Ok(list) => {
-                        self.window += list.len().max(1);
-                        self.refresh_msgs();
-                    }
-                    Err(e) => self.notice = Some(err(e)),
                 }
             }
             Msg::Pane(p) => self.pane = p,
@@ -822,12 +803,14 @@ impl App {
             Msg::JumpAt(None) => {}
             Msg::Scrolled(y) => {
                 self.scroll_off = y;
-                if y <= 2.0 && !self.loading_older {
+                if y <= 2.0 {
                     if let (Some(ch), Some(first)) = (self.current, self.msgs.first().map(|m| m.id)) {
                         if self.msgs.len() >= self.window {
-                            self.loading_older = true;
-                            let core = self.core.clone();
-                            return Task::perform(async move { core.page(ch, Some(first), WINDOW_STEP).await }, Msg::Older);
+                            let older = self.core.cached(ch, Some(first), WINDOW_STEP);
+                            if !older.is_empty() {
+                                self.window += older.len();
+                                self.refresh_msgs();
+                            }
                         }
                     }
                 }
@@ -1081,6 +1064,8 @@ impl App {
             // The views read `Core::user_online` on every draw, so the event only has to trigger one.
             Event::PresenceChanged => {}
             Event::SendFailed { message, .. } => self.notice = Some(format!("Message not sent: {message}")),
+            Event::KeyChanged { username } => self.notice = Some(format!("{username}'s safety number changed. Nothing is sent to them until you check it.")),
+            Event::DecryptFailed { username } => self.notice = Some(format!("A message from {username} could not be decrypted and was dropped.")),
         }
         Task::none()
     }
@@ -1330,10 +1315,11 @@ impl App {
         let mut rows = Column::new().spacing(0);
         for c in self.visible_chats() {
             let sel = self.current == Some(c.id);
-            let tint = if sel || c.unread > 0 { p.ink } else { p.ink2 };
+            let unread = self.core.unread(c.id);
+            let tint = if sel || unread > 0 { p.ink } else { p.ink2 };
             let label = if c.kind == ChatKind::SelfChat { format!("{} (you)", c.peer) } else { c.peer.clone() };
             let glyph = if c.kind == ChatKind::SelfChat { LOCK } else { DM };
-            let mut r = row![icon(glyph, SIZE_ICON, tint), text(label).size(TEXT_BASE).color(tint).font(if c.unread > 0 { MEDIUM } else { FAMILY }).width(Fill).wrapping(text::Wrapping::None)].spacing(SPACE_2).height(Fill).align_y(iced::Center);
+            let mut r = row![icon(glyph, SIZE_ICON, tint), text(label).size(TEXT_BASE).color(tint).font(if unread > 0 { MEDIUM } else { FAMILY }).width(Fill).wrapping(text::Wrapping::None)].spacing(SPACE_2).height(Fill).align_y(iced::Center);
             if c.kind == ChatKind::Dm {
                 r = r.push(self.presence_dot(self.core.user_online(&c.peer)));
             }
@@ -1343,8 +1329,8 @@ impl App {
             if c.muted {
                 r = r.push(icon(MUTE, 14.0, p.ink3));
             }
-            if c.unread > 0 && !c.muted {
-                r = r.push(container(text(c.unread.to_string()).size(TEXT_XS).color(p.bg)).padding([0.0, 5.0]).style(move |_| container::Style { background: flat(p.mention), border: Border { radius: 9.0.into(), ..Default::default() }, ..Default::default() }));
+            if unread > 0 && !c.muted {
+                r = r.push(container(text(unread.to_string()).size(TEXT_XS).color(p.bg)).padding([0.0, 5.0]).style(move |_| container::Style { background: flat(p.mention), border: Border { radius: 9.0.into(), ..Default::default() }, ..Default::default() }));
             }
             rows = rows.push(button(r).on_press(Msg::Open(c.id)).width(Fill).height(h).padding([0.0, SPACE_3]).style(move |_, s| {
                 let mut st = btn_style(p, false, false, r_row(), s);

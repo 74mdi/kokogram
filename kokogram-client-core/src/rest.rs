@@ -1,7 +1,9 @@
 //! Blocking REST calls. The core runs them on tokio's blocking pool.
 use crate::CoreError;
-use kokogram_protocol::{Message, State, TokenReply};
+use kokogram_crypto::PublicBundle;
+use kokogram_protocol::{State, TokenReply};
 use serde::de::DeserializeOwned;
+use serde::Deserialize;
 use std::time::Duration;
 
 pub fn http_base(server: &str) -> String {
@@ -52,11 +54,6 @@ pub fn get_json(server: &str, token: &str, path: &str) -> Result<serde_json::Val
     get(server, token, path)
 }
 
-pub fn delete(server: &str, token: &str, path: &str) -> Result<(), CoreError> {
-    agent().delete(&format!("{}{path}", http_base(server))).set("Authorization", &format!("Bearer {token}")).call().map_err(map_err)?;
-    Ok(())
-}
-
 fn get<T: DeserializeOwned>(server: &str, token: &str, path: &str) -> Result<T, CoreError> {
     json(agent().get(&format!("{}{path}", http_base(server))).set("Authorization", &format!("Bearer {token}")).call().map_err(map_err)?)
 }
@@ -74,9 +71,29 @@ pub fn state(server: &str, token: &str) -> Result<State, CoreError> {
     get(server, token, "/api/state")
 }
 
-pub fn history(server: &str, token: &str, chat: i64, before: Option<i64>, limit: usize) -> Result<Vec<Message>, CoreError> {
-    let q = before.map(|b| format!("&before={b}")).unwrap_or_default();
-    get(server, token, &format!("/api/chats/{chat}/messages?limit={limit}{q}"))
+/// One device of a user as the server lists it, without claiming any of its keys.
+#[derive(Debug, Deserialize)]
+pub struct DeviceKey {
+    pub device_id: i64,
+    pub identity_key: String,
+}
+
+pub fn device_keys(server: &str, token: &str, name: &str) -> Result<Vec<DeviceKey>, CoreError> {
+    let v: serde_json::Value = get(server, token, &format!("/api/keys/{name}/devices"))?;
+    serde_json::from_value(v["devices"].clone()).map_err(|e| CoreError::Internal(e.to_string()))
+}
+
+/// One device's bundle. The server hands out a one-time prekey with it, once.
+pub fn bundle(server: &str, token: &str, name: &str, device: i64) -> Result<PublicBundle, CoreError> {
+    let v: serde_json::Value = get(server, token, &format!("/api/keys/{name}?device={device}"))?;
+    let first = v["devices"].get(0).cloned().ok_or_else(|| CoreError::Server("that device has no keys".into()))?;
+    serde_json::from_value(first).map_err(|e| CoreError::Internal(e.to_string()))
+}
+
+/// The server's id for the device behind `token`.
+pub fn current_device(server: &str, token: &str) -> Result<i64, CoreError> {
+    let v: serde_json::Value = get(server, token, "/api/devices")?;
+    v.as_array().and_then(|a| a.iter().find(|d| d["current"].as_bool() == Some(true))).and_then(|d| d["id"].as_i64()).ok_or_else(|| CoreError::Internal("no current device".into()))
 }
 
 #[cfg(test)]

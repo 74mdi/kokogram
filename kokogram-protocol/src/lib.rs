@@ -1,20 +1,7 @@
 //! Wire types. WebSocket frames are MessagePack; REST bodies are JSON using the same structs.
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL_VERSION: u32 = 2;
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct Message {
-    pub id: i64,
-    pub chat_id: i64,
-    pub author: String,
-    pub client_id: String,
-    pub content: String,
-    pub reply_to: Option<i64>,
-    pub created: i64,
-    pub edited: Option<i64>,
-    pub deleted: bool,
-}
+pub const PROTOCOL_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -30,8 +17,6 @@ pub struct ChatInfo {
     pub kind: ChatKind,
     /// The other user for a dm, your own username for the self chat.
     pub peer: String,
-    pub unread: i64,
-    pub last_id: i64,
     pub pinned: bool,
     pub muted: bool,
     pub archived: bool,
@@ -43,32 +28,48 @@ pub struct State {
     pub chats: Vec<ChatInfo>,
 }
 
+/// One ciphertext copy, addressed to one device. `body` is base64 of the sealed payload.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct OutEnvelope {
+    pub device_id: i64,
+    /// True while the sender's session with that device is still sending prekey frames.
+    pub prekey: bool,
+    pub body: String,
+}
+
+/// A stored envelope on its way to this device. Ack it by `id` once it is safely handled.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct InEnvelope {
+    pub id: i64,
+    pub chat_id: i64,
+    pub sender: String,
+    pub sender_device: i64,
+    pub client_id: String,
+    pub prekey: bool,
+    pub body: String,
+}
+
 /// Client to server. `Hello` must be the first frame, with `version` equal to PROTOCOL_VERSION.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum ClientMsg {
-    Hello { token: String, last_seen: i64, version: u32 },
-    Send { chat_id: i64, client_id: String, content: String, reply_to: Option<i64> },
-    Edit { id: i64, content: String },
-    Delete { id: i64 },
+    Hello { token: String, version: u32 },
+    Send { chat_id: i64, client_id: String, envelopes: Vec<OutEnvelope> },
+    /// These mailbox envelopes were handled; the server deletes them.
+    Ack { ids: Vec<i64> },
     Typing { chat_id: i64 },
-    Read { chat_id: i64, message_id: i64 },
     Ping,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum ServerMsg {
-    /// Sent after Hello. `gap` is true when more than the resume limit was missed; refetch history.
-    Welcome { username: String, gap: bool },
-    /// Server stored the message; `message.id` is the server id for `client_id`.
-    Ack { message: Message },
-    New { message: Message },
-    Edited { message: Message },
-    Deleted { id: i64, chat_id: i64 },
-    Typing { chat_id: i64, username: String },
+    /// Sent after Hello. Unacked envelopes follow.
+    Welcome { username: String },
+    Envelope { envelope: InEnvelope },
+    /// The server stored every envelope of `client_id`; `ids` are the mailbox ids.
+    Ack { client_id: String, ids: Vec<i64> },
     /// A `Send` was refused; the client must drop it from its outbox instead of retrying.
     Rejected { client_id: String, code: String, message: String },
-    /// `chat_id` was read up to `message_id`, by this user on another device or by the peer.
-    ReadUpTo { chat_id: i64, message_id: i64 },
+    Typing { chat_id: i64, username: String },
     /// `username` opened its first socket or closed its last one. Sent to people who share a chat with them,
     /// and once per user already online right after Welcome.
     Presence { username: String, online: bool },
@@ -115,7 +116,11 @@ mod tests {
     use super::*;
     #[test]
     fn roundtrip() {
-        let m = ClientMsg::Send { chat_id: 1, client_id: "c".into(), content: "hi".into(), reply_to: None };
+        let m = ClientMsg::Send {
+            chat_id: 1,
+            client_id: "c".into(),
+            envelopes: vec![OutEnvelope { device_id: 5, prekey: true, body: "e1".into() }],
+        };
         let b = encode(&m);
         assert_eq!(decode::<ClientMsg>(&b).unwrap(), m);
     }
@@ -131,12 +136,28 @@ mod tests {
     /// unit variants are the name as a string, structs are arrays. The Bun server's vectors match these.
     #[test]
     fn golden_frames() {
-        assert_eq!(hex(&encode(&ClientMsg::Hello { token: "t".into(), last_seen: 5, version: 2 })), "81a548656c6c6f93a1740502");
+        assert_eq!(hex(&encode(&ClientMsg::Hello { token: "t".into(), version: 3 })), "81a548656c6c6f92a17403");
         assert_eq!(hex(&encode(&ClientMsg::Ping)), "a450696e67");
-        let send = ClientMsg::Send { chat_id: 1, client_id: "c".into(), content: "hi".into(), reply_to: None };
-        assert_eq!(hex(&encode(&send)), "81a453656e649401a163a26869c0");
+        let send = ClientMsg::Send {
+            chat_id: 1,
+            client_id: "c".into(),
+            envelopes: vec![OutEnvelope { device_id: 5, prekey: false, body: "e1".into() }],
+        };
+        assert_eq!(hex(&encode(&send)), "81a453656e649301a163919305c2a26531");
+        assert_eq!(hex(&encode(&ClientMsg::Ack { ids: vec![1, 2] })), "81a341636b91920102");
         assert_eq!(hex(&encode(&ServerMsg::Pong)), "a4506f6e67");
-        assert_eq!(hex(&encode(&ServerMsg::Welcome { username: "a".into(), gap: false })), "81a757656c636f6d6592a161c2");
+        assert_eq!(hex(&encode(&ServerMsg::Welcome { username: "a".into() })), "81a757656c636f6d6591a161");
         assert_eq!(hex(&encode(&ServerMsg::Typing { chat_id: 1, username: "a".into() })), "81a6547970696e679201a161");
+        let env = ServerMsg::Envelope { envelope: InEnvelope {
+            id: 3,
+            chat_id: 1,
+            sender: "a".into(),
+            sender_device: 2,
+            client_id: "c".into(),
+            prekey: false,
+            body: "x".into(),
+        } };
+        assert_eq!(hex(&encode(&env)), "81a8456e76656c6f706591970301a16102a163c2a178");
+        assert_eq!(hex(&encode(&ServerMsg::Ack { client_id: "c".into(), ids: vec![7] })), "81a341636b92a1639107");
     }
 }

@@ -26,7 +26,7 @@ We use session config version 1 (truncated 8-byte MAC), the libolm-compatible an
 
 ## Key storage
 
-Identity and session state pickle encrypted under a 32-byte key, and that key lives in the OS keystore: Android Keystore, iOS Keychain, the desktop's secure storage, and a non-extractable WebCrypto key in IndexedDB on the web. There is no key backup. A lost device means lost history, by design: the server never holds anything it could restore.
+Identity and session state pickle encrypted under a 32-byte key. Today the desktop core keeps that key in an owner-only file next to the database, so a copied database alone does not open, but anything running as the user can read both. The target is the OS keystore: Android Keystore, iOS Keychain, the desktop's secure storage, and a non-extractable WebCrypto key in IndexedDB on the web. There is no key backup. A lost device means lost history, by design: the server never holds anything it could restore.
 
 ## Threat model, honestly
 

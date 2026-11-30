@@ -71,13 +71,30 @@ its API layer still targets v1 routes and is rewritten in phase 3.
       Read) and server-side history are gone: messages and reads tables
       dropped (migration 3), /api/chats/:id/messages removed. Golden
       frames updated. 21 unit + 62 conformance tests, all run and green.
-      Note: the Rust clients (protocol crate, client-core, desktop,
-      mobile) still speak v2 and do not work against a v3 server until
-      the crypto slice below lands; the workspace still compiles and
-      tests green because the two sides are versioned apart.
-- [ ] client-core crypto integration: key generation, bundle upload,
-      per-device encrypt fanout, decrypt with resend/reset path,
-      protocol crate v3.
+- [x] GET /api/keys/:name/devices lists a peer's devices and identity
+      keys without claiming one-time prekeys; ?device=<id> claims for one
+      device only. 63 conformance tests green.
+- [x] kokogram-protocol v3 (golden frames match the server byte for byte).
+- [x] client-core crypto integration, run against the real Bun server:
+      per-device identity and bundle upload on login, one-time key
+      replenishment, per-device fanout (peer devices plus your own other
+      devices), prekey sessions, TOFU identity pins with a hard stop on a
+      changed key (Event::KeyChanged, accept_key_change), sealed payloads
+      for messages, edits, deletes and read sync, local history in SQLite
+      (the server keeps none), local unread counts, envelope replay guard,
+      broken-session recovery. 33 unit tests plus 4 end-to-end tests
+      (two real clients and a second device against the real server, and a
+      check that no plaintext reaches the server database) all green.
+      Bug found by that test and fixed: one-time key ids were all
+      u64::MAX, which the server rightly refuses.
+      Gaps: the sealing key sits in a 0600 file next to the database
+      (hosts with a hardware keystore should hand it in; Android does so
+      in phase 4). A message queued before a peer adds a device does not
+      reach that device. Read receipts to the other person are not sent,
+      only read state to your own devices. The desktop UI shows safety
+      number warnings as a notice only; the safety-number screen comes
+      with phase 4. The Android and iOS apps are still the pre-rewrite
+      code and do not build against the new core until phase 4.
 
 ## Phases 3-8
 

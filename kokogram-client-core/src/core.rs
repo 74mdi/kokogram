@@ -1,7 +1,9 @@
-use crate::cache::{Cache, OutboxItem};
+use crate::cache::{Cache, Message, OutRow, OutboxItem};
+use crate::e2e::{self, E2eError, Payload, Ref};
 use crate::rest;
-use kokogram_protocol::{decode, encode, ChatKind, ClientMsg, DeviceInfo, Message, ServerMsg, State, PROTOCOL_VERSION};
 use futures_util::{FutureExt, SinkExt, StreamExt};
+use kokogram_crypto::{DeviceIdentity, WireMessage, ONE_TIME_KEY_BATCH};
+use kokogram_protocol::{decode, encode, ChatKind, ClientMsg, DeviceInfo, InEnvelope, OutEnvelope, ServerMsg, State, PROTOCOL_VERSION};
 use std::fmt;
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -13,7 +15,6 @@ use tokio_tungstenite::tungstenite::Message as T;
 
 const PING_EVERY: Duration = Duration::from_secs(25);
 const DEAD_AFTER: Duration = Duration::from_secs(60);
-const PAGE: usize = 50;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum CoreError {
@@ -43,9 +44,9 @@ pub enum Event {
     Connected,
     Disconnected,
     SignedOut { reason: String },
-    /// Chats, settings, blocks or unread counts changed. Read `Core::state`.
+    /// Chats, settings, blocks or unread counts changed. Read `Core::state` and `Core::unread`.
     StateChanged,
-    /// Cached messages of a chat changed. `chat_id` 0 means the whole cache was reset.
+    /// Stored messages of a chat changed.
     MessagesChanged { chat_id: i64 },
     OutboxChanged { chat_id: i64 },
     /// The chat was read here or on another device; clear its notifications.
@@ -56,6 +57,11 @@ pub enum Event {
     SendFailed { client_id: String, chat_id: i64, message: String },
     /// A message arrived over the socket for a chat the user is not looking at.
     Notify { chat_id: i64, message_id: i64, author: String, content: String, mention: bool, direct: bool },
+    /// A device of `username` presented a different identity key than the one pinned. Nothing is sent to
+    /// it and nothing from it is accepted until the user compares safety numbers and calls `accept_key_change`.
+    KeyChanged { username: String },
+    /// An envelope from `username` could not be decrypted and was dropped. Their next message starts a new session.
+    DecryptFailed { username: String },
 }
 
 /// Blocking event reader for hosts without an async runtime (the FFI layer).
@@ -107,15 +113,22 @@ struct Inner {
     handle: Handle,
     cache: Cache,
     persist_token: bool,
+    /// Seals the identity and session pickles in the database.
+    key: [u8; 32],
     session: Mutex<Option<Session>>,
     state: Mutex<Option<State>>,
+    identity: Mutex<Option<DeviceIdentity>>,
     events: broadcast::Sender<Event>,
     ws_tx: Mutex<Option<mpsc::UnboundedSender<ClientMsg>>>,
+    inbox: mpsc::UnboundedSender<InEnvelope>,
     online: AtomicBool,
     present: Mutex<std::collections::HashSet<String>>,
     foreground: Mutex<Option<i64>>,
     wake: Notify,
     conn: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    /// Serializes outbox flushes and key setup so two tasks never seal the same message twice.
+    flush: tokio::sync::Mutex<()>,
+    keys: tokio::sync::Mutex<()>,
     counter: AtomicU64,
     nonce: u64,
 }
@@ -142,6 +155,45 @@ fn nanos() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1)
 }
 
+fn now_secs() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+/// Why sealing a queued item did not finish.
+enum Prep {
+    /// Try again later: the network or the server was not ready.
+    Retry,
+    /// This item can never be sent. The text tells the user why.
+    Fail(String),
+}
+
+/// The sealing key lives next to the database with owner-only permissions, so a copied database file alone
+/// does not open. Hosts with a hardware keystore should keep this key there; see docs/crypto.md.
+fn storage_key(dir: Option<&str>) -> Result<[u8; 32], CoreError> {
+    let mut key = [0u8; 32];
+    let Some(dir) = dir else {
+        getrandom::fill(&mut key).map_err(|e| CoreError::Internal(e.to_string()))?;
+        return Ok(key);
+    };
+    let path = std::path::Path::new(dir).join("storage.key");
+    if let Ok(b) = std::fs::read(&path) {
+        if b.len() == 32 {
+            key.copy_from_slice(&b);
+            return Ok(key);
+        }
+    }
+    getrandom::fill(&mut key).map_err(|e| CoreError::Internal(e.to_string()))?;
+    let mut f = std::fs::OpenOptions::new();
+    f.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        f.mode(0o600);
+    }
+    std::io::Write::write_all(&mut f.open(&path).map_err(|e| CoreError::Internal(e.to_string()))?, &key).map_err(|e| CoreError::Internal(e.to_string()))?;
+    Ok(key)
+}
+
 impl Inner {
     fn emit(&self, e: Event) {
         let _ = self.events.send(e);
@@ -155,6 +207,10 @@ impl Inner {
         self.session().ok_or(CoreError::NotSignedIn)
     }
 
+    fn me(&self) -> String {
+        self.session().map(|s| s.username).unwrap_or_default()
+    }
+
     fn frame(&self, m: ClientMsg) -> bool {
         lock(&self.ws_tx).as_ref().map(|tx| tx.send(m).is_ok()).unwrap_or(false)
     }
@@ -165,29 +221,60 @@ impl Inner {
         }
     }
 
-    fn bump_last_seen(&self, id: i64) {
-        let cur: i64 = self.cache.kv_get("last_seen").and_then(|v| v.parse().ok()).unwrap_or(0);
-        if id > cur {
-            self.cache.kv_set("last_seen", &id.to_string());
+    fn chat_info(&self, id: i64) -> Option<(ChatKind, String)> {
+        lock(&self.state).as_ref()?.chats.iter().find(|c| c.id == id).map(|c| (c.kind, c.peer.clone()))
+    }
+
+    fn save_identity(&self, id: &DeviceIdentity) {
+        self.cache.kv_set("identity", &id.to_encrypted(&self.key));
+    }
+
+    fn load_identity(&self) {
+        if let Some(p) = self.cache.kv_get("identity") {
+            if let Ok(i) = DeviceIdentity::from_encrypted(&p, &self.key) {
+                *lock(&self.identity) = Some(i);
+            }
         }
     }
 
-    fn with_chat<R>(&self, id: i64, f: impl FnOnce(&mut kokogram_protocol::ChatInfo, bool) -> R) -> Option<R> {
-        let mut g = lock(&self.state);
-        let st = g.as_mut()?;
-        st.chats.iter_mut().find(|c| c.id == id).map(|c| f(c, c.kind == ChatKind::Dm))
+    /// Forgets this device's keys and every session. Called when a new login makes this a new server device.
+    fn reset_device_keys(&self) {
+        *lock(&self.identity) = None;
+        self.cache.reset_device();
     }
 
-    fn mark_read(&self, chat_id: i64) {
-        let newest = self.cache.newest_id(chat_id).max(self.with_chat(chat_id, |c, _| c.last_id).unwrap_or(0));
-        let had = self.with_chat(chat_id, |c, _| std::mem::replace(&mut c.unread, 0)).unwrap_or(0);
-        if newest > 0 {
-            self.frame(ClientMsg::Read { chat_id, message_id: newest });
+    fn mark_read(self: &Arc<Self>, chat_id: i64) {
+        let newest = self.cache.newest_id(chat_id);
+        let had = self.cache.unread(chat_id, &self.me()) > 0;
+        if newest > 0 && self.cache.set_read_upto(chat_id, newest) {
+            if let Some(m) = self.cache.get(newest) {
+                let upto = Ref { author: m.author, id: m.client_id };
+                self.queue(chat_id, "read", "", None, |_| Payload::Read { upto });
+            }
         }
-        if had > 0 {
+        if had {
             self.emit(Event::StateChanged);
         }
         self.emit(Event::ChatRead { chat_id });
+    }
+
+    /// Puts one sealed-later item in the outbox and nudges the sender. Returns its client id.
+    fn queue(self: &Arc<Self>, chat_id: i64, kind: &str, content: &str, reply_to: Option<i64>, payload: impl FnOnce(&str) -> Payload) -> String {
+        let client_id = format!("{:x}-{}", self.nonce, self.counter.fetch_add(1, Ordering::Relaxed));
+        let p = serde_json::to_string(&payload(&client_id)).unwrap_or_default();
+        self.cache.outbox_add(&OutRow { client_id: client_id.clone(), chat_id, kind: kind.into(), content: content.into(), reply_to, payload: p, prepared: None });
+        if kind == "msg" {
+            self.emit(Event::OutboxChanged { chat_id });
+        }
+        self.kick_flush();
+        client_id
+    }
+
+    fn kick_flush(self: &Arc<Self>) {
+        if self.online.load(Ordering::SeqCst) {
+            let me = self.clone();
+            self.handle.spawn(async move { me.flush_outbox().await });
+        }
     }
 
     fn sign_out_local(&self, reason: &str) {
@@ -197,6 +284,7 @@ impl Inner {
         *lock(&self.session) = None;
         *lock(&self.state) = None;
         *lock(&self.ws_tx) = None;
+        *lock(&self.identity) = None;
         self.online.store(false, Ordering::SeqCst);
         self.cache.clear_all();
         self.emit(Event::SignedOut { reason: reason.to_string() });
@@ -219,62 +307,164 @@ impl Inner {
         }
     }
 
-    async fn fetch_page(self: &Arc<Self>, chat: i64, before: Option<i64>) -> Result<usize, CoreError> {
-        let s = self.need_session()?;
-        let list = self.blocking(move || rest::history(&s.server, &s.token, chat, before, PAGE)).await?;
-        let n = list.len();
-        if let Some(max) = list.iter().map(|m| m.id).max() {
-            self.bump_last_seen(max);
+    /// Makes sure this device has an identity and that the server holds its bundle with enough one-time keys.
+    /// Safe to call on every connect.
+    async fn ensure_keys(self: &Arc<Self>) {
+        let _g = self.keys.lock().await;
+        let Some(s) = self.session() else { return };
+        if lock(&self.identity).is_none() {
+            let id = DeviceIdentity::new();
+            self.save_identity(&id);
+            *lock(&self.identity) = Some(id);
+            self.cache.kv_set("published", "0");
         }
-        self.cache.put_messages(&list);
-        self.emit(Event::MessagesChanged { chat_id: chat });
-        Ok(n)
+        let upload = |full: bool| -> Option<(serde_json::Value, bool)> {
+            let mut g = lock(&self.identity);
+            let up = g.as_mut()?.upload_bundle().ok()?;
+            self.save_identity(g.as_ref()?);
+            let body = if full { serde_json::to_value(&up).ok()? } else { serde_json::json!({ "one_time_prekeys": up.one_time_prekeys }) };
+            Some((body, full))
+        };
+        let published = self.cache.kv_get("published").as_deref() == Some("1");
+        let pending = if !published {
+            upload(true)
+        } else {
+            let sc = s.clone();
+            match self.blocking(move || rest::get_json(&sc.server, &sc.token, "/api/keys/count")).await {
+                Ok(v) if v["count"].as_i64().unwrap_or(i64::MAX) < (ONE_TIME_KEY_BATCH / 2) as i64 => upload(false),
+                _ => None,
+            }
+        };
+        if let Some((body, full)) = pending {
+            let sc = s.clone();
+            let sent = self
+                .blocking(move || if full { rest::put(&sc.server, &sc.token, "/api/keys/bundle", &body) } else { rest::post(&sc.server, Some(&sc.token), "/api/keys/otks", &body) })
+                .await;
+            if sent.is_ok() {
+                if let Some(id) = lock(&self.identity).as_mut() {
+                    id.mark_published();
+                    self.save_identity(id);
+                }
+                self.cache.kv_set("published", "1");
+            }
+        }
+    }
+
+    async fn own_device(self: &Arc<Self>) -> Result<i64, CoreError> {
+        if let Some(d) = self.cache.kv_get("device_id").and_then(|v| v.parse().ok()) {
+            return Ok(d);
+        }
+        let s = self.need_session()?;
+        let d = self.blocking(move || rest::current_device(&s.server, &s.token)).await?;
+        self.cache.kv_set("device_id", &d.to_string());
+        Ok(d)
+    }
+
+    /// Seals one outbox item for every device that should get it. The list is empty when nobody else needs a copy.
+    async fn prepare(self: &Arc<Self>, o: &OutRow) -> Result<Vec<OutEnvelope>, Prep> {
+        let me = self.me();
+        let Some((_, peer)) = self.chat_info(o.chat_id) else { return Err(Prep::Retry) };
+        let own = self.own_device().await.map_err(|_| Prep::Retry)?;
+        let users: Vec<String> = if o.kind == "read" || peer == me { vec![me.clone()] } else { vec![peer.clone(), me.clone()] };
+        let mut targets: Vec<(String, i64, String)> = vec![];
+        for u in &users {
+            let (s, name) = (self.need_session().map_err(|_| Prep::Retry)?, u.clone());
+            let list = match self.blocking(move || rest::device_keys(&s.server, &s.token, &name)).await {
+                Ok(l) => l,
+                Err(CoreError::Server(m)) => return Err(Prep::Fail(m)),
+                Err(_) => return Err(Prep::Retry),
+            };
+            if list.is_empty() && *u == peer && peer != me {
+                return Err(Prep::Fail(format!("{peer} has no device that can receive encrypted messages yet")));
+            }
+            targets.extend(list.into_iter().filter(|d| !(*u == me && d.device_id == own)).map(|d| (u.clone(), d.device_id, d.identity_key)));
+        }
+        let mut bundles = std::collections::HashMap::new();
+        for (u, d, _) in &targets {
+            if !e2e::has_session(&self.cache, u, *d) {
+                let (s, name, dev) = (self.need_session().map_err(|_| Prep::Retry)?, u.clone(), *d);
+                match self.blocking(move || rest::bundle(&s.server, &s.token, &name, dev)).await {
+                    Ok(b) => {
+                        bundles.insert((u.clone(), *d), b);
+                    }
+                    Err(CoreError::Server(m)) => return Err(Prep::Fail(m)),
+                    Err(_) => return Err(Prep::Retry),
+                }
+            }
+        }
+        let guard = lock(&self.identity);
+        let Some(identity) = guard.as_ref() else { return Err(Prep::Retry) };
+        let mut out = Vec::with_capacity(targets.len());
+        for (u, d, idk) in &targets {
+            match e2e::seal(&self.cache, &self.key, identity, u, *d, idk, bundles.get(&(u.clone(), *d)), o.payload.as_bytes()) {
+                Ok(e) => out.push(e),
+                Err(E2eError::KeyChanged(user)) => {
+                    drop(guard);
+                    self.emit(Event::KeyChanged { username: user.clone() });
+                    return Err(Prep::Fail(format!("{user}'s safety number changed. Compare it with them, then accept the new key.")));
+                }
+                Err(_) => return Err(Prep::Fail("could not encrypt the message".into())),
+            }
+        }
+        Ok(out)
+    }
+
+    /// Seals and sends everything waiting in the outbox. Items already sealed are resent as they are.
+    async fn flush_outbox(self: &Arc<Self>) {
+        let _g = self.flush.lock().await;
+        for o in self.cache.outbox_all() {
+            if !self.online.load(Ordering::SeqCst) {
+                return;
+            }
+            let envs: Vec<OutEnvelope> = match o.prepared.as_deref().map(serde_json::from_str) {
+                Some(Ok(e)) => e,
+                _ => match self.prepare(&o).await {
+                    Ok(e) => {
+                        self.cache.outbox_prepared(&o.client_id, &serde_json::to_string(&e).unwrap_or_default());
+                        e
+                    }
+                    Err(Prep::Retry) => return,
+                    Err(Prep::Fail(message)) => {
+                        self.fail_outbox(&o, &message);
+                        continue;
+                    }
+                },
+            };
+            if envs.is_empty() {
+                self.complete_outbox(&o.client_id);
+            } else {
+                self.frame(ClientMsg::Send { chat_id: o.chat_id, client_id: o.client_id, envelopes: envs });
+            }
+        }
+    }
+
+    fn fail_outbox(&self, o: &OutRow, message: &str) {
+        self.cache.outbox_remove(&o.client_id);
+        self.emit(Event::OutboxChanged { chat_id: o.chat_id });
+        if o.kind != "read" {
+            self.emit(Event::SendFailed { client_id: o.client_id.clone(), chat_id: o.chat_id, message: message.to_string() });
+        }
+    }
+
+    /// The server took the item, or nobody else needed it: a sent message joins the history now.
+    fn complete_outbox(&self, client_id: &str) {
+        let Some(o) = self.cache.outbox_get(client_id) else { return };
+        self.cache.outbox_remove(client_id);
+        if o.kind == "msg" {
+            let reply = o.reply_to;
+            let m = Message { id: 0, chat_id: o.chat_id, author: self.me(), client_id: o.client_id.clone(), content: o.content.clone(), reply_to: reply, created: now_secs(), edited: None, deleted: false };
+            self.cache.put_message(&m);
+            self.emit(Event::MessagesChanged { chat_id: o.chat_id });
+        }
+        self.emit(Event::OutboxChanged { chat_id: o.chat_id });
     }
 
     fn on_frame(self: &Arc<Self>, f: ServerMsg) {
         match f {
-            ServerMsg::New { message } => {
-                let ch = message.chat_id;
-                self.bump_last_seen(message.id);
-                self.cache.put_messages(std::slice::from_ref(&message));
-                self.emit(Event::MessagesChanged { chat_id: ch });
-                let me = self.session().map(|s| s.username).unwrap_or_default();
-                if message.author == me {
-                    return;
-                }
-                if *lock(&self.foreground) == Some(ch) {
-                    self.mark_read(ch);
-                } else {
-                    let direct = self.with_chat(ch, |c, dm| {
-                        // A state refresh that raced this frame may already count the message, and its last_id says so.
-                        if message.id > c.last_id {
-                            c.unread += 1;
-                        }
-                        c.last_id = c.last_id.max(message.id);
-                        dm
-                    });
-                    self.emit(Event::StateChanged);
-                    self.emit(Event::Notify { chat_id: ch, message_id: message.id, mention: mentions(&message.content, &me), direct: direct.unwrap_or(true), author: message.author, content: message.content });
-                }
+            ServerMsg::Envelope { envelope } => {
+                let _ = self.inbox.send(envelope);
             }
-            ServerMsg::Ack { message } => {
-                let ch = message.chat_id;
-                self.bump_last_seen(message.id);
-                self.cache.put_messages(std::slice::from_ref(&message));
-                self.cache.outbox_remove(&message.client_id);
-                self.with_chat(ch, |c, _| c.last_id = c.last_id.max(message.id));
-                self.emit(Event::OutboxChanged { chat_id: ch });
-                self.emit(Event::MessagesChanged { chat_id: ch });
-            }
-            ServerMsg::Edited { message } => {
-                let ch = message.chat_id;
-                self.cache.put_messages(&[message]);
-                self.emit(Event::MessagesChanged { chat_id: ch });
-            }
-            ServerMsg::Deleted { id, chat_id } => {
-                self.cache.mark_deleted(id);
-                self.emit(Event::MessagesChanged { chat_id });
-            }
+            ServerMsg::Ack { client_id, .. } => self.complete_outbox(&client_id),
             ServerMsg::Presence { username, online } => {
                 let changed = {
                     let mut p = lock(&self.present);
@@ -286,16 +476,9 @@ impl Inner {
             }
             ServerMsg::Typing { chat_id, username } => self.emit(Event::Typing { chat_id, username }),
             ServerMsg::Rejected { client_id, message, .. } => {
-                let chat_id = self.cache.outbox(None).iter().find(|o| o.client_id == client_id).map(|o| o.chat_id).unwrap_or(0);
-                self.cache.outbox_remove(&client_id);
-                self.emit(Event::OutboxChanged { chat_id });
-                self.emit(Event::SendFailed { client_id, chat_id, message });
-            }
-            ServerMsg::ReadUpTo { chat_id, .. } => {
-                if self.with_chat(chat_id, |c, _| std::mem::replace(&mut c.unread, 0)).unwrap_or(0) > 0 {
-                    self.emit(Event::StateChanged);
+                if let Some(o) = self.cache.outbox_get(&client_id) {
+                    self.fail_outbox(&o, &message);
                 }
-                self.emit(Event::ChatRead { chat_id });
             }
             ServerMsg::StateChanged => {
                 let me = self.clone();
@@ -313,17 +496,123 @@ impl Inner {
         }
     }
 
-    /// Owns the socket for as long as a session exists: connect, Hello with last_seen, serve frames,
+    /// Decrypts and applies mailbox envelopes one at a time, in the order the server sent them.
+    async fn inbox_worker(self: Arc<Self>, mut rx: mpsc::UnboundedReceiver<InEnvelope>) {
+        while let Some(e) = rx.recv().await {
+            self.handle_envelope(e).await;
+        }
+    }
+
+    async fn handle_envelope(self: &Arc<Self>, e: InEnvelope) {
+        if self.cache.is_processed(e.id) {
+            self.frame(ClientMsg::Ack { ids: vec![e.id] });
+            return;
+        }
+        if lock(&self.identity).is_none() {
+            self.ensure_keys().await;
+        }
+        let wire = WireMessage { prekey: e.prekey, body: e.body.clone() };
+        let mut identity_key: Option<String> = None;
+        let opened = loop {
+            let r = {
+                let mut g = lock(&self.identity);
+                let Some(me) = g.as_mut() else { return };
+                let r = e2e::open(&self.cache, &self.key, me, &e.sender, e.sender_device, identity_key.as_deref(), &wire);
+                if r.is_ok() {
+                    self.save_identity(me);
+                }
+                r
+            };
+            match r {
+                Err(E2eError::NeedIdentity) if identity_key.is_none() => {
+                    let Ok(s) = self.need_session() else { return };
+                    let name = e.sender.clone();
+                    match self.blocking(move || rest::device_keys(&s.server, &s.token, &name)).await {
+                        Ok(list) => match list.into_iter().find(|d| d.device_id == e.sender_device) {
+                            Some(d) => identity_key = Some(d.identity_key),
+                            None => break Err(E2eError::NeedIdentity),
+                        },
+                        // Leave it unacked: the server redelivers on the next connection.
+                        Err(_) => return,
+                    }
+                }
+                other => break other,
+            }
+        };
+        match opened {
+            Ok(plain) => match serde_json::from_slice::<Payload>(&plain) {
+                Ok(p) => self.apply(&e, p),
+                Err(_) => self.emit(Event::DecryptFailed { username: e.sender.clone() }),
+            },
+            Err(E2eError::KeyChanged(username)) => self.emit(Event::KeyChanged { username }),
+            Err(_) => {
+                // The session is broken. Drop it so the next send from either side starts a new one.
+                self.cache.session_drop(&e.sender, e.sender_device);
+                self.emit(Event::DecryptFailed { username: e.sender.clone() });
+            }
+        }
+        self.cache.mark_processed(e.id);
+        self.frame(ClientMsg::Ack { ids: vec![e.id] });
+    }
+
+    fn apply(self: &Arc<Self>, e: &InEnvelope, p: Payload) {
+        let me = self.me();
+        let chat = e.chat_id;
+        match p {
+            Payload::Msg { id, text, reply, ts } => {
+                let reply_to = reply.and_then(|r| self.cache.find(chat, &r.author, &r.id)).map(|m| m.id);
+                let created = ts.clamp(0, now_secs());
+                let m = Message { id: 0, chat_id: chat, author: e.sender.clone(), client_id: id, content: text.clone(), reply_to, created, edited: None, deleted: false };
+                let Some(local) = self.cache.put_message(&m) else { return };
+                self.emit(Event::MessagesChanged { chat_id: chat });
+                if e.sender == me {
+                    return;
+                }
+                if *lock(&self.foreground) == Some(chat) {
+                    self.mark_read(chat);
+                } else {
+                    self.emit(Event::StateChanged);
+                    let direct = self.chat_info(chat).map(|(k, _)| k == ChatKind::Dm).unwrap_or(true);
+                    self.emit(Event::Notify { chat_id: chat, message_id: local, mention: mentions(&text, &me), direct, author: e.sender.clone(), content: text });
+                }
+            }
+            Payload::Edit { target, text, ts } => {
+                if let Some(m) = self.cache.find(chat, &e.sender, &target) {
+                    self.cache.set_content(m.id, &text, ts.clamp(0, now_secs()));
+                    self.emit(Event::MessagesChanged { chat_id: chat });
+                }
+            }
+            Payload::Delete { target } => {
+                if let Some(m) = self.cache.find(chat, &e.sender, &target) {
+                    self.cache.mark_deleted(m.id);
+                    self.emit(Event::MessagesChanged { chat_id: chat });
+                }
+            }
+            Payload::Read { upto } => {
+                // Only your own devices may move your read marker.
+                if e.sender != me {
+                    return;
+                }
+                if let Some(m) = self.cache.find(chat, &upto.author, &upto.id) {
+                    if self.cache.set_read_upto(chat, m.id) {
+                        self.emit(Event::StateChanged);
+                    }
+                    self.emit(Event::ChatRead { chat_id: chat });
+                }
+            }
+        }
+    }
+
+    /// Owns the socket for as long as a session exists: connect, Hello, serve frames,
     /// reconnect with exponential backoff and jitter. `wake` skips the wait (network changed).
     async fn conn_loop(self: Arc<Self>) {
         let mut attempt = 0u32;
         loop {
             let Some(sess) = self.session() else { return };
-            let last_seen: i64 = self.cache.kv_get("last_seen").and_then(|v| v.parse().ok()).unwrap_or(0);
             let _ = self.wake.notified().now_or_never(); // drop a stale wake-up
             if let Ok((ws, _)) = tokio_tungstenite::connect_async(rest::ws_url(&sess.server)).await {
                 let (mut sink, mut stream) = ws.split();
-                let hello = ClientMsg::Hello { token: sess.token.clone(), last_seen, version: PROTOCOL_VERSION };
+                let hello = ClientMsg::Hello { token: sess.token.clone(), version: PROTOCOL_VERSION };
                 if sink.send(T::Binary(encode(&hello))).await.is_ok() {
                     let (tx, mut rx) = mpsc::unbounded_channel::<ClientMsg>();
                     let mut ping = tokio::time::interval_at(tokio::time::Instant::now() + PING_EVERY, PING_EVERY);
@@ -335,24 +624,15 @@ impl Inner {
                                 heard = tokio::time::Instant::now();
                                 let T::Binary(b) = f else { continue };
                                 let Ok(m) = decode::<ServerMsg>(&b) else { continue };
-                                if let ServerMsg::Welcome { gap, .. } = &m {
+                                if let ServerMsg::Welcome { .. } = &m {
                                     attempt = 0;
                                     *lock(&self.ws_tx) = Some(tx.clone());
                                     self.online.store(true, Ordering::SeqCst);
-                                    if *gap {
-                                        self.cache.clear_messages();
-                                        self.emit(Event::MessagesChanged { chat_id: 0 });
-                                    }
-                                    for o in self.cache.outbox(None) {
-                                        self.frame(ClientMsg::Send { chat_id: o.chat_id, client_id: o.client_id, content: o.content, reply_to: o.reply_to });
-                                    }
                                     let me = self.clone();
                                     self.handle.spawn(async move {
+                                        me.ensure_keys().await;
                                         me.refresh_state().await;
-                                        let fg = *lock(&me.foreground);
-                                        if let Some(ch) = fg {
-                                            let _ = me.fetch_page(ch, None).await;
-                                        }
+                                        me.flush_outbox().await;
                                     });
                                     self.emit(Event::Connected);
                                     continue;
@@ -402,7 +682,7 @@ impl Inner {
 }
 
 impl Core {
-    /// `data_dir` holds the cache database; `None` keeps everything in memory (tests).
+    /// `data_dir` holds the database and its sealing key; `None` keeps everything in memory (tests).
     /// With `persist_token` false the token is never written to disk: the host app keeps it
     /// in a secure store and calls `restore_session` on start.
     pub fn open(data_dir: Option<&str>, persist_token: bool) -> Result<Core, CoreError> {
@@ -415,13 +695,14 @@ impl Core {
                     use std::os::unix::fs::PermissionsExt;
                     let _ = std::fs::set_permissions(d, std::fs::Permissions::from_mode(0o700));
                 }
-                let _ = kokogram_core::migrate_legacy_path(&std::path::Path::new(d).join("cord-cache.db"), &std::path::Path::new(d).join("kokogram-cache.db"));
                 format!("{d}/kokogram-cache.db")
             }
             None => ":memory:".to_string(),
         };
+        let key = storage_key(data_dir)?;
         let cache = Cache::open(&path).map_err(|e| CoreError::Internal(e.to_string()))?;
         let (events, _) = broadcast::channel(256);
+        let (inbox, inbox_rx) = mpsc::unbounded_channel();
         let saved = match (cache.kv_get("server"), cache.kv_get("token"), cache.kv_get("username")) {
             (Some(server), Some(token), Some(username)) => Some(Session { server, token, username }),
             _ => None,
@@ -431,18 +712,26 @@ impl Core {
             handle: rt.handle().clone(),
             cache,
             persist_token,
+            key,
             session: Mutex::new(saved.clone()),
             state: Mutex::new(state),
+            identity: Mutex::new(None),
             events,
             ws_tx: Mutex::new(None),
+            inbox,
             online: AtomicBool::new(false),
             present: Mutex::new(Default::default()),
             foreground: Mutex::new(None),
             wake: Notify::new(),
             conn: Mutex::new(None),
+            flush: tokio::sync::Mutex::new(()),
+            keys: tokio::sync::Mutex::new(()),
             counter: AtomicU64::new(0),
             nonce: nanos(),
         });
+        inner.load_identity();
+        let worker = inner.clone();
+        rt.handle().spawn(async move { worker.inbox_worker(inbox_rx).await });
         if saved.is_some() {
             inner.start_conn();
         }
@@ -500,12 +789,15 @@ impl Core {
             if inner.session().map(|s| s.username != t.username || s.server != server).unwrap_or(false) {
                 inner.cache.clear_all();
             }
+            // A login is a new device on the server, so it gets its own identity and starts with no sessions.
+            inner.reset_device_keys();
             inner.cache.kv_set("server", &server);
             inner.cache.kv_set("username", &t.username);
             if inner.persist_token {
                 inner.cache.kv_set("token", &t.token);
             }
             *lock(&inner.session) = Some(Session { server, token: t.token, username: t.username });
+            inner.ensure_keys().await;
             inner.start_conn();
             inner.refresh_state().await;
             Ok(())
@@ -550,26 +842,13 @@ impl Core {
         self.inner.mark_read(chat_id);
     }
 
-    /// A page of messages ending before `before` (newest page when `None`), oldest first.
-    /// Reads the cache and asks the server only when the cache cannot fill the page.
-    pub async fn page(&self, chat_id: i64, before: Option<i64>, limit: usize) -> Result<Vec<Message>, CoreError> {
-        let inner = self.inner.clone();
-        self.run(async move {
-            let cached = inner.cache.messages(chat_id, before, limit);
-            if before.is_none() || cached.len() < limit {
-                // Newest page always refreshes so edits and deletes made while away are applied.
-                if let Err(e) = inner.fetch_page(chat_id, before).await {
-                    if cached.is_empty() {
-                        return Err(e);
-                    }
-                }
-            }
-            Ok(inner.cache.messages(chat_id, before, limit))
-        })
-        .await
+    /// Messages from others in `chat_id` that this device has not seen yet.
+    pub fn unread(&self, chat_id: i64) -> i64 {
+        self.inner.cache.unread(chat_id, &self.inner.me())
     }
 
-    /// Cache-only read for fast first paint and event-driven refresh.
+    /// Stored messages ending before `before` (the newest page when `None`), oldest first. The server keeps
+    /// no history, so this is everything there is.
     pub fn cached(&self, chat_id: i64, before: Option<i64>, limit: usize) -> Vec<Message> {
         self.inner.cache.messages(chat_id, before, limit)
     }
@@ -578,42 +857,74 @@ impl Core {
         self.inner.cache.outbox(chat_id)
     }
 
-    /// Queues a message and sends it when connected. Returns its client id. Retries are idempotent.
+    /// Queues a message, seals it per device and sends it when connected. Returns its client id. Retries are idempotent.
     pub fn send(&self, chat_id: i64, content: &str, reply_to: Option<i64>) -> Result<String, CoreError> {
         let inner = &self.inner;
         inner.need_session()?;
+        Self::check_text(content)?;
+        let reply = reply_to.and_then(|id| inner.cache.get(id)).filter(|m| m.chat_id == chat_id).map(|m| Ref { author: m.author, id: m.client_id });
+        let text = content.to_string();
+        Ok(inner.queue(chat_id, "msg", content, reply_to, move |id| Payload::Msg { id: id.to_string(), text, reply, ts: now_secs() }))
+    }
+
+    fn check_text(content: &str) -> Result<(), CoreError> {
         if content.trim().is_empty() {
             return Err(CoreError::Invalid("message is empty".into()));
         }
         if content.len() > kokogram_core::MESSAGE_MAX_BYTES {
             return Err(CoreError::Invalid(format!("message is longer than {} bytes", kokogram_core::MESSAGE_MAX_BYTES)));
         }
-        let client_id = format!("{:x}-{}", inner.nonce, inner.counter.fetch_add(1, Ordering::Relaxed));
-        let item = OutboxItem { client_id: client_id.clone(), chat_id, content: content.to_string(), reply_to };
-        inner.cache.outbox_add(&item);
-        inner.emit(Event::OutboxChanged { chat_id });
-        inner.frame(ClientMsg::Send { chat_id, client_id: client_id.clone(), content: item.content, reply_to });
-        Ok(client_id)
+        Ok(())
     }
 
-    fn online_frame(&self, m: ClientMsg) -> Result<(), CoreError> {
-        self.inner.need_session()?;
-        if self.inner.frame(m) { Ok(()) } else { Err(CoreError::Network("offline".into())) }
+    fn own_message(&self, id: i64) -> Result<Message, CoreError> {
+        let me = self.inner.need_session()?.username;
+        match self.inner.cache.get(id) {
+            Some(m) if m.author == me && !m.deleted => Ok(m),
+            Some(_) => Err(CoreError::Invalid("you can only change your own messages".into())),
+            None => Err(CoreError::Invalid("no such message".into())),
+        }
     }
 
+    /// Edits your own message here at once and tells the other devices as soon as there is a connection.
     pub fn edit(&self, id: i64, content: &str) -> Result<(), CoreError> {
-        self.online_frame(ClientMsg::Edit { id, content: content.to_string() })
+        Self::check_text(content)?;
+        let m = self.own_message(id)?;
+        let at = now_secs();
+        self.inner.cache.set_content(id, content, at);
+        self.inner.emit(Event::MessagesChanged { chat_id: m.chat_id });
+        let text = content.to_string();
+        self.inner.queue(m.chat_id, "edit", "", None, move |_| Payload::Edit { target: m.client_id, text, ts: at });
+        Ok(())
     }
 
+    /// Deletes your own message here at once and on the other devices as soon as there is a connection.
     pub fn delete(&self, id: i64) -> Result<(), CoreError> {
-        self.online_frame(ClientMsg::Delete { id })
+        let m = self.own_message(id)?;
+        self.inner.cache.mark_deleted(id);
+        self.inner.emit(Event::MessagesChanged { chat_id: m.chat_id });
+        self.inner.queue(m.chat_id, "delete", "", None, move |_| Payload::Delete { target: m.client_id });
+        Ok(())
     }
 
     pub fn typing(&self, chat_id: i64) {
         self.inner.frame(ClientMsg::Typing { chat_id });
     }
 
-    /// Searches cached messages, in one chat or across all of them.
+    /// The safety numbers shared with `username`, one per device of theirs this device has talked to.
+    /// Both sides see the same digits for a pair of devices. Read them out or compare them in person.
+    pub fn safety_numbers(&self, username: &str) -> Vec<(i64, String)> {
+        let Some(own) = lock(&self.inner.identity).as_ref().map(|i| i.public_keys().0) else { return vec![] };
+        self.inner.cache.pins_of(username).into_iter().map(|(d, idk)| (d, kokogram_crypto::safety_number(&own, &idk))).collect()
+    }
+
+    /// Trusts whatever identity `username`'s devices present next, after the user compared safety numbers.
+    pub fn accept_key_change(&self, username: &str) {
+        self.inner.cache.forget_peer(username);
+        self.inner.emit(Event::StateChanged);
+    }
+
+    /// Searches stored messages, in one chat or across all of them.
     pub fn search(&self, query: &str, chat_id: Option<i64>, limit: usize) -> Vec<Message> {
         let chats: Vec<i64> = match (chat_id, self.state()) {
             (Some(c), _) => vec![c],
@@ -795,6 +1106,38 @@ mod tests {
         let id = c.send(1, "queued while offline", None).unwrap();
         let out = c.outbox(None);
         assert_eq!((out.len(), out[0].client_id.as_str()), (1, id.as_str()));
-        assert!(matches!(c.edit(1, "x"), Err(CoreError::Network(_))), "edits need a live socket");
+    }
+
+    #[test]
+    fn edits_and_deletes_apply_locally_while_offline_and_only_to_your_own_messages() {
+        let c = Core::open(None, false).unwrap();
+        c.restore_session("http://127.0.0.1:1".into(), "alice".into(), "t".into());
+        let mine = c.inner.cache.put_message(&Message { id: 0, chat_id: 1, author: "alice".into(), client_id: "a".into(), content: "first".into(), reply_to: None, created: 1, edited: None, deleted: false }).unwrap();
+        let theirs = c.inner.cache.put_message(&Message { id: 0, chat_id: 1, author: "bob".into(), client_id: "b".into(), content: "hi".into(), reply_to: None, created: 1, edited: None, deleted: false }).unwrap();
+        c.edit(mine, "second").unwrap();
+        assert_eq!(c.cached(1, None, 10)[0].content, "second");
+        assert!(matches!(c.edit(theirs, "nope"), Err(CoreError::Invalid(_))));
+        assert!(matches!(c.delete(theirs), Err(CoreError::Invalid(_))));
+        c.delete(mine).unwrap();
+        assert!(c.cached(1, None, 10)[0].deleted);
+        assert_eq!(c.inner.cache.outbox_all().len(), 2, "both changes wait for a connection");
+        assert!(c.outbox(None).is_empty(), "control items do not show as sending messages");
+    }
+
+    #[test]
+    fn the_sealing_key_stays_put_and_is_private() {
+        let dir = std::env::temp_dir().join(format!("kokogram-key-{}", std::process::id()));
+        let d = dir.to_str().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let first = storage_key(Some(d)).unwrap();
+        assert_eq!(storage_key(Some(d)).unwrap(), first);
+        assert_ne!(storage_key(None).unwrap(), first);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(dir.join("storage.key")).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

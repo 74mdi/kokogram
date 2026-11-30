@@ -2446,7 +2446,9 @@ name = "kokogram-client-core"
 version = "0.4.0"
 dependencies = [
  "futures-util",
+ "getrandom 0.4.3",
  "kokogram-core",
+ "kokogram-crypto",
  "kokogram-protocol",
  "rusqlite",
  "serde",

@@ -104,14 +104,18 @@ pub fn is_rtl(text: String) -> bool {
 }
 
 #[derive(uniffi::Record)]
+pub struct FfiSafetyNumber {
+    pub device: i64,
+    pub number: String,
+}
+
+#[derive(uniffi::Record)]
 pub struct FfiChat {
     pub id: i64,
     /// "self" or "dm".
     pub kind: String,
     /// The other user for a dm, your own username for the note to self.
     pub peer: String,
-    pub unread: i64,
-    pub last_id: i64,
     pub pinned: bool,
     pub muted: bool,
     pub archived: bool,
@@ -126,8 +130,6 @@ impl From<core::ChatInfo> for FfiChat {
                 core::ChatKind::Dm => "dm".into(),
             },
             peer: c.peer,
-            unread: c.unread,
-            last_id: c.last_id,
             pinned: c.pinned,
             muted: c.muted,
             archived: c.archived,
@@ -204,6 +206,8 @@ pub enum FfiEvent {
     PresenceChanged,
     SendFailed { client_id: String, chat_id: i64, message: String },
     Notify { chat_id: i64, message_id: i64, author: String, content: String, mention: bool, direct: bool },
+    KeyChanged { username: String },
+    DecryptFailed { username: String },
 }
 
 impl From<core::Event> for FfiEvent {
@@ -221,6 +225,8 @@ impl From<core::Event> for FfiEvent {
             E::PresenceChanged => FfiEvent::PresenceChanged,
             E::SendFailed { client_id, chat_id, message } => FfiEvent::SendFailed { client_id, chat_id, message },
             E::Notify { chat_id, message_id, author, content, mention, direct } => FfiEvent::Notify { chat_id, message_id, author, content, mention, direct },
+            E::KeyChanged { username } => FfiEvent::KeyChanged { username },
+            E::DecryptFailed { username } => FfiEvent::DecryptFailed { username },
         }
     }
 }
@@ -309,6 +315,22 @@ impl KokogramCore {
         self.core.mark_read(chat_id)
     }
 
+    /// Messages from others in the chat that this device has not seen yet.
+    pub fn unread(&self, chat_id: i64) -> i64 {
+        self.core.unread(chat_id)
+    }
+
+    /// The safety numbers shared with `username`: `(their device id, 60 digits)`, one per device.
+    pub fn safety_numbers(&self, username: String) -> Vec<FfiSafetyNumber> {
+        self.core.safety_numbers(&username).into_iter().map(|(device, number)| FfiSafetyNumber { device, number }).collect()
+    }
+
+    /// Trusts the keys `username`'s devices present next. Call it only after the numbers were compared.
+    pub fn accept_key_change(&self, username: String) {
+        self.core.accept_key_change(&username)
+    }
+
+    /// Stored messages ending before `before`, oldest first. The server keeps no history.
     pub fn cached(&self, chat_id: i64, before: Option<i64>, limit: u32) -> Vec<FfiMessage> {
         self.core.cached(chat_id, before, limit as usize).into_iter().map(Into::into).collect()
     }
@@ -368,10 +390,6 @@ net! {
 
     fn sign_out(&self) -> Result<(), FfiError> {
         Ok(self.core.sign_out().await?)
-    }
-
-    fn page(&self, chat_id: i64, before: Option<i64>, limit: u32) -> Result<Vec<FfiMessage>, FfiError> {
-        Ok(self.core.page(chat_id, before, limit as usize).await?.into_iter().map(Into::into).collect())
     }
 
     /// Opens the dm with `username` (or the note to self for your own name). Idempotent.

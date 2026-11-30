@@ -1,26 +1,62 @@
-//! Local SQLite cache: messages (with FTS5), the outbox, and a small key-value table.
+//! Local SQLite store: the message history (with FTS5), the outbox, sealed crypto state and a small
+//! key-value table. The server keeps no history, so this database is the only copy on this device.
 //! One connection behind a mutex; everything here is a short query.
-use kokogram_protocol::Message;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::sync::Mutex;
 
+/// Bump when the schema changes. Older databases are dropped, not migrated: nothing shipped before this.
+const SCHEMA_VERSION: i64 = 3;
+
 const SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, chat_id INTEGER NOT NULL, author TEXT NOT NULL, client_id TEXT NOT NULL, content TEXT NOT NULL, reply_to INTEGER, created INTEGER NOT NULL, edited INTEGER, deleted INTEGER NOT NULL DEFAULT 0);
-CREATE INDEX IF NOT EXISTS msg_ch ON messages(chat_id, id);
-CREATE VIRTUAL TABLE IF NOT EXISTS msg_fts USING fts5(content, content='messages', content_rowid='id');
-CREATE TRIGGER IF NOT EXISTS msg_ai AFTER INSERT ON messages BEGIN INSERT INTO msg_fts(rowid, content) VALUES(new.id, new.content); END;
-CREATE TRIGGER IF NOT EXISTS msg_ad AFTER DELETE ON messages BEGIN INSERT INTO msg_fts(msg_fts, rowid, content) VALUES('delete', old.id, old.content); END;
-CREATE TRIGGER IF NOT EXISTS msg_au AFTER UPDATE ON messages BEGIN INSERT INTO msg_fts(msg_fts, rowid, content) VALUES('delete', old.id, old.content); INSERT INTO msg_fts(rowid, content) VALUES(new.id, new.content); END;
-CREATE TABLE IF NOT EXISTS outbox(client_id TEXT PRIMARY KEY, chat_id INTEGER NOT NULL, content TEXT NOT NULL, reply_to INTEGER, created INTEGER NOT NULL);
+CREATE TABLE kv(k TEXT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE messages(id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, author TEXT NOT NULL, client_id TEXT NOT NULL, content TEXT NOT NULL, reply_to INTEGER, created INTEGER NOT NULL, edited INTEGER, deleted INTEGER NOT NULL DEFAULT 0, UNIQUE(chat_id, author, client_id));
+CREATE INDEX msg_ch ON messages(chat_id, id);
+CREATE VIRTUAL TABLE msg_fts USING fts5(content, content='messages', content_rowid='id');
+CREATE TRIGGER msg_ai AFTER INSERT ON messages BEGIN INSERT INTO msg_fts(rowid, content) VALUES(new.id, new.content); END;
+CREATE TRIGGER msg_ad AFTER DELETE ON messages BEGIN INSERT INTO msg_fts(msg_fts, rowid, content) VALUES('delete', old.id, old.content); END;
+CREATE TRIGGER msg_au AFTER UPDATE ON messages BEGIN INSERT INTO msg_fts(msg_fts, rowid, content) VALUES('delete', old.id, old.content); INSERT INTO msg_fts(rowid, content) VALUES(new.id, new.content); END;
+CREATE TABLE outbox(client_id TEXT PRIMARY KEY, chat_id INTEGER NOT NULL, kind TEXT NOT NULL, content TEXT NOT NULL, reply_to INTEGER, payload TEXT NOT NULL, prepared TEXT, created INTEGER NOT NULL);
+CREATE TABLE sessions(username TEXT NOT NULL, device INTEGER NOT NULL, identity TEXT NOT NULL, pickle TEXT NOT NULL, PRIMARY KEY(username, device));
+CREATE TABLE pins(username TEXT NOT NULL, device INTEGER NOT NULL, identity TEXT NOT NULL, PRIMARY KEY(username, device));
+CREATE TABLE reads(chat_id INTEGER PRIMARY KEY, upto INTEGER NOT NULL);
+CREATE TABLE processed(id INTEGER PRIMARY KEY);
 ";
 
+/// A message waiting for the server to take it, as the UI shows it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OutboxItem {
     pub client_id: String,
     pub chat_id: i64,
     pub content: String,
     pub reply_to: Option<i64>,
+}
+
+/// An outbox row as the sender sees it: a message or one of the invisible control kinds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OutRow {
+    pub client_id: String,
+    pub chat_id: i64,
+    pub kind: String,
+    pub content: String,
+    pub reply_to: Option<i64>,
+    /// The plaintext payload that gets sealed once per device.
+    pub payload: String,
+    /// The sealed envelopes as JSON, once made. Retries resend these instead of encrypting again.
+    pub prepared: Option<String>,
+}
+
+/// A message in the local history. `id` is local to this device and orders the chat.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Message {
+    pub id: i64,
+    pub chat_id: i64,
+    pub author: String,
+    pub client_id: String,
+    pub content: String,
+    pub reply_to: Option<i64>,
+    pub created: i64,
+    pub edited: Option<i64>,
+    pub deleted: bool,
 }
 
 pub struct Cache(Mutex<Connection>);
@@ -54,7 +90,19 @@ impl Cache {
         c.pragma_update(None, "journal_mode", "WAL")?;
         c.pragma_update(None, "synchronous", "NORMAL")?;
         c.pragma_update(None, "cache_size", -1000)?;
-        c.execute_batch(SCHEMA)?;
+        let have: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        if have != SCHEMA_VERSION {
+            let tables: Vec<String> = {
+                let mut s = c.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'msg_fts_%'")?;
+                let rows = s.query_map([], |r| r.get(0))?;
+                rows.collect::<Result<_, _>>()?
+            };
+            for t in tables {
+                c.execute_batch(&format!("DROP TABLE IF EXISTS \"{t}\""))?;
+            }
+            c.execute_batch(SCHEMA)?;
+            c.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        }
         Ok(Cache(Mutex::new(c)))
     }
 
@@ -70,17 +118,29 @@ impl Cache {
         let _ = self.c().execute("INSERT INTO kv VALUES(?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2", [k, v]);
     }
 
-    pub fn put_messages(&self, list: &[Message]) {
-        let mut c = self.c();
-        let Ok(tx) = c.transaction() else { return };
-        for m in list {
-            let content = if m.deleted { "" } else { m.content.as_str() };
-            let _ = tx.execute(
-                "INSERT INTO messages(id,chat_id,author,client_id,content,reply_to,created,edited,deleted) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET content=excluded.content, edited=excluded.edited, deleted=excluded.deleted",
-                params![m.id, m.chat_id, m.author, m.client_id, content, m.reply_to, m.created, m.edited, m.deleted as i64],
-            );
-        }
-        let _ = tx.commit();
+    /// Stores a message. Returns its local id, or None when this author's client id is already in the chat.
+    pub fn put_message(&self, m: &Message) -> Option<i64> {
+        let c = self.c();
+        let n = c
+            .execute(
+                "INSERT OR IGNORE INTO messages(chat_id,author,client_id,content,reply_to,created,edited,deleted) VALUES(?,?,?,?,?,?,?,0)",
+                params![m.chat_id, m.author, m.client_id, m.content, m.reply_to, m.created, m.edited],
+            )
+            .ok()?;
+        (n > 0).then(|| c.last_insert_rowid())
+    }
+
+    pub fn find(&self, chat_id: i64, author: &str, client_id: &str) -> Option<Message> {
+        self.c().query_row(&format!("SELECT {COLS} FROM messages WHERE chat_id=? AND author=? AND client_id=?"), params![chat_id, author, client_id], row_msg).optional().ok().flatten()
+    }
+
+    pub fn get(&self, id: i64) -> Option<Message> {
+        self.c().query_row(&format!("SELECT {COLS} FROM messages WHERE id=?"), [id], row_msg).optional().ok().flatten()
+    }
+
+    /// Replaces the text of a live message and stamps the edit time.
+    pub fn set_content(&self, id: i64, content: &str, at: i64) {
+        let _ = self.c().execute("UPDATE messages SET content=?, edited=? WHERE id=? AND deleted=0", params![content, at, id]);
     }
 
     pub fn mark_deleted(&self, id: i64) {
@@ -100,26 +160,108 @@ impl Cache {
         self.c().query_row("SELECT COALESCE(MAX(id),0) FROM messages WHERE chat_id=?", [channel], |r| r.get(0)).unwrap_or(0)
     }
 
-    pub fn clear_messages(&self) {
-        let _ = self.c().execute_batch("DELETE FROM messages");
+    /// Moves the read marker forward, never back. Returns true when it moved.
+    pub fn set_read_upto(&self, chat_id: i64, id: i64) -> bool {
+        self.c().execute("INSERT INTO reads VALUES(?1,?2) ON CONFLICT(chat_id) DO UPDATE SET upto=?2 WHERE ?2>upto", params![chat_id, id]).map(|n| n > 0).unwrap_or(false)
+    }
+
+    /// Messages from other people in `chat_id` that arrived after the read marker.
+    pub fn unread(&self, chat_id: i64, me: &str) -> i64 {
+        self.c()
+            .query_row("SELECT COUNT(*) FROM messages WHERE chat_id=?1 AND author<>?2 AND deleted=0 AND id>COALESCE((SELECT upto FROM reads WHERE chat_id=?1),0)", params![chat_id, me], |r| r.get(0))
+            .unwrap_or(0)
     }
 
     pub fn clear_all(&self) {
-        let _ = self.c().execute_batch("DELETE FROM messages; DELETE FROM outbox; DELETE FROM kv;");
+        let _ = self.c().execute_batch("DELETE FROM messages; DELETE FROM outbox; DELETE FROM kv; DELETE FROM sessions; DELETE FROM pins; DELETE FROM reads; DELETE FROM processed;");
     }
 
-    pub fn outbox_add(&self, o: &OutboxItem) {
-        let _ = self.c().execute("INSERT OR IGNORE INTO outbox VALUES(?,?,?,?,strftime('%s','now'))", params![o.client_id, o.chat_id, o.content, o.reply_to]);
+    /// A new login is a new server device: its own identity, no sessions, no device id yet.
+    pub fn reset_device(&self) {
+        let c = self.c();
+        let _ = c.execute_batch("DELETE FROM sessions; DELETE FROM kv WHERE k IN ('identity','published','device_id');");
+    }
+
+    pub fn outbox_add(&self, o: &OutRow) {
+        let _ = self.c().execute(
+            "INSERT OR IGNORE INTO outbox VALUES(?,?,?,?,?,?,NULL,strftime('%s','now'))",
+            params![o.client_id, o.chat_id, o.kind, o.content, o.reply_to, o.payload],
+        );
+    }
+
+    pub fn outbox_prepared(&self, client_id: &str, envelopes: &str) {
+        let _ = self.c().execute("UPDATE outbox SET prepared=? WHERE client_id=?", params![envelopes, client_id]);
+    }
+
+    pub fn outbox_get(&self, client_id: &str) -> Option<OutRow> {
+        self.outbox_rows("WHERE client_id=?1", &client_id).into_iter().next()
     }
 
     pub fn outbox_remove(&self, client_id: &str) -> bool {
         self.c().execute("DELETE FROM outbox WHERE client_id=?", [client_id]).map(|n| n > 0).unwrap_or(false)
     }
 
-    pub fn outbox(&self, channel: Option<i64>) -> Vec<OutboxItem> {
+    fn outbox_rows(&self, filter: &str, arg: &dyn rusqlite::ToSql) -> Vec<OutRow> {
         let c = self.c();
-        let Ok(mut s) = c.prepare("SELECT client_id,chat_id,content,reply_to FROM outbox WHERE (?1 IS NULL OR chat_id=?1) ORDER BY created, rowid") else { return vec![] };
-        s.query_map([channel], |r| Ok(OutboxItem { client_id: r.get(0)?, chat_id: r.get(1)?, content: r.get(2)?, reply_to: r.get(3)? })).map(|it| it.flatten().collect()).unwrap_or_default()
+        let sql = format!("SELECT client_id,chat_id,kind,content,reply_to,payload,prepared FROM outbox {filter} ORDER BY created, rowid");
+        let Ok(mut s) = c.prepare(&sql) else { return vec![] };
+        s.query_map([arg], |r| Ok(OutRow { client_id: r.get(0)?, chat_id: r.get(1)?, kind: r.get(2)?, content: r.get(3)?, reply_to: r.get(4)?, payload: r.get(5)?, prepared: r.get(6)? }))
+            .map(|it| it.flatten().collect())
+            .unwrap_or_default()
+    }
+
+    /// Everything waiting to go out, oldest first.
+    pub fn outbox_all(&self) -> Vec<OutRow> {
+        self.outbox_rows("WHERE ?1 IS NULL", &Option::<i64>::None)
+    }
+
+    /// The messages the UI shows as sending, in one chat or all of them.
+    pub fn outbox(&self, channel: Option<i64>) -> Vec<OutboxItem> {
+        self.outbox_rows("WHERE kind='msg' AND (?1 IS NULL OR chat_id=?1)", &channel).into_iter().map(|o| OutboxItem { client_id: o.client_id, chat_id: o.chat_id, content: o.content, reply_to: o.reply_to }).collect()
+    }
+
+    pub fn session_get(&self, user: &str, device: i64) -> Option<(String, String)> {
+        self.c().query_row("SELECT identity,pickle FROM sessions WHERE username=? AND device=?", params![user, device], |r| Ok((r.get(0)?, r.get(1)?))).optional().ok().flatten()
+    }
+
+    pub fn session_put(&self, user: &str, device: i64, identity: &str, pickle: &str) {
+        let _ = self.c().execute("INSERT INTO sessions VALUES(?1,?2,?3,?4) ON CONFLICT(username,device) DO UPDATE SET identity=?3, pickle=?4", params![user, device, identity, pickle]);
+    }
+
+    pub fn session_drop(&self, user: &str, device: i64) {
+        let _ = self.c().execute("DELETE FROM sessions WHERE username=? AND device=?", params![user, device]);
+    }
+
+    pub fn pin_get(&self, user: &str, device: i64) -> Option<String> {
+        self.c().query_row("SELECT identity FROM pins WHERE username=? AND device=?", params![user, device], |r| r.get(0)).optional().ok().flatten()
+    }
+
+    pub fn pin_put(&self, user: &str, device: i64, identity: &str) {
+        let _ = self.c().execute("INSERT OR REPLACE INTO pins VALUES(?,?,?)", params![user, device, identity]);
+    }
+
+    pub fn pins_of(&self, user: &str) -> Vec<(i64, String)> {
+        let c = self.c();
+        let Ok(mut s) = c.prepare("SELECT device,identity FROM pins WHERE username=? ORDER BY device") else { return vec![] };
+        s.query_map([user], |r| Ok((r.get(0)?, r.get(1)?))).map(|it| it.flatten().collect()).unwrap_or_default()
+    }
+
+    /// Forgets what we pinned and every session with this user, so the next send starts fresh.
+    pub fn forget_peer(&self, user: &str) {
+        let c = self.c();
+        let _ = c.execute("DELETE FROM pins WHERE username=?", [user]);
+        let _ = c.execute("DELETE FROM sessions WHERE username=?", [user]);
+    }
+
+    pub fn is_processed(&self, id: i64) -> bool {
+        self.c().query_row("SELECT 1 FROM processed WHERE id=?", [id], |_| Ok(())).optional().ok().flatten().is_some()
+    }
+
+    /// Remembers a mailbox id so a redelivery after a crash is acked instead of decrypted twice.
+    pub fn mark_processed(&self, id: i64) {
+        let c = self.c();
+        let _ = c.execute("INSERT OR IGNORE INTO processed VALUES(?)", [id]);
+        let _ = c.execute("DELETE FROM processed WHERE id<?", [id - 2000]);
     }
 
     /// Full-text search over cached messages. `channels` limits the scope (a server's channels or one channel).
@@ -138,15 +280,17 @@ impl Cache {
 mod tests {
     use super::*;
 
-    fn m(id: i64, ch: i64, text: &str) -> Message {
-        Message { id, chat_id: ch, author: "a".into(), client_id: format!("c{id}"), content: text.into(), reply_to: None, created: id, edited: None, deleted: false }
+    fn m(ch: i64, author: &str, cid: &str, text: &str) -> Message {
+        Message { id: 0, chat_id: ch, author: author.into(), client_id: cid.into(), content: text.into(), reply_to: None, created: 1, edited: None, deleted: false }
     }
 
     #[test]
     fn pages_newest_first_in_order() {
         let c = Cache::open(":memory:").unwrap();
-        c.put_messages(&(1..=10).map(|i| m(i, 1, "x")).collect::<Vec<_>>());
-        c.put_messages(&[m(11, 2, "other")]);
+        for i in 1..=10 {
+            c.put_message(&m(1, "a", &format!("c{i}"), "x")).unwrap();
+        }
+        c.put_message(&m(2, "a", "o", "other")).unwrap();
         let page = c.messages(1, None, 4);
         assert_eq!(page.iter().map(|x| x.id).collect::<Vec<_>>(), [7, 8, 9, 10]);
         let older = c.messages(1, Some(7), 4);
@@ -155,39 +299,93 @@ mod tests {
     }
 
     #[test]
-    fn upsert_applies_edits_and_deletes_and_fts_follows() {
+    fn a_client_id_is_stored_once_per_author_and_chat() {
         let c = Cache::open(":memory:").unwrap();
-        c.put_messages(&[m(1, 1, "hello world")]);
+        assert!(c.put_message(&m(1, "a", "x", "one")).is_some());
+        assert!(c.put_message(&m(1, "a", "x", "again")).is_none(), "a redelivery changes nothing");
+        assert!(c.put_message(&m(1, "b", "x", "same id, other author")).is_some());
+        assert_eq!(c.find(1, "a", "x").unwrap().content, "one");
+    }
+
+    #[test]
+    fn edits_and_deletes_apply_and_fts_follows() {
+        let c = Cache::open(":memory:").unwrap();
+        let id = c.put_message(&m(1, "a", "x", "hello world")).unwrap();
         assert_eq!(c.search("hello", &[], 10).len(), 1);
-        let mut e = m(1, 1, "goodbye world");
-        e.edited = Some(5);
-        c.put_messages(&[e]);
+        c.set_content(id, "goodbye world", 5);
         assert!(c.search("hello", &[], 10).is_empty());
         assert_eq!(c.search("goodb", &[], 10).len(), 1, "prefix match on the last word");
-        c.mark_deleted(1);
+        assert_eq!(c.get(id).unwrap().edited, Some(5));
+        c.mark_deleted(id);
         assert!(c.search("goodbye", &[], 10).is_empty());
+        c.set_content(id, "back from the dead", 6);
+        assert_eq!(c.get(id).unwrap().content, "", "a deleted message cannot be edited");
     }
 
     #[test]
     fn search_scope_and_hostile_input() {
         let c = Cache::open(":memory:").unwrap();
-        c.put_messages(&[m(1, 1, "alpha beta"), m(2, 2, "alpha gamma")]);
+        c.put_message(&m(1, "a", "1", "alpha beta")).unwrap();
+        let two = c.put_message(&m(2, "a", "2", "alpha gamma")).unwrap();
         assert_eq!(c.search("alpha", &[], 10).len(), 2);
-        assert_eq!(c.search("alpha", &[2], 10).iter().map(|x| x.id).collect::<Vec<_>>(), [2]);
+        assert_eq!(c.search("alpha", &[2], 10).iter().map(|x| x.id).collect::<Vec<_>>(), [two]);
         assert!(c.search("\"unbalanced AND (", &[], 10).is_empty());
         assert!(c.search("   ", &[], 10).is_empty());
     }
 
     #[test]
-    fn outbox_is_ordered_and_dedupes_client_ids() {
+    fn unread_counts_other_peoples_messages_after_the_marker() {
         let c = Cache::open(":memory:").unwrap();
-        let o = |id: &str, ch| OutboxItem { client_id: id.into(), chat_id: ch, content: "t".into(), reply_to: None };
-        c.outbox_add(&o("a", 1));
-        c.outbox_add(&o("b", 2));
-        c.outbox_add(&o("a", 1));
-        assert_eq!(c.outbox(None).len(), 2);
+        c.put_message(&m(1, "bob", "1", "hi")).unwrap();
+        c.put_message(&m(1, "me", "2", "mine")).unwrap();
+        let third = c.put_message(&m(1, "bob", "3", "again")).unwrap();
+        assert_eq!(c.unread(1, "me"), 2);
+        assert!(c.set_read_upto(1, third - 1));
+        assert_eq!(c.unread(1, "me"), 1);
+        assert!(!c.set_read_upto(1, 1), "the marker never moves back");
+        assert!(c.set_read_upto(1, third));
+        assert_eq!(c.unread(1, "me"), 0);
+    }
+
+    #[test]
+    fn outbox_is_ordered_dedupes_and_hides_control_rows() {
+        let c = Cache::open(":memory:").unwrap();
+        let o = |id: &str, ch, kind: &str| OutRow { client_id: id.into(), chat_id: ch, kind: kind.into(), content: "t".into(), reply_to: None, payload: "{}".into(), prepared: None };
+        c.outbox_add(&o("a", 1, "msg"));
+        c.outbox_add(&o("b", 2, "msg"));
+        c.outbox_add(&o("c", 2, "read"));
+        c.outbox_add(&o("a", 1, "msg"));
+        assert_eq!(c.outbox_all().len(), 3);
+        assert_eq!(c.outbox(None).len(), 2, "control rows are not shown as sending messages");
         assert_eq!(c.outbox(Some(2)).len(), 1);
+        c.outbox_prepared("a", "[1]");
+        assert_eq!(c.outbox_get("a").unwrap().prepared.as_deref(), Some("[1]"));
         assert!(c.outbox_remove("a") && !c.outbox_remove("a"));
+    }
+
+    #[test]
+    fn sessions_pins_and_forgetting_a_peer() {
+        let c = Cache::open(":memory:").unwrap();
+        c.session_put("bob", 7, "idkey", "pickle1");
+        c.session_put("bob", 7, "idkey", "pickle2");
+        c.session_put("carol", 9, "other", "p");
+        c.pin_put("bob", 7, "idkey");
+        assert_eq!(c.session_get("bob", 7), Some(("idkey".into(), "pickle2".into())));
+        assert_eq!(c.pin_get("bob", 7).as_deref(), Some("idkey"));
+        c.forget_peer("bob");
+        assert!(c.session_get("bob", 7).is_none() && c.pin_get("bob", 7).is_none());
+        assert!(c.session_get("carol", 9).is_some(), "other peers are untouched");
+        c.forget_peer("x'; DROP TABLE sessions; --");
+        assert!(c.session_get("carol", 9).is_some());
+    }
+
+    #[test]
+    fn processed_ids_are_remembered_and_pruned() {
+        let c = Cache::open(":memory:").unwrap();
+        c.mark_processed(5);
+        assert!(c.is_processed(5) && !c.is_processed(6));
+        c.mark_processed(5000);
+        assert!(!c.is_processed(5), "ids far behind the newest are forgotten");
     }
 
     #[test]
@@ -197,5 +395,20 @@ mod tests {
         c.kv_set("x", "1");
         c.kv_set("x", "2");
         assert_eq!(c.kv_get("x").as_deref(), Some("2"));
+    }
+
+    #[test]
+    fn an_old_schema_is_replaced() {
+        let dir = std::env::temp_dir().join(format!("kokogram-schema-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("c.db");
+        let _ = std::fs::remove_file(&path);
+        {
+            let raw = Connection::open(&path).unwrap();
+            raw.execute_batch("CREATE TABLE messages(id INTEGER PRIMARY KEY, content TEXT); PRAGMA user_version=2;").unwrap();
+        }
+        let c = Cache::open(path.to_str().unwrap()).unwrap();
+        assert!(c.put_message(&m(1, "a", "x", "works on the new schema")).is_some());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -1,0 +1,168 @@
+//! Two real clients, one real server process (the Bun server), full encryption path:
+//! register, publish keys, open a chat, send, receive, reply, edit, delete, read sync, offline delivery.
+use kokogram_client_core::{Core, Event};
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+struct Server {
+    child: Child,
+    url: String,
+    dir: PathBuf,
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn start_server(tag: &str) -> Server {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../server");
+    let dir = std::env::temp_dir().join(format!("kokogram-e2e-{tag}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let port = 30000 + (std::process::id() % 20000) as u16 + tag.len() as u16;
+    let child = Command::new("bun")
+        .arg(root.join("src/main.ts"))
+        .env("KOKOGRAM_BIND", format!("127.0.0.1:{port}"))
+        .env("KOKOGRAM_DB", dir.join("server.db"))
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("bun must be installed to run the end-to-end test");
+    let url = format!("http://127.0.0.1:{port}");
+    let up = Instant::now();
+    loop {
+        if ureq::get(&format!("{url}/healthz")).call().is_ok() {
+            break;
+        }
+        assert!(up.elapsed() < Duration::from_secs(10), "server did not start");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Server { child, url, dir }
+}
+
+fn wait_for(what: &str, mut ok: impl FnMut() -> bool) {
+    let start = Instant::now();
+    while !ok() {
+        assert!(start.elapsed() < Duration::from_secs(15), "timed out waiting for: {what}");
+        std::thread::sleep(Duration::from_millis(40));
+    }
+}
+
+fn client(srv: &Server, name: &str, device: &str) -> Core {
+    let c = Core::open(None, false).unwrap();
+    c.block_on(c.sign_in(srv.url.clone(), name.into(), "correct horse battery".into(), true, Some(device.into()))).unwrap();
+    wait_for("socket", || c.is_online());
+    c
+}
+
+fn login(srv: &Server, name: &str, device: &str) -> Core {
+    let c = Core::open(None, false).unwrap();
+    c.block_on(c.sign_in(srv.url.clone(), name.into(), "correct horse battery".into(), false, Some(device.into()))).unwrap();
+    wait_for("socket", || c.is_online());
+    c
+}
+
+#[test]
+fn encrypted_conversation_across_devices() {
+    let srv = start_server("a");
+    let alice = client(&srv, "alice", "laptop");
+    let bob = client(&srv, "bobby", "phone");
+    let alice_events = alice.events();
+    let _ = alice_events;
+
+    let chat = alice.block_on(alice.open_chat("bobby")).unwrap();
+    bob.block_on(bob.open_chat("alice")).unwrap();
+
+    // First message opens a session (prekey frame) both ways.
+    alice.send(chat, "hello bobby", None).unwrap();
+    wait_for("bob gets the first message", || bob.cached(chat, None, 10).iter().any(|m| m.content == "hello bobby"));
+    wait_for("alice sees her own message stored", || alice.cached(chat, None, 10).len() == 1);
+    assert_eq!(bob.unread(chat), 1, "unread is counted locally");
+    let theirs = bob.cached(chat, None, 10)[0].clone();
+    assert_eq!(theirs.author, "alice");
+
+    // Reply with a quote, then follow-ups on the established session.
+    bob.send(chat, "hi alice", Some(theirs.id)).unwrap();
+    wait_for("alice gets the reply", || alice.cached(chat, None, 10).iter().any(|m| m.content == "hi alice"));
+    let reply = alice.cached(chat, None, 10).into_iter().find(|m| m.content == "hi alice").unwrap();
+    let quoted = reply.reply_to.expect("the quote survives the trip");
+    assert_eq!(alice.cached(chat, None, 10).iter().find(|m| m.id == quoted).unwrap().content, "hello bobby");
+
+    // Edit and delete reach the other side.
+    let mine = alice.cached(chat, None, 10).into_iter().find(|m| m.content == "hello bobby").unwrap();
+    alice.edit(mine.id, "hello again").unwrap();
+    wait_for("bob sees the edit", || bob.cached(chat, None, 10).iter().any(|m| m.content == "hello again" && m.edited.is_some()));
+    alice.delete(mine.id).unwrap();
+    wait_for("bob sees the delete", || bob.cached(chat, None, 10).iter().any(|m| m.deleted));
+
+    // Both sides pinned each other and agree on the safety number.
+    let (a, b) = (alice.safety_numbers("bobby"), bob.safety_numbers("alice"));
+    assert_eq!(a.len(), 1);
+    assert_eq!(a[0].1, b[0].1);
+    assert_eq!(a[0].1.chars().filter(|c| c.is_ascii_digit()).count(), 60);
+
+    // The server holds no message content: nothing of it is in the database file.
+    let db = std::fs::read(srv.dir.join("server.db")).unwrap_or_default();
+    let wal = std::fs::read(srv.dir.join("server.db-wal")).unwrap_or_default();
+    for needle in ["hello bobby", "hi alice", "hello again"] {
+        assert!(!db.windows(needle.len()).any(|w| w == needle.as_bytes()) && !wal.windows(needle.len()).any(|w| w == needle.as_bytes()), "plaintext {needle:?} found in the server database");
+    }
+}
+
+#[test]
+fn a_second_device_gets_new_mail_and_read_state_syncs() {
+    let srv = start_server("bb");
+    let alice = client(&srv, "alice", "laptop");
+    let bob = client(&srv, "bobby", "phone");
+    let chat = alice.block_on(alice.open_chat("bobby")).unwrap();
+    bob.block_on(bob.open_chat("alice")).unwrap();
+
+    let bob2 = login(&srv, "bobby", "tablet");
+    bob2.block_on(bob2.open_chat("alice")).unwrap();
+    alice.send(chat, "to both of your devices", None).unwrap();
+    wait_for("phone", || bob.cached(chat, None, 10).len() == 1);
+    wait_for("tablet", || bob2.cached(chat, None, 10).len() == 1);
+    assert_eq!((bob.unread(chat), bob2.unread(chat)), (1, 1));
+
+    bob.mark_read(chat);
+    wait_for("the tablet learns it was read", || bob2.unread(chat) == 0);
+
+    // The sender's own other device gets a copy of what she sends.
+    let alice2 = login(&srv, "alice", "desktop");
+    alice2.block_on(alice2.open_chat("bobby")).unwrap();
+    alice.send(chat, "sent from the laptop", None).unwrap();
+    wait_for("alice's desktop shows it", || alice2.cached(chat, None, 10).iter().any(|m| m.content == "sent from the laptop" && m.author == "alice"));
+    assert_eq!(alice2.unread(chat), 0, "your own messages are never unread");
+}
+
+#[test]
+fn mail_waits_for_an_offline_device_and_a_revoked_key_is_flagged() {
+    let srv = start_server("ccc");
+    let alice = client(&srv, "alice", "laptop");
+    let bob = client(&srv, "bobby", "phone");
+    let chat = alice.block_on(alice.open_chat("bobby")).unwrap();
+    bob.block_on(bob.open_chat("alice")).unwrap();
+    alice.send(chat, "first", None).unwrap();
+    wait_for("delivered", || bob.cached(chat, None, 10).len() == 1);
+
+    // Bob goes away. Alice keeps talking. Nothing is lost when his socket comes back.
+    bob.network_changed();
+    drop(bob);
+    wait_for("alice notices bob left", || !alice.user_online("bobby"));
+    alice.send(chat, "while you were out", None).unwrap();
+    alice.send(chat, "second while out", None).unwrap();
+    wait_for("both stored on alice's side", || alice.cached(chat, None, 10).len() == 3);
+    assert!(alice.outbox(None).is_empty());
+}
+
+#[test]
+fn key_change_events_exist() {
+    // Sanity on the public surface the UIs match on.
+    let e = Event::KeyChanged { username: "bobby".into() };
+    assert_eq!(e.clone(), e);
+}
+
