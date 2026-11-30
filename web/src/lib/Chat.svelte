@@ -38,6 +38,7 @@
   let newChat = $state(false);
   let verify = $state(false);
   let members = $state(false);
+  let actions = $state(false);
   let image = $state<Img | null>(null);
   let profile = $state(false);
   let area: HTMLTextAreaElement | undefined = $state();
@@ -138,13 +139,14 @@
     const editingText = target?.matches('input, textarea, select, [contenteditable="true"]');
     if (e.key === 'Escape') {
       if (editingText && target === area) return;
-      if (settings || newChat || members || verify || drawer) {
+      if (settings || newChat || members || verify || drawer || actions) {
         e.preventDefault();
         settings = false;
         newChat = false;
         members = false;
         verify = false;
         drawer = false;
+        actions = false;
       }
       return;
     }
@@ -157,9 +159,13 @@
       settings = true;
     }
   }
+
+  function closeActions(e: MouseEvent) {
+    if (actions && !(e.target as Element | null)?.closest('.chat-actions')) actions = false;
+  }
 </script>
 
-<svelte:window onkeydown={shortcuts} />
+<svelte:window onkeydown={shortcuts} onclick={closeActions} />
 
 <div class="shell" style:--who="{who}ch">
   <nav class="chans" class:open={drawer} aria-label="Chats">
@@ -191,11 +197,18 @@
         <i class="dot" aria-hidden="true"></i>{#if store.link === 'connecting'}<span>connecting</span>{:else if store.link === 'offline'}<span>offline, sending later</span>{:else if store.link === 'auth'}<span>sign in again</span>{/if}
       </span>
       {#if chat}
-        <button class="mini" aria-pressed={chat.pinned} onclick={() => void store.setChat(chat.id, { pinned: !chat.pinned })}>{chat.pinned ? 'Unpin' : 'Pin'}</button>
-        <button class="mini" aria-pressed={chat.muted} onclick={() => void store.setChat(chat.id, { muted: !chat.muted })}>{chat.muted ? 'Unmute' : 'Mute'}</button>
-        <button class="mini" onclick={() => void store.setChat(chat.id, { archived: true })}>Archive</button>
+        <div class="chat-actions">
+          <button class="ic tog" aria-label="More chat actions" aria-haspopup="menu" aria-expanded={actions} onclick={() => (actions = !actions)}><Icon name="more" /></button>
+          {#if actions}
+            <div class="top-menu" role="menu" aria-label="Chat actions">
+              <button role="menuitem" onclick={() => { actions = false; void store.setChat(chat.id, { pinned: !chat.pinned }); }}><Icon name="pin" /><span>{chat.pinned ? 'Unpin chat' : 'Pin chat'}</span></button>
+              <button role="menuitem" onclick={() => { actions = false; void store.setChat(chat.id, { muted: !chat.muted }); }}><Icon name="bell-off" /><span>{chat.muted ? 'Unmute chat' : 'Mute chat'}</span></button>
+              {#if chat.kind === 'group'}<button role="menuitem" onclick={() => { actions = false; members = true; }}><Icon name="members" /><span>View members</span></button>{/if}
+              <button role="menuitem" onclick={() => { actions = false; void store.setChat(chat.id, { archived: true }); }}><Icon name="back" /><span>Archive chat</span></button>
+            </div>
+          {/if}
+        </div>
       {/if}
-      {#if chat?.kind === 'group'}<button class="mini" onclick={() => (members = true)}>Members</button>{/if}
       {#if chat?.kind === 'dm'}<button class="ic tog" aria-label="Safety number" title="Safety number" onclick={() => (verify = true)}><Icon name="shield" /></button>{/if}
     </header>
     <ol class="msgs" bind:this={list} {onscroll} aria-live="polite" aria-relevant="additions" aria-label="Message list">
