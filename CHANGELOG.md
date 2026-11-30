@@ -6,7 +6,8 @@ uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
-No unreleased changes.
+- Release CI now refuses to publish a debug-signed Android APK. It requires a repository-provided production keystore, verifies the certificate, and preserves the application ID/version-code upgrade path.
+- The server container is public on GitHub Container Registry and can be pulled as `ghcr.io/74mdi/kokogram-server:edge` or pinned to its published digest.
 
 ## [0.8.0] - 2026-11-30
 

@@ -62,15 +62,40 @@ jobs:
         run: |
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --release --locked -p kokogram-ffi
+      - name: configure Android release signing
+        env:
+          KOKOGRAM_ANDROID_KEYSTORE_BASE64: ${{ secrets.KOKOGRAM_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KOKOGRAM_ANDROID_KEYSTORE_BASE64" || { echo "::error::KOKOGRAM_ANDROID_KEYSTORE_BASE64 is not configured; refusing to publish a debug-signed APK"; exit 1; }
+          printf '%s' "$KOKOGRAM_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/kokogram-release.p12"
+          test -s "$RUNNER_TEMP/kokogram-release.p12" || { echo "::error::The Android release keystore secret decoded to an empty file"; exit 1; }
       - name: apk
         working-directory: android
         env:
           KOKOGRAM_VERSION_NAME: ${{ env.VERSION }}
           KOKOGRAM_VERSION_CODE: ${{ github.run_number }}
+          KOKOGRAM_KEYSTORE_FILE: ${{ runner.temp }}/kokogram-release.p12
+          KOKOGRAM_KEYSTORE_TYPE: PKCS12
+          KOKOGRAM_KEYSTORE_PASSWORD: ${{ secrets.KOKOGRAM_ANDROID_KEYSTORE_PASSWORD }}
+          KOKOGRAM_KEY_ALIAS: ${{ secrets.KOKOGRAM_ANDROID_KEY_ALIAS }}
+          KOKOGRAM_KEY_PASSWORD: ${{ secrets.KOKOGRAM_ANDROID_KEY_PASSWORD }}
+          KOKOGRAM_RELEASE_SIGNING: "true"
         run: |
           ./gradlew assembleRelease --no-daemon
           mkdir -p ../out
           cp app/build/outputs/apk/release/*.apk "../out/kokogram-${VERSION#v}-android-arm64.apk"
+      - name: verify Android release signing
+        working-directory: android
+        run: |
+          apk=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          test -s "$apk" && test -x "$signer" || { echo "::error::Could not find the built APK or apksigner"; exit 1; }
+          "$signer" verify --verbose "$apk"
+          certs=$("$signer" verify --print-certs "$apk")
+          printf '%s\n' "$certs"
+          case "$certs" in
+            *"Android Debug"*) echo "::error::The release APK is still signed with the Android debug key"; exit 1 ;;
+          esac
       - uses: actions/upload-artifact@v4
         with: { name: android, path: out/* }
   ios:

@@ -16,14 +16,22 @@ android {
         versionName = System.getenv("KOKOGRAM_VERSION_NAME") ?: "0.8.0"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
-    // The release key comes from the environment (CI secrets), never from the repo. Without it a local build falls back to the debug key.
+    // The release key comes from the environment (CI secrets), never from the repo. Local builds may use debug; release CI must opt into the guard.
     val releaseKey = System.getenv("KOKOGRAM_KEYSTORE_FILE")
+    val releaseSigningRequired = System.getenv("KOKOGRAM_RELEASE_SIGNING") == "true"
+    val releaseStorePassword = System.getenv("KOKOGRAM_KEYSTORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("KOKOGRAM_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("KOKOGRAM_KEY_PASSWORD")
+    if (releaseSigningRequired && listOf(releaseKey, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).any { it.isNullOrBlank() }) {
+        error("Release signing is required, but the Android keystore environment is incomplete")
+    }
     signingConfigs {
         if (releaseKey != null) create("release") {
             storeFile = file(releaseKey)
-            storePassword = System.getenv("KOKOGRAM_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("KOKOGRAM_KEY_ALIAS")
-            keyPassword = System.getenv("KOKOGRAM_KEYSTORE_PASSWORD")
+            storeType = System.getenv("KOKOGRAM_KEYSTORE_TYPE") ?: "PKCS12"
+            storePassword = releaseStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
         }
     }
     buildTypes {

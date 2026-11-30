@@ -24,6 +24,14 @@ healthcheck. For a local run:
 docker run --name kokogram --restart unless-stopped -p 8080:8080 -v kokogram-data:/data ghcr.io/74mdi/kokogram-server:edge
 ```
 
+The package is public on GitHub Container Registry, so Docker can pull it without a
+repository checkout. Pin a published digest when you need a repeatable deployment:
+
+```
+docker pull ghcr.io/74mdi/kokogram-server:edge
+docker pull ghcr.io/74mdi/kokogram-server@sha256:5f678d4036a5c4c046947b926e5135527fb345539528551aac0883efd583f267
+```
+
 ## One-line install
 
 ```
