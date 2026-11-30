@@ -21,6 +21,7 @@ uses [semantic versioning](https://semver.org/).
 ### Fixed
 
 - A 429 from the server's rate limit is retried after a few seconds instead of failing the message.
+- Web: a message from a new device is no longer lost when the lookup of its sender is rate limited. It is retried, and a group message that arrives before its key waits for the key.
 
 ### Changed
 
