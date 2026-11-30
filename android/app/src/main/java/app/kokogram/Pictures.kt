@@ -52,6 +52,14 @@ private fun savePicture(ctx: Context, picture: FfiPicture): String {
     }
 }
 
+/** Fit a preview to the message column without depending on the bitmap's density. */
+internal fun picturePreviewSize(width: Int, height: Int, available: Float): Pair<Float, Float> {
+    val w = width.coerceAtLeast(1).toFloat()
+    val h = height.coerceAtLeast(1).toFloat()
+    val scale = minOf(available.coerceAtLeast(1f).coerceAtMost(320f) / w, 280f / h)
+    return w * scale to h * scale
+}
+
 /** The picture sent with a message, drawn under its caption. A caption that is only the "[image]" placeholder is not shown by the caller. */
 @Composable
 fun MessagePicture(m: Model, messageId: Long, author: String) {
@@ -65,10 +73,15 @@ fun MessagePicture(m: Model, messageId: Long, author: String) {
         catch (e: Exception) { saved = e.message ?: "could not save image" }
     }
     val requestWrite = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) save() else saved = "allow photo access to save images" }
-    Image(
-        bitmap, "open picture from $author", Modifier.padding(top = 2.dp).widthIn(max = 520.dp).heightIn(max = 520.dp).clip(RoundedCornerShape(Kokogram.shape.sm.dp)).clickable(role = Role.Button, onClick = { open = true }),
-        contentScale = ContentScale.Fit,
-    )
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+        val (width, height) = picturePreviewSize(bitmap.width, bitmap.height, maxWidth.value)
+        Image(
+            bitmap, "open picture from $author",
+            Modifier.size(width.dp, height.dp).clip(RoundedCornerShape(Kokogram.shape.sm.dp))
+                .clickable(role = Role.Button, onClick = { open = true }),
+            contentScale = ContentScale.Fit,
+        )
+    }
     if (open) androidx.compose.ui.window.Dialog(onDismissRequest = { open = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         val c = Kokogram.colors
         Column(Modifier.fillMaxSize().background(c.scrim).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
