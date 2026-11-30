@@ -7,15 +7,21 @@ const bytes = (h: string) => Uint8Array.from(h.match(/../g)!.map((x) => parseInt
 
 describe('golden frames (same bytes as kokogram-protocol golden_frames in Rust)', () => {
   it('encodes client frames', () => {
-    expect(hex(encodeClient({ t: 'Hello', token: 't', last_seen: 5 }))).toBe('81a548656c6c6f92a17405');
+    expect(hex(encodeClient({ t: 'Hello', token: 't', version: 3 }))).toBe('81a548656c6c6f92a17403');
     expect(hex(encodeClient({ t: 'Ping' }))).toBe('a450696e67');
-    expect(hex(encodeClient({ t: 'Send', channel_id: 1, client_id: 'c', content: 'hi', reply_to: null }))).toBe('81a453656e649401a163a26869c0');
+    expect(hex(encodeClient({ t: 'Send', chat_id: 1, client_id: 'c', envelopes: [{ device_id: 5, prekey: false, body: 'e1' }] }))).toBe('81a453656e649301a163919305c2a26531');
+    expect(hex(encodeClient({ t: 'Ack', ids: [1, 2] }))).toBe('81a341636b91920102');
   });
   it('decodes server frames', () => {
     expect(decodeServer(bytes('a4506f6e67'))).toEqual({ t: 'Pong' });
-    expect(decodeServer(bytes('81a757656c636f6d6592a161c2'))).toEqual({ t: 'Welcome', username: 'a', gap: false });
-    expect(decodeServer(bytes('81a6547970696e679201a161'))).toEqual({ t: 'Typing', channel_id: 1, username: 'a' });
+    expect(decodeServer(bytes('81a757656c636f6d6591a161'))).toEqual({ t: 'Welcome', username: 'a' });
+    expect(decodeServer(bytes('81a6547970696e679201a161'))).toEqual({ t: 'Typing', chat_id: 1, username: 'a' });
     expect(decodeServer(bytes('81a850726573656e636592a161c3'))).toEqual({ t: 'Presence', username: 'a', online: true });
+    expect(decodeServer(bytes('81a8456e76656c6f706591970301a16102a163c2a178'))).toEqual({
+      t: 'Envelope',
+      envelope: { id: 3, chat_id: 1, sender: 'a', sender_device: 2, client_id: 'c', prekey: false, body: 'x' }
+    });
+    expect(decodeServer(bytes('81a341636b92a1639107'))).toEqual({ t: 'Ack', client_id: 'c', ids: [7] });
   });
 });
 
@@ -39,14 +45,10 @@ describe('msgpack', () => {
     expect(() => decode(new Uint8Array(40).fill(0x91))).toThrow(/deep/);
   });
   it('rejects malformed server frames', () => {
-    expect(() => decodeServer(encode({ Welcome: ['a'] }))).toThrow();
+    expect(() => decodeServer(encode({ Welcome: [5] }))).toThrow();
     expect(() => decodeServer(encode({ Nope: [1] }))).toThrow();
     expect(() => decodeServer(encode(5))).toThrow();
-    expect(() => decodeServer(encode({ New: [[1, 2]] }))).toThrow();
-  });
-  it('decodes a message array', () => {
-    const f = encode({ New: [[7, 1, 'alice', 'c1', 'hello', null, 1795864457483, null, false]] });
-    expect(decodeServer(f)).toEqual({ t: 'New', message: { id: 7, channel_id: 1, author: 'alice', client_id: 'c1', content: 'hello', reply_to: null, created: 1795864457483, edited: null, deleted: false } });
+    expect(() => decodeServer(encode({ Envelope: [[1, 2]] }))).toThrow();
   });
   it('does not let a key named __proto__ reach Object.prototype', () => {
     const v = decode(encode({ ['__proto__']: 1 } as never)) as Record<string, number>;

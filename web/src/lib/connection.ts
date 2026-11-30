@@ -1,13 +1,11 @@
 import { backoffDelay } from './backoff';
-import { decodeServer, encodeClient, type ClientMsg, type ServerMsg } from './protocol';
+import { decodeServer, encodeClient, PROTOCOL_VERSION, type ClientMsg, type ServerMsg } from './protocol';
 
 export type LinkState = 'connecting' | 'online' | 'offline' | 'auth';
 
 export interface Handlers {
   onFrame(m: ServerMsg): void;
   onState(s: LinkState): void;
-  /** Highest message id held, sent as last_seen on every (re)connect. */
-  lastSeen(): number;
 }
 
 const PING_EVERY = 20_000;
@@ -86,7 +84,7 @@ export class Connection {
     const ws = new WebSocket(this.url);
     ws.binaryType = 'arraybuffer';
     this.ws = ws;
-    ws.onopen = () => ws.send(encodeClient({ t: 'Hello', token: this.token, last_seen: this.h.lastSeen() }));
+    ws.onopen = () => ws.send(encodeClient({ t: 'Hello', token: this.token, version: PROTOCOL_VERSION }));
     ws.onmessage = (ev) => {
       if (!(ev.data instanceof ArrayBuffer)) return;
       let m: ServerMsg;

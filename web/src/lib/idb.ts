@@ -1,127 +1,227 @@
 /**
- * A very small IndexedDB wrapper: key-value, outbox, drafts and a message cache.
- * Every call opens the shared connection once and resolves or rejects with the request result.
- * If IndexedDB is unavailable (private mode in some browsers) every call degrades to a no-op,
- * and the app works without persistence.
+ * Everything the browser keeps: the device identity, ratchet sessions, pinned identity keys, message history,
+ * the outbox and a few settings. IndexedDB only. There is no silent fallback: an end-to-end encrypted client
+ * that quietly forgets its keys would lose every conversation, so a missing IndexedDB is an error the caller
+ * shows. Identity and session pickles are already encrypted by the crypto crate under the sealing key
+ * (see keystore.ts); pins and messages are stored as they are, like the native cache.
  */
-import type { Message } from './protocol';
-import { migrateIndexedDb } from './legacy';
+import type { Keep } from './e2e';
 
-export interface PendingRow {
+export interface Msg {
+  /** Local, per device, ascending. Orders the chat. */
+  id: number;
+  chat_id: number;
+  author: string;
   client_id: string;
-  channel_id: number;
   content: string;
   reply_to: number | null;
+  /** Seconds since the epoch. */
+  created: number;
+  edited: number | null;
+  deleted: boolean;
+}
+
+/** A message waiting for the server. `prepared` holds the sealed envelopes once they exist, so a resend never
+ *  encrypts the same payload twice. */
+export interface OutRow {
+  client_id: string;
+  chat_id: number;
+  kind: 'msg' | 'edit' | 'delete' | 'read';
+  /** The text the UI shows while the message is pending. */
+  content: string;
+  reply_to: number | null;
+  payload: string;
+  prepared: { device_id: number; prekey: boolean; body: string }[] | null;
   created: number;
 }
 
 const NAME = 'kokogram';
 const VERSION = 1;
-/** Newest messages kept per channel, and how many channels are kept in the cache. */
-export const CACHE_PER_CHANNEL = 300;
-export const CACHE_CHANNELS = 40;
+const STORES = ['kv', 'pins', 'sessions', 'messages', 'outbox', 'reads', 'processed'] as const;
+type Store = (typeof STORES)[number];
 
-let opening: Promise<IDBDatabase | null> | null = null;
+let opening: Promise<IDBDatabase> | null = null;
 
-function db(): Promise<IDBDatabase | null> {
+function db(): Promise<IDBDatabase> {
   if (opening) return opening;
-  opening = new Promise((resolve) => {
-    if (typeof indexedDB === 'undefined') return resolve(null);
-    let req: IDBOpenDBRequest;
-    try {
-      req = indexedDB.open(NAME, VERSION);
-    } catch {
-      return resolve(null);
-    }
+  opening = new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') return reject(new Error('This browser cannot store encryption keys (IndexedDB is unavailable).'));
+    const req = indexedDB.open(NAME, VERSION);
     req.onupgradeneeded = () => {
       const d = req.result;
       d.createObjectStore('kv');
+      d.createObjectStore('pins');
+      d.createObjectStore('sessions');
+      const m = d.createObjectStore('messages', { keyPath: 'id', autoIncrement: true });
+      m.createIndex('chat', ['chat_id', 'id']);
+      m.createIndex('ref', ['chat_id', 'author', 'client_id'], { unique: true });
       d.createObjectStore('outbox', { keyPath: 'client_id' });
-      d.createObjectStore('drafts');
-      const m = d.createObjectStore('messages', { keyPath: ['channel_id', 'id'] });
-      m.createIndex('channel', 'channel_id');
-      d.createObjectStore('touched');
+      d.createObjectStore('reads');
+      d.createObjectStore('processed');
     };
     req.onsuccess = () => {
-      // Rename migration: bring over the old `cord` database once. A failure must not block the app.
-      migrateIndexedDb(req.result).catch(() => {}).finally(() => resolve(req.result));
+      // Another tab upgrading or deleting the database must not leave this one holding a dead handle.
+      req.result.onversionchange = () => {
+        req.result.close();
+        opening = null;
+      };
+      resolve(req.result);
     };
-    req.onerror = () => resolve(null);
-    req.onblocked = () => resolve(null);
+    req.onerror = () => reject(req.error ?? new Error('IndexedDB would not open.'));
+    req.onblocked = () => reject(new Error('Close the other Kokogram tabs and reload.'));
   });
+  opening.catch(() => (opening = null));
   return opening;
 }
 
-function wrap<T>(r: IDBRequest<T>): Promise<T> {
-  return new Promise((res, rej) => {
+const wrap = <T>(r: IDBRequest<T>): Promise<T> =>
+  new Promise((res, rej) => {
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
   });
+
+/** Runs `fn` in one transaction and resolves once it has committed. */
+async function tx<T>(stores: Store[], mode: IDBTransactionMode, fn: (t: IDBTransaction) => Promise<T>): Promise<T> {
+  const t = (await db()).transaction(stores, mode);
+  const done = new Promise<void>((res, rej) => {
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error ?? new Error('transaction aborted'));
+  });
+  const out = await fn(t);
+  await done;
+  return out;
 }
 
-async function run<T>(stores: string[], mode: IDBTransactionMode, fn: (tx: IDBTransaction) => Promise<T>, fallback: T): Promise<T> {
-  const d = await db();
-  if (!d) return fallback;
-  try {
-    const tx = d.transaction(stores, mode);
-    const out = await fn(tx);
-    await new Promise<void>((res) => {
-      tx.oncomplete = () => res();
-      tx.onerror = () => res();
-      tx.onabort = () => res();
-      if (mode === 'readonly') res();
+export const kvGet = <T>(key: string): Promise<T | undefined> => tx(['kv'], 'readonly', (t) => wrap<T | undefined>(t.objectStore('kv').get(key)));
+export const kvSet = (key: string, v: unknown): Promise<void> => tx(['kv'], 'readwrite', async (t) => void (await wrap(t.objectStore('kv').put(v, key))));
+export const kvDel = (key: string): Promise<void> => tx(['kv'], 'readwrite', async (t) => void (await wrap(t.objectStore('kv').delete(key))));
+
+const pk = (user: string, device: number) => `${user}/${device}`;
+
+/** Pins and sessions for the E2EE layer. */
+export const keep: Keep = {
+  pinGet: (u, d) => tx(['pins'], 'readonly', (t) => wrap<string | undefined>(t.objectStore('pins').get(pk(u, d)))),
+  pinPut: (u, d, i) => tx(['pins'], 'readwrite', async (t) => void (await wrap(t.objectStore('pins').put(i, pk(u, d))))),
+  sessionGet: (u, d) => tx(['sessions'], 'readonly', (t) => wrap<{ identity: string; pickle: string } | undefined>(t.objectStore('sessions').get(pk(u, d)))),
+  sessionPut: (u, d, identity, pickle) => tx(['sessions'], 'readwrite', async (t) => void (await wrap(t.objectStore('sessions').put({ identity, pickle }, pk(u, d)))))
+};
+
+export const sessionDrop = (user: string, device: number): Promise<void> => tx(['sessions'], 'readwrite', async (t) => void (await wrap(t.objectStore('sessions').delete(pk(user, device)))));
+
+/** Safety numbers: every pinned device of a user, with the identity key we hold for it. */
+export const pinsOf = (user: string): Promise<{ device: number; identity: string }[]> =>
+  tx(['pins'], 'readonly', async (t) => {
+    const s = t.objectStore('pins');
+    const keys = (await wrap(s.getAllKeys())) as string[];
+    const vals = (await wrap(s.getAll())) as string[];
+    const out: { device: number; identity: string }[] = [];
+    keys.forEach((k, i) => {
+      const cut = k.lastIndexOf('/');
+      if (k.slice(0, cut) === user) out.push({ device: Number(k.slice(cut + 1)), identity: vals[i]! });
     });
-    return out;
-  } catch {
-    return fallback;
-  }
+    return out.sort((a, b) => a.device - b.device);
+  });
+
+/** Accepting a changed key: forget every pin and session for the user so the next send starts clean. */
+export const forgetPeer = (user: string): Promise<void> =>
+  tx(['pins', 'sessions'], 'readwrite', async (t) => {
+    for (const name of ['pins', 'sessions'] as const) {
+      const s = t.objectStore(name);
+      const keys = (await wrap(s.getAllKeys())) as string[];
+      for (const k of keys) if (k.slice(0, k.lastIndexOf('/')) === user) await wrap(s.delete(k));
+    }
+  });
+
+export const isProcessed = (id: number): Promise<boolean> => tx(['processed'], 'readonly', async (t) => (await wrap(t.objectStore('processed').getKey(id))) !== undefined);
+export const markProcessed = (id: number): Promise<void> => tx(['processed'], 'readwrite', async (t) => void (await wrap(t.objectStore('processed').put(1, id))));
+
+/** Stores a message. Returns it with its local id, or null when (chat, author, client id) is already there. */
+export function putMessage(m: Omit<Msg, 'id'>): Promise<Msg | null> {
+  return tx(['messages'], 'readwrite', async (t) => {
+    const s = t.objectStore('messages');
+    if ((await wrap(s.index('ref').getKey([m.chat_id, m.author, m.client_id]))) !== undefined) return null;
+    const id = (await wrap(s.add(m))) as number;
+    return { ...m, id };
+  });
 }
 
-export const kvGet = <T>(key: string): Promise<T | undefined> => run(['kv'], 'readonly', (tx) => wrap<T | undefined>(tx.objectStore('kv').get(key)), undefined);
-export const kvSet = (key: string, value: unknown): Promise<void> => run(['kv'], 'readwrite', async (tx) => void tx.objectStore('kv').put(value, key), undefined);
-export const kvDel = (key: string): Promise<void> => run(['kv'], 'readwrite', async (tx) => void tx.objectStore('kv').delete(key), undefined);
+export const findMessage = (chat: number, author: string, clientId: string): Promise<Msg | undefined> =>
+  tx(['messages'], 'readonly', (t) => wrap<Msg | undefined>(t.objectStore('messages').index('ref').get([chat, author, clientId])));
 
-export const outboxAll = (): Promise<PendingRow[]> => run(['outbox'], 'readonly', (tx) => wrap<PendingRow[]>(tx.objectStore('outbox').getAll()), []);
-export const outboxPut = (p: PendingRow): Promise<void> => run(['outbox'], 'readwrite', async (tx) => void tx.objectStore('outbox').put(p), undefined);
-export const outboxDel = (clientId: string): Promise<void> => run(['outbox'], 'readwrite', async (tx) => void tx.objectStore('outbox').delete(clientId), undefined);
+export const getMessage = (id: number): Promise<Msg | undefined> => tx(['messages'], 'readonly', (t) => wrap<Msg | undefined>(t.objectStore('messages').get(id)));
 
-export const draftGet = (channel: number): Promise<string | undefined> => run(['drafts'], 'readonly', (tx) => wrap<string | undefined>(tx.objectStore('drafts').get(channel)), undefined);
-export const draftSet = (channel: number, text: string): Promise<void> =>
-  run(['drafts'], 'readwrite', async (tx) => void (text ? tx.objectStore('drafts').put(text, channel) : tx.objectStore('drafts').delete(channel)), undefined);
+async function patchMessage(id: number, f: (m: Msg) => void): Promise<void> {
+  await tx(['messages'], 'readwrite', async (t) => {
+    const s = t.objectStore('messages');
+    const m = await wrap<Msg | undefined>(s.get(id));
+    if (!m) return;
+    f(m);
+    await wrap(s.put(m));
+  });
+}
 
-/** Newest cached messages of a channel, oldest first. */
-export const cacheGet = (channel: number): Promise<Message[]> =>
-  run(['messages'], 'readonly', async (tx) => {
-    const all = await wrap<Message[]>(tx.objectStore('messages').index('channel').getAll(channel));
-    return all.sort((a, b) => a.id - b.id).slice(-CACHE_PER_CHANNEL);
-  }, []);
+export const setContent = (id: number, content: string, edited: number) => patchMessage(id, (m) => ((m.content = content), (m.edited = edited)));
+export const markDeleted = (id: number) => patchMessage(id, (m) => ((m.content = ''), (m.deleted = true)));
 
-/** Stores messages, then trims the channel to its newest CACHE_PER_CHANNEL and the cache to the most recently used channels. */
-export const cachePut = (channel: number, msgs: Message[]): Promise<void> =>
-  run(['messages', 'touched'], 'readwrite', async (tx) => {
-    const store = tx.objectStore('messages');
-    for (const m of msgs) store.put(m);
-    tx.objectStore('touched').put(Date.now(), channel);
-    const have = await wrap<Message[]>(store.index('channel').getAll(channel));
-    if (have.length > CACHE_PER_CHANNEL) {
-      have.sort((x, y) => x.id - y.id).slice(0, have.length - CACHE_PER_CHANNEL).forEach((m) => store.delete([m.channel_id, m.id]));
-    }
-    const t = tx.objectStore('touched');
-    const stamps = await wrap<IDBValidKey[]>(t.getAllKeys());
-    if (stamps.length > CACHE_CHANNELS) {
-      const vals = await Promise.all(stamps.map(async (k) => [k, (await wrap<number>(t.get(k))) as number] as const));
-      vals.sort((a, b) => a[1] - b[1]).slice(0, stamps.length - CACHE_CHANNELS).forEach(([k]) => {
-        t.delete(k);
-        const range = IDBKeyRange.bound([k, -Infinity], [k, Infinity]);
-        store.delete(range);
-      });
-    }
-  }, undefined);
+/** Up to `limit` messages of a chat older than `before` (or the newest), oldest first. */
+export function history(chat: number, before: number | null, limit: number): Promise<Msg[]> {
+  return tx(['messages'], 'readonly', (t) => {
+    const range = IDBKeyRange.bound([chat, 0], [chat, before === null ? Number.MAX_SAFE_INTEGER : before - 1]);
+    return new Promise<Msg[]>((res, rej) => {
+      const out: Msg[] = [];
+      const c = t.objectStore('messages').index('chat').openCursor(range, 'prev');
+      c.onerror = () => rej(c.error);
+      c.onsuccess = () => {
+        const cur = c.result;
+        if (!cur || out.length >= limit) return res(out.reverse());
+        out.push(cur.value as Msg);
+        cur.continue();
+      };
+    });
+  });
+}
 
-export const cacheDelete = (channel: number, id: number): Promise<void> => run(['messages'], 'readwrite', async (tx) => void tx.objectStore('messages').delete([channel, id]), undefined);
+export const readUpto = async (chat: number): Promise<number> => (await tx(['reads'], 'readonly', (t) => wrap<number | undefined>(t.objectStore('reads').get(chat)))) ?? 0;
 
-/** Removes everything this app stored. Called on sign out. */
-export const wipe = (): Promise<void> =>
-  run(['kv', 'outbox', 'drafts', 'messages', 'touched'], 'readwrite', async (tx) => {
-    for (const s of ['kv', 'outbox', 'drafts', 'messages', 'touched']) tx.objectStore(s).clear();
-  }, undefined);
+/** Moves the read marker forward. Returns whether it moved. */
+export const setReadUpto = (chat: number, upto: number): Promise<boolean> =>
+  tx(['reads'], 'readwrite', async (t) => {
+    const s = t.objectStore('reads');
+    const cur = (await wrap<number | undefined>(s.get(chat))) ?? 0;
+    if (upto <= cur) return false;
+    await wrap(s.put(upto, chat));
+    return true;
+  });
+
+/** Messages from other people in the chat that are newer than the read marker and not deleted. */
+export async function unread(chat: number, me: string): Promise<number> {
+  const upto = await readUpto(chat);
+  return tx(['messages'], 'readonly', (t) => {
+    const range = IDBKeyRange.bound([chat, upto + 1], [chat, Number.MAX_SAFE_INTEGER]);
+    return new Promise<number>((res, rej) => {
+      let n = 0;
+      const c = t.objectStore('messages').index('chat').openCursor(range);
+      c.onerror = () => rej(c.error);
+      c.onsuccess = () => {
+        const cur = c.result;
+        if (!cur) return res(n);
+        const m = cur.value as Msg;
+        if (m.author !== me && !m.deleted) n++;
+        cur.continue();
+      };
+    });
+  });
+}
+
+export const outboxPut = (o: OutRow): Promise<void> => tx(['outbox'], 'readwrite', async (t) => void (await wrap(t.objectStore('outbox').put(o))));
+export const outboxDel = (clientId: string): Promise<void> => tx(['outbox'], 'readwrite', async (t) => void (await wrap(t.objectStore('outbox').delete(clientId))));
+/** Oldest first, so sends and their edits and deletes keep their order. */
+export const outboxAll = async (): Promise<OutRow[]> => ((await tx(['outbox'], 'readonly', (t) => wrap<OutRow[]>(t.objectStore('outbox').getAll()))) as OutRow[]).sort((a, b) => a.created - b.created || (a.client_id < b.client_id ? -1 : 1));
+
+/** Signing out: forget everything this browser held. */
+export async function wipe(): Promise<void> {
+  await tx([...STORES], 'readwrite', async (t) => {
+    for (const s of STORES) await wrap(t.objectStore(s).clear());
+  });
+}

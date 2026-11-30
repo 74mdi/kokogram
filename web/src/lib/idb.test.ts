@@ -1,52 +1,92 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CACHE_CHANNELS, CACHE_PER_CHANNEL, cacheGet, cachePut, draftGet, draftSet, kvGet, kvSet, outboxAll, outboxDel, outboxPut, wipe } from './idb';
-import type { Message } from './protocol';
+import { findMessage, forgetPeer, history, isProcessed, keep, kvGet, kvSet, markDeleted, markProcessed, outboxAll, outboxDel, outboxPut, pinsOf, putMessage, readUpto, setContent, setReadUpto, unread, wipe, type Msg, type OutRow } from './idb';
+import { sealingKey } from './keystore';
 
-const msg = (channel: number, id: number): Message => ({ id, channel_id: channel, author: 'a', client_id: 'c' + id, content: 'm' + id, reply_to: null, created: id, edited: null, deleted: false });
+const m = (chat: number, author: string, cid: string): Omit<Msg, 'id'> => ({ chat_id: chat, author, client_id: cid, content: 'text ' + cid, reply_to: null, created: 1, edited: null, deleted: false });
+const out = (cid: string, created: number): OutRow => ({ client_id: cid, chat_id: 1, kind: 'msg', content: 'hi', reply_to: null, payload: '{}', prepared: null, created });
 
 beforeEach(() => wipe());
 
-describe('idb', () => {
-  it('stores and clears the session key', async () => {
-    await kvSet('session', { token: 't' });
-    expect(await kvGet('session')).toEqual({ token: 't' });
-    await wipe();
-    expect(await kvGet('session')).toBeUndefined();
+describe('messages', () => {
+  it('assigns ascending local ids and refuses a duplicate (chat, author, client id)', async () => {
+    const a = await putMessage(m(1, 'bob', 'a'));
+    const b = await putMessage(m(1, 'bob', 'b'));
+    expect(a!.id).toBeLessThan(b!.id);
+    expect(await putMessage(m(1, 'bob', 'a'))).toBeNull();
+    expect(await putMessage(m(1, 'eve', 'a'))).not.toBeNull();
+    expect((await findMessage(1, 'bob', 'b'))!.id).toBe(b!.id);
   });
-  it('keeps the outbox until a message is acknowledged', async () => {
-    await outboxPut({ client_id: 'x', channel_id: 1, content: 'hi', reply_to: null, created: 1 });
-    await outboxPut({ client_id: 'y', channel_id: 1, content: 'yo', reply_to: null, created: 2 });
-    expect((await outboxAll()).map((p) => p.client_id).sort()).toEqual(['x', 'y']);
+  it('pages history oldest first and per chat', async () => {
+    for (let i = 0; i < 5; i++) await putMessage(m(1, 'bob', 'c' + i));
+    await putMessage(m(2, 'bob', 'other'));
+    const newest = await history(1, null, 3);
+    expect(newest.map((x) => x.client_id)).toEqual(['c2', 'c3', 'c4']);
+    const older = await history(1, newest[0]!.id, 3);
+    expect(older.map((x) => x.client_id)).toEqual(['c0', 'c1']);
+  });
+  it('edits and deletes in place', async () => {
+    const a = (await putMessage(m(1, 'bob', 'a')))!;
+    await setContent(a.id, 'new', 9);
+    expect(await findMessage(1, 'bob', 'a')).toMatchObject({ content: 'new', edited: 9 });
+    await markDeleted(a.id);
+    expect(await findMessage(1, 'bob', 'a')).toMatchObject({ content: '', deleted: true });
+  });
+  it('counts unread from others after the read marker, ignoring own and deleted messages', async () => {
+    const a = (await putMessage(m(1, 'bob', 'a')))!;
+    await putMessage(m(1, 'me', 'mine'));
+    const c = (await putMessage(m(1, 'bob', 'c')))!;
+    await putMessage(m(1, 'bob', 'd'));
+    await markDeleted(c.id);
+    expect(await unread(1, 'me')).toBe(2);
+    expect(await setReadUpto(1, a.id)).toBe(true);
+    expect(await setReadUpto(1, a.id)).toBe(false);
+    expect(await readUpto(1)).toBe(a.id);
+    expect(await unread(1, 'me')).toBe(1);
+  });
+});
+
+describe('keys and the rest', () => {
+  it('keeps pins and sessions per device and forgets a peer completely', async () => {
+    await keep.pinPut('bob', 1, 'k1');
+    await keep.pinPut('bob', 2, 'k2');
+    await keep.pinPut('bobby', 1, 'other');
+    await keep.sessionPut('bob', 1, 'k1', 'pickle');
+    expect(await pinsOf('bob')).toEqual([{ device: 1, identity: 'k1' }, { device: 2, identity: 'k2' }]);
+    expect(await keep.sessionGet('bob', 1)).toEqual({ identity: 'k1', pickle: 'pickle' });
+    await forgetPeer('bob');
+    expect(await pinsOf('bob')).toEqual([]);
+    expect(await keep.sessionGet('bob', 1)).toBeUndefined();
+    expect(await pinsOf('bobby')).toHaveLength(1);
+  });
+  it('keeps the outbox in send order until acknowledged', async () => {
+    await outboxPut(out('y', 2));
+    await outboxPut(out('x', 1));
+    expect((await outboxAll()).map((p) => p.client_id)).toEqual(['x', 'y']);
     await outboxDel('x');
     expect((await outboxAll()).map((p) => p.client_id)).toEqual(['y']);
   });
-  it('saves and removes drafts', async () => {
-    await draftSet(7, 'half a thought');
-    expect(await draftGet(7)).toBe('half a thought');
-    await draftSet(7, '');
-    expect(await draftGet(7)).toBeUndefined();
+  it('remembers processed envelopes', async () => {
+    expect(await isProcessed(7)).toBe(false);
+    await markProcessed(7);
+    expect(await isProcessed(7)).toBe(true);
   });
-  it('caches messages in order and keeps only the newest per channel', async () => {
-    await cachePut(1, Array.from({ length: CACHE_PER_CHANNEL + 25 }, (_, i) => msg(1, i + 1)));
-    const got = await cacheGet(1);
-    expect(got.length).toBe(CACHE_PER_CHANNEL);
-    expect(got[0].id).toBe(26);
-    expect(got.at(-1)!.id).toBe(CACHE_PER_CHANNEL + 25);
+  it('wipe forgets everything', async () => {
+    await kvSet('x', 1);
+    await putMessage(m(1, 'bob', 'a'));
+    await wipe();
+    expect(await kvGet('x')).toBeUndefined();
+    expect(await history(1, null, 10)).toEqual([]);
   });
-  it('updates a cached message in place', async () => {
-    await cachePut(2, [msg(2, 1)]);
-    await cachePut(2, [{ ...msg(2, 1), content: 'edited' }]);
-    const got = await cacheGet(2);
-    expect(got).toHaveLength(1);
-    expect(got[0].content).toBe('edited');
-  });
-  it('evicts the least recently used channels', async () => {
-    for (let c = 1; c <= CACHE_CHANNELS + 3; c++) {
-      await cachePut(c, [msg(c, 1)]);
-      await new Promise((r) => setTimeout(r, 2));
-    }
-    expect(await cacheGet(1)).toHaveLength(0);
-    expect(await cacheGet(CACHE_CHANNELS + 3)).toHaveLength(1);
+});
+
+describe('sealing key', () => {
+  it('is 32 random bytes, stable across calls, and never stored in the clear', async () => {
+    const k = await sealingKey();
+    expect(k).toHaveLength(32);
+    expect(await sealingKey()).toEqual(k);
+    const stored = (await kvGet<{ wrapper: CryptoKey; ct: ArrayBuffer }>('sealing-key'))!;
+    expect(stored.wrapper.extractable).toBe(false);
+    expect(new Uint8Array(stored.ct)).not.toEqual(k);
   });
 });

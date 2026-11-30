@@ -1,4 +1,4 @@
-import type { AppState, Message, ServerIcon } from './protocol';
+import type { AppState } from './protocol';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -22,14 +22,28 @@ export function serverBase(override: string | null, buildTime: string, origin: s
 
 export const wsUrl = (base: string) => base.replace(/^http/, 'ws') + '/ws';
 
-export interface MemberInfo {
-  username: string;
-  role: 'owner' | 'admin' | 'member';
-  /** ms epoch. For memberships older than the server upgrade this is the account creation time. */
-  joined: number;
-  account_created: number;
-  messages: number;
-  online: boolean;
+export interface DeviceKey {
+  device_id: number;
+  device: string;
+  identity_key: string;
+  signing_key: string;
+}
+
+export interface Bundle {
+  device_id: number;
+  device: string;
+  identity_key: string;
+  signing_key: string;
+  signed_prekey: { id: number; key: string; signature: string };
+  one_time_prekey: { id: number; key: string } | null;
+}
+
+export interface DeviceInfo {
+  id: number;
+  name: string;
+  created: number;
+  last_active: number;
+  current: boolean;
 }
 
 export class Api {
@@ -59,33 +73,27 @@ export class Api {
     return json as T;
   }
 
-  register = (username: string, password: string) => this.call<{ token: string; username: string }>('POST', '/api/register', { username, password });
-  login = (username: string, password: string) => this.call<{ token: string; username: string }>('POST', '/api/login', { username, password });
+  register = (username: string, password: string, device: string) => this.call<{ token: string; username: string }>('POST', '/api/register', { username, password, device });
+  login = (username: string, password: string, device: string) => this.call<{ token: string; username: string }>('POST', '/api/login', { username, password, device });
   logout = () => this.call<unknown>('POST', '/api/logout');
   state = () => this.call<AppState>('GET', '/api/state');
-  history = (channel: number, before?: number, limit = 50) =>
-    this.call<Message[]>('GET', `/api/channels/${channel}/messages?limit=${limit}${before ? '&before=' + before : ''}`);
-  createServer = (name: string) => this.call<{ server_id: number }>('POST', '/api/servers', { name });
-  createChannel = (server: number, name: string) => this.call<{ channel_id: number }>('POST', `/api/servers/${server}/channels`, { name });
-  invite = (server: number) => this.call<{ code: string }>('POST', `/api/servers/${server}/invites`);
-  join = (code: string) => this.call<{ server_id: number }>('POST', '/api/join', { code });
+  openChat = (username: string) => this.call<{ chat_id: number }>('POST', '/api/chats', { username });
+  chatSettings = (chat: number, b: { pinned?: boolean; muted?: boolean; archived?: boolean }) => this.call<unknown>('POST', `/api/chats/${chat}/settings`, b);
+  searchUsers = (q: string) => this.call<string[]>('GET', `/api/users?q=${encodeURIComponent(q)}`);
+  devices = () => this.call<DeviceInfo[]>('GET', '/api/devices');
+  putBundle = (b: unknown) => this.call<unknown>('PUT', '/api/keys/bundle', b);
+  addOtks = (one_time_prekeys: unknown) => this.call<unknown>('POST', '/api/keys/otks', { one_time_prekeys });
+  keyCount = async () => (await this.call<{ count: number }>('GET', '/api/keys/count')).count;
+  /** Who holds which identity, without claiming any one-time key. */
+  deviceKeys = async (name: string) => (await this.call<{ devices: DeviceKey[] }>('GET', `/api/keys/${encodeURIComponent(name)}/devices`)).devices;
+  /** One device's bundle. The server hands out one of its one-time keys with it, once. */
+  bundle = async (name: string, device: number) => {
+    const r = await this.call<{ devices: Bundle[] }>('GET', `/api/keys/${encodeURIComponent(name)}?device=${device}`);
+    if (!r.devices[0]) throw new ApiError(404, 'That device has no keys.');
+    return r.devices[0];
+  };
   appearanceGet = () => this.call<{ appearance: { theme: string; shape: string; accent: string } | null }>('GET', '/api/appearance');
   appearancePut = (a: { theme: string; shape: string; accent: string }) => this.call<unknown>('PUT', '/api/appearance', a);
-  pushKey = () => this.call<{ key: string }>('GET', '/api/push/key');
   pushAdd = (b: { kind: string; endpoint: string; p256dh?: string; auth?: string }) => this.call<unknown>('POST', '/api/push', b);
   pushRemove = (endpoint: string) => this.call<unknown>('POST', '/api/push/remove', { endpoint });
-  memberInfo = (server: number, name: string) =>
-    this.call<MemberInfo>('GET', `/api/servers/${server}/members/${encodeURIComponent(name)}`);
-  openDm = (username: string) => this.call<{ channel_id: number }>('POST', '/api/dms', { username });
-  createCategory = (server: number, name: string) => this.call<{ category_id: number }>('POST', `/api/servers/${server}/categories`, { name });
-  renameCategory = (id: number, name: string) => this.call<unknown>('POST', `/api/categories/${id}/rename`, { name });
-  deleteCategory = (id: number) => this.call<unknown>('POST', `/api/categories/${id}/delete`);
-  setChannelCategory = (channel: number, category: number | null) => this.call<unknown>('POST', `/api/channels/${channel}/category`, { category });
-  searchUsers = (q: string) => this.call<string[]>('GET', `/api/users?q=${encodeURIComponent(q)}`);
-  serverSettings = (server: number, b: { name?: string; icon?: ServerIcon | null }) => this.call<unknown>('POST', `/api/servers/${server}/settings`, b);
-  renameChannel = (id: number, name: string) => this.call<unknown>('POST', `/api/channels/${id}/rename`, { name });
-  deleteChannel = (id: number) => this.call<unknown>('POST', `/api/channels/${id}/delete`);
-  leaveServer = (server: number) => this.call<unknown>('POST', `/api/servers/${server}/leave`);
-  deleteServer = (server: number, name: string) => this.call<unknown>('POST', `/api/servers/${server}/delete`, { name });
-  kick = (server: number, name: string) => this.call<unknown>('DELETE', `/api/servers/${server}/members/${encodeURIComponent(name)}`);
 }
