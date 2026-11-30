@@ -1,8 +1,8 @@
 <resources>
     <style name="Theme.Kokogram" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/kokogram_splash_bg</item>
-        <item name="android:statusBarColor">@color/kokogram_splash_bg</item>
-        <item name="android:navigationBarColor">@color/kokogram_splash_bg</item>
+        <item name="android:windowBackground">@color/kokogram_bar</item>
+        <item name="android:statusBarColor">@color/kokogram_bar</item>
+        <item name="android:navigationBarColor">@color/kokogram_bar</item>
         <item name="android:windowSplashScreenBackground">@color/kokogram_splash_bg</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_kokogram_fg</item>
     </style>

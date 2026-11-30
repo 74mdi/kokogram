@@ -1,4 +1,5 @@
 <resources>
     <color name="kokogram_icon_bg">#111110</color>
-    <color name="kokogram_splash_bg">#ffffff</color>
+    <color name="kokogram_splash_bg">#111110</color>
+    <color name="kokogram_bar">#ffffff</color>
 </resources>

@@ -38,6 +38,8 @@ jobs:
           test -f "$app/Assets.car"
           ls "$app" | grep -E '^AppIcon.*\.png$'
           plutil -extract CFBundleIcons xml1 -o - "$app/Info.plist" | grep -q AppIcon
+          test -d "$app/LaunchScreen.storyboardc"
+          test "$(plutil -extract UILaunchStoryboardName raw "$app/Info.plist")" = LaunchScreen
       - name: ad-hoc sign with the application-identifier entitlement
         run: |
           brew install ldid

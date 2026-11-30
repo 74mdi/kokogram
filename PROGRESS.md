@@ -202,6 +202,15 @@ on X11 without libxkbcommon-x11 (now a .deb dependency). Closing the window with
 quits the app, which is the designed fallback. Not verified: the tray icon itself (the rig has no
 StatusNotifier host), autostart actually launching at login, Wayland, Windows, macOS.
 
+## Icon and splash (phase 6)
+
+New monochrome mark on every target: Linux (hicolor PNGs, .ico, window and tray icon), web
+(favicon, PWA icons), Android (adaptive launcher with a monochrome layer, status icon, splash on
+all versions), iOS (app icon set and a LaunchScreen storyboard, which iOS 12 needs to run at full
+screen). Looked at as rendered PNGs. The Android and iOS resources compile in CI only, and have
+not been seen on a device or simulator yet. The desktop has no splash (it opens straight to the
+sign-in screen).
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

@@ -4,6 +4,14 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- A new app icon and splash on every target: one speech bubble with a dot, monochrome. Rasters
+  come from design/tools/appicon.sh. The Android splash is dark on every version, and iOS now has
+  a launch screen (without one iOS 12 ran the app letterboxed).
+
 ## [0.2.1] - 2026-11-30
 
 ### Fixed
