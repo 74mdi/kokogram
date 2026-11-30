@@ -11,7 +11,9 @@ kokogram-core = { path = "../kokogram-core" }
 kokogram-platform = { path = "../kokogram-platform" }
 # tiny-skia is the default renderer; the wgpu feature adds the GPU one.
 iced = { version = "0.14", default-features = false, features = ["tiny-skia", "tokio", "x11", "wayland", "crisp", "svg", "image", "advanced"] }
-tokio = { version = "1", default-features = false, features = ["sync"] }
+tokio = { version = "1", default-features = false, features = ["sync", "rt"] }
+# A native file dialog. On Linux it talks to the desktop portal, so no GTK is linked.
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
 [features]

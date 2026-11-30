@@ -268,6 +268,14 @@ enum Msg {
     Core(Event),
     Input(String),
     Send,
+    /// Open a file dialog to pick a picture for the open chat.
+    Attach,
+    /// A picture file chosen or dropped on the window, to send to the open chat.
+    Picture(PathBuf),
+    /// Open a file dialog to pick my profile picture.
+    PickAvatar,
+    /// Set my profile picture from this file, or take it back with none.
+    SetAvatar(Option<PathBuf>),
     Select(i64),
     JumpTo(i64),
     JumpAt(Option<f32>),
@@ -354,6 +362,35 @@ fn hhmm_in<Tz: chrono::TimeZone>(secs: i64, zone: &Tz) -> String {
 
 fn hhmm(secs: i64) -> String {
     hhmm_in(secs, &chrono::Local)
+}
+
+/// The file the person picks in the system dialog, or none when they cancel.
+async fn pick_picture() -> Option<PathBuf> {
+    rfd::AsyncFileDialog::new().add_filter("pictures", &["png", "jpg", "jpeg", "webp"]).pick_file().await.map(|f| f.path().to_path_buf())
+}
+
+/// The largest file read for a picture. The core draws it again at a sendable size.
+const PICK_MAX: u64 = 32 * 1024 * 1024;
+
+fn read_picture(path: &std::path::Path) -> Result<Vec<u8>, CoreError> {
+    let big = std::fs::metadata(path).map_err(|e| CoreError::Invalid(format!("That file cannot be opened: {e}")))?.len() > PICK_MAX;
+    if big {
+        return Err(CoreError::Invalid("That picture is too large.".into()));
+    }
+    std::fs::read(path).map_err(|e| CoreError::Invalid(format!("That file cannot be opened: {e}")))
+}
+
+async fn send_picture(core: Core, chat: i64, caption: String, path: PathBuf, reply: Option<i64>) -> Result<(), CoreError> {
+    tokio::task::spawn_blocking(move || core.send_picture(chat, &caption, &read_picture(&path)?, reply).map(|_| ())).await.map_err(|e| CoreError::Internal(e.to_string()))?
+}
+
+async fn set_avatar(core: Core, path: Option<PathBuf>) -> Result<(), CoreError> {
+    tokio::task::spawn_blocking(move || {
+        let file = path.map(|p| read_picture(&p)).transpose()?;
+        core.set_avatar(file.as_deref())
+    })
+    .await
+    .map_err(|e| CoreError::Internal(e.to_string()))?
 }
 
 fn err(e: CoreError) -> String {
@@ -782,6 +819,21 @@ impl App {
                     Err(e) => self.notice = Some(err(e)),
                 }
             }
+            Msg::Attach => return Task::perform(pick_picture(), |p| p.map_or(Msg::Tick, Msg::Picture)),
+            Msg::Picture(path) => {
+                let Some(ch) = self.current else { return Task::none() };
+                if !self.signed_in || self.editing.is_some() {
+                    return Task::none();
+                }
+                let (core, caption, reply) = (self.core.clone(), self.input.trim().to_string(), self.reply.take());
+                self.input.clear();
+                return Task::perform(send_picture(core, ch, caption, path, reply), Msg::Done);
+            }
+            Msg::PickAvatar => return Task::perform(pick_picture(), |p| p.map_or(Msg::Tick, |p| Msg::SetAvatar(Some(p)))),
+            Msg::SetAvatar(path) => {
+                let core = self.core.clone();
+                return Task::perform(set_avatar(core, path), Msg::Done);
+            }
             Msg::Select(id) => self.selected_msg = if self.selected_msg == Some(id) { None } else { Some(id) },
             Msg::Reply(id) => {
                 self.reply = Some(id);
@@ -1141,6 +1193,7 @@ impl App {
                 POINTER[1].store(position.y.to_bits(), std::sync::atomic::Ordering::Relaxed);
                 None
             }
+            iced::Event::Window(iced::window::Event::FileDropped(path)) => Some(Msg::Picture(path)),
             iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape), .. }) => Some(Msg::Escape),
             // Ctrl+K search, Ctrl+, settings, Alt+Up / Alt+Down previous and next chat.
             iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key, modifiers, .. }) => {
@@ -1609,7 +1662,8 @@ impl App {
         }
         let radius = if above { iced::border::Radius { top_left: 0.0, top_right: 0.0, bottom_left: r_md(), bottom_right: r_md() } } else { r_md().into() };
         let send: Element<'_, Msg> = if self.editing.is_some() { self.ibtn_at(CHECK, "save", Some(Msg::Send), tooltip::Position::Top) } else if self.input.trim().is_empty() { space().into() } else { self.ibtn_at(SEND, "send", Some(Msg::Send), tooltip::Position::Top) };
-        let comp = container(row![text_input(&format!("message {}", self.peer_of(ch)), &self.input).id("composer").on_input(Msg::Input).on_submit(Msg::Send).padding([7.0, 8.0]).size(TEXT_BASE).width(Fill).style(move |_, s| bare_field_style(p, s)), send].spacing(SPACE_1).align_y(iced::Center))
+        let attach: Element<'_, Msg> = if self.editing.is_some() { space().into() } else { self.ibtn_at(IMAGE, "send a picture, or drop one here", Some(Msg::Attach), tooltip::Position::Top) };
+        let comp = container(row![attach, text_input(&format!("message {}", self.peer_of(ch)), &self.input).id("composer").on_input(Msg::Input).on_submit(Msg::Send).padding([7.0, 8.0]).size(TEXT_BASE).width(Fill).style(move |_, s| bare_field_style(p, s)), send].spacing(SPACE_1).align_y(iced::Center))
             .padding([2.0, SPACE_1])
             .style(move |_| container::Style { background: flat(p.surface), border: Border { radius, width: 1.0, color: p.line }, ..Default::default() });
         container(col.push(container(comp).padding(iced::Padding { top: SPACE_1, right: SPACE_3, bottom: SPACE_3, left: SPACE_3 })).width(Fill).height(Fill)).style(move |_| fill(p.bg)).into()
@@ -1757,12 +1811,21 @@ impl App {
                 button::Style { background: flat(if hover { p.highlight } else { p.surface2 }), text_color: p.danger, border: Border { radius: r_md().into(), ..Default::default() }, ..Default::default() }
             }).into()
         };
+        let me = self.core.session_info().map(|s| s.username).unwrap_or_default();
+        let mut picture_row = Row::new().spacing(SPACE_2).align_y(iced::Center);
+        if let Some(a) = self.avatar_chip(&me) {
+            picture_row = picture_row.push(a);
+        }
+        let picture_row: Element<'_, Msg> = picture_row.push(seg("choose a picture".into(), false, Msg::PickAvatar)).push(seg("remove".into(), false, Msg::SetAvatar(None))).into();
         let mut card = Column::new()
             .spacing(SPACE_4)
             .padding(SPACE_4)
             .width(420)
             .push(row![icon(SETTINGS, SIZE_ICON, p.ink2), text("settings").size(TEXT_MD).font(MEDIUM).color(p.ink), space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel))].spacing(SPACE_2).align_y(iced::Center))
-            .push(group("Appearance", false))
+            .push(group("Profile picture", false))
+            .push(column![text("Shown beside your name").size(TEXT_SM).font(MEDIUM).color(p.ink2), picture_row].spacing(SPACE_2))
+            .push(text("Your chats get it, and your other devices. The middle square of the picture is used, at 128 pixels.").size(TEXT_XS).color(p.ink3))
+            .push(group("Appearance", true))
             .push(field("Theme", tr.into()))
             .push(field("Accent color", column![ar, row![hexin, text(if bad { "use six hex digits" } else { "custom color" }).size(TEXT_XS).color(if bad { p.danger } else { p.ink3 })].spacing(SPACE_2).align_y(iced::Center)].spacing(SPACE_2).into()))
             .push(field("Button and panel shape", sr.into()))
