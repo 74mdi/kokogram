@@ -3,10 +3,11 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-11-30 (run 3).
+Last updated: 2026-11-30 (run 4).
 
 Rust workspace after the chat rewrite: `cargo build --workspace` and
-`cargo test --workspace` green (54 tests), kokogram-ffi also green with
+`cargo test --workspace` green (65 tests, 11 of them the crypto crate's
+end-to-end suite), kokogram-ffi also green with
 the `blocking` feature the iOS build uses. Web client: svelte-check,
 vitest (43) and the production build were green at the rename commit;
 its API layer still targets v1 routes and is rewritten in phase 3.
@@ -48,8 +49,20 @@ its API layer still targets v1 routes and is rewritten in phase 3.
 
 ## Phase 2 - E2EE
 
-- [ ] `kokogram-crypto` crate (decision: vodozemac, see docs/decisions.md).
-- [ ] Key bundles, per-device identities, 1:1 encrypted messages.
+- [x] `kokogram-crypto` crate (decision: vodozemac, see docs/decisions.md
+      and docs/crypto.md). Per-device identities, signed prekeys verified
+      before session setup, 50-key one-time prekey batches with
+      replenishment, triple-DH + Double Ratchet sessions, encrypted
+      pickles for keystore storage, 60-digit safety numbers, opaque
+      base64 wire frames. Typed errors, no unwrap/expect/panic outside
+      tests (clippy-denied). 11 end-to-end tests run and green: both
+      handshake paths, two-way conversation, out-of-order delivery,
+      tampered signatures, strangers, foreign prekey frames, storage
+      roundtrips, replenishment.
+- [ ] Server key-bundle endpoints, protocol v3 ciphertext fanout per
+      device, mailbox semantics with a 30-day TTL.
+- [ ] client-core crypto integration: key generation, bundle upload,
+      per-device encrypt fanout, decrypt with resend/reset path.
 
 ## Phases 3-8
 
