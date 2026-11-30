@@ -2,7 +2,7 @@
 
 Kokogram has five clients. They all talk to the same server and share the same client logic, written once in Rust. This page says what each one can do, and what it can't.
 
-Kokogram is mid-rewrite from koko's servers-and-channels model to a pure chat model: a note to yourself and direct messages, nothing else. The server and the desktop client are done. The web, Android and iOS clients still speak the old API and are being rewritten, so right now they compile (where noted) but do not function against the current server. That changes phase by phase; PROGRESS.md in the repo tracks it honestly.
+Kokogram is mid-rewrite from koko's servers-and-channels model to a pure chat model: a note to yourself and direct messages, nothing else. The server, the desktop client and the web client are done. The Android and iOS clients still speak the old API and are being rewritten, so right now they do not function against the current server. That changes phase by phase; PROGRESS.md in the repo tracks it honestly.
 
 ## Web
 

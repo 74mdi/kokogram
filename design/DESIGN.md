@@ -32,9 +32,9 @@ Four themes, same roles: bg, surface, surface2, highlight, ink, ink2, ink3, line
 Space 4, 8, 12, 16, 24, 32, 48, 64. Radius: 8 small, 10 row, 14 control, 22 panel, pill. Touch target 44. Row height 36 on pointer devices, 44 on touch. Icon 18.
 
 ## Layout
-- Desktop (1080 and up): server rail 56, channel list 232, messages, members 216.
-- Tablet (720 to 1079): rail, channel list, messages. Members open as a sheet.
-- Phone: one pane. A drawer holds servers and channels, swipe from the left edge. Members and actions are bottom sheets. Back returns up the stack.
+- Desktop (1080 and up): chat list 280, conversation. Details open as a sheet.
+- Tablet (720 to 1079): chat list and conversation side by side.
+- Phone: one pane. The chat list opens a conversation, back returns. Actions are bottom sheets.
 - Max content width in messages: none. The pane is the width.
 
 ## Message row
