@@ -1,5 +1,5 @@
 name: ios
-# The iPhone app. build.yml calls this for release tags; run it by hand to try an iOS change without a release.
+# The iPhone app. release.yml calls this for release tags; run it by hand to try an iOS change without a release.
 on:
   workflow_dispatch:
   workflow_call:

@@ -1,0 +1,73 @@
+name: release
+# Pushing a tag like v0.1.0 builds every package and publishes a GitHub release.
+# Run it by hand (Actions tab) to build the same files as artifacts without publishing anything.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+env:
+  VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.0.0-dev' }}
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-dev libwayland-dev libx11-dev fakeroot
+      - run: cargo build --release --locked -p kokogram-client
+      - name: tarball and deb
+        run: |
+          v=${VERSION#v}
+          mkdir out
+          packaging/linux/stage.sh target/release/kokogram-client "stage" /usr "$v"
+          tar -C stage -czf "out/kokogram-$v-linux-x86_64.tar.gz" usr
+          packaging/linux/deb.sh target/release/kokogram-client "$v" "out/kokogram_${v}_amd64.deb"
+          dpkg-deb -I "out/kokogram_${v}_amd64.deb" | head -8
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: out/* }
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: aarch64-linux-android }
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: cargo install cargo-ndk --locked
+      - name: native library for arm64
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --release --locked -p kokogram-ffi
+      - name: apk
+        working-directory: android
+        env:
+          KOKOGRAM_VERSION_NAME: ${{ env.VERSION }}
+          KOKOGRAM_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          ./gradlew assembleRelease --no-daemon
+          mkdir -p ../out
+          cp app/build/outputs/apk/release/*.apk "../out/kokogram-${VERSION#v}-android-arm64.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: out/* }
+  ios:
+    uses: ./.github/workflows/ios.yml
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, android, ios]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: checksums and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${VERSION#v}
+          mv dist/kokogram-unsigned.ipa "dist/kokogram-$v-ios12-unsigned.ipa"
+          (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+          gh release create "$VERSION" dist/* --title "Kokogram $VERSION" --notes-file docs/release-notes.md
