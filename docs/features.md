@@ -24,7 +24,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Read receipts, sending | run | run | compile | compile |
 | Pin, mute, archive a chat | run | compile | compile | compile |
 | Search in a chat | compile | compile | compile | compile |
-| Block a person | **absent** | compile | compile | **absent** |
+| Block a person | run | compile | compile | **absent** |
 | Safety numbers | run | compile | compile | compile |
 | Notifications | compile | compile | compile | compile |
 | Theme, shape and accent | compile | compile | compile | compile |
@@ -51,8 +51,10 @@ message. Not every row in the table was driven that way, which is why the other 
 - **Typing indicator on iOS**: absent on the first pass, built since (sent as you type, shown above the
   composer, cleared after five seconds). Compile-only like every other iOS cell.
 - **Blocking a person**: the core has `block`, `unblock` and `blocked`, the server has
-  `/api/users/:name/block`, and the desktop and Android clients both call them. The web client has no
-  block control and the iOS client does not call it at all. Two clients short of the other two, open.
+  `/api/users/:name/block`, and the desktop and Android clients both call them. The web client had no
+  block control at all and iOS does not call the function. Web is closed: a block button in the
+  profile panel, a notice and a disabled composer in a blocked chat, the blocked list read back from
+  the server, and `web/e2e/chat.mjs` drives block and unblock end to end. iOS is still open.
 
 
 ## Untested on every client, and why
