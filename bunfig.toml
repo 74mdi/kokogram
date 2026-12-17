@@ -1,0 +1,4 @@
+# The suites live in their own packages: server (bun) and web (vitest). Running `bun test` at the root used to walk
+# into the web sources and fail on Svelte runes, which looks like a red suite when everything is green.
+[test]
+root = "./server"
