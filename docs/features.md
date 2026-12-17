@@ -24,7 +24,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Read receipts, sending | run | run | compile | compile |
 | Pin, mute, archive a chat | run | compile | compile | compile |
 | Search in a chat | compile | compile | compile | compile |
-| Block a person | compile | compile | compile | compile |
+| Block a person | **absent** | compile | compile | **absent** |
 | Safety numbers | run | compile | compile | compile |
 | Notifications | compile | compile | compile | compile |
 | Theme, shape and accent | compile | compile | compile | compile |
@@ -46,13 +46,14 @@ The desktop client was driven here under Xvfb against a real server: sign up, th
 gate, opening a chat, sending, receiving, and the read marker appearing when the other side read the
 message. Not every row in the table was driven that way, which is why the other cells say compile.
 
-## The gap this table found, and what closed it
+## Gaps this table found
 
-On the first pass iOS had no typing indicator at all: no send on typing, no display of the other
-person typing, while the core already delivered the event and the other three clients used it. It is
-built now - sent from the text field as you type, shown above the composer, cleared after five seconds
-because the server never says stopped - and the iOS build in CI compiles it. It is compile-only, like
-every other iOS cell: nothing has been run on a device.
+- **Typing indicator on iOS**: absent on the first pass, built since (sent as you type, shown above the
+  composer, cleared after five seconds). Compile-only like every other iOS cell.
+- **Blocking a person**: the core has `block`, `unblock` and `blocked`, the server has
+  `/api/users/:name/block`, and the desktop and Android clients both call them. The web client has no
+  block control and the iOS client does not call it at all. Two clients short of the other two, open.
+
 
 ## Untested on every client, and why
 
