@@ -648,8 +648,14 @@ notifications (a PowerShell balloon), opening links (cmd) and autostart (the reg
 
 A `windows` job in `ci.yml` now builds `kokogram-client` on a `windows-latest` runner and runs the
 `kokogram-platform` tests there. It went green on the branch before it was merged (8c1cb47). So the
-desktop client **builds on Windows**; it has still never been **run** on Windows, and no installer
-exists for it. The page and `docs/features.md` say exactly that rather than "no packages yet".
+desktop client **builds on Windows**; it has still never been **run** on Windows.
+
+The same job now packages what it built: `kokogram-client.exe` (release build, 9.7 MB) and a
+`README.txt` in `kokogram-windows-x86_64.zip` (4.7 MB), uploaded as the `kokogram-windows-x86_64`
+artifact on every run. That is a preview, not a release: unsigned, so Windows warns on first start,
+and nobody has run it on Windows. It needs a server address on the sign-in screen, the same field the
+Linux build has, defaulting to `http://127.0.0.1:8080`; its data lives in `%APPDATA%\kokogram`. No tag
+was cut for it, and `release.yml` will pick up the same step when one is.
 
 ## Standing constraints
 
