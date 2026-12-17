@@ -633,8 +633,11 @@ and every cell says how it was verified - run, render, compile or absent. It exi
 features on every client" had only ever been checked by reading code, and reading code is how a stale
 claim survives.
 
-What it found on the first pass: **iOS has no typing indicator at all**, neither sending nor showing
-it, while the core already delivers the event and the other three clients use it.
+What it found on the first pass: **iOS had no typing indicator at all**, neither sending nor showing
+it, while the core already delivers the event and the other three clients use it. It is built now
+(14e43a7): sent from the text field as you type, shown above the composer, cleared after five seconds
+because the server never says stopped. The iOS build compiles it; like every other iOS cell it is
+compile-only until it runs on a device.
 
 ## Windows: compiled for the first time (2026-12-17)
 

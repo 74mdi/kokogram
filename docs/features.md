@@ -19,7 +19,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Profile pictures | run | compile | compile | compile |
 | Small groups | run | compile | compile | compile |
 | Mentions | compile | compile | compile | compile |
-| Typing indicator | run | compile | compile | **absent** |
+| Typing indicator | run | compile | compile | compile |
 | Read receipts, showing | run | run | render | render |
 | Read receipts, sending | run | run | compile | compile |
 | Pin, mute, archive a chat | run | compile | compile | compile |
@@ -46,11 +46,13 @@ The desktop client was driven here under Xvfb against a real server: sign up, th
 gate, opening a chat, sending, receiving, and the read marker appearing when the other side read the
 message. Not every row in the table was driven that way, which is why the other cells say compile.
 
-## The gap this table exists to find
+## The gap this table found, and what closed it
 
-iOS has no typing indicator at all: no send on typing, no display of the other person typing. The
-core already delivers the event and the other three clients use it. That is a real break of "the same
-features on every client" and it is on the list to fix.
+On the first pass iOS had no typing indicator at all: no send on typing, no display of the other
+person typing, while the core already delivered the event and the other three clients used it. It is
+built now - sent from the text field as you type, shown above the composer, cleared after five seconds
+because the server never says stopped - and the iOS build in CI compiles it. It is compile-only, like
+every other iOS cell: nothing has been run on a device.
 
 ## Untested on every client, and why
 
