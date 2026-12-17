@@ -379,7 +379,7 @@ private fun SwipeToReply(enabled: Boolean, onReply: () -> Unit, content: @Compos
     }
 }
 
-/** Grey bars where messages will be, shown only while the first page of an empty channel is still loading. */
+/** Grey bars where messages will be, shown only while the first page of an empty chat is still loading. */
 @Composable
 private fun Skeleton() {
     val c = Kokogram.colors

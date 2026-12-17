@@ -155,7 +155,7 @@ fun AppearanceSheet(m: Model) {
             ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }) { Label("Blocked in system settings. Tap to open them.", KokogramType.sm, c.warn) }
         Note(
-            "Made on this device while Kokogram is connected, and only when you are not looking at that channel. " +
+            "Made on this device while Kokogram is connected, and only when you are not looking at that chat. " +
                 "With the second switch on they say \"New message\" and nothing else.",
         )
         Group("Updates")

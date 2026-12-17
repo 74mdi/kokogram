@@ -45,8 +45,8 @@ class SheetUiTest {
 
     @Test fun iconButtonIsLabelledAndClickable() {
         var taps = 0
-        rule.setContent { KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) { IconBtn("search", "search this channel", { taps++ }) } }
-        rule.onNodeWithContentDescription("search this channel").assertIsDisplayed().performClick()
+        rule.setContent { KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) { IconBtn("search", "search this chat", { taps++ }) } }
+        rule.onNodeWithContentDescription("search this chat").assertIsDisplayed().performClick()
         assertEquals(1, taps)
     }
 

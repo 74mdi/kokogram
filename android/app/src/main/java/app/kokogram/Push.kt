@@ -10,7 +10,7 @@ import kotlin.concurrent.thread
 
 /**
  * UnifiedPush: a distributor app (ntfy, etc.) holds one connection for every app on the phone.
- * The server POSTs a tiny { channel, message } ping to our endpoint when the user has no live
+ * The server POSTs a tiny { chat } ping to our endpoint when the user has no live
  * socket. The ping carries no content: on receipt we just wake the connection service, and the
  * core fetches and notifies like it would on a normal websocket event.
  */
