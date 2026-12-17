@@ -35,6 +35,8 @@ class Store {
   avatars = $state<Record<string, Img>>({});
   chatId = $state<number | null>(null);
   messages = $state<Record<number, Msg[]>>({});
+  /** Per chat: the newest message of yours the other person has read. */
+  peerRead = $state<Record<number, number>>({});
   pending = $state<OutRow[]>([]);
   hasMore = $state<Record<number, boolean>>({});
   typing = $state<Record<number, Record<string, number>>>({});
@@ -212,6 +214,9 @@ class Store {
       case 'chat-read':
         await this.refreshUnread();
         break;
+      case 'receipt':
+        await this.refreshPeerRead(e.chat);
+        break;
       case 'presence':
         this.presenceTick++;
         break;
@@ -242,6 +247,11 @@ class Store {
     }
   }
 
+  private async refreshPeerRead(chat: number): Promise<void> {
+    const id = await this.engine!.peerRead(chat);
+    if (id !== null) this.peerRead[chat] = id;
+  }
+
   private async refreshPending(): Promise<void> {
     this.pending = this.chatId === null ? [] : await this.engine!.pending(this.chatId);
   }
@@ -251,6 +261,7 @@ class Store {
     this.error = '';
     await this.load(chat);
     await this.refreshPending();
+    await this.refreshPeerRead(chat);
     this.engine!.setForeground(chat);
   }
 

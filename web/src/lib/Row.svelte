@@ -5,7 +5,7 @@
   import type { Msg } from './idb';
   import type { Img } from './e2e';
   import { IMAGE_TEXT } from './rules';
-  let { m, id, flash = false, quote = null, onquote, onreply, mine, dim = false, onedit, ondelete, mention, onimage }: { m: Pick<Msg, 'author' | 'content' | 'created' | 'edited' | 'deleted' | 'image'>; id?: number; flash?: boolean; quote?: { author: string; content: string } | null; onquote?: () => void; onreply?: () => void; mine: boolean; dim?: boolean; onedit?: () => void; ondelete?: () => void; mention?: string; onimage?: (image: Img) => void } = $props();
+  let { m, id, flash = false, read = false, quote = null, onquote, onreply, mine, dim = false, onedit, ondelete, mention, onimage }: { m: Pick<Msg, 'author' | 'content' | 'created' | 'edited' | 'deleted' | 'image'>; id?: number; flash?: boolean; quote?: { author: string; content: string } | null; onquote?: () => void; onreply?: () => void; mine: boolean; dim?: boolean; onedit?: () => void; ondelete?: () => void; mention?: string; onimage?: (image: Img) => void; read?: boolean } = $props();
   const time = (t: number) => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
   /** Builds DOM nodes, never markup. See markdown.ts. */
   function body(node: HTMLElement, params: { text: string; mention?: string }) {
@@ -25,7 +25,7 @@
   <span class="time">{time(m.created)}</span>
   <span class={'who c' + slot(m.author).color} title={m.author}>{m.author}</span>
   <div class="text">
-    {#if m.deleted}<em class="gone">message deleted</em>{:else}{#if quote}<button type="button" class="quote" onclick={onquote} aria-label="Go to the message {quote.author} wrote"><b class={'c' + slot(quote.author).color}>{quote.author}</b> <span>{quote.content}</span></button>{/if}{#if m.image}<button class="pic-open" type="button" aria-label="Open full-size image" onclick={() => onimage?.(m.image!)}><img class="pic" src="data:{m.image.mime};base64,{m.image.data}" alt="Sent by {m.author}" loading="lazy" /></button>{/if}{#if !(m.image && m.content === IMAGE_TEXT)}<div use:body={{ text: m.content, mention }} dir={isRtl(m.content) ? 'rtl' : 'ltr'}></div>{/if}{#if m.edited}<span class="ed">edited</span>{/if}{/if}
+    {#if m.deleted}<em class="gone">message deleted</em>{:else}{#if quote}<button type="button" class="quote" onclick={onquote} aria-label="Go to the message {quote.author} wrote"><b class={'c' + slot(quote.author).color}>{quote.author}</b> <span>{quote.content}</span></button>{/if}{#if m.image}<button class="pic-open" type="button" aria-label="Open full-size image" onclick={() => onimage?.(m.image!)}><img class="pic" src="data:{m.image.mime};base64,{m.image.data}" alt="Sent by {m.author}" loading="lazy" /></button>{/if}{#if !(m.image && m.content === IMAGE_TEXT)}<div use:body={{ text: m.content, mention }} dir={isRtl(m.content) ? 'rtl' : 'ltr'}></div>{/if}{#if m.edited}<span class="ed">edited</span>{/if}{#if read}<span class="ed">read</span>{/if}{/if}
   </div>
   {#if !m.deleted && (onreply || (mine && onedit))}
     <span class="acts">

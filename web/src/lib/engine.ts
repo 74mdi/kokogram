@@ -18,6 +18,7 @@ export type EngineEvent =
   | { t: 'messages'; chat: number }
   | { t: 'outbox'; chat: number }
   | { t: 'chat-read'; chat: number }
+  | { t: 'receipt'; chat: number }
   | { t: 'presence' }
   | { t: 'avatars' }
   | { t: 'typing'; chat: number; user: string }
@@ -480,9 +481,9 @@ export class Engine {
     } catch {
       throw new Retry();
     }
-    const members = o.kind === 'read' ? null : this.groupMembers(o.chat_id);
+    const members = o.kind === 'read' || o.kind === 'receipt' ? null : this.groupMembers(o.chat_id);
     if (members) return this.prepareGroup(o, members, own);
-    const users = o.kind === 'read' || peer === me ? [me] : [peer, me];
+    const users = o.kind === 'read' || peer === me ? [me] : o.kind === 'receipt' ? [peer] : [peer, me];
     const targets = await this.deviceTargets(users, own, peer !== me ? peer : null);
     return this.sealEach(targets, new TextEncoder().encode(o.payload));
   }
@@ -555,7 +556,7 @@ export class Engine {
     if (!o) return;
     await this.db.outboxDel(clientId);
     this.emit({ t: 'outbox', chat: o.chat_id });
-    if (o.kind !== 'read' && o.kind !== 'avatar' && o.kind !== 'gkey') this.emit({ t: 'send-failed', client_id: clientId, chat: o.chat_id, message });
+    if (o.kind !== 'read' && o.kind !== 'receipt' && o.kind !== 'avatar' && o.kind !== 'gkey') this.emit({ t: 'send-failed', client_id: clientId, chat: o.chat_id, message });
   }
 
   private async outboxGet(clientId: string): Promise<OutRow | undefined> {
@@ -707,6 +708,19 @@ export class Engine {
         await this.keepAvatar(e.sender, p.image);
         return;
       }
+      case 'receipt': {
+        // Only the other person can say they read your message.
+        if (e.sender === me || p.upto.author !== me) return;
+        const m = await this.db.findMessage(chat, p.upto.author, p.upto.id);
+        if (!m) return;
+        const key = `peer-read:${chat}`;
+        const before = (await this.db.kvGet<number>(key)) ?? 0;
+        if (m.id > before) {
+          await this.db.kvSet(key, m.id);
+          this.emit({ t: 'receipt', chat });
+        }
+        return;
+      }
       case 'read': {
         // Only your own devices may move your read marker.
         if (e.sender !== me) return;
@@ -732,10 +746,19 @@ export class Engine {
     const me = this.needSession();
     const newest = (await this.db.history(chat, null, 1))[0];
     const had = (await this.db.unread(chat, me)) > 0;
-    if (newest && (await this.db.setReadUpto(chat, newest.id))) await this.queue(chat, 'read', '', null, () => ({ kind: 'read', upto: { author: newest.author, id: newest.client_id } }));
+    if (newest && (await this.db.setReadUpto(chat, newest.id))) {
+      await this.queue(chat, 'read', '', null, () => ({ kind: 'read', upto: { author: newest.author, id: newest.client_id } }));
+      // Tell the other person, unless this is a note to yourself or a group, which has no single reader.
+      if (!this.groupMembers(chat) && this.chatPeer(chat) !== me) {
+        await this.queue(chat, 'receipt', '', null, () => ({ kind: 'receipt', upto: { author: newest.author, id: newest.client_id } }));
+      }
+    }
     if (had) this.emit({ t: 'state' });
     this.emit({ t: 'chat-read', chat });
   }
+
+  /** The newest message of yours the other person has read, as this device numbers them. */
+  peerRead = async (chat: number): Promise<number | null> => (await this.db.kvGet<number>(`peer-read:${chat}`)) ?? null;
 
   history = (chat: number, before: number | null, limit: number) => this.db.history(chat, before, limit);
   unread = (chat: number): Promise<number> => this.db.unread(chat, this.username ?? '');

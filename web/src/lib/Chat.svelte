@@ -51,6 +51,9 @@
   const who = $derived(Math.min(20, Math.max(7, ...msgs.map((m) => m.author.length), store.me.length)) + 5);
   const typers = $derived(Object.entries(store.typing[store.chatId ?? -1] ?? {}).filter(([n, t]) => t > now && n !== store.me).map(([n]) => n));
   const byId = $derived(new Map(msgs.map((x) => [x.id, x])));
+  // The last message of yours the other person has read gets the marker.
+  const readId = $derived(store.chatId === null ? null : (store.peerRead[store.chatId] ?? null));
+  const lastReadMine = $derived(readId === null ? null : (msgs.filter((m) => m.author === store.me && m.id <= readId).at(-1)?.id ?? null));
   const replying = $derived(replyTo === null ? null : (byId.get(replyTo) ?? null));
   let flash = $state<number | null>(null);
 
@@ -214,7 +217,7 @@
     <ol class="msgs" bind:this={list} {onscroll} aria-live="polite" aria-relevant="additions" aria-label="Message list">
       {#each msgs as m (m.id)}
         {@const q = m.reply_to === null ? null : (byId.get(m.reply_to) ?? null)}
-        <Row {m} id={m.id} flash={flash === m.id} quote={q} mention={chat?.kind === 'group' ? store.me : undefined} onimage={(v) => (image = v)} onquote={() => m.reply_to !== null && jump(m.reply_to)} onreply={() => { replyTo = m.id; editing = null; area?.focus(); }} mine={m.author === store.me} onedit={() => { editing = m.id; replyTo = null; draft = m.content; }} ondelete={() => store.remove(m.id)} />
+        <Row {m} id={m.id} flash={flash === m.id} quote={q} mention={chat?.kind === 'group' ? store.me : undefined} onimage={(v) => (image = v)} onquote={() => m.reply_to !== null && jump(m.reply_to)} onreply={() => { replyTo = m.id; editing = null; area?.focus(); }} mine={m.author === store.me} read={m.id === lastReadMine} onedit={() => { editing = m.id; replyTo = null; draft = m.content; }} ondelete={() => store.remove(m.id)} />
       {/each}
       {#each store.pending as p (p.client_id)}
         <Row m={{ author: store.me, content: p.content, image: p.image, created: Math.floor(p.created / 1e6), edited: null, deleted: false }} mention={chat?.kind === 'group' ? store.me : undefined} mine={false} dim />

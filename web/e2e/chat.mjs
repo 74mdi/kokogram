@@ -54,6 +54,9 @@ await pb.fill('#msg', 'hi alice');
 await pb.press('#msg', 'Enter');
 await pa.waitForSelector('.msg:has-text("hi alice")');
 
+// Bob has the chat open, so Alice's message is read on his side and the receipt comes back to her.
+await pa.waitForSelector('.msg .ed:has-text("read")');
+
 // Edit and delete from Alice's side show up on Bob's.
 const mine = pa.locator('.msg', { hasText: 'hello bob' });
 await mine.hover();

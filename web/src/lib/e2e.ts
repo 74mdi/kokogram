@@ -47,6 +47,8 @@ export type Payload =
   | { kind: 'delete'; target: string }
   /** Sent to your own devices: this chat is read up to `upto`. */
   | { kind: 'read'; upto: Ref }
+  /** Sent to the other person's devices: the message at `upto` has been read. */
+  | { kind: 'receipt'; upto: Ref }
   /** The sender's profile picture, or null to remove it. Only ever applies to the sender. */
   | { kind: 'avatar'; image: Img | null; ts: number }
   /** Sent over the pairwise session: the key to read this device's group messages from now on. */
@@ -78,6 +80,8 @@ export function parsePayload(bytes: Uint8Array): Payload | null {
       return str('target') ? { kind: 'delete', target: o.target as string } : null;
     case 'read':
       return isRef(o.upto) ? { kind: 'read', upto: o.upto } : null;
+    case 'receipt':
+      return isRef(o.upto) ? { kind: 'receipt', upto: o.upto } : null;
     case 'avatar':
       return num('ts') && (o.image === null || isImg(o.image)) ? { kind: 'avatar', image: o.image as Img | null, ts: o.ts as number } : null;
     case 'group_key':
