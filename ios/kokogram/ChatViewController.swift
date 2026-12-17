@@ -4,6 +4,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private let chatId: Int64
     private let table = UITableView()
     private let input = UITextField()
+    private let typingLabel = UILabel()
+    private var typingTimer: Timer?
     private var messages: [FfiMessage] = []
     private var replyTo: Int64?
     private var editId: Int64?
@@ -31,13 +33,19 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         Theme.placeholder(input, "message")
         input.returnKeyType = .send
         input.delegate = self
-        for v in [table, input] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
+        input.addTarget(self, action: #selector(typed), for: .editingChanged)
+        typingLabel.font = .systemFont(ofSize: 12)
+        typingLabel.isHidden = true
+        for v in [table, typingLabel, input] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
         bottom = input.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -6)
         NSLayoutConstraint.activate([
             table.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             table.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             table.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            table.bottomAnchor.constraint(equalTo: input.topAnchor, constant: -6),
+            table.bottomAnchor.constraint(equalTo: typingLabel.topAnchor, constant: -2),
+            typingLabel.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
+            typingLabel.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
+            typingLabel.bottomAnchor.constraint(equalTo: input.topAnchor, constant: -4),
             input.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
             input.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
             bottom,
@@ -60,8 +68,21 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         case let .messagesChanged(id) where id == chatId: reload()
         case let .outboxChanged(id) where id == chatId: reload()
         case let .receipt(id) where id == chatId: reload()
+        case let .typing(id, name) where id == chatId: showTyping(name)
         case let .keyChanged(name): warnKeyChanged(name)
         default: break
+        }
+    }
+
+    @objc private func typed() { Core.shared.core?.typing(chatId: chatId) }
+
+    /// The server says "typing" and never "stopped", so the line clears itself.
+    private func showTyping(_ name: String) {
+        typingLabel.text = "\(name) is typing"
+        typingLabel.isHidden = false
+        typingTimer?.invalidate()
+        typingTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
+            self?.typingLabel.isHidden = true
         }
     }
 
@@ -90,6 +111,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let p = Theme.palette
         view.backgroundColor = p.bg
         table.backgroundColor = p.bg
+        typingLabel.textColor = p.ink2
         input.backgroundColor = p.surface2
         input.textColor = p.ink
         Theme.placeholder(input, input.placeholder)
