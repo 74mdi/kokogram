@@ -68,7 +68,10 @@
     <li>Flatpak: <code>flatpak install --user ./kokogram-*.flatpak</code>, then run <code>flatpak run chat.kokogram.kokogram</code></li>
     <li>Android: Android 8 or newer, arm64. The APK is signed with a debug key, so Android asks you to allow installs from your browser or file manager. It has not been run on a device.</li>
     <li>iPhone: needs iOS 12 or newer. The .ipa is not signed, so iOS will not install it as is. Use TrollStore, a jailbreak, or sign it yourself with a sideloader. Built in CI, never run on a device.</li>
-    <li>Windows and macOS: no packages yet. Build from source. Or use the web app.</li>
+    <li>Windows and macOS: no packages yet. The Windows build compiles and its platform tests pass on
+      a Windows runner in CI, but it has never been run on Windows, and the macOS build has never been
+      compiled at all. No installer exists for either. Build from source and tell us what breaks, or
+      use the web app.</li>
   </ul>
   <p class="fine">The Linux client adds kokogram to the app menu. The tray icon needs a StatusNotifier host: KDE has one, GNOME needs the AppIndicator extension.</p>
   <h2 id="server">Run your own server</h2>

@@ -54,8 +54,10 @@ features on every client" and it is on the list to fix.
 
 ## Untested on every client, and why
 
-- **Windows and macOS desktop builds**: the code has Windows and macOS branches (paths, notifications,
-  opening links, autostart) and no CI job has ever built either. Nothing here can compile them.
+- **Windows desktop**: it compiles on a Windows runner in CI (the `windows` job builds the client and
+  runs the platform tests) and nothing has ever been run there, so it is compile-only on Windows.
+- **macOS desktop**: the code has macOS branches for the same four things and no CI job has ever
+  compiled it. Unknown, not working.
 - **Firefox and Safari**: only Chrome has been driven.
 - **Android and iOS on a device**: neither has run on hardware; the two `render` cells are the only
   pictures of either client drawing anything.
