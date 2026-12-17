@@ -44,6 +44,8 @@ class Store {
   private presenceTick = $state(0);
   /** Whose safety number changed and has not been accepted yet. */
   keyChanged = $state<string | null>(null);
+  /** People you have blocked. The server refuses their messages either way; this is the UI's copy. */
+  blocked = $state<string[]>([]);
   /** A new account has not yet said it saved its recovery phrase, so the app shows it first. */
   recoveryPending = $state(false);
   error = $state('');
@@ -147,6 +149,7 @@ class Store {
     this.link = e.link;
     this.syncState();
     await this.refreshUnread();
+    await this.refreshBlocked();
     setPusher((u) => void e.api.appearancePut(u).catch(() => {}));
     try {
       const r = (await e.api.appearanceGet()).appearance;
@@ -308,6 +311,29 @@ class Store {
   getDraft = (chat: number) => this.engine!.db.kvGet<string>('draft:' + chat);
   setDraft = (chat: number, text: string) => (text ? this.engine!.db.kvSet('draft:' + chat, text) : this.engine!.db.kvDel('draft:' + chat));
   safetyNumbers = (user: string) => this.engine!.safetyNumbers(user);
+
+  isBlocked(name: string): boolean {
+    return this.blocked.includes(name);
+  }
+
+  async refreshBlocked(): Promise<void> {
+    try {
+      this.blocked = await this.client.blocked();
+    } catch {
+      /* offline: keep what we had */
+    }
+  }
+
+  /** Block or unblock someone, then take the server's own list as the truth. */
+  async setBlocked(name: string, on: boolean): Promise<void> {
+    try {
+      if (on) await this.client.block(name);
+      else await this.client.unblock(name);
+      await this.refreshBlocked();
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : 'Could not change that.';
+    }
+  }
 
   async acceptKeyChange(user: string): Promise<void> {
     await this.engine!.acceptKeyChange(user);

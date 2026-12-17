@@ -86,6 +86,9 @@ export class Api {
   removeGroupMember = (chat: number, username: string) => this.call<unknown>('DELETE', `/api/groups/${chat}/members/${encodeURIComponent(username)}`);
   chatSettings = (chat: number, b: { pinned?: boolean; muted?: boolean; archived?: boolean }) => this.call<unknown>('POST', `/api/chats/${chat}/settings`, b);
   searchUsers = (q: string) => this.call<string[]>('GET', `/api/users?q=${encodeURIComponent(q)}`);
+  block = (name: string) => this.call<unknown>('POST', `/api/users/${encodeURIComponent(name)}/block`);
+  unblock = (name: string) => this.call<unknown>('POST', `/api/users/${encodeURIComponent(name)}/unblock`);
+  blocked = () => this.call<string[]>('GET', '/api/blocks');
   devices = () => this.call<DeviceInfo[]>('GET', '/api/devices');
   putBundle = (b: unknown) => this.call<unknown>('PUT', '/api/keys/bundle', b);
   addOtks = (one_time_prekeys: unknown) => this.call<unknown>('POST', '/api/keys/otks', { one_time_prekeys });

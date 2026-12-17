@@ -172,6 +172,18 @@ await pa.fill('#msg', 'cy is gone');
 await pa.press('#msg', 'Enter');
 await wait(pb, '.msg:has-text("cy is gone")');
 
+// Blocking: Alice blocks Bob from his profile, the composer refuses, and unblocking puts it back.
+await pa.click('.chan:has-text("' + bob + '")');
+await pa.getByRole('button', { name: 'Open profile' }).click();
+await pa.click('button:has-text("Block @")');
+await wait(pa, 'button:has-text("Unblock @")');
+await pa.getByRole('button', { name: 'Close' }).click();
+await wait(pa, 'text=Their messages are refused');
+assert.equal(await pa.locator('#msg').isDisabled(), true, 'the composer still sends to a blocked person');
+await pa.click('button:has-text("unblock")');
+await pa.waitForSelector('text=Their messages are refused', { state: 'detached' });
+assert.equal(await pa.locator('#msg').isDisabled(), false, 'the composer stayed disabled after unblocking');
+
 await pa.screenshot({ path: '/tmp/kokogram-web-alice.png' });
 await browser.close();
 assert.deepEqual(errors.filter((e) => !/favicon|manifest/.test(e)), []);

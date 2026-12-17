@@ -13,5 +13,15 @@
     <div class="profile-head"><Avatar {user} size={72} /><div><h3>@{user}</h3><p class="note">{store.isOnline(user) ? 'online now' : 'offline'}</p></div></div>
     <p class="note">Messages with @{user} are end-to-end encrypted. The server cannot read their text or attachments.</p>
     <p class="note">Profile pictures are shared only through encrypted chat messages and stay on your devices.</p>
+    <div class="field">
+      <button type="button" onclick={() => store.setBlocked(user, !store.isBlocked(user))}>
+        {store.isBlocked(user) ? 'Unblock @' + user : 'Block @' + user}
+      </button>
+      <p class="note">
+        {store.isBlocked(user)
+          ? 'Their messages are refused by the server while they are blocked. Unblocking lets them through again.'
+          : 'Blocking stops their messages reaching you. You can undo it here whenever you want.'}
+      </p>
+    </div>
   </dialog>
 </div>

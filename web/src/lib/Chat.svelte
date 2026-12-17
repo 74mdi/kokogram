@@ -224,6 +224,9 @@
       {/each}
     </ol>
     <p class="typing" aria-live="polite">{typers.length ? typers.join(', ') + (typers.length > 1 ? ' are typing' : ' is typing') : ''}</p>
+    {#if chat?.kind === 'dm' && store.isBlocked(title(chat))}
+      <p class="err" role="status">You blocked {title(chat)}. Their messages are refused. <button type="button" class="linkish" onclick={() => store.setBlocked(title(chat), false)}>unblock</button></p>
+    {/if}
     {#if store.notice}<p class="err" role="status">{store.notice}</p>{/if}
     {#if store.error}<p class="err" role="alert">{store.error}</p>{/if}
     {#if replying}
@@ -234,7 +237,7 @@
     {/if}
     <form class="composer" onsubmit={submit}>
       <label class="sr" for="msg">Message</label>
-      <textarea id="msg" bind:this={area} rows="1" placeholder={editing !== null ? 'Edit message, Esc to cancel' : 'Message'} bind:value={draft} onkeydown={keydown} oninput={() => { saveDraft(); if (store.chatId !== null) store.sendTyping(store.chatId); }}></textarea>
+      <textarea id="msg" bind:this={area} rows="1" placeholder={editing !== null ? 'Edit message, Esc to cancel' : 'Message'} bind:value={draft} onkeydown={keydown} disabled={chat?.kind === 'dm' && store.isBlocked(title(chat))} oninput={() => { saveDraft(); if (store.chatId !== null) store.sendTyping(store.chatId); }}></textarea>
       <label class="attach" class:unavailable={editing !== null} title="Attach a picture" aria-label="Attach a picture"><Icon name="image" /><input type="file" accept="image/*" class="sr" onchange={pick} disabled={editing !== null} /></label>
       <button class="send" aria-label="Send" title="Send" disabled={!(messageOk(draft) || (picked && draft.trim() === '' && editing === null))}><Icon name="send" /></button>
     </form>
