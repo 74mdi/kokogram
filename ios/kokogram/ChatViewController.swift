@@ -7,6 +7,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private var messages: [FfiMessage] = []
     private var replyTo: Int64?
     private var editId: Int64?
+    /// Newest message id of yours the other person has read in this chat, nil when they have read none.
+    private var peerRead: Int64?
     private var bottom = NSLayoutConstraint()
 
     init(chatId: Int64, name: String) {
@@ -57,6 +59,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         switch e {
         case let .messagesChanged(id) where id == chatId: reload()
         case let .outboxChanged(id) where id == chatId: reload()
+        case let .receipt(id) where id == chatId: reload()
         case let .keyChanged(name): warnKeyChanged(name)
         default: break
         }
@@ -119,6 +122,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         table.reloadData()
         if !messages.isEmpty { table.scrollToRow(at: IndexPath(row: messages.count - 1, section: 0), at: .bottom, animated: false) }
         core.markRead(chatId: chatId)
+        peerRead = core.peerRead(chatId: chatId)
     }
 
     private func header(for chat: FfiChat) -> UIView {
@@ -174,6 +178,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
                 self.table.scrollToRow(at: IndexPath(row: at, section: 0), at: .top, animated: Theme.shouldAnimate)
             }
         }
+        let mine = m.author == Core.shared.core?.state()?.username
+        cell.read.textColor = p.ink3
+        cell.showRead(mine && (peerRead.map { m.id <= $0 } ?? false))
         cell.selectionStyle = .none
         return cell
     }
@@ -213,6 +220,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 final class MessageCell: UITableViewCell {
     let author = UILabel()
     let body = UILabel()
+    let read = UILabel()
     private let picture = UIImageView()
     private let quoteBox = UIView()
     private let quoteLabel = UILabel()
@@ -243,7 +251,10 @@ final class MessageCell: UITableViewCell {
         picture.isUserInteractionEnabled = true
         picture.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(pictureTapped)))
         let who = UIStackView(arrangedSubviews: [author])
-        let stack = UIStackView(arrangedSubviews: [who, quoteBox, picture, body])
+        read.font = .systemFont(ofSize: 11)
+        read.text = "read"
+        read.isHidden = true
+        let stack = UIStackView(arrangedSubviews: [who, quoteBox, picture, body, read])
         stack.axis = .vertical
         stack.alignment = .leading
         stack.spacing = 2
@@ -278,6 +289,9 @@ final class MessageCell: UITableViewCell {
         picture.widthAnchor.constraint(equalToConstant: image.size.width * scale).isActive = true
         picture.heightAnchor.constraint(equalToConstant: image.size.height * scale).isActive = true
     }
+
+    /// The marker under your own message once the other person has read it.
+    func showRead(_ on: Bool) { read.isHidden = !on }
 
     @objc private func quoteTapped() { onQuote?() }
     @objc private func pictureTapped() { onPicture?() }
