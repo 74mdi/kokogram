@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import app.kokogram.design.Kokogram
 import app.kokogram.design.KokogramTheme
 import app.kokogram.design.ShapeName
 import app.kokogram.design.ThemeName
