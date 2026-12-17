@@ -631,6 +631,15 @@ export class Engine {
         if (err instanceof E2eError && err.kind === 'key-changed') {
           this.emit({ t: 'key-changed', user: err.user });
         } else {
+          // Say why, on the console only: the next failure of this kind should be diagnosable
+          // without guessing. Never in the chat, where it would read as noise to the person.
+          console.warn('kokogram: could not open an envelope', {
+            kind: err instanceof E2eError ? err.kind : String(err),
+            prekey: e.prekey,
+            sender: e.sender,
+            device: e.sender_device,
+            id: e.id,
+          });
           // The session is broken. Drop it so the next send from either side starts a new one.
           await this.db.sessionDrop(e.sender, e.sender_device);
           this.emit({ t: 'decrypt-failed', user: e.sender });
