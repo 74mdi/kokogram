@@ -181,13 +181,16 @@ its API layer still targets v1 routes and is rewritten in phase 3.
       reload keeps keys). All run in the CI `web` job.
 - [x] Bug found by driving a browser: with CORS on, a WebSocket upgrade
       crashed the server. Fixed with a unit test.
-- Gaps: no web push yet (the server does not implement Web Push; phase 5).
-  No images or avatars yet. Only Chrome was driven; Firefox and Safari are
-  untested. Chat pin, mute and archive have API support but no web UI.
-  Read receipts to the other person are not sent. The install script is
-  Debian and systemd only and has not been run against a real release yet
-  (no release exists until the v0.1.0 tag). The Dockerfile has not been
-  built with Docker.
+- Gaps as they stood when this phase was built, and what has closed since:
+  web push (closed in phase 5, subscription and switch in the web settings);
+  images and avatars on the web (closed in v0.2.0, see that section); chat
+  pin, mute and archive without a web UI (closed: the chat list has all three,
+  and `web/e2e/chat.mjs` drives them); read receipts to the other person not
+  sent (closed, see the read receipts section); the install script never run
+  against a real release (closed: run against the published v0.8.1 in the
+  phase 6 section). Still open: Firefox and Safari have not been driven, only
+  Chrome; the Dockerfile has not been built with Docker; service mode of the
+  install script needs root and systemd, which this machine does not have.
 
 ## Phase 4 - Android and iOS
 
