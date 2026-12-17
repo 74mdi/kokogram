@@ -501,6 +501,32 @@ is a dead control, which the brief forbids. It needs a decision: build read rece
 properly (a sealed receipt to the peer's devices and a marker in the chat on all four
 clients), or take the two toggles out until that exists.
 
+## Read receipts (2026-12-17)
+
+The desktop settings had "Send read receipts" and "Send typing indicators" toggles that
+did nothing: the server stored the three privacy flags and no client read them back,
+typing indicators went out whatever the toggle said, and there were no receipts to the
+other person at all.
+
+What is built now:
+
+- `Payload::Receipt` in the Rust core and in the web engine: when you read a chat, the
+  newest message id goes to the other person's devices sealed, the same way the read sync
+  to your own devices travels. It never goes to a group (a group has no single reader) and
+  never to a note to yourself.
+- Each side keeps what the other has read (`peer_reads` in the core's database,
+  `peer-read:<chat>` in the web's IndexedDB), and a receipt can only move forward.
+- The web client marks the last message of yours the other person has read with a small
+  "read" under it. Desktop, Android and iOS do not draw it yet.
+- The privacy flags are read at sign-in and cached, so the toggles gate what the device
+  sends: typing off sends no typing, receipts off sends no receipts. On the web there is
+  no privacy UI yet, so the defaults apply.
+
+Run: core 52 unit tests and 9 end-to-end tests green, including a new one where bob reads
+alice's message and alice's core reports the receipt names that message; web 54 unit tests
+green and `web/e2e/chat.mjs` now waits for the "read" marker on the sender's side before
+it passes.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
