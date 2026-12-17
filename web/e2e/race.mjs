@@ -26,30 +26,30 @@ async function account(name) {
   return page;
 }
 
-const runs = [];
 for (let i = 0; i < PAIRS; i++) {
   const a = `a${tag}${i}`, b = `b${tag}${i}`;
-  runs.push((async () => {
-    // Sign-ups one at a time: the server rate-limits a burst, and the race we are after is the
-    // first message, not eight registrations at once.
-    const pa = await account(a);
-    const pb = await account(b);
-    await pb.click('text=New chat');
-    await pb.fill('#dmq', a);
-    await pb.click(`.pick button:has-text("${a}")`);
-    await pb.waitForSelector(`.top h1:has-text("${a}")`);
-    const t0 = Date.now();
-    await pb.fill('#msg', 'first');
-    await pb.press('#msg', 'Enter');
-    await pa.waitForSelector(`.chan:has-text("${b}")`, { timeout: 20000 });
-    await pa.click(`.chan:has-text("${b}")`);
-    const outcome = await Promise.race([
-      pa.waitForSelector('.msg:has-text("first")', { timeout: 20000 }).then(() => 'arrived'),
-      pa.waitForSelector('text=could not be decrypted', { timeout: 20000 }).then(() => 'DECRYPT-FAILED'),
-    ]).catch(() => 'timed out');
-    return `${b} -> ${a}: ${outcome} after ${Date.now() - t0}ms`;
-  })());
+  const pa = await account(a);
+  const pb = await account(b);
+  // The real sequence: alice starts the chat and sends, bob replies in the session her prekey
+  // message created, and alice has to open that reply.
+  await pa.click('text=New chat');
+  await pa.fill('#dmq', b);
+  await pa.click(`.pick button:has-text("${b}")`);
+  await pa.waitForSelector(`.top h1:has-text("${b}")`);
+  await pa.fill('#msg', 'hello ' + b);
+  await pa.press('#msg', 'Enter');
+  await pb.waitForSelector(`.chan:has-text("${a}")`, { timeout: 20000 });
+  await pb.click(`.chan:has-text("${a}")`);
+  await pb.waitForSelector('.msg:has-text("hello ")', { timeout: 20000 });
+  const t0 = Date.now();
+  await pb.fill('#msg', 'hi ' + a);
+  await pb.press('#msg', 'Enter');
+  const outcome = await Promise.race([
+    pa.waitForSelector('.msg:has-text("hi ")', { timeout: 20000 }).then(() => 'arrived'),
+    pa.waitForSelector('text=could not be decrypted', { timeout: 20000 }).then(() => 'DECRYPT-FAILED'),
+  ]).catch(() => 'timed out');
+  console.log(`${b} -> ${a}: ${outcome} after ${Date.now() - t0}ms`);
+  await pa.context().close();
+  await pb.context().close();
 }
-const results = await Promise.allSettled(runs);
-for (const r of results) console.log(r.status === 'fulfilled' ? r.value : 'error: ' + r.reason?.message);
 await browser.close();

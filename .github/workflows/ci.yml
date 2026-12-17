@@ -72,6 +72,22 @@ jobs:
           npx vite preview --host 127.0.0.1 --port 4173 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/app/ >/dev/null && curl -sf http://127.0.0.1:18090/healthz >/dev/null && break; sleep 1; done
           node e2e/chat.mjs
+      # The first-message race, several passes on the runner that actually sees it fail. Each pass
+      # gets a fresh server, because registration is rate limited per address.
+      - working-directory: web
+        run: |
+          npx vite preview --host 127.0.0.1 --port 4173 &
+          sleep 3
+          for pass in 1 2 3; do
+            rm -f /tmp/race.db
+            KOKOGRAM_CORS_ORIGIN=http://127.0.0.1:4173 KOKOGRAM_BIND=127.0.0.1:18090 KOKOGRAM_DB=/tmp/race.db bun ../server/src/main.ts &
+            SRV=$!
+            sleep 2
+            echo "== pass $pass"
+            PAIRS=2 node e2e/race.mjs || true
+            kill $SRV 2>/dev/null || true
+            sleep 1
+          done
   # Gradle plus Robolectric is the slowest job, so it runs by hand (Actions tab, Run workflow), not on every push.
   windows:
     # Nothing has ever compiled the desktop client for Windows, and the code has Windows branches
