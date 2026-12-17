@@ -258,16 +258,16 @@ impl Cache {
     }
 
     /// Newest `limit` messages older than `before`, returned oldest first.
-    pub fn messages(&self, channel: i64, before: Option<i64>, limit: usize) -> Vec<Message> {
+    pub fn messages(&self, chat: i64, before: Option<i64>, limit: usize) -> Vec<Message> {
         let c = self.c();
         let Ok(mut s) = c.prepare(&format!("SELECT {COLS} FROM messages WHERE chat_id=? AND id<? ORDER BY id DESC LIMIT ?")) else { return vec![] };
-        let mut v: Vec<Message> = s.query_map(params![channel, before.unwrap_or(i64::MAX), limit as i64], row_msg).map(|it| it.flatten().collect()).unwrap_or_default();
+        let mut v: Vec<Message> = s.query_map(params![chat, before.unwrap_or(i64::MAX), limit as i64], row_msg).map(|it| it.flatten().collect()).unwrap_or_default();
         v.reverse();
         v
     }
 
-    pub fn newest_id(&self, channel: i64) -> i64 {
-        self.c().query_row("SELECT COALESCE(MAX(id),0) FROM messages WHERE chat_id=?", [channel], |r| r.get(0)).unwrap_or(0)
+    pub fn newest_id(&self, chat: i64) -> i64 {
+        self.c().query_row("SELECT COALESCE(MAX(id),0) FROM messages WHERE chat_id=?", [chat], |r| r.get(0)).unwrap_or(0)
     }
 
     /// Moves the read marker forward, never back. Returns true when it moved.
@@ -331,8 +331,8 @@ impl Cache {
     }
 
     /// The messages the UI shows as sending, in one chat or all of them.
-    pub fn outbox(&self, channel: Option<i64>) -> Vec<OutboxItem> {
-        self.outbox_rows("WHERE kind='msg' AND (?1 IS NULL OR chat_id=?1)", &channel).into_iter().map(|o| OutboxItem { client_id: o.client_id, chat_id: o.chat_id, content: o.content, reply_to: o.reply_to }).collect()
+    pub fn outbox(&self, chat: Option<i64>) -> Vec<OutboxItem> {
+        self.outbox_rows("WHERE kind='msg' AND (?1 IS NULL OR chat_id=?1)", &chat).into_iter().map(|o| OutboxItem { client_id: o.client_id, chat_id: o.chat_id, content: o.content, reply_to: o.reply_to }).collect()
     }
 
     pub fn session_get(&self, user: &str, device: i64) -> Option<(String, String)> {
@@ -415,11 +415,11 @@ impl Cache {
         let _ = c.execute("DELETE FROM processed WHERE id<?", [id - 2000]);
     }
 
-    /// Full-text search over cached messages. `channels` limits the scope (a server's channels or one channel).
-    pub fn search(&self, query: &str, channels: &[i64], limit: usize) -> Vec<Message> {
+    /// Full-text search over cached messages. `chats` limits the scope; empty means every chat.
+    pub fn search(&self, query: &str, chats: &[i64], limit: usize) -> Vec<Message> {
         let Some(q) = fts_query(query) else { return vec![] };
-        let ids = channels.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(",");
-        let scope = if channels.is_empty() { String::new() } else { format!("AND m.chat_id IN ({ids})") };
+        let ids = chats.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(",");
+        let scope = if chats.is_empty() { String::new() } else { format!("AND m.chat_id IN ({ids})") };
         let c = self.c();
         let sql = format!("SELECT {} FROM msg_fts f JOIN messages m ON m.id=f.rowid WHERE msg_fts MATCH ?1 AND m.deleted=0 {scope} ORDER BY m.id DESC LIMIT ?2", COLS.split(',').map(|x| format!("m.{x}")).collect::<Vec<_>>().join(","));
         let Ok(mut s) = c.prepare(&sql) else { return vec![] };

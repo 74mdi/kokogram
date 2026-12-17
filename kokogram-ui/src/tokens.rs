@@ -3,11 +3,11 @@ use crate::design::{Theme, BREAKPOINT_DESKTOP, BREAKPOINT_TABLET};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Layout {
-    /// One pane at a time, drawer-style navigation.
+    /// One pane at a time: the chat list, then the open chat.
     Phone,
-    /// Rail, channels and messages. Members open on demand.
+    /// Chat list and the open chat side by side. Group members open from the header.
     Tablet,
-    /// Rail, channels, messages, optional members.
+    /// The same two panes at the widest breakpoint.
     Desktop,
 }
 
