@@ -1,0 +1,63 @@
+# Features, client by client
+
+Every client is supposed to do the same things. This table is the check, and it is deliberately
+unflattering: a cell says how the feature was verified, not that it probably works.
+
+- **run** - exercised end to end on this machine: two accounts, a real server, the real client.
+- **render** - the client's own code drew it and the picture was looked at (Robolectric on Android,
+  a UIKit render test on iOS). It proves what it draws, not that the flow works on a phone.
+- **compile** - it builds in CI, and nothing more has been seen.
+- **absent** - the client does not have it.
+
+| Feature | Web | Desktop | Android | iOS |
+| --- | --- | --- | --- | --- |
+| Text messages, send and receive | run | run | compile | compile |
+| Reply to a message | run | compile | compile | compile |
+| Edit your message | run | compile | compile | compile |
+| Delete your message | run | compile | compile | compile |
+| Pictures in a message | run | compile | compile | compile |
+| Profile pictures | run | compile | compile | compile |
+| Small groups | run | compile | compile | compile |
+| Mentions | compile | compile | compile | compile |
+| Typing indicator | run | compile | compile | **absent** |
+| Read receipts, showing | run | run | render | render |
+| Read receipts, sending | run | run | compile | compile |
+| Pin, mute, archive a chat | run | compile | compile | compile |
+| Search in a chat | compile | compile | compile | compile |
+| Block a person | compile | compile | compile | compile |
+| Safety numbers | run | compile | compile | compile |
+| Notifications | compile | compile | compile | compile |
+| Theme, shape and accent | compile | compile | compile | compile |
+| Recovery phrase | run | run | compile | compile |
+| Password recovery | compile | compile | compile | compile |
+| Profile and display name | compile | compile | compile | compile |
+
+## What "run" means for the web
+
+`web/e2e/chat.mjs` drives two real browsers against the real Bun server and the built site: create
+two accounts, open a chat, send, receive, reply, edit, delete, compare safety numbers, pin, mute,
+archive, send a picture, set a profile picture, make a group and remove someone from it, and reload
+with keys intact. It runs in CI's `web` job and here by hand. Rows it does not touch say compile,
+because a unit test is not the same as the flow working.
+
+## What "run" means for the desktop
+
+The desktop client was driven here under Xvfb against a real server: sign up, the recovery phrase
+gate, opening a chat, sending, receiving, and the read marker appearing when the other side read the
+message. Not every row in the table was driven that way, which is why the other cells say compile.
+
+## The gap this table exists to find
+
+iOS has no typing indicator at all: no send on typing, no display of the other person typing. The
+core already delivers the event and the other three clients use it. That is a real break of "the same
+features on every client" and it is on the list to fix.
+
+## Untested on every client, and why
+
+- **Windows and macOS desktop builds**: the code has Windows and macOS branches (paths, notifications,
+  opening links, autostart) and no CI job has ever built either. Nothing here can compile them.
+- **Firefox and Safari**: only Chrome has been driven.
+- **Android and iOS on a device**: neither has run on hardware; the two `render` cells are the only
+  pictures of either client drawing anything.
+- **Real Web Push delivery** through a browser push service: the encryption and VAPID signing are
+  tested against the RFC vector, the delivery itself is not.

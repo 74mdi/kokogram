@@ -626,6 +626,16 @@ Run here, not assumed:
 Not run, and still marked untested: service mode (needs root and systemd), the deb/rpm/AppImage/flatpak
 builders (each needs its own toolchain), and `release.yml` end to end (it needs a tag).
 
+## Feature parity, checked (`docs/features.md`)
+
+The client-by-client table lives in `docs/features.md`: one row per feature, one column per client,
+and every cell says how it was verified - run, render, compile or absent. It exists because "the same
+features on every client" had only ever been checked by reading code, and reading code is how a stale
+claim survives.
+
+What it found on the first pass: **iOS has no typing indicator at all**, neither sending nor showing
+it, while the core already delivers the event and the other three clients use it.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
