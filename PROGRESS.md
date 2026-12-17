@@ -623,15 +623,20 @@ Run here, not assumed:
   screenshot of the site is only evidence of the site if the site was rebuilt after the change; the
   frame sent after the correction comes from a fresh `npm run build`.
 
+- The AppImage builder, for real, and the result runs: with `appimagetool` fetched to `~/.local/bin`
+  (FUSE is blocked here, so `APPIMAGE_EXTRACT_AND_RUN=1`), `packaging/linux/appimage.sh` built
+  `kokogram-0.8.1-x86_64.AppImage` (6.5 MB). Extracting it shows `AppRun`, the desktop entry, the icon
+  and the 13 MB binary at `usr/bin/kokogram`, and launching it under Xvfb draws the sign-in screen with
+  the server address field at `http://127.0.0.1:8080`. So the packaged app starts, not just builds.
 - The `.deb` builder, for real: a release build of the desktop client (13 MB) went through
   `packaging/linux/deb.sh` here and produced `kokogram_0.8.1_amd64.deb` (4.5 MB). `dpkg-deb -I` shows
   the fields it should (package, version, amd64, the libc/libxkbcommon depends, the recommends, the
   maintainer and homepage) and `dpkg-deb -c` shows the binary at `/usr/bin/kokogram`, the desktop
   entry and the hicolor icons. It was built and inspected, not installed.
 
-Not run, and still marked untested: service mode (needs root and systemd), the rpm, AppImage and
-flatpak builders (each needs a toolchain this machine does not have), and `release.yml` end to end
-(it needs a tag).
+Not run, and still marked untested: service mode (needs root and systemd); the rpm and flatpak
+builders, which need `rpmbuild` and `flatpak-builder` and cannot be installed here because `sudo` is
+blocked by the sandbox's no-new-privileges flag; and `release.yml` end to end (it needs a tag).
 
 ## Feature parity, checked (`docs/features.md`)
 
