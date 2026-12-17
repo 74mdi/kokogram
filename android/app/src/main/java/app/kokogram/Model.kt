@@ -83,6 +83,8 @@ class Model(private val app: App) : ViewModel() {
     var refocus by mutableStateOf(0)
     /** Unread count the chat had when it was opened, for the divider. */
     var openUnread by mutableStateOf(0)
+    /** Newest message id of yours the other person has read in this chat, null when they have read none. */
+    var peerRead by mutableStateOf<Long?>(null)
     /** Unsent text per chat. Kept for the life of the process. */
     val drafts = HashMap<Long, String>()
 
@@ -104,6 +106,7 @@ class Model(private val app: App) : ViewModel() {
                 is FfiEvent.StateChanged -> refresh()
                 is FfiEvent.MessagesChanged -> { unreadTick++; if (event.chatId == chatId) { typingJob?.cancel(); typing = null; reload() } }
                 is FfiEvent.ChatRead -> unreadTick++
+                is FfiEvent.Receipt -> if (event.chatId == chatId) peerRead = core.peerRead(event.chatId)
                 is FfiEvent.PresenceChanged -> presenceTick++
                 is FfiEvent.Typing -> if (event.chatId == chatId) showTyping(event.username)
                 is FfiEvent.KeyChanged -> { keyChanged = event.username; notice = "${event.username}'s safety number changed. Check it before you accept." }
@@ -153,6 +156,7 @@ class Model(private val app: App) : ViewModel() {
         val list = core.cached(id, null, window).sortedBy { it.id.takeIf { i -> i > 0 } ?: Long.MAX_VALUE }
         messages.clear(); messages.addAll(list)
         core.markRead(id)
+        peerRead = core.peerRead(id)
         unreadTick++
     }
 
@@ -186,6 +190,7 @@ class Model(private val app: App) : ViewModel() {
         core.setForeground(chat)
         window = 100u
         messages.clear()
+        peerRead = null
         typing = null
         if (chat != null) reload()
         unreadTick++

@@ -190,7 +190,9 @@ private fun MessageItem(
                         Text(time, KokogramType.xs, c.ink3, maxLines = 1)
                     }
                     body()
-                }
+                    if (mine && m.peerRead?.let { msg.id <= it } == true) {
+                        Text("read", KokogramType.xs, c.ink3, Modifier.padding(top = 2.dp))
+                    }
             }
         }
     }
