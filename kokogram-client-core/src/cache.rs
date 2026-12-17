@@ -31,6 +31,7 @@ CREATE TABLE outbox(client_id TEXT PRIMARY KEY, chat_id INTEGER NOT NULL, kind T
 CREATE TABLE sessions(username TEXT NOT NULL, device INTEGER NOT NULL, identity TEXT NOT NULL, pickle TEXT NOT NULL, PRIMARY KEY(username, device));
 CREATE TABLE pins(username TEXT NOT NULL, device INTEGER NOT NULL, identity TEXT NOT NULL, PRIMARY KEY(username, device));
 CREATE TABLE reads(chat_id INTEGER PRIMARY KEY, upto INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS peer_reads(chat_id INTEGER NOT NULL, username TEXT NOT NULL, upto INTEGER NOT NULL, PRIMARY KEY(chat_id, username));
 CREATE TABLE processed(id INTEGER PRIMARY KEY);
 ";
 
@@ -268,6 +269,16 @@ impl Cache {
 
     pub fn newest_id(&self, chat: i64) -> i64 {
         self.c().query_row("SELECT COALESCE(MAX(id),0) FROM messages WHERE chat_id=?", [chat], |r| r.get(0)).unwrap_or(0)
+    }
+
+    /// Records how far `user` has read in `chat`, never moving back. Returns true when it moved.
+    pub fn set_peer_read(&self, chat_id: i64, user: &str, id: i64) -> bool {
+        self.c().execute("INSERT INTO peer_reads VALUES(?1,?2,?3) ON CONFLICT(chat_id,username) DO UPDATE SET upto=?3 WHERE ?3>upto", params![chat_id, user, id]).map(|n| n > 0).unwrap_or(false)
+    }
+
+    /// The newest message in `chat` that `user` has read, as this device numbers them.
+    pub fn peer_read(&self, chat_id: i64, user: &str) -> Option<i64> {
+        self.c().query_row("SELECT upto FROM peer_reads WHERE chat_id=? AND username=?", params![chat_id, user], |r| r.get(0)).ok()
     }
 
     /// Moves the read marker forward, never back. Returns true when it moved.
@@ -536,6 +547,19 @@ mod tests {
         assert_eq!(c.search("alpha", &[2], 10).iter().map(|x| x.id).collect::<Vec<_>>(), [two]);
         assert!(c.search("\"unbalanced AND (", &[], 10).is_empty());
         assert!(c.search("   ", &[], 10).is_empty());
+    }
+
+    #[test]
+    fn a_peer_read_marker_only_moves_forward() {
+        let c = Cache::open(":memory:").unwrap();
+        let a = c.put_message(&m(1, "me", "1", "one")).unwrap();
+        let b = c.put_message(&m(1, "me", "2", "two")).unwrap();
+        assert_eq!(c.peer_read(1, "bob"), None, "nothing read yet");
+        assert!(c.set_peer_read(1, "bob", b));
+        assert_eq!(c.peer_read(1, "bob"), Some(b));
+        assert!(!c.set_peer_read(1, "bob", a), "the marker never moves back");
+        assert_eq!(c.peer_read(1, "bob"), Some(b));
+        assert_eq!(c.peer_read(1, "carol"), None, "each person has their own marker");
     }
 
     #[test]

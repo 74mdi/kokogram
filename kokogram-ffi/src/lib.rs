@@ -223,6 +223,8 @@ pub enum FfiEvent {
     MessagesChanged { chat_id: i64 },
     OutboxChanged { chat_id: i64 },
     ChatRead { chat_id: i64 },
+    /// The other person read messages of yours in this chat. Read `peer_read`.
+    Receipt { chat_id: i64 },
     Typing { chat_id: i64, username: String },
     PresenceChanged,
     SendFailed { client_id: String, chat_id: i64, message: String },
@@ -242,6 +244,7 @@ impl From<core::Event> for FfiEvent {
             E::MessagesChanged { chat_id } => FfiEvent::MessagesChanged { chat_id },
             E::OutboxChanged { chat_id } => FfiEvent::OutboxChanged { chat_id },
             E::ChatRead { chat_id } => FfiEvent::ChatRead { chat_id },
+            E::Receipt { chat_id } => FfiEvent::Receipt { chat_id },
             E::Typing { chat_id, username } => FfiEvent::Typing { chat_id, username },
             E::PresenceChanged => FfiEvent::PresenceChanged,
             E::SendFailed { client_id, chat_id, message } => FfiEvent::SendFailed { client_id, chat_id, message },
@@ -358,6 +361,11 @@ impl KokogramCore {
 
     pub fn mark_read(&self, chat_id: i64) {
         self.core.mark_read(chat_id)
+    }
+
+    /// The newest message of yours in this chat that the other person has read, or none.
+    pub fn peer_read(&self, chat_id: i64) -> Option<i64> {
+        self.core.peer_read(chat_id)
     }
 
     /// Messages from others in the chat that this device has not seen yet.

@@ -304,3 +304,31 @@ fn a_recovery_phrase_gets_back_into_an_account_and_signs_the_old_device_out() {
     assert!(again.block_on(again.sign_in(url.clone(), "carol".into(), "correct horse battery".into(), false, None)).is_err());
     again.block_on(again.sign_in(url, "carol".into(), "brand new password".into(), false, None)).unwrap();
 }
+
+#[test]
+fn a_read_receipt_reaches_the_person_who_sent() {
+    let srv = start_server("receipt");
+    let alice = client(&srv, "ana", "laptop");
+    let bob = client(&srv, "ben", "phone");
+
+    let chat = alice.block_on(alice.open_chat("ben")).unwrap();
+    bob.block_on(bob.open_chat("ana")).unwrap();
+
+    alice.send(chat, "did you see this", None).unwrap();
+    wait_for("ben gets the message", || bob.cached(chat, None, 10).len() == 1);
+    assert_eq!(alice.peer_read(chat), None, "nothing is read yet");
+
+    bob.mark_read(chat);
+    wait_for("the receipt reaches alice", || alice.peer_read(chat).is_some());
+    let mine = alice.cached(chat, None, 10).into_iter().find(|m| m.content == "did you see this").unwrap();
+    assert_eq!(alice.peer_read(chat), Some(mine.id), "the receipt names the newest message ben read");
+    assert_eq!(bob.peer_read(chat), None, "ben sent nothing, so he has no receipt of his own");
+
+    // A note to yourself has nobody to send a receipt to.
+    let note = alice.block_on(alice.open_chat("ana")).unwrap();
+    alice.send(note, "buy milk", None).unwrap();
+    wait_for("the note is stored", || alice.cached(note, None, 10).len() == 1);
+    alice.mark_read(note);
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(alice.peer_read(note), None);
+}

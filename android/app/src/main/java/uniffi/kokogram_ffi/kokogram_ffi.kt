@@ -851,6 +851,8 @@ internal open class UniffiVTableCallbackInterfaceEventListener(
 
 
 
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -913,6 +915,8 @@ fun uniffi_kokogram_ffi_checksum_method_kokogramcore_new_recovery_phrase(
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_open_chat(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_outbox(
+): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_peer_read(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_picture(
 ): Short
@@ -1079,6 +1083,8 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_new_recovery_phrase(`ptr`: Pointe
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_open_chat(`ptr`: Pointer,`username`: RustBuffer.ByValue,
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_outbox(`ptr`: Pointer,`chatId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_peer_read(`ptr`: Pointer,`chatId`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_picture(`ptr`: Pointer,`messageId`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -1338,6 +1344,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_outbox() != 45853.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_peer_read() != 64093.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_picture() != 5894.toShort()) {
@@ -2233,6 +2242,11 @@ public interface KokogramCoreInterface {
     fun `outbox`(`chatId`: kotlin.Long?): List<FfiOutboxItem>
     
     /**
+     * The newest message of yours in this chat that the other person has read, or none.
+     */
+    fun `peerRead`(`chatId`: kotlin.Long): kotlin.Long?
+    
+    /**
      * The picture sent with this message, if it had one.
      */
     fun `picture`(`messageId`: kotlin.Long): FfiPicture?
@@ -2788,6 +2802,21 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_outbox(
         it, FfiConverterOptionalLong.lower(`chatId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The newest message of yours in this chat that the other person has read, or none.
+     */override fun `peerRead`(`chatId`: kotlin.Long): kotlin.Long? {
+            return FfiConverterOptionalLong.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_peer_read(
+        it, FfiConverterLong.lower(`chatId`),_status)
 }
     }
     )
@@ -4052,6 +4081,14 @@ sealed class FfiEvent {
         companion object
     }
     
+    /**
+     * The other person read messages of yours in this chat. Read `peer_read`.
+     */
+    data class Receipt(
+        val `chatId`: kotlin.Long) : FfiEvent() {
+        companion object
+    }
+    
     data class Typing(
         val `chatId`: kotlin.Long, 
         val `username`: kotlin.String) : FfiEvent() {
@@ -4114,17 +4151,20 @@ public object FfiConverterTypeFfiEvent : FfiConverterRustBuffer<FfiEvent>{
             7 -> FfiEvent.ChatRead(
                 FfiConverterLong.read(buf),
                 )
-            8 -> FfiEvent.Typing(
+            8 -> FfiEvent.Receipt(
+                FfiConverterLong.read(buf),
+                )
+            9 -> FfiEvent.Typing(
                 FfiConverterLong.read(buf),
                 FfiConverterString.read(buf),
                 )
-            9 -> FfiEvent.PresenceChanged
-            10 -> FfiEvent.SendFailed(
+            10 -> FfiEvent.PresenceChanged
+            11 -> FfiEvent.SendFailed(
                 FfiConverterString.read(buf),
                 FfiConverterLong.read(buf),
                 FfiConverterString.read(buf),
                 )
-            11 -> FfiEvent.Notify(
+            12 -> FfiEvent.Notify(
                 FfiConverterLong.read(buf),
                 FfiConverterLong.read(buf),
                 FfiConverterString.read(buf),
@@ -4132,10 +4172,10 @@ public object FfiConverterTypeFfiEvent : FfiConverterRustBuffer<FfiEvent>{
                 FfiConverterBoolean.read(buf),
                 FfiConverterBoolean.read(buf),
                 )
-            12 -> FfiEvent.KeyChanged(
+            13 -> FfiEvent.KeyChanged(
                 FfiConverterString.read(buf),
                 )
-            13 -> FfiEvent.DecryptFailed(
+            14 -> FfiEvent.DecryptFailed(
                 FfiConverterString.read(buf),
                 )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
@@ -4183,6 +4223,13 @@ public object FfiConverterTypeFfiEvent : FfiConverterRustBuffer<FfiEvent>{
             )
         }
         is FfiEvent.ChatRead -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterLong.allocationSize(value.`chatId`)
+            )
+        }
+        is FfiEvent.Receipt -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
@@ -4274,25 +4321,30 @@ public object FfiConverterTypeFfiEvent : FfiConverterRustBuffer<FfiEvent>{
                 FfiConverterLong.write(value.`chatId`, buf)
                 Unit
             }
-            is FfiEvent.Typing -> {
+            is FfiEvent.Receipt -> {
                 buf.putInt(8)
+                FfiConverterLong.write(value.`chatId`, buf)
+                Unit
+            }
+            is FfiEvent.Typing -> {
+                buf.putInt(9)
                 FfiConverterLong.write(value.`chatId`, buf)
                 FfiConverterString.write(value.`username`, buf)
                 Unit
             }
             is FfiEvent.PresenceChanged -> {
-                buf.putInt(9)
+                buf.putInt(10)
                 Unit
             }
             is FfiEvent.SendFailed -> {
-                buf.putInt(10)
+                buf.putInt(11)
                 FfiConverterString.write(value.`clientId`, buf)
                 FfiConverterLong.write(value.`chatId`, buf)
                 FfiConverterString.write(value.`message`, buf)
                 Unit
             }
             is FfiEvent.Notify -> {
-                buf.putInt(11)
+                buf.putInt(12)
                 FfiConverterLong.write(value.`chatId`, buf)
                 FfiConverterLong.write(value.`messageId`, buf)
                 FfiConverterString.write(value.`author`, buf)
@@ -4302,12 +4354,12 @@ public object FfiConverterTypeFfiEvent : FfiConverterRustBuffer<FfiEvent>{
                 Unit
             }
             is FfiEvent.KeyChanged -> {
-                buf.putInt(12)
+                buf.putInt(13)
                 FfiConverterString.write(value.`username`, buf)
                 Unit
             }
             is FfiEvent.DecryptFailed -> {
-                buf.putInt(13)
+                buf.putInt(14)
                 FfiConverterString.write(value.`username`, buf)
                 Unit
             }

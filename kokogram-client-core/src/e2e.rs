@@ -43,6 +43,8 @@ pub enum Payload {
     Delete { target: String },
     /// Sent to your own devices: this chat is read up to `upto`.
     Read { upto: Ref },
+    /// Sent to the other person's devices: the message at `upto` has been read.
+    Receipt { upto: Ref },
     /// Sent over the pairwise session: the key to read this device's group messages from now on.
     GroupKey { session_id: String, session_key: String },
     /// A kind this version does not know. Dropped quietly.

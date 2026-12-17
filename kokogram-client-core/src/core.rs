@@ -52,6 +52,8 @@ pub enum Event {
     OutboxChanged { chat_id: i64 },
     /// The chat was read here or on another device; clear its notifications.
     ChatRead { chat_id: i64 },
+    /// The other person read messages of yours in this chat. Read `Core::peer_read`.
+    Receipt { chat_id: i64 },
     Typing { chat_id: i64, username: String },
     /// Someone came online or went offline. Read `Core::user_online`.
     PresenceChanged,
@@ -134,6 +136,8 @@ struct Inner {
     keys: tokio::sync::Mutex<()>,
     counter: AtomicU64,
     nonce: u64,
+    /// (presence, read receipts, typing) as the user set them on the server. All on until the server says otherwise.
+    privacy: Mutex<(bool, bool, bool)>,
 }
 
 struct RuntimeHolder(Option<Runtime>);
@@ -268,8 +272,13 @@ impl Inner {
         let had = self.cache.unread(chat_id, &self.me()) > 0;
         if newest > 0 && self.cache.set_read_upto(chat_id, newest) {
             if let Some(m) = self.cache.get(newest) {
-                let upto = Ref { author: m.author, id: m.client_id };
-                self.queue(chat_id, "read", "", None, |_| Payload::Read { upto });
+                let mine = Ref { author: m.author.clone(), id: m.client_id.clone() };
+                self.queue(chat_id, "read", "", None, |_| Payload::Read { upto: mine });
+                // Tell the other person, unless they are you (a note to yourself) or receipts are off.
+                if lock(&self.privacy).1 && self.chat_info(chat_id).map(|(_, peer)| peer != self.me()).unwrap_or(false) {
+                    let upto = Ref { author: m.author, id: m.client_id };
+                    self.queue(chat_id, "receipt", "", None, |_| Payload::Receipt { upto });
+                }
             }
         }
         if had {
@@ -344,6 +353,11 @@ impl Inner {
         self.ensure_keys().await;
         self.start_conn();
         self.refresh_state().await;
+        // The privacy toggles decide what this device sends, so read them before anything goes out.
+        let prime = self.clone();
+        self.handle.spawn(async move {
+            prime.load_privacy().await;
+        });
     }
 
     fn sign_out_local(&self, reason: &str) {
@@ -361,6 +375,19 @@ impl Inner {
 
     async fn blocking<T: Send + 'static>(&self, f: impl FnOnce() -> Result<T, CoreError> + Send + 'static) -> Result<T, CoreError> {
         self.handle.spawn_blocking(f).await.map_err(|e| CoreError::Internal(e.to_string()))?
+    }
+
+    /// Reads the privacy toggles from the server into memory, so typing and receipts respect them.
+    async fn load_privacy(self: &Arc<Self>) {
+        let Some(s) = self.session() else { return };
+        let r = self.blocking(move || rest::get_json(&s.server, &s.token, "/api/settings")).await;
+        if let Ok(v) = r {
+            *lock(&self.privacy) = (
+                v["presence"].as_bool().unwrap_or(true),
+                v["read_receipts"].as_bool().unwrap_or(true),
+                v["typing"].as_bool().unwrap_or(true),
+            );
+        }
     }
 
     async fn refresh_state(self: &Arc<Self>) {
@@ -495,7 +522,14 @@ impl Inner {
                 return self.prepare_group(o, &members, own).await;
             }
         }
-        let users: Vec<String> = if o.kind == "read" || peer == me { vec![me.clone()] } else { vec![peer.clone(), me.clone()] };
+        let users: Vec<String> = if o.kind == "read" || peer == me {
+            vec![me.clone()]
+        } else if o.kind == "receipt" {
+            // A receipt goes to the other person only. A note to yourself has nobody to tell.
+            vec![peer.clone()]
+        } else {
+            vec![peer.clone(), me.clone()]
+        };
         let must = (peer != me).then_some(peer.as_str());
         let targets = self.device_targets(&users, own, must).await?;
         self.seal_each(&targets, o.payload.as_bytes()).await
@@ -790,6 +824,17 @@ impl Inner {
                 }
             }
             Payload::Ignored => {}
+            Payload::Receipt { upto } => {
+                // Only the other person can say they read your message.
+                if e.sender == me || upto.author != me {
+                    return;
+                }
+                if let Some(m) = self.cache.find(chat, &upto.author, &upto.id) {
+                    if self.cache.set_peer_read(chat, &e.sender, m.id) {
+                        self.emit(Event::Receipt { chat_id: chat });
+                    }
+                }
+            }
             Payload::Read { upto } => {
                 // Only your own devices may move your read marker.
                 if e.sender != me {
@@ -931,6 +976,7 @@ impl Core {
             keys: tokio::sync::Mutex::new(()),
             counter: AtomicU64::new(0),
             nonce: nanos(),
+            privacy: Mutex::new((true, true, true)),
         });
         inner.load_identity();
         let worker = inner.clone();
@@ -1186,7 +1232,19 @@ impl Core {
     }
 
     pub fn typing(&self, chat_id: i64) {
+        if !lock(&self.inner.privacy).2 {
+            return;
+        }
         self.inner.frame(ClientMsg::Typing { chat_id });
+    }
+
+    /// The newest message of yours in `chat` that the other person has read, as this device numbers it.
+    pub fn peer_read(&self, chat_id: i64) -> Option<i64> {
+        let (_, peer) = self.inner.chat_info(chat_id)?;
+        if peer == self.inner.me() {
+            return None;
+        }
+        self.inner.cache.peer_read(chat_id, &peer)
     }
 
     /// The safety numbers shared with `username`, one per device of theirs this device has talked to.
@@ -1376,20 +1434,28 @@ impl Core {
     /// The privacy settings as `(presence, read_receipts, typing)`. Defaults to all on when unreachable.
     pub async fn settings_get(&self) -> (bool, bool, bool) {
         let v = self.api_get("/api/settings".into()).await;
-        match v {
+        let p = match v {
             Ok(v) => (v["presence"].as_bool().unwrap_or(true), v["read_receipts"].as_bool().unwrap_or(true), v["typing"].as_bool().unwrap_or(true)),
-            Err(_) => (true, true, true),
-        }
+            // Unreachable: keep what this device already believes rather than switching everything back on.
+            Err(_) => *lock(&self.inner.privacy),
+        };
+        *lock(&self.inner.privacy) = p;
+        p
     }
 
     pub async fn settings_set(&self, presence: bool, read_receipts: bool, typing: bool) -> Result<(), CoreError> {
         let inner = self.inner.clone();
         let body = serde_json::json!({ "presence": presence, "read_receipts": read_receipts, "typing": typing });
-        self.run(async move {
-            let s = inner.need_session()?;
-            inner.blocking(move || rest::put(&s.server, &s.token, "/api/settings", &body)).await.map(|_| ())
-        })
-        .await
+        let r = self
+            .run(async move {
+                let s = inner.need_session()?;
+                inner.blocking(move || rest::put(&s.server, &s.token, "/api/settings", &body)).await.map(|_| ())
+            })
+            .await;
+        if r.is_ok() {
+            *lock(&self.inner.privacy) = (presence, read_receipts, typing);
+        }
+        r
     }
 }
 
