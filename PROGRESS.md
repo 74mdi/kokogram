@@ -533,6 +533,34 @@ compile-verified only: the Gradle build and the iOS build in CI both pass with t
 neither has been seen on a device or simulator yet, because this machine has no Android SDK
 or NDK and no Xcode.
 
+## Phase 5 re-verified: notifications (2026-12-17)
+
+What was run here, not assumed:
+
+- The server suite (`cd server && bun run test`): 30 tests, 0 fail, 171 assertions, including the
+  RFC 8291 encryption vector, the VAPID key surviving a reload and its token verifying, an
+  offline browser getting an encrypted bare chat id with a VAPID header, and the UnifiedPush
+  cases (offline member gets only the chat id, online users and the author skipped, a 410
+  endpoint forgotten, at most three bursts per user).
+- A root-level `bun test` used to walk into the web sources and fail on Svelte runes and
+  `import.meta.glob`, which reads as a red suite when everything is green. `bunfig.toml` at the
+  root now points the runner at `server`, so the same command reports 97 pass, 0 fail.
+
+Do the switches bite? Checked in the code path each client actually runs:
+
+- Desktop: `if self.notify` guards the notification call, so off means nothing is shown.
+- Android: the service returns before building a notification when the switch is off.
+- Web: turning the switch off removes the subscription from the server and unsubscribes the
+  browser, so no push arrives at all. The service worker shows nothing while a window is visible.
+
+One gap found and fixed: on Android the switch only flipped the preference, so a phone with
+notifications off stayed registered with the UnifiedPush distributor and the server kept waking
+it for every message, invisible to the user. It now hands the endpoint back when turned off and
+registers again when turned on (f33566b). Compile-verified by CI; not yet seen on a device.
+
+Still not run: a real push through a browser push service, and any push on a device. Both need
+an outside service or hardware this machine does not have, and are marked untested.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
