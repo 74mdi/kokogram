@@ -293,7 +293,11 @@ class Model(private val app: App) : ViewModel() {
 
     fun acceptKeyChange(name: String) { core.acceptKeyChange(name); keyChanged = null; notice = null }
 
-    fun changeNotify(on: Boolean) { notifyOn = on; app.prefs.notify = on }
+    /** The switch also hands the UnifiedPush endpoint back, so a phone with notifications off stops being woken. */
+    fun changeNotify(on: Boolean) {
+        notifyOn = on; app.prefs.notify = on
+        if (on) Push.register(app) else Push.unregister(app)
+    }
     fun changeHideText(on: Boolean) { hideText = on; app.prefs.hideText = on }
     fun changeUpdateCheck(on: Boolean) { updateCheckOn = on; app.prefs.updateCheck = on; if (on) checkUpdate() else update = UpdateUi.Idle }
     fun changeStayConnected(on: Boolean) { stayConnected = on; app.prefs.stayConnected = on }
