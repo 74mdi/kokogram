@@ -62,6 +62,7 @@ jobs:
       # so the app that gets packaged keeps the device library.
       - name: simulator build of the core for the tests
         run: |
+          rustup target add aarch64-apple-ios-sim
           cargo build --release --locked -p kokogram-ffi --features blocking --target aarch64-apple-ios-sim
           cp target/aarch64-apple-ios-sim/release/libkokogram_ffi.a ios/lib/
       - name: render the message cell
