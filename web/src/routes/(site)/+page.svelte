@@ -16,8 +16,8 @@
     <p class="fine">The server still sees who talks to whom and when. <a href="/docs/privacy">What that means</a>. The name is from "coucou", a friendly French hello.</p>
   </div>
   <figure>
-    <img src="/screenshots/android-chat.webp" width="480" height="760" alt="The Android app showing a chat with two pictures and a few messages" />
-    <figcaption class="fine">The Android app.</figcaption>
+    <img src="/screenshots/web-phone-chat.webp" width="480" height="760" alt="The web app at phone width, showing a chat between two people" />
+    <figcaption class="fine">The web app on a phone.</figcaption>
   </figure>
 </section>
 
