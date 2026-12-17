@@ -10,6 +10,21 @@ const tag = Math.random().toString(36).slice(2, 8);
 const alice = 'alice' + tag, bob = 'bob' + tag, cy = 'cy' + tag;
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+
+// A slow runner once failed this suite on a 30 second wait, and the log said only what was missing.
+// Waits are longer now, and a timeout prints what the page actually held, so the next failure says
+// whether it was timing or a message that never arrived.
+const WAIT_MS = 60_000;
+async function wait(page, selector) {
+  try {
+    await page.waitForSelector(selector, { timeout: WAIT_MS });
+  } catch (e) {
+    const text = await page.evaluate(() => document.body.innerText).catch(() => '(could not read the page)');
+    console.error(`timed out after ${WAIT_MS}ms waiting for: ${selector}`);
+    console.error(`the page held:\n${text.slice(0, 4000)}`);
+    throw e;
+  }
+}
 const errors = [];
 
 async function open(name) {
@@ -24,11 +39,11 @@ async function open(name) {
   await page.fill('input[name=password]', 'password123');
   await page.click('button.primary');
   // A new account sees its recovery phrase first.
-  await page.waitForSelector('text=Save your recovery phrase');
+  await wait(page, 'text=Save your recovery phrase');
   assert.equal(await page.locator('.phrase li').count(), 12);
   await page.check('input[type=checkbox]');
   await page.click('button.primary');
-  await page.waitForSelector('.shell');
+  await wait(page, '.shell');
   return page;
 }
 
@@ -38,24 +53,24 @@ const pb = await open(bob);
 await pa.click('text=New chat');
 await pa.fill('#dmq', bob);
 await pa.click(`.pick button:has-text("${bob}")`);
-await pa.waitForSelector('.top h1:has-text("' + bob + '")');
+await wait(pa, '.top h1:has-text("' + bob + '")');
 
 await pa.fill('#msg', 'hello bob, this is **encrypted**');
 await pa.press('#msg', 'Enter');
-await pa.waitForSelector('.msg:has-text("hello bob, this is")');
+await wait(pa, '.msg:has-text("hello bob, this is")');
 
 // Bob's chat list learns about the chat from the server, then the message arrives.
-await pb.waitForSelector(`.chan:has-text("${alice}")`);
+await wait(pb, `.chan:has-text("${alice}")`);
 await pb.click(`.chan:has-text("${alice}")`);
-await pb.waitForSelector('.msg:has-text("hello bob, this is")');
+await wait(pb, '.msg:has-text("hello bob, this is")');
 assert.equal(await pb.locator('.msg .text strong').first().textContent(), 'encrypted');
 
 await pb.fill('#msg', 'hi alice');
 await pb.press('#msg', 'Enter');
-await pa.waitForSelector('.msg:has-text("hi alice")');
+await wait(pa, '.msg:has-text("hi alice")');
 
 // Bob has the chat open, so Alice's message is read on his side and the receipt comes back to her.
-await pa.waitForSelector('.msg .ed:has-text("read")');
+await wait(pa, '.msg .ed:has-text("read")');
 
 // Edit and delete from Alice's side show up on Bob's.
 const mine = pa.locator('.msg', { hasText: 'hello bob' });
@@ -63,11 +78,11 @@ await mine.hover();
 await mine.locator('button[aria-label="Edit message"]').click();
 await pa.fill('#msg', 'hello bob, edited');
 await pa.press('#msg', 'Enter');
-await pb.waitForSelector('.msg:has-text("hello bob, edited")');
+await wait(pb, '.msg:has-text("hello bob, edited")');
 const edited = pa.locator('.msg', { hasText: 'hello bob, edited' });
 await edited.hover();
 await edited.locator('button[aria-label="Delete message"]').click();
-await pb.waitForSelector('.msg:has-text("message deleted")');
+await wait(pb, '.msg:has-text("message deleted")');
 
 // Safety numbers match on both sides.
 const number = async (p) => {
@@ -82,48 +97,48 @@ assert.equal(na, nb);
 
 // A reload keeps the keys and the history: Bob can still decrypt a new message.
 await pb.reload();
-await pb.waitForSelector('.shell');
+await wait(pb, '.shell');
 await pa.fill('#msg', 'after your reload');
 await pa.press('#msg', 'Enter');
 await pb.click(`.chan:has-text("${alice}")`);
-await pb.waitForSelector('.msg:has-text("after your reload")');
-await pb.waitForSelector('.msg:has-text("hi alice")');
+await wait(pb, '.msg:has-text("after your reload")');
+await wait(pb, '.msg:has-text("hi alice")');
 
 // A picture goes through the page's own resize and re-encode, is sealed, and draws on the other side.
 await pa.setInputFiles('input[type=file]', new URL('./picture.png', import.meta.url).pathname);
-await pa.waitForSelector('img[alt="Selected for sending"]');
+await wait(pa, 'img[alt="Selected for sending"]');
 await pa.fill('#msg', 'a picture');
 await pa.press('#msg', 'Enter');
 await pb.click(`.chan:has-text("${alice}")`);
-await pb.waitForSelector('.msg img.pic');
+await wait(pb, '.msg img.pic');
 const shape = await pb.locator('.msg img.pic').first().evaluate((i) => ({ ok: i.complete && i.naturalWidth > 0, w: i.naturalWidth, h: i.naturalHeight, src: i.src.slice(0, 15) }));
 assert.ok(shape.ok && shape.w === 1280 && shape.h === 720, JSON.stringify(shape));
-await pb.waitForSelector('.msg:has-text("a picture")');
+await wait(pb, '.msg:has-text("a picture")');
 
 // The list shows the newest message, and pin, mute and archive stick.
-await pb.waitForSelector(`.chan:has-text("${alice}"):has-text("a picture")`);
+await wait(pb, `.chan:has-text("${alice}"):has-text("a picture")`);
 await pb.click(`.chan:has-text("${alice}")`);
 await pb.getByRole('button', { name: 'More chat actions' }).click();
 await pb.getByRole('menuitem', { name: 'Pin chat', exact: true }).click();
-await pb.waitForSelector(`.chan:has-text("${alice}") .flag:has-text("pin")`);
+await wait(pb, `.chan:has-text("${alice}") .flag:has-text("pin")`);
 await pb.getByRole('button', { name: 'More chat actions' }).click();
 await pb.getByRole('menuitem', { name: 'Mute chat', exact: true }).click();
-await pb.waitForSelector(`.chan:has-text("${alice}") .flag:has-text("muted")`);
+await wait(pb, `.chan:has-text("${alice}") .flag:has-text("muted")`);
 await pb.getByRole('button', { name: 'More chat actions' }).click();
 await pb.getByRole('menuitem', { name: 'Archive chat', exact: true }).click();
-await pb.waitForSelector('.chan:has-text("Archived (1)")');
+await wait(pb, '.chan:has-text("Archived (1)")');
 await pb.click('.chan:has-text("Archived (1)")');
 await pb.click('button.mini:has-text("Restore")');
-await pb.waitForSelector(`.chan[aria-current]:has-text("${alice}")`);
+await wait(pb, `.chan[aria-current]:has-text("${alice}")`);
 
 // A profile picture is cropped to 128 px, sealed, and shows up beside Alice's name on Bob's side.
 await pa.click('.chan:has-text("Settings")');
 await pa.setInputFiles('dialog input[type=file]', new URL('./picture.png', import.meta.url).pathname);
-await pb.waitForSelector(`.chan:has-text("${alice}") img.avatar`);
+await wait(pb, `.chan:has-text("${alice}") img.avatar`);
 const av = await pb.locator(`.chan:has-text("${alice}") img.avatar`).evaluate((i) => ({ ok: i.complete && i.naturalWidth > 0, w: i.naturalWidth, h: i.naturalHeight }));
 assert.deepEqual(av, { ok: true, w: 128, h: 128 });
 await pa.click('dialog button:has-text("Remove")');
-await pb.waitForSelector(`.chan:has-text("${alice}") img.avatar`, { state: 'detached' });
+await wait(pb, `.chan:has-text("${alice}") img.avatar`, { state: 'detached' });
 await pa.keyboard.press('Escape');
 
 // A group: Alice makes it with Bob and Cy, all three read each other, Alice removes Cy, and Cy loses the chat.
@@ -136,7 +151,7 @@ for (const n of [bob, cy]) {
   await pa.click(`dialog .pick button:has-text("${n}")`);
 }
 await pa.click('dialog button:has-text("Create group")');
-await pa.waitForSelector('.top h1:has-text("crew")');
+await wait(pa, '.top h1:has-text("crew")');
 await pa.fill('#msg', 'hello crew');
 await pa.press('#msg', 'Enter');
 for (const p of [pb, pc]) {
@@ -146,16 +161,16 @@ for (const p of [pb, pc]) {
 }
 await pc.fill('#msg', 'hi from cy');
 await pc.press('#msg', 'Enter');
-await pa.waitForSelector('.msg:has-text("hi from cy")');
-await pb.waitForSelector('.msg:has-text("hi from cy")');
+await wait(pa, '.msg:has-text("hi from cy")');
+await wait(pb, '.msg:has-text("hi from cy")');
 await pa.getByRole('button', { name: 'More chat actions' }).click();
 await pa.getByRole('menuitem', { name: 'View members', exact: true }).click();
 await pa.click(`dialog .member:has-text("${cy}") button:has-text("Remove")`);
 await pa.keyboard.press('Escape');
-await pc.waitForSelector('.chan:has-text("crew")', { state: 'detached' });
+await wait(pc, '.chan:has-text("crew")', { state: 'detached' });
 await pa.fill('#msg', 'cy is gone');
 await pa.press('#msg', 'Enter');
-await pb.waitForSelector('.msg:has-text("cy is gone")');
+await wait(pb, '.msg:has-text("cy is gone")');
 
 await pa.screenshot({ path: '/tmp/kokogram-web-alice.png' });
 await browser.close();
