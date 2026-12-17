@@ -476,6 +476,31 @@ NDK, which the test box does not have; the same pass replaced the picture on the
 docs page (404b047) and corrected that page, which still said the other clients do not
 draw pictures.
 
+## Phase 4 re-verified through CI (2026-12-17)
+
+Android and iOS cannot be built in this shell: no Android SDK or NDK, and no macOS. Both
+workflows were dispatched on main (2b25e4a) instead of being taken on trust:
+
+- `ci.yml` by hand (run 50149140963), which is the only way the `android-tests` job ever
+  runs: green, including `./gradlew testDebugUnitTest` and the Robolectric Compose tests.
+  That also covers the Android string change from phase 1.
+- `ios.yml` by hand (run 50148793066): green. The unsigned app built on macos-15, the
+  check that it targets iOS 12 passed, the check that the app carries its icon passed, the
+  ad-hoc signature with the application-identifier entitlement went on, and the ipa was
+  packaged and uploaded.
+
+Still not run, and still true: the Android app and the iOS app on any device or simulator,
+the Android APK built from this tree (CI builds one only on a release tag; the last one is
+v0.8.1), a push waking a dead Android process, and anything on iOS beyond the build.
+
+Found while reading the settings code, not fixed: the desktop settings has "Send read
+receipts" and "Send typing indicators" toggles, and both are inert. The server stores the
+three privacy flags and nothing reads them back; the clients send typing indicators
+whatever the toggle says, and there are no read receipts to the other person at all. That
+is a dead control, which the brief forbids. It needs a decision: build read receipts
+properly (a sealed receipt to the peer's devices and a marker in the chat on all four
+clients), or take the two toggles out until that exists.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
