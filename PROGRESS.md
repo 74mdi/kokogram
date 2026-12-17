@@ -623,8 +623,15 @@ Run here, not assumed:
   screenshot of the site is only evidence of the site if the site was rebuilt after the change; the
   frame sent after the correction comes from a fresh `npm run build`.
 
-Not run, and still marked untested: service mode (needs root and systemd), the deb/rpm/AppImage/flatpak
-builders (each needs its own toolchain), and `release.yml` end to end (it needs a tag).
+- The `.deb` builder, for real: a release build of the desktop client (13 MB) went through
+  `packaging/linux/deb.sh` here and produced `kokogram_0.8.1_amd64.deb` (4.5 MB). `dpkg-deb -I` shows
+  the fields it should (package, version, amd64, the libc/libxkbcommon depends, the recommends, the
+  maintainer and homepage) and `dpkg-deb -c` shows the binary at `/usr/bin/kokogram`, the desktop
+  entry and the hicolor icons. It was built and inspected, not installed.
+
+Not run, and still marked untested: service mode (needs root and systemd), the rpm, AppImage and
+flatpak builders (each needs a toolchain this machine does not have), and `release.yml` end to end
+(it needs a tag).
 
 ## Feature parity, checked (`docs/features.md`)
 
