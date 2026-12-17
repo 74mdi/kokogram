@@ -455,6 +455,24 @@ Unchanged gaps, still true and not fixed by this pass:
 - A message queued before a peer adds a device does not reach that device.
 - Read receipts reach your own devices, not the other person.
 
+## Phase 3 re-verified in a clean checkout (2026-12-17)
+
+- `npx vitest run` in `web/`: 11 files, 54 tests, green.
+- `npx svelte-check`: 0 errors, 0 warnings (also in the phase 1 section).
+- The production build ran end to end: the crypto crate for wasm32, the design sync, the
+  release list from the GitHub API (v0.8.1, 6 packages), `vite build`, and the OG tags on
+  11 pages.
+- `web/e2e/chat.mjs` against the built site (`vite preview` on 4173) and a real Bun server
+  on 18090 with CORS: two Chrome sessions created accounts, the recovery phrase gate
+  showed its 12 words, then send, receive, reply, edit, delete, a safety-number
+  comparison and a reload that kept the keys. It printed "web e2e ok".
+
+Found while reading the built landing page: the chat picture beside the headline is a
+screenshot from the Android push testing on 2026-11-30, and the conversation in it reads
+"push test, are you there?", "second push test", "third push test". It is an image rather
+than markup, so it needs a fresh capture from a real client with a conversation that
+belongs on a landing page, not a text edit. Not fixed in this pass.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
