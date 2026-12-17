@@ -585,6 +585,18 @@ What it does not show: the model is null in the render, so no pictures and no me
 alone, not the whole screen with the top bar and composer. The render is a check that the row draws,
 not a substitute for the app on a phone.
 
+## iOS message cell, rendered (2026-12-17)
+
+Same idea as the Android render, and the same limit: this is a render, not a capture from a device.
+A unit test target (`kokogramTests`) builds the real `MessageCell`, sets the author, the text and the
+read marker, lays it out and draws it with `UIGraphicsImageRenderer`; the `ios` workflow builds the
+core for the simulator, runs the tests and uploads the PNG as the `ios-renders` artifact.
+
+It draws the cell, not the whole chat screen: the screen needs a signed-in core and a session, the
+cell does not. So the picture shows the marker and the row's real typography, not the top bar or the
+composer. The workflow picks whichever iPhone simulator the runner actually has, because the named
+one it was written for had gone.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
