@@ -198,6 +198,8 @@ struct App {
     online: bool,
     current: Option<i64>,
     msgs: Vec<Message>,
+    /// The newest message of mine in the open chat that the other person has read.
+    peer_read: Option<i64>,
     window: usize,
     typing: Vec<(i64, String, Instant)>,
     selected_msg: Option<i64>,
@@ -496,6 +498,7 @@ impl App {
             busy: false,
             current: None,
             msgs: vec![],
+            peer_read: None,
             window: WINDOW_STEP,
             typing: vec![],
             selected_msg: None,
@@ -670,6 +673,7 @@ impl App {
         self.reply = None;
         self.selected_msg = None;
         self.msgs = self.core.cached(ch, None, self.window);
+        self.peer_read = self.core.peer_read(ch);
         self.core.set_foreground(Some(ch));
         if self.layout() == Layout::Phone {
             self.pane = Pane::Messages;
@@ -680,6 +684,7 @@ impl App {
     fn refresh_msgs(&mut self) {
         if let Some(ch) = self.current {
             self.msgs = self.core.cached(ch, None, self.window);
+        self.peer_read = self.core.peer_read(ch);
         }
     }
 
@@ -1286,6 +1291,11 @@ impl App {
                 }
             }
             Event::OutboxChanged { .. } | Event::ChatRead { .. } => {}
+            Event::Receipt { chat_id } => {
+                if Some(chat_id) == self.current {
+                    self.peer_read = self.core.peer_read(chat_id);
+                }
+            }
             Event::Typing { chat_id, username } => {
                 self.typing.retain(|(c, u, _)| !(*c == chat_id && *u == username));
                 self.typing.push((chat_id, username, Instant::now()));
@@ -1676,6 +1686,13 @@ impl App {
         self.tip_at(c.into(), if self.online { "online" } else { "offline, messages send when you are back" }, tooltip::Position::Top)
     }
 
+    /// True for the newest message of mine that the other person has read: that row carries the marker.
+    fn read_here(&self, id: i64) -> bool {
+        let Some(up) = self.peer_read else { return false };
+        let me = self.me();
+        self.msgs.iter().filter(|m| m.author == me && m.id <= up).map(|m| m.id).max() == Some(id)
+    }
+
     fn message_row<'a>(&'a self, m: &'a Message) -> Element<'a, Msg> {
         let p = self.pal();
         let me = self.me();
@@ -1693,6 +1710,9 @@ impl App {
             }
             if m.edited.is_some() {
                 t = t.push(container(text("edited").size(TEXT_XS).color(p.ink2)).padding([0.0, 6.0]).style(move |_| container::Style { background: flat(p.surface2), border: Border { radius: 8.0.into(), ..Default::default() }, ..Default::default() }));
+            }
+            if self.read_here(m.id) {
+                t = t.push(container(text("read").size(TEXT_XS).color(p.ink2)).padding([0.0, 6.0]).style(move |_| container::Style { background: flat(p.surface2), border: Border { radius: 8.0.into(), ..Default::default() }, ..Default::default() }));
             }
             let t: Element<Msg> = t.spacing(SPACE_2).align_y(iced::Center).width(Fill).into();
             match picture {

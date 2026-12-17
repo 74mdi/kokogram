@@ -516,8 +516,8 @@ What is built now:
   never to a note to yourself.
 - Each side keeps what the other has read (`peer_reads` in the core's database,
   `peer-read:<chat>` in the web's IndexedDB), and a receipt can only move forward.
-- The web client marks the last message of yours the other person has read with a small
-  "read" under it. Desktop, Android and iOS do not draw it yet.
+- The web client and the desktop client mark the last message of yours the other person
+  has read with a small "read" next to it. Android and iOS do not draw it yet.
 - The privacy flags are read at sign-in and cached, so the toggles gate what the device
   sends: typing off sends no typing, receipts off sends no receipts. On the web there is
   no privacy UI yet, so the defaults apply.
@@ -525,7 +525,9 @@ What is built now:
 Run: core 52 unit tests and 9 end-to-end tests green, including a new one where bob reads
 alice's message and alice's core reports the receipt names that message; web 54 unit tests
 green and `web/e2e/chat.mjs` now waits for the "read" marker on the sender's side before
-it passes.
+it passes. The desktop marker was run by hand: a desktop account and a web account, the
+web account reading the desktop account's message, and the "read" mark appearing under
+that message on the desktop within a couple of seconds.
 
 ## Standing constraints
 
