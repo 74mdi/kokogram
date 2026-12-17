@@ -23,8 +23,6 @@ button,input{font:inherit;color:inherit}
 .btn.danger{color:var(--danger)}
 :focus-visible,.is-focus{outline:2px solid var(--accent);outline-offset:2px}
 .btn:disabled,.btn.is-disabled{opacity:.4;cursor:not-allowed;pointer-events:none}
-.btn.is-loading svg{animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
 .field{display:flex;align-items:center;gap:var(--s2);min-height:var(--sz-touch);padding:0 var(--s3);background:var(--surface2);border-radius:var(--r-md);transition:box-shadow var(--d-hover) var(--ease-out)}
 .field input{flex:1;min-width:0;background:none;border:0;outline:0;height:100%}
 .field input::placeholder{color:var(--ink3)}
@@ -45,10 +43,6 @@ kbd{font:inherit;font-size:.92em;padding:1px 5px;border-radius:5px;background:va
 .item .grow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item.unread{color:var(--ink);font-weight:500}
 /* server glyph tile */
-.sv{width:40px;height:40px;border-radius:var(--r-md);display:grid;place-items:center;border:0;cursor:pointer;transition:border-radius var(--d-ui) var(--ease-morph),transform var(--d-hover) var(--ease-out)}
-.sv svg{width:22px;height:22px}
-.sv:hover{border-radius:var(--r-lg)}.sv[aria-current=true]{border-radius:var(--r-pill)}
-.rail{display:flex;flex-direction:column;gap:var(--s2);align-items:center}
 /* messages */
 .msg{display:grid;grid-template-columns:5ch 12ch 1fr;gap:0 var(--s2);padding:2px var(--s3);border-radius:var(--r-row);align-items:baseline}
 .msg:hover{background:var(--surface2)}
@@ -90,5 +84,5 @@ kbd{font:inherit;font-size:.92em;padding:1px 5px;border-radius:5px;background:va
 .layout>div{background:var(--surface2);padding:var(--s2);font-size:var(--t-xs);color:var(--ink2);display:grid;place-items:center;text-align:center}
 .l-desk{grid-template-columns:56px 1fr 2.4fr 1fr}.l-tab{grid-template-columns:56px 1fr 2.4fr}.l-ph{grid-template-columns:1fr;max-width:200px}
 .spec{width:100%;border-collapse:collapse;font-size:var(--t-sm)}.spec td{padding:6px 0;color:var(--ink2)}.spec td:first-child{color:var(--ink)}
-@media (prefers-reduced-motion:reduce){.sk,.btn.is-loading svg{animation:none}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
 @media (max-width:720px){.msg{grid-template-columns:1fr;padding:var(--s1) var(--s3)}.msg time{order:2}.msg .u{text-align:left}.quote{padding-left:var(--s3)}}

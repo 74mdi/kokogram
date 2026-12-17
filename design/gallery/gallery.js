@@ -16,18 +16,12 @@ function paint() {
 }
 paint();
 $('#icons').innerHTML = [...document.querySelectorAll('symbol[id^="i-"]')].map((s) => `<div style="display:grid;gap:4px;justify-items:center;width:72px">${ic(s.id.slice(2))}<span class="note" style="font-size:var(--t-xs)">${s.id.slice(2)}</span></div>`).join('');
-// deterministic server glyph from the name
-function fnv(s) { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
-const KEYS = ['bar','cross','diamond','dot','grid','ring','slash','wave'];
-function tile(name, current) {
-  const h = fnv(name.toLowerCase());
-  const g = KEYS[h % KEYS.length], u = (Math.imul(h ^ (h >>> 15), 2246822519) >>> 16) % 12;
-  return `<button class="sv" ${current ? 'aria-current="true"' : ''} aria-label="${name}" title="${name}" style="background:color-mix(in srgb,var(--u${u}) 22%,var(--surface2));color:var(--u${u})"><svg aria-hidden="true"><use href="#g-${g}"/></svg></button>`;
-}
-$('#rail').innerHTML = tile('Kokogram HQ', true) + tile('family') + tile('game night') + tile('work.chat') + `<button class="sv" style="background:var(--surface2);color:var(--ink2)" aria-label="Add server" title="Add server">${ic('plus')}</button>`;
 // messages
-const M = [['23:39', 'alice', 2, 'Welcome to Kokogram. Usernames only, no profiles.'], ['23:39', 'bob', 8, 'Joined with the invite code. Server idle RAM is 4 MB.'], ['23:39', 'carol', 5, 'Does it resume after a reconnect?'], ['23:40', 'alice', 2, 'Yes. Messages carry client ids, the server dedupes, and the client resumes from the last id it saw.']];
+const M = [['23:39', 'alice', 2, 'Welcome to Kokogram. A username and a password, nothing else.'], ['23:39', 'bob', 8, 'The server stores ciphertext and nothing it can read.'], ['23:39', 'carol', 5, 'Does it resume after a reconnect?'], ['23:40', 'alice', 2, 'Yes. Messages carry client ids, the server dedupes, and the client resumes from the last id it saw.']];
 $('#msgs').innerHTML = M.map((m) => `<div class="msg"><time>${m[0]}</time><span class="u" style="color:var(--u${m[2]})">${m[1]}</span><span class="b">${m[3]}</span></div>`).join('');
+// safety number and recovery phrase, made here so the page has no made-up state beyond sample digits
+$('#safety').innerHTML = Array.from({ length: 12 }, (_, i) => `<span>${String((i * 7919 + 104729) % 100000).padStart(5, '0')}</span>`).join(' ');
+$('#phrase').innerHTML = ['anchor','brisk','candle','drift','ember','fable','glide','harbor','ivory','jolt','kettle','lantern'].map((w, i) => `<span class="chip">${i + 1} ${w}</span>`).join('');
 // sliding highlight
 document.querySelectorAll('[data-hl]').forEach((l) => {
   const hl = $('.hl', l), items = [...l.querySelectorAll('.item')];
