@@ -2,13 +2,13 @@
 
 Kokogram has four clients. They all talk to the same server and share the same client logic, written once in Rust. This page says what each one can do, and what it can't.
 
-All four clients speak the same end-to-end encrypted chat model: a note to yourself and direct messages with one other person. Each one is marked below with what was actually run and what was only built.
+All four clients speak the same end-to-end encrypted chat model: a note to yourself, direct messages, and groups of up to 8 people. Each one is marked below with what was actually run and what was only built.
 
 ## Web
 
 ![Web client](/screenshots/web-chat.webp)
 
-Runs in any modern browser, and can be added to the home screen on a phone. The site and the web app are static files. You can host them anywhere, or use the copy at kokogram.pages.dev. The crypto runs in the browser as WebAssembly from the same Rust crate the other clients use. The web client can send and show pictures: it scales them to 1280 px and re-encodes them, which drops EXIF and location data. The other clients show the caption or "[image]" and do not draw pictures yet. A profile picture (Settings, cropped to 128 px) is sent sealed to your chats and shows beside your name in the web client. Other clients ignore it for now. Tested with two real Chrome sessions against the real server, in CI on every push. Other browsers were not driven. Notifications use Web Push, which needs the server's VAPID key and a browser push service. The subscription code is written but a real push delivery has not been seen.
+Runs in any modern browser, and can be added to the home screen on a phone. The site and the web app are static files. You can host them anywhere, or use the copy at kokogram.pages.dev. The crypto runs in the browser as WebAssembly from the same Rust crate the other clients use. The web client can send and show pictures: it scales them to 1280 px and re-encodes them, which drops EXIF and location data. The desktop and Android clients send and draw pictures as well, and iOS has the same code but has only ever been built, never run. A profile picture (Settings, cropped to 128 px) is sent sealed to your chats and shows beside your name in the web client. The desktop and Android clients show it beside the name too. Tested with two real Chrome sessions against the real server, in CI on every push. Other browsers were not driven. Notifications use Web Push, which needs the server's VAPID key and a browser push service. The subscription code is written but a real push delivery has not been seen.
 
 ## Desktop (Linux, Windows, macOS)
 
