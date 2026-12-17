@@ -52,6 +52,8 @@ class ChatRenderTest {
                 }
             }
         }
+        // Nothing here animates, but the test clock must not wait on frames it will never see settle.
+        rule.mainClock.autoAdvance = false
         val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
         val dir = File(System.getProperty("kokogram.render.dir") ?: "build/renders").apply { mkdirs() }
         val out = File(dir, "$name.png")
