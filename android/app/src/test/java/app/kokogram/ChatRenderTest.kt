@@ -4,7 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -45,7 +47,7 @@ class ChatRenderTest {
         val clock = DateTimeFormatter.ofPattern("HH:mm").withZone(java.time.ZoneId.of("UTC"))
         rule.setContent {
             KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
-                Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxSize().background(Kokogram.colors.bg)) {
                     for (r in rows) {
                         MessageItem(null, peerRead, r, rows, me, null, false, 8f, 1f, clock, onQuote = {},
                             actions = MsgActions(r.msg, me, {}, {}, {}))
