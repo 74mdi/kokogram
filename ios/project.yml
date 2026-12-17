@@ -28,3 +28,17 @@ targets:
         UILaunchStoryboardName: LaunchScreen
         UIApplicationSceneManifest: {}
         UIBackgroundModes: [voip]
+  kokogramTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [kokogramTests]
+    dependencies:
+      - target: kokogram
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.kokogram.ios.tests
+        SWIFT_VERSION: "5.0"
+        ARCHS: arm64
+        OTHER_LDFLAGS: ["-lkokogram_ffi"]
+        LIBRARY_SEARCH_PATHS: ["$(SRCROOT)/lib"]
+        SWIFT_INCLUDE_PATHS: ["$(SRCROOT)/Generated"]

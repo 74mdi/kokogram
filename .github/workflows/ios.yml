@@ -57,3 +57,26 @@ jobs:
           ls -l kokogram-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with: { name: kokogram-ipa-unsigned, path: kokogram-unsigned.ipa }
+      # The message cell drawn to a PNG by the unit tests: a render, not a capture from a device.
+      # The simulator needs its own build of the core, and this runs after the device build above
+      # so the app that gets packaged keeps the device library.
+      - name: simulator build of the core for the tests
+        run: |
+          cargo build --release --locked -p kokogram-ffi --features blocking --target aarch64-apple-ios-sim
+          cp target/aarch64-apple-ios-sim/release/libkokogram_ffi.a ios/lib/
+      - name: render the message cell
+        working-directory: ios
+        run: |
+          xcodegen generate
+          xcodebuild -project kokogram.xcodeproj -scheme kokogramTests -sdk iphonesimulator \
+            -destination 'platform=iOS Simulator,name=iPhone 15' -derivedDataPath build-tests \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" test
+          mkdir -p renders
+          find "$HOME/Library/Developer/CoreSimulator/Devices" -name 'chat-read.png' -newermt '-10 minutes' -exec cp {} renders/ \;
+          ls -l renders
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-renders
+          path: ios/renders/*.png
+          if-no-files-found: warn
