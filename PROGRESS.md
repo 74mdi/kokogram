@@ -673,6 +673,28 @@ and nobody has run it on Windows. It needs a server address on the sign-in scree
 Linux build has, defaulting to `http://127.0.0.1:8080`; its data lives in `%APPDATA%\kokogram`. No tag
 was cut for it, and `release.yml` will pick up the same step when one is.
 
+## The first message that would not open (2026-12-17, open)
+
+The web end-to-end failed once on CI at the first reply in a new chat, and the wait now prints what
+the page held, which said this: "A message from bob could not be decrypted. Ask them to send it again."
+So it was never the slow-runner timeout it first looked like. It is a real, rare failure: the same
+suite passed here six times in a row and passed again on CI afterwards.
+
+What is in place to find it:
+
+- The client now says why on the console only - the error kind, whether the envelope carried a prekey,
+  the sender, the device and the envelope id - before it drops the broken session. Nothing about it
+  reaches the chat: a person still sees "ask them to send it again", which is the honest message.
+- `web/e2e/race.mjs` widens the window on purpose: alice starts the chat, bob replies in the session
+  her prekey message created, and the reply has to open on her side. It runs on CI too, three passes
+  with a fresh server each (registration is rate limited per address).
+
+What is known so far: six local passes and three CI passes, all arrived, between 39 ms and 613 ms.
+The failure has not been reproduced under a widened window yet, so there is no ordering to fix. The
+next step is to keep the harness running where it fails and read the error kind it now prints.
+
+What will not be done: retrying on the sender (that hides the bug), or dropping the failure silently.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
