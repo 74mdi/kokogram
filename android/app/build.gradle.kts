@@ -60,6 +60,9 @@ android {
 
 dependencies {
     implementation("net.java.dev.jna:jna:5.14.0@aar")
+    // The aar above is the Android build of JNA. The JVM tests run on a desktop JVM, where the
+    // desktop jar is what can load a host build of the core.
+    testImplementation("net.java.dev.jna:jna:5.14.0")
     implementation(platform("androidx.compose:compose-bom:2024.09.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.foundation:foundation")
