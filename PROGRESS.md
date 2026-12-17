@@ -636,6 +636,18 @@ claim survives.
 What it found on the first pass: **iOS has no typing indicator at all**, neither sending nor showing
 it, while the core already delivers the event and the other three clients use it.
 
+## Windows: compiled for the first time (2026-12-17)
+
+The download page said there were no Windows packages, and nothing had ever compiled the desktop
+client for Windows even though the code has Windows branches for its data directory (APPDATA), its
+notifications (a PowerShell balloon), opening links (cmd) and autostart (the registry Run key), with
+`windows_subsystem = "windows"` so it starts without a console.
+
+A `windows` job in `ci.yml` now builds `kokogram-client` on a `windows-latest` runner and runs the
+`kokogram-platform` tests there. It went green on the branch before it was merged (8c1cb47). So the
+desktop client **builds on Windows**; it has still never been **run** on Windows, and no installer
+exists for it. The page and `docs/features.md` say exactly that rather than "no packages yet".
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
