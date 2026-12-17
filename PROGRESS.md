@@ -428,6 +428,33 @@ Not run in this pass: the Rust workspace build and its tests (CI runs them), the
 and iOS builds, and every device test. The desktop client was taken from the v0.8.1
 release, not rebuilt from this tree.
 
+## Phase 2 re-verified in a clean checkout (2026-12-17)
+
+Run here, on the same fresh clone and toolchain as the phase 1 section:
+
+- `cargo test -p kokogram-crypto`: 10 unit tests and 12 end-to-end tests, all green. The
+  end-to-end set is both handshake paths, two-way conversation, out-of-order delivery,
+  tampered signatures, strangers, foreign prekey frames, storage roundtrips and
+  replenishment.
+- `cargo test -p kokogram-protocol`: 4 tests, green, which are the golden frames the Bun
+  server answers to.
+- `cargo test -p kokogram-client-core`: 51 unit tests and 8 end-to-end tests, green. Those
+  eight start the real Bun server and drive real clients: an encrypted conversation across
+  two devices, mail waiting for an offline device with a revoked key flagged, read state
+  syncing to the second device, pictures and profile pictures between clients, a device
+  that signs in later still getting the profile picture, a group across members' devices
+  with a removed member cut off, a recovery phrase getting back into an account and
+  signing the old device out, and the key-change event.
+- The key-bundle endpoints are exercised by the 67 server conformance tests in the phase 1
+  section.
+
+Unchanged gaps, still true and not fixed by this pass:
+
+- The desktop sealing key sits in an owner-only file beside the database rather than in an
+  OS keystore.
+- A message queued before a peer adds a device does not reach that device.
+- Read receipts reach your own devices, not the other person.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
