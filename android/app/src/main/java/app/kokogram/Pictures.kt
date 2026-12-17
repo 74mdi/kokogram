@@ -62,7 +62,7 @@ internal fun picturePreviewSize(width: Int, height: Int, available: Float): Pair
 
 /** The picture sent with a message, drawn under its caption. A caption that is only the "[image]" placeholder is not shown by the caller. */
 @Composable
-fun MessagePicture(picture: ByteArray, author: String) {
+fun MessagePicture(picture: FfiPicture, author: String) {
     val bitmap = remember(picture) { decode(picture) } ?: return
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var open by remember { mutableStateOf(false) }
