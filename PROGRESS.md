@@ -561,6 +561,30 @@ registers again when turned on (f33566b). Compile-verified by CI; not yet seen o
 Still not run: a real push through a browser push service, and any push on a device. Both need
 an outside service or hardware this machine does not have, and are marked untested.
 
+## Android chat row, rendered (2026-12-17)
+
+There is no Android SDK, NDK or device here, so the Android client's screens could not be seen. They
+are now drawn, and the picture is a render, not a capture from a device: Robolectric runs the real
+composables and the PNG is written by the test.
+
+What made it possible:
+
+- The chat row no longer needs the model to draw itself. `MessageItem` takes a nullable model and the
+  peer's read position, the picture helper takes the core's picture type, the actions menu is built
+  only when there is a model, and text direction is asked of the core only when there is one. The
+  screen passes exactly what it did before.
+- The JVM tests can load the real core: `cargo build -p kokogram-ffi` on the runner, JNA's desktop
+  artifact on the test classpath, and `-Dkokogram.native.dir` pointing at the host build. So the row
+  draws the app's own markdown and direction, not a stub.
+- `ChatRenderTest` composes the row with the marker set and draws the view into a bitmap by hand,
+  writing `app/build/renders/chat-read.png`. `captureToImage` was tried first and timed out waiting
+  for the composition to be idle under Robolectric.
+- CI uploads it as the `android-renders` artifact from the `android-tests` job.
+
+What it does not show: the model is null in the render, so no pictures and no menu; and it is the row
+alone, not the whole screen with the top bar and composer. The render is a check that the row draws,
+not a substitute for the app on a phone.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
