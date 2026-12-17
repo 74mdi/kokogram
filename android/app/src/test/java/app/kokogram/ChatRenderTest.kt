@@ -41,7 +41,7 @@ class ChatRenderTest {
     )
 
     private fun render(name: String, rows: List<MsgRow>, me: String, peerRead: Long?) {
-        val clock = DateTimeFormatter.ofPattern("HH:mm")
+        val clock = DateTimeFormatter.ofPattern("HH:mm").withZone(java.time.ZoneId.of("UTC"))
         rule.setContent {
             KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
                 Column(Modifier.fillMaxWidth()) {
