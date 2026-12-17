@@ -467,11 +467,14 @@ Unchanged gaps, still true and not fixed by this pass:
   showed its 12 words, then send, receive, reply, edit, delete, a safety-number
   comparison and a reload that kept the keys. It printed "web e2e ok".
 
-Found while reading the built landing page: the chat picture beside the headline is a
-screenshot from the Android push testing on 2026-11-30, and the conversation in it reads
-"push test, are you there?", "second push test", "third push test". It is an image rather
-than markup, so it needs a fresh capture from a real client with a conversation that
-belongs on a landing page, not a text edit. Not fixed in this pass.
+Found while reading the built landing page: the chat picture beside the headline was a
+screenshot from the Android push testing on 2026-11-30, and the conversation in it read
+"push test, are you there?", "second push test", "third push test". Fixed in 5da143b: the
+hero is now a real capture of the web client at phone width with an ordinary
+conversation, and the caption says so. The Android capture it replaced would need the
+NDK, which the test box does not have; the same pass replaced the picture on the clients
+docs page (404b047) and corrected that page, which still said the other clients do not
+draw pictures.
 
 ## Standing constraints
 
