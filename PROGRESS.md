@@ -615,6 +615,9 @@ Run here, not assumed:
 - The built site serves `/install.sh`, the docs pages (self-hosting, clients, free hosting, build from
   source, configuration, API, FAQ, privacy) and the download page; the self-hosting page was opened in
   a browser and read.
+- The download page's links: `web/src/lib/releases.json` matches the live v0.8.1 release
+  asset for asset (six files, same names and sizes), and every one of the six URLs answered with
+  real bytes when fetched (HTTP 206 on a ranged request), so no link on that page is dead.
 - Worth recording because it happened: the first screenshot of that page was taken from a build made
   before the version line was corrected, so the frame said v0.1.0 while the source said v0.8.1. A
   screenshot of the site is only evidence of the site if the site was rebuilt after the change; the
