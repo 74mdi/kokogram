@@ -62,8 +62,7 @@ internal fun picturePreviewSize(width: Int, height: Int, available: Float): Pair
 
 /** The picture sent with a message, drawn under its caption. A caption that is only the "[image]" placeholder is not shown by the caller. */
 @Composable
-fun MessagePicture(m: Model, messageId: Long, author: String) {
-    val picture = remember(messageId) { if (messageId > 0) m.picture(messageId) else null } ?: return
+fun MessagePicture(picture: ByteArray, author: String) {
     val bitmap = remember(picture) { decode(picture) } ?: return
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var open by remember { mutableStateOf(false) }
@@ -97,9 +96,6 @@ fun MessagePicture(m: Model, messageId: Long, author: String) {
         }
     }
 }
-
-/** Whether a message carries a picture, so the placeholder caption can be dropped. */
-fun hasPicture(m: Model, messageId: Long): Boolean = messageId > 0 && m.picture(messageId) != null
 
 /** A round profile picture, with a quiet initial fallback so the profile row never collapses. */
 @Composable

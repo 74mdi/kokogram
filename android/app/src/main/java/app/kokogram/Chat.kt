@@ -94,7 +94,7 @@ fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
             LazyColumn(Modifier.fillMaxSize(), state = listState, reverseLayout = true, contentPadding = PaddingValues(vertical = 4.dp)) {
                 items(rows, key = { it.msg.clientId.ifEmpty { it.msg.id.toString() } }) { r ->
                     SwipeToReply(r.msg.deleted.not(), { m.editing = null; m.reply = r.msg }) {
-                        MessageItem(m, r, rows, me, if (chat?.kind == "group") me else null, gutter, whoW, fs, clock, onQuote = jump,
+                        MessageItem(m, m.peerRead, r, rows, me, if (chat?.kind == "group") me else null, gutter, whoW, fs, clock, onQuote = jump,
                             actions = MsgActions(r.msg, me, onReply = { m.editing = null; m.reply = r.msg }, onEdit = { m.reply = null; m.editing = r.msg }, onDelete = { m.delete(r.msg) }))
                     }
                 }
@@ -151,8 +151,8 @@ private fun Typing(who: String?) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MessageItem(
-    m: Model, r: MsgRow, all: List<MsgRow>, me: String, mention: String?,
+internal fun MessageItem(
+    m: Model?, peerRead: Long?, r: MsgRow, all: List<MsgRow>, me: String, mention: String?,
     gutter: Boolean, whoW: Float, fs: Float, clock: DateTimeFormatter, onQuote: (Long) -> Unit, actions: MsgActions,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -167,7 +167,7 @@ private fun MessageItem(
                 .combinedClickable(onClick = {}, onLongClick = { menu = true }, onLongClickLabel = "message actions")
                 .padding(horizontal = 4.dp, vertical = 2.dp),
         ) {
-            if (menu) ActionsMenu(m, actions, mine) { menu = false }
+            if (menu && m != null) ActionsMenu(m, actions, mine) { menu = false }
             val quoted = msg.replyTo?.let { id -> all.firstOrNull { it.msg.id == id }?.msg }
             if (quoted != null) Box(Modifier.padding(start = if (gutter) ((TIME_W + GAP) * fs + whoW + GAP).dp else 0.dp, top = 4.dp, bottom = 2.dp)) { Quote(quoted) { onQuote(quoted.id) } }
             val time = clock.format(java.time.Instant.ofEpochSecond(msg.created))
@@ -190,7 +190,7 @@ private fun MessageItem(
                         Text(time, KokogramType.xs, c.ink3, maxLines = 1)
                     }
                     body()
-                    if (mine && m.peerRead?.let { msg.id <= it } == true) {
+                    if (mine && peerRead?.let { msg.id <= it } == true) {
                         Text("read", KokogramType.xs, c.ink3, Modifier.padding(top = 2.dp))
                     }
                 }
@@ -223,7 +223,7 @@ private fun Quote(q: FfiMessage, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Body(m: Model, msg: FfiMessage, mention: String?, onLongPress: () -> Unit) {
+private fun Body(m: Model?, msg: FfiMessage, mention: String?, onLongPress: () -> Unit) {
     val c = Kokogram.colors
     if (msg.deleted) return Text("message deleted", KokogramType.base, c.ink3)
     val ink = if (msg.id <= 0) c.ink2 else c.ink
@@ -237,12 +237,12 @@ private fun Body(m: Model, msg: FfiMessage, mention: String?, onLongPress: () ->
     val base = KokogramType.base.copy(color = ink, textAlign = androidx.compose.ui.text.style.TextAlign.Start, textDirection = if (rtl) androidx.compose.ui.text.style.TextDirection.Rtl else androidx.compose.ui.text.style.TextDirection.Content)
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val clip = androidx.compose.ui.platform.LocalClipboardManager.current
-    val picture = remember(msg.id, msg.deleted) { hasPicture(m, msg.id) }
+    val pictureBytes = remember(msg.id, msg.deleted) { if (msg.id > 0) m?.picture(msg.id) else null }
     Column {
-        if (picture) MessagePicture(m, msg.id, msg.author)
+        if (pictureBytes != null) MessagePicture(pictureBytes, msg.author)
         // Not ClickableText: it swallows long presses, so the actions menu only opened from the time column.
         var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
-        if (!(picture && msg.content == IMAGE_PLACEHOLDER)) androidx.compose.foundation.text.BasicText(
+        if (!(pictureBytes != null && msg.content == IMAGE_PLACEHOLDER)) androidx.compose.foundation.text.BasicText(
             text, Modifier.fillMaxWidth().pointerInput(text) {
                 fun linkAt(pos: androidx.compose.ui.geometry.Offset) = layout?.let { l -> val at = l.getOffsetForPosition(pos); text.getStringAnnotations("url", at, at).firstOrNull()?.item }
                 detectTapGestures(
@@ -250,7 +250,7 @@ private fun Body(m: Model, msg: FfiMessage, mention: String?, onLongPress: () ->
                         val url = linkAt(pos)
                         if (url == null) onLongPress() else {
                             clip.setText(androidx.compose.ui.text.AnnotatedString(url))
-                            m.copied("Link copied")
+                            m?.copied("Link copied")
                         }
                     },
                 ) { pos -> linkAt(pos)?.let { openLink(ctx, it) } }
