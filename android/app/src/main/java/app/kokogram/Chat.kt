@@ -171,7 +171,9 @@ internal fun MessageItem(
             val quoted = msg.replyTo?.let { id -> all.firstOrNull { it.msg.id == id }?.msg }
             if (quoted != null) Box(Modifier.padding(start = if (gutter) ((TIME_W + GAP) * fs + whoW + GAP).dp else 0.dp, top = 4.dp, bottom = 2.dp)) { Quote(quoted) { onQuote(quoted.id) } }
             val time = clock.format(java.time.Instant.ofEpochSecond(msg.created))
-            val body: @Composable () -> Unit = { Body(m, msg, mention) { menu = true } }
+            // The core answers whether the text runs right to left. A row drawn without a model (the render test) has no core to ask.
+            val rtl = remember(msg.content) { m?.let { uniffi.kokogram_ffi.isRtl(msg.content) } ?: false }
+            val body: @Composable () -> Unit = { Body(m, msg, mention, rtl) { menu = true } }
             if (gutter) {
                 Row(Modifier.semantics(mergeDescendants = true) {}) {
                     Box(Modifier.width((TIME_W * fs).dp).padding(top = 2.dp)) { Text(time, KokogramType.xs, c.ink3, maxLines = 1) }
@@ -223,7 +225,7 @@ private fun Quote(q: FfiMessage, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Body(m: Model?, msg: FfiMessage, mention: String?, onLongPress: () -> Unit) {
+private fun Body(m: Model?, msg: FfiMessage, mention: String?, rtl: Boolean, onLongPress: () -> Unit) {
     val c = Kokogram.colors
     if (msg.deleted) return Text("message deleted", KokogramType.base, c.ink3)
     val ink = if (msg.id <= 0) c.ink2 else c.ink
@@ -233,7 +235,6 @@ private fun Body(m: Model?, msg: FfiMessage, mention: String?, onLongPress: () -
             if (msg.edited != null) withStyle(SpanStyle(color = c.ink3, fontSize = KokogramType.xs.fontSize)) { append("  edited") }
         }
     }
-    val rtl = remember(msg.content) { uniffi.kokogram_ffi.isRtl(msg.content) }
     val base = KokogramType.base.copy(color = ink, textAlign = androidx.compose.ui.text.style.TextAlign.Start, textDirection = if (rtl) androidx.compose.ui.text.style.TextDirection.Rtl else androidx.compose.ui.text.style.TextDirection.Content)
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val clip = androidx.compose.ui.platform.LocalClipboardManager.current
