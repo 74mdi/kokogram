@@ -73,6 +73,19 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/app/ >/dev/null && curl -sf http://127.0.0.1:18090/healthz >/dev/null && break; sleep 1; done
           node e2e/chat.mjs
   # Gradle plus Robolectric is the slowest job, so it runs by hand (Actions tab, Run workflow), not on every push.
+  windows:
+    # Nothing has ever compiled the desktop client for Windows, and the code has Windows branches
+    # for paths, notifications, opening links and autostart. This answers the compile question.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: build the desktop client
+        run: cargo build --locked -p kokogram-client
+      - name: the platform tests, which cover the Windows paths and notifications
+        run: cargo test --locked -p kokogram-platform
+
   android-tests:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
