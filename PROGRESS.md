@@ -3,7 +3,7 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-11-30 (run 6).
+Last updated: 2026-12-17 (phase 1 re-verified in a clean checkout).
 
 Latest review fixes: the web chat-actions e2e now follows the compact menu, the
 desktop image viewer scales below 604-pixel windows so Download and Close stay
@@ -92,14 +92,14 @@ its API layer still targets v1 routes and is rewritten in phase 3.
 - [x] Rename everything to kokogram (crates, packages, bundle ids,
       `KOKOGRAM_*` env vars, binaries, site, docs).
 - [x] Drop the Rust server and db crates; Bun is the only server.
-- [~] Delete servers, channels, categories, roles, invites, webhooks and
+- [x] Delete servers, channels, categories, roles, invites, webhooks and
       the server rail. Done in the Bun server, kokogram-protocol,
       kokogram-client-core, the desktop UI (kokogram-ui) and the UniFFI
-      layer (kokogram-ffi). Still open: the Android app, the iOS app and
-      the web client still speak the v1 API; they compile but will not
-      work against the new server until their rewrites (phases 3-4).
-      The user sharpened this on 2026-11-30: delete anything Kokogram
-      does not need, literally anything.
+      layer (kokogram-ffi); phases 3 and 4 rewrote the web, Android and
+      iOS clients on v3, so nothing speaks the v1 API now. The user
+      sharpened this on 2026-11-30: delete anything Kokogram does not
+      need, literally anything. The last wording and design leftovers
+      went on 2026-12-17 (see the phase 1 re-verification below).
 - [x] Bun server schema and protocol for 1:1 chats + note to self.
       Protocol v2 (Hello carries the version, old clients get an update
       error). 21 unit tests + 81 conformance tests, all run and green.
@@ -399,6 +399,34 @@ in DESIGN.md), all docs/*.md (linked from README/PROGRESS/CHANGELOG),
 packaging scripts (release.yml), e2e fixtures, og images (match
 og-pages.json), Android resources and iOS view controllers. No commented-out
 code or TODO markers anywhere.
+
+## Phase 1 re-verified in a clean checkout (2026-12-17)
+
+The sandbox that built this repo was gone, so this pass started from a fresh clone of
+dbee73f and rebuilt its own toolchain: Rust 1.100.1, Bun 1.4.5, wasm-bindgen 0.2.130 and
+the wasm32 target. What ran here rather than in CI:
+
+- Server unit suite: 30 pass, 0 fail (171 assertions), `bun test ./test/`.
+- Server conformance suite: 67 pass, 0 fail (243 assertions), `bun test ./conformance/`,
+  which drives the real routes, so protocol v3 and the blind mailbox are checked against
+  a running server rather than read.
+- Web: `npm run crypto` built the crypto crate for wasm32, and `npm run check`
+  (svelte-check) came back with 0 errors and 0 warnings.
+
+The rename was not finished, and this pass closed it. Three Android strings and comments
+still said "channel", the client cache called its chat id `channel`, the desktop layout
+doc comments still described Koko's rail and channels, and the design gallery still
+showed the product this repo deleted: a server rail with four invented servers, channel
+and DM lists, an invite/join dialog, a command palette, and a member menu with "make
+admin" and "remove from server". The gallery now shows what the four clients draw: the
+chat list, message states, the composer, the header and connection states, the safety
+number, the recovery phrase, settings rows, the group sheet, toast, empty and error,
+notifications, and the layouts. Four icons nothing drew went with it: bell, command,
+loader, smile. `python3 design/tools/gen.py --check` passes.
+
+Not run in this pass: the Rust workspace build and its tests (CI runs them), the Android
+and iOS builds, and every device test. The desktop client was taken from the v0.8.1
+release, not rebuilt from this tree.
 
 ## Standing constraints
 
