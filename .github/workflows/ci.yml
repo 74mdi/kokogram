@@ -82,9 +82,24 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: build the desktop client
-        run: cargo build --locked -p kokogram-client
+        run: cargo build --locked --release -p kokogram-client
       - name: the platform tests, which cover the Windows paths and notifications
         run: cargo test --locked -p kokogram-platform
+      # A zip he can download and run. There is no installer and no signing; this is the cheapest
+      # honest package, and it exists so the Windows build is something to try rather than a claim.
+      - name: package it
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist | Out-Null
+          Copy-Item target/release/kokogram-client.exe dist/
+          Copy-Item packaging/windows-readme.txt dist/README.txt
+          Compress-Archive -Path dist/* -DestinationPath kokogram-windows-x86_64.zip
+          Get-Item kokogram-windows-x86_64.zip | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kokogram-windows-x86_64
+          path: kokogram-windows-x86_64.zip
+          if-no-files-found: error
 
   android-tests:
     if: github.event_name == 'workflow_dispatch'
