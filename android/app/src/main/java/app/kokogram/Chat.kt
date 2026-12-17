@@ -193,6 +193,7 @@ private fun MessageItem(
                     if (mine && m.peerRead?.let { msg.id <= it } == true) {
                         Text("read", KokogramType.xs, c.ink3, Modifier.padding(top = 2.dp))
                     }
+                }
             }
         }
     }
