@@ -275,7 +275,8 @@ impl Inner {
                 let mine = Ref { author: m.author.clone(), id: m.client_id.clone() };
                 self.queue(chat_id, "read", "", None, |_| Payload::Read { upto: mine });
                 // Tell the other person, unless they are you (a note to yourself) or receipts are off.
-                if lock(&self.privacy).1 && self.chat_info(chat_id).map(|(_, peer)| peer != self.me()).unwrap_or(false) {
+                // Only a one-to-one chat has one person to tell: a group has no single reader.
+                if lock(&self.privacy).1 && self.group_members(chat_id).is_none() && self.chat_info(chat_id).map(|(_, peer)| peer != self.me()).unwrap_or(false) {
                     let upto = Ref { author: m.author, id: m.client_id };
                     self.queue(chat_id, "receipt", "", None, |_| Payload::Receipt { upto });
                 }
