@@ -597,6 +597,25 @@ cell does not. So the picture shows the marker and the row's real typography, no
 composer. The workflow picks whichever iPhone simulator the runner actually has, because the named
 one it was written for had gone.
 
+## Phase 6 re-verified: site, docs, install script (2026-12-17)
+
+Run here, not assumed:
+
+- `bash -n` on every packaging script (`appimage.sh`, `deb.sh`, `flatpak.sh`, `rpm.sh`, `stage.sh`) and
+  on `web/static/install.sh`: all parse.
+- The install script in portable mode from a local checkout (`KOKOGRAM_SRC`, `KOKOGRAM_START=0`): it
+  wrote the app tree, `start.sh` and the version file under `KOKOGRAM_HOME`, and starting that tree
+  answered `GET /healthz` with 200 `ok`.
+- The install script in portable mode from the latest published release, with no local checkout: it
+  fetched v0.8.1, installed it, and that tree also answered `GET /healthz` with 200 `ok`. This is the
+  path the docs promise, and the docs page named v0.1.0, so it now names what was actually tested.
+- The built site serves `/install.sh`, the docs pages (self-hosting, clients, free hosting, build from
+  source, configuration, API, FAQ, privacy) and the download page; the self-hosting page was opened in
+  a browser and read.
+
+Not run, and still marked untested: service mode (needs root and systemd), the deb/rpm/AppImage/flatpak
+builders (each needs its own toolchain), and `release.yml` end to end (it needs a tag).
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
