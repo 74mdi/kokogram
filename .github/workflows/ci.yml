@@ -78,12 +78,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
+      # A host build of the core, so the JVM tests can load it through JNA: the chat row asks it for
+      # text direction and parses markdown, and the render test draws those pixels.
+      - name: host build of the core
+        run: cargo build -p kokogram-ffi
       - name: JVM tests, including the Robolectric Compose tests
         working-directory: android
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: ./gradlew testDebugUnitTest --no-daemon -Dkokogram.native.dir=${{ github.workspace }}/target/debug
       # The chat row drawn to PNG by ChatRenderTest: a render, not a capture from a device.
       - uses: actions/upload-artifact@v4
         if: always()

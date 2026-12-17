@@ -51,6 +51,10 @@ android {
     sourceSets["main"].kotlin.srcDir("../../design/generated")
     sourceSets["main"].res.srcDir("../../design/res")
     testOptions { unitTests.isIncludeAndroidResources = true }
+    // The JVM tests can load the real core (JNA) when a host build sits at this path, which CI provides.
+    tasks.withType<Test>().configureEach {
+        System.getProperty("kokogram.native.dir")?.let { systemProperty("jna.library.path", it) }
+    }
     packaging { jniLibs { useLegacyPackaging = false } }
 }
 
