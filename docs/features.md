@@ -24,7 +24,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Pictures in a message | run | run | compile | harness |
 | Profile pictures | run | run | compile | harness |
 | Small groups | run | run | compile | compile |
-| Mentions | run (`web/e2e/chat.mjs` drives it: the field keeps the text, Tab completes, the other account draws it) | run | run on emulator, nightly (`android-emulator.yml` runs `MentionImeTest.kt`: the composer's rules and a device's real text input, on a plain field rather than the chat screen) | compile (chips above the composer in `ChatViewController.swift`; the rules are unit-tested in `MentionTests.swift`, run by the iOS tests job) |
+| Mentions | run (`web/e2e/chat.mjs` drives it: the field keeps the text, Tab completes, the other account draws it) | run | run on emulator, nightly (`android-emulator.yml` runs `MentionImeTest.kt`: the composer's rules and a device's real text input, on a plain field rather than the chat screen) | compile (chips above the composer in `ChatViewController.swift`; the rules are unit-tested in `MentionTests.swift` in the iOS tests job. No device run yet: driving the field needs an XCUITest, which launches the app and so needs a signed-in session and a server, and a group to mention in - a project of its own, not a test added to this job) |
 | Typing indicator | run | run | compile | compile |
 | Read receipts, showing | run | run | render | render |
 | Read receipts, sending | run | run | compile | compile |

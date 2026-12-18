@@ -394,3 +394,13 @@ with the same screen - which is the one thing worth knowing. If a cell needs to 
 this", the evidence has to be an emulator run that types through the real input connection, and that is slow enough
 to belong on a nightly or a manual run rather than in the main path. A cell that names its evidence and its cadence
 - "run on emulator, nightly" - is worth more than one that says run because a unit test exists.
+
+## A device test has to hold state the way the app holds it
+
+The emulator test for the mention picker failed twice before it passed, and both times the app was right and the
+harness was wrong. First, the tap on a name moves focus to the chip, and the composer asks for the field back; a
+harness that just set the text lost the rest of the sentence. Second, the harness held a bare `String`, so after a
+pick the caret stayed where it was and typing landed inside the name; the composer holds a `TextFieldValue` with the
+caret at the end. Both are the same shape as the bug the test was written to catch - state held differently in the
+test than in the real thing - and both were found by the assertion text rather than by reading the code. When a
+device test fails, check what the harness holds before checking what the app does.
