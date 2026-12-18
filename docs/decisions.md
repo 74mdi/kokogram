@@ -370,3 +370,10 @@ safe by construction: each part has its own client id, the server answers a repe
 already stored and stores nothing new, and the first copy wins if the two ever disagree. So the retry converges
 without duplicating anything, and the only cost of a dropped connection is that the row finishes a moment later.
 What it never does is finish early.
+
+The idempotence above rests on one assumption worth naming: a client id identifies a fixed set of bytes. The server
+compares only the device set for a repeated id, so a part sent again with the same id and the same devices keeps the
+first copy and the newer bytes are dropped. That is right because a part is deterministic ciphertext - the same
+message sealed once, sent again unchanged - and it stops being right the moment anything regenerates a part with
+different bytes. Whatever does that has to mint a new id, not reuse the old one. The id is the identity of the
+bytes, not of the message.
