@@ -1031,9 +1031,15 @@ impl App {
                 if let (Some(ch), None, false) = (self.current, self.editing, v.is_empty()) {
                     self.core.typing(ch);
                 }
+                let picker_was = !self.mention_hits.is_empty();
                 self.mention_hits = self.mentions_for(&v);
                 self.input = v;
                 self.selected_msg = None;
+                // The picker row appears and disappears above the composer, which rebuilds the field and
+                // used to leave it without the keyboard: typing after an @ went nowhere. Ask for it back.
+                if picker_was != !self.mention_hits.is_empty() {
+                    return iced::widget::operation::focus("composer");
+                }
             }
             Msg::Send => {
                 let (Some(ch), content) = (self.current, self.input.trim().to_string()) else { return Task::none() };
@@ -1098,7 +1104,7 @@ impl App {
                 text.push(' ');
                 self.input = text;
                 self.mention_hits.clear();
-                return Task::none();
+                return iced::widget::operation::focus("composer");
             }
             Msg::SetAvatarPath => {
                 let path = self.dialog_text.trim().to_string();
