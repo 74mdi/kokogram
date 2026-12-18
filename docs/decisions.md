@@ -296,3 +296,17 @@ Two identical lines with no time and no marked word make a person read every res
 clients now show who said it, when they said it, and the word that matched, marked in the accent colour. The browser
 searches every message this device holds; the desktop searches its own store. A new device has nothing to search
 until messages arrive, which is the same rule that keeps a fresh sign-in from seeing old history.
+
+## A send that produces nothing at all is a session problem before it is a feature problem
+
+A picture sent from the desktop left no row in the cache, no entry in the outbox and no error, and the path looked
+guilty. It was not: the other account had signed in as a new device, its key had changed, and the desktop refuses to
+send anything until that change is accepted. A text message sent a minute later behaved the same way. So when a
+send produces nothing at all, check whether *anything* sends before touching the code the last change went through -
+a working send leaves a row even when the other side is slow, and a session that cannot send leaves nothing at all.
+
+## A chooser that does not answer must not leave a dead button
+
+The attach button opens a card - the drop hint, a path field, a chooser and send - rather than the chooser alone.
+The chooser opens from inside that card, so a desktop with no portal, a chooser that never appears, or one that
+comes back empty all leave the person with a working path field and a sentence saying what to do instead.

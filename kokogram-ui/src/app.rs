@@ -244,6 +244,8 @@ struct App {
     scroll_off: f32,
     dialog: Option<Dialog>,
     dialog_text: String,
+    /// Said inside the picture card when the chooser returns nothing.
+    attach_note: Option<String>,
     /// The display name field in settings.
     name_in: String,
     /// What the last save said, shown under the field.
@@ -314,6 +316,8 @@ enum Msg {
     Attach,
     /// Ask the system chooser for a picture.
     AttachPick,
+    /// The chooser came back with nothing, so the card says what to do instead.
+    AttachNothing,
     /// A picture file chosen or dropped on the window, to send to the open chat.
     Picture(PathBuf),
     SaveImage(i64),
@@ -604,6 +608,7 @@ impl App {
             hl: Tween::new(0.0, if kokogram_core::env_var_os("KOKOGRAM_REDUCED_MOTION").is_some() { 0 } else { MS_UI }, EASE_IN_OUT),
             dialog: None,
             dialog_text: String::new(),
+            attach_note: None,
             name_in: String::new(),
             name_note: None,
             pw_next: String::new(),
@@ -1013,7 +1018,10 @@ impl App {
             Msg::Attach => return self.update(Msg::OpenDialog(Dialog::Attach)),
             // The chooser may not answer at all on a desktop without a portal, so the card stays open with the
             // path field in front of the person instead of the click doing nothing.
-            Msg::AttachPick => return Task::perform(pick_picture(), |p| p.map_or(Msg::Tick, |p| Msg::Picture(p))),
+            // The card stays behind the chooser, so a chooser that never appears or returns nothing leaves a
+            // person with a path field and the drop hint in front of them rather than a dead click.
+            Msg::AttachPick => return Task::perform(pick_picture(), |p| p.map_or(Msg::AttachNothing, Msg::Picture)),
+            Msg::AttachNothing => self.attach_note = Some("Nothing chosen. Type a path, or drop a file on the window.".into()),
             Msg::Picture(path) => {
                 self.dialog = None;
                 let Some(ch) = self.current else { return Task::none() };
@@ -1129,6 +1137,7 @@ impl App {
             }
             Msg::OpenDialog(d) => {
                 self.dialog_text.clear();
+                self.attach_note = None;
                 self.pw_next.clear();
                 self.group_members.clear();
                 self.results.clear();
@@ -2454,6 +2463,9 @@ impl App {
                 let to = self.current.and_then(|c| self.chat(c)).map(|c| c.peer.clone()).unwrap_or_default();
                 card = card.push(text(format!("To {to}. Drop a file on the window, or choose one.")).size(TEXT_SM).color(p.ink2));
                 card = card.push(text_input("path to a picture", &self.dialog_text).id("dialog-input").on_input(Msg::DialogIn).on_submit(Msg::DialogOk).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
+                if let Some(n) = &self.attach_note {
+                    card = card.push(text(n.clone()).size(TEXT_XS).color(p.ink3));
+                }
                 card = card.push(
                     row![
                         self.ibtn(CLOSE, "close", Some(Msg::DialogCancel)),
