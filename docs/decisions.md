@@ -385,3 +385,12 @@ for an end-to-end suite that makes two accounts every run. After a few runs in a
 down" and the suite fails at the recovery-phrase screen with a timeout that says nothing about the cause. The
 limiter lives in the server process, so a fresh server on a fresh database is the way to re-run the suite; if a
 signup fails and the page shows the landing page instead of the phrase, look at the response before the browser.
+
+## Robolectric cannot answer a keyboard question
+
+The mention picker completes a name when the person taps it, and Tab and Enter complete it for a hardware keyboard.
+A Robolectric test types into the field through a synthetic door, so it would pass whatever a phone's keyboard does
+with the same screen - which is the one thing worth knowing. If a cell needs to say "a phone's keyboard works with
+this", the evidence has to be an emulator run that types through the real input connection, and that is slow enough
+to belong on a nightly or a manual run rather than in the main path. A cell that names its evidence and its cadence
+- "run on emulator, nightly" - is worth more than one that says run because a unit test exists.
