@@ -352,3 +352,11 @@ Typing went out once per keystroke: twelve frames while typing one short message
 frames per five seconds on a connection. The send that followed was over budget and came back as a rate error,
 which hid the real refusal behind it. One typing frame every three seconds carries the same meaning. When a
 limit is shared, the client's chattiness is part of the bug.
+
+## Two clients on one machine share one cache
+
+The desktop client keeps its cache under the config directory, so two copies started the same way open the same
+database and fight over it: one signs in, the other signs out from under it, and every reading taken from a
+second connection is about whichever file the first one actually opened. Testing two accounts means two displays,
+or a second `XDG_CONFIG_HOME`, one client each. `ls -l /proc/<pid>/fd | grep cache` is the one command that says
+which database a running client really has open.

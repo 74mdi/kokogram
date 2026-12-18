@@ -15,6 +15,13 @@ and iOS clients all speak the encrypted protocol. The web client is the most
 tested one. The Android and iOS apps build in CI but have not been run on a
 device. Treat everything here as pre-release.
 
+### A device only sees what was sent after it existed
+
+Every device gets its own keys, and a message is sealed to the devices that existed when it was sent. Signing in on a
+second device therefore starts with empty conversations, and a device that was removed and added back starts empty
+too. Nothing that was sent before that device existed can be read by it. That is the encryption working, not a
+failed sync.
+
 ## Layout
 
 - `server/` - the server (Bun + TypeScript, SQLite)
