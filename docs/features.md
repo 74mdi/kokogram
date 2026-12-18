@@ -28,7 +28,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Pin, mute, archive a chat | run | run | compile | compile |
 | Search in a chat | **absent** | compile | compile | compile |
 | Block a person | run | compile | compile | compile |
-| Safety numbers | run | **absent** | compile | compile |
+| Safety numbers | run | run | compile | compile |
 | Notifications | compile | compile | compile | compile |
 | Theme, shape and accent | compile | compile | compile | compile |
 | Recovery phrase | run | run | compile | compile |
@@ -47,7 +47,8 @@ because a unit test is not the same as the flow working.
 
 The desktop client was driven here under Xvfb against a real server: sign up, the recovery phrase
 gate, opening a chat, sending, receiving, and the read marker appearing when the other side read the
-message. Pin, mute and archive were driven in the chat header: the three labels follow the chat's state and
+message. Safety numbers were driven from the shield in the chat header: a real device number, grouped in
+fives, against a second account. Pin, mute and archive were driven in the chat header: the three labels follow the chat's state and
 an archived chat leaves the list. The typing indicator was driven too: with the other side typing in a browser, the desktop shows
 "sam is typing" above the composer, in three frames taken four seconds apart. Reply, edit and delete were driven too: selecting a message shows its actions, a reply shows the quoted message above the answer, an edit rewrites the message and marks it edited, a delete leaves the deleted tombstone. Each was looked at in a screenshot of its own.
 Delete is not a local hide. The client marks your copy deleted at once and sends a
@@ -74,8 +75,10 @@ of that is read from the code, not watched on a second screen.
 - **Mentions**: the row said compile everywhere. The web client highlights your own name in a group
   message, which is display, not a way to mention anybody; no client has a mention picker. Web is now
   receive only and the other three are absent.
-- **Safety numbers on the desktop**: said compile, and the desktop only shows a notice when a number
-  changes. There is no screen that shows the numbers to compare, so the cell is absent.
+- **Safety numbers on the desktop**: said compile, and the desktop only showed a notice when a number
+  changed - there was no screen showing the numbers to compare. Built since: a shield in the chat header
+  opens the numbers for the open direct chat, one line per device, grouped in fives. Driven here under
+  Xvfb against a real second account.
 
 - **Pictures and profile pictures on iOS**: both said compile and neither has a control to send a
   picture or set a profile picture. The client draws a received picture and a received avatar

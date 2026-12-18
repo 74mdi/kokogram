@@ -117,6 +117,8 @@ enum Dialog {
     /// Members of the open group; `dialog_text` is the name to add.
     Members,
     Search,
+    /// Safety numbers for the open direct chat's devices.
+    Safety,
     Settings,
     /// Type your username to confirm.
     DeleteAccount,
@@ -1915,6 +1917,9 @@ impl App {
             head = head.push(self.ibtn(MEMBERS, "members", Some(Msg::OpenDialog(Dialog::Members))));
         }
         head = head.push(self.ibtn(SEARCH, "search", Some(Msg::OpenDialog(Dialog::Search))));
+        if !self_chat && !group {
+            head = head.push(self.ibtn(SHIELD, "safety numbers", Some(Msg::OpenDialog(Dialog::Safety))));
+        }
         let flags = info.map(|c| (c.pinned, c.muted, c.archived)).unwrap_or((false, false, false));
         for (which, label, on) in [(0u8, if flags.0 { "unpin" } else { "pin" }, flags.0), (1, if flags.1 { "unmute" } else { "mute" }, flags.1), (2, if flags.2 { "unarchive" } else { "archive" }, flags.2)] {
             let b = button(text(label).size(TEXT_XS).color(if on { p.accent } else { p.ink2 }))
@@ -2281,6 +2286,23 @@ impl App {
                     res = res.push(row![text(m.author.clone()).size(TEXT_SM).font(MEDIUM).color(user_color(p, &m.author)), text(snip).size(TEXT_SM).color(p.ink)].spacing(SPACE_2));
                 }
                 card = card.push(scrollable(res).height(200));
+                card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel))].align_y(iced::Center));
+            }
+            Dialog::Safety => {
+                let peer = self.current.and_then(|c| self.chat(c)).map(|c| c.peer.clone()).unwrap_or_default();
+                card = card.push(row![icon(SHIELD, SIZE_ICON, p.ink2), text("safety numbers").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
+                card = card.push(text(format!("Compare these with {peer}, in person or on a call. If they match, nobody is in between.")).size(TEXT_SM).color(p.ink2));
+                let numbers = self.core.safety_numbers(&peer);
+                let mut rows = Column::new().spacing(6);
+                if numbers.is_empty() {
+                    rows = rows.push(text("no devices known yet").size(TEXT_SM).color(p.ink3));
+                }
+                for (device, number) in numbers {
+                    // The number comes grouped in fives already; grouping it again cuts the groups in half.
+                    let shown = if number.contains(' ') { number.clone() } else { number.as_bytes().chunks(5).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join(" ") };
+                    rows = rows.push(column![text(format!("device {device}")).size(TEXT_XS).color(p.ink3), text(shown).size(TEXT_SM).color(p.ink)].spacing(2));
+                }
+                card = card.push(scrollable(rows).height(180));
                 card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel))].align_y(iced::Center));
             }
             Dialog::DeleteAccount => {
