@@ -244,6 +244,8 @@ struct App {
     scroll_off: f32,
     dialog: Option<Dialog>,
     dialog_text: String,
+    /// Group members whose name matches the @token being typed in the composer.
+    mention_hits: Vec<String>,
     /// Said inside the picture card when the chooser returns nothing.
     attach_note: Option<String>,
     /// The display name field in settings.
@@ -329,6 +331,8 @@ enum Msg {
     PickAvatar,
     /// Set my profile picture from the path in `dialog_text`, for a desktop where no file chooser answers.
     SetAvatarPath,
+    /// Put this member's name into the composer in place of the @token being typed.
+    MentionPick(String),
     /// Text in the display name field.
     NameIn(String),
     /// Save the display name in the field.
@@ -610,6 +614,7 @@ impl App {
             hl: Tween::new(0.0, if kokogram_core::env_var_os("KOKOGRAM_REDUCED_MOTION").is_some() { 0 } else { MS_UI }, EASE_IN_OUT),
             dialog: None,
             dialog_text: String::new(),
+            mention_hits: Vec::new(),
             attach_note: None,
             name_in: String::new(),
             name_note: None,
@@ -715,6 +720,32 @@ impl App {
 
     fn layout(&self) -> Layout {
         layout_for(self.width)
+    }
+
+    /// Group members whose name starts with the @token at the end of `text`, the ones worth offering while someone
+    /// types a mention. Only in a group: a mention is how you call one person out of several.
+    fn mentions_for(&self, text: &str) -> Vec<String> {
+        let Some(chat) = self.current.and_then(|id| self.chat(id)) else { return Vec::new() };
+        if chat.kind != ChatKind::Group {
+            return Vec::new();
+        }
+        let Some(at) = text.rfind('@') else { return Vec::new() };
+        // Only the word being typed counts: an @ earlier in the sentence is already a mention.
+        let token = &text[at + 1..];
+        if token.contains(char::is_whitespace) {
+            return Vec::new();
+        }
+        let me = self.me();
+        let mut hits: Vec<String> = chat
+            .members
+            .iter()
+            .filter(|m| *m != &me)
+            .filter(|m| m.to_lowercase().starts_with(&token.to_lowercase()))
+            .cloned()
+            .collect();
+        hits.sort();
+        hits.truncate(6);
+        hits
     }
 
     fn chat(&self, id: i64) -> Option<&kokogram_client_core::ChatInfo> {
@@ -997,6 +1028,7 @@ impl App {
                 if let (Some(ch), None, false) = (self.current, self.editing, v.is_empty()) {
                     self.core.typing(ch);
                 }
+                self.mention_hits = self.mentions_for(&v);
                 self.input = v;
                 self.selected_msg = None;
             }
@@ -1049,6 +1081,19 @@ impl App {
                 Err(e) => self.name_note = Some(e.to_string()),
             },
             Msg::PickAvatar => return Task::perform(pick_picture(), |p| p.map_or(Msg::AttachNothing, |p| Msg::SetAvatar(Some(p)))),
+            Msg::MentionPick(name) => {
+                // Replace the @token being typed with the whole name, and leave the cursor after it.
+                let mut text = self.input.clone();
+                if let Some(at) = text.rfind('@') {
+                    text.truncate(at);
+                }
+                text.push('@');
+                text.push_str(&name);
+                text.push(' ');
+                self.input = text;
+                self.mention_hits.clear();
+                return Task::none();
+            }
             Msg::SetAvatarPath => {
                 let path = self.dialog_text.trim().to_string();
                 if path.is_empty() {
@@ -2129,6 +2174,20 @@ impl App {
         let radius = if above { iced::border::Radius { top_left: 0.0, top_right: 0.0, bottom_left: r_md(), bottom_right: r_md() } } else { r_md().into() };
         let send: Element<'_, Msg> = if self.editing.is_some() { self.ibtn_at(CHECK, "save", Some(Msg::Send), tooltip::Position::Top) } else if self.input.trim().is_empty() { space().into() } else { self.ibtn_at(SEND, "send", Some(Msg::Send), tooltip::Position::Top) };
         let attach: Element<'_, Msg> = if self.editing.is_some() { space().into() } else { self.ibtn_at(IMAGE, "send a picture, or drop one here", Some(Msg::Attach), tooltip::Position::Top) };
+        if !self.mention_hits.is_empty() {
+            // The people you can call out, right where you are typing their name.
+            let mut picks = Row::new().spacing(SPACE_2).align_y(iced::Center);
+            picks = picks.push(text("mention").size(TEXT_XS).color(p.ink3));
+            for name in &self.mention_hits {
+                let chip = button(text(format!("@{name}")).size(TEXT_SM).color(p.ink))
+                    .padding([4.0, 8.0])
+                    .style(move |_, s| btn_style(p, false, false, r_sm(), s))
+                    .on_press(Msg::MentionPick(name.clone()));
+                picks = picks.push(chip);
+            }
+            col = col.push(container(picks).padding([SPACE_1, SPACE_3]));
+            above = true;
+        }
         let comp = container(row![attach, text_input(&format!("message {}", self.peer_of(ch)), &self.input).id("composer").on_input(Msg::Input).on_submit(Msg::Send).padding([7.0, 8.0]).size(TEXT_BASE).width(Fill).style(move |_, s| bare_field_style(p, s)), send].spacing(SPACE_1).align_y(iced::Center))
             .padding([2.0, SPACE_1])
             .style(move |_| container::Style { background: flat(p.surface), border: Border { radius, width: 1.0, color: p.line }, ..Default::default() });
