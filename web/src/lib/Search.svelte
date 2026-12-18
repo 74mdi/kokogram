@@ -25,6 +25,17 @@
     }, 120);
   }
 
+  // The store is the live answer: a message that arrives, is edited or is deleted while this is open changes what
+  // the search should say, so the results follow it instead of standing as a record of the moment it was typed.
+  $effect(() => {
+    void store.messages;
+    if (!q.trim()) return;
+    const mine = ++seq;
+    void store.search(q).then((found) => {
+      if (mine === seq) hits = found;
+    });
+  });
+
   const name = (id: number) => {
     const c = store.chats.find((x) => x.id === id);
     if (!c) return 'chat';

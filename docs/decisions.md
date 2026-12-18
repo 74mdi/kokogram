@@ -310,3 +310,12 @@ a working send leaves a row even when the other side is slow, and a session that
 The attach button opens a card - the drop hint, a path field, a chooser and send - rather than the chooser alone.
 The chooser opens from inside that card, so a desktop with no portal, a chooser that never appears, or one that
 comes back empty all leave the person with a working path field and a sentence saying what to do instead.
+
+## A row that says something about now reads it now
+
+A present-tense row - who is online, what a search finds, what a chat holds - is read from the thing that is running,
+not from a copy taken when something else happened. Two places needed it: an open search on the desktop and in the
+browser kept the results it found when the question was typed, so a message that arrived, was edited or was deleted
+while the panel was open left a list pointing at something that had changed. Both now re-run against the store as it
+is. The presence set in the core already had this rule - it is cleared the moment the socket drops, because without a
+socket nobody's presence is known - and the updater asks GitHub each time rather than trusting a stored tag.

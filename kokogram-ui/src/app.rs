@@ -1429,6 +1429,11 @@ impl App {
                 if chat_id == 0 || Some(chat_id) == self.current {
                     self.refresh_msgs();
                 }
+                // An open search re-runs against what the store holds now: results are a present-tense answer, and
+                // a list kept from when the question was typed can outlive the message it points at.
+                if self.dialog == Some(Dialog::Search) && !self.dialog_text.trim().is_empty() {
+                    self.results = self.core.search(&self.dialog_text, None, 30);
+                }
             }
             Event::Notify { chat_id, message_id, author, content, .. } => {
                 if self.notify {
