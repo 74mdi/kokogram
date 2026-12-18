@@ -125,6 +125,25 @@ describe('encrypted conversation across devices', () => {
     expect(fails).toEqual([]);
     // The picture is not a message: no chat shows it.
     expect((await ivy.history(await ivy.openChat('alice'), null, 50)).some((m) => m.content.includes('avatar'))).toBe(false);
+    // A display name travels the same way, and clears the same way.
+    await hal.setName('  Alice From Agadir  ');
+    expect((await hal.names()).alice).toBe('Alice From Agadir');
+    await until('ivy gets the name', async () => (await ivy.names()).alice === 'Alice From Agadir');
+    expect((await ivy.names()).bob).toBeUndefined();
+    await expect(hal.setName('x'.repeat(33))).rejects.toThrow(/32 characters/);
+    await expect(hal.setName('two\nlines')).rejects.toThrow(/control characters/);
+    // A device that signs in after the name went out still gets it, with the next message it receives.
+    const ivy3 = await client('bob', false);
+    await ivy3.refreshState();
+    expect((await ivy3.names()).alice).toBeUndefined();
+    await hal.send(await hal.openChat('bob'), 'hello once more');
+    await until('the new device gets the name', async () => (await ivy3.names()).alice === 'Alice From Agadir');
+    ivy3.stop();
+    const nameFails: string[] = [];
+    hal.on((e) => e.t === 'send-failed' && nameFails.push(e.message));
+    await hal.setName(null);
+    await until('ivy sees the name cleared', async () => nameFails.length > 0 || (await ivy.names()).alice === undefined);
+    expect(nameFails).toEqual([]);
   }, 60000);
 
   it('sends a picture at the size limit through the real server, and refuses bad ones', async () => {

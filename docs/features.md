@@ -33,7 +33,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Theme, shape and accent | compile | compile | compile | compile |
 | Recovery phrase | run | run | compile | compile |
 | Password recovery | compile | compile | compile | compile |
-| Profile and display name | **absent** | **absent** | **absent** | **absent** |
+| Display name | run | run | compile | compile |
 
 ## What "run" means for the web
 
@@ -65,9 +65,11 @@ of that is read from the code, not watched on a second screen.
 
 ## Gaps this table found
 
-- **Display name**: the row said compile on all four. There is no display name anywhere - not in the
-  core, not in any client - and the profile picture it was bundled with has its own row. A person is
-  known by their username and nothing else, so the row is absent everywhere until it is built.
+- **Display name**: the row said compile on all four, and there was no display name anywhere - not in the
+  core, not in any client. Built since: the core carries it to every chat the way the profile picture
+  travels, and all four clients have the field in settings and the name in the chat list and the chat
+  header, with the username kept visible beside it as the identity. Web and desktop were driven against a
+  real server with two accounts; Android and iOS are compile and unit-test only, so their cells say compile.
 - **Search in a chat on the web**: said compile and the web chat has no search control at all. The
   search the web does have is the user search when starting a chat, which is a different thing. The
   desktop, Android and iOS all have a search button in the chat.

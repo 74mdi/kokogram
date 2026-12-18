@@ -36,6 +36,8 @@ class Store {
   archived = $state<ChatInfo[]>([]);
   /** Profile pictures people sent you (and yours), by username. */
   avatars = $state<Record<string, Img>>({});
+  /** Display names by username. Empty for anyone who has not set one. */
+  names = $state<Record<string, string>>({});
   chatId = $state<number | null>(null);
   messages = $state<Record<number, Msg[]>>({});
   /** Per chat: the newest message of yours the other person has read. */
@@ -205,9 +207,14 @@ class Store {
         this.syncState();
         await this.refreshUnread();
         this.avatars = await this.engine!.avatars();
+        this.names = await this.engine!.names();
         break;
       case 'avatars':
         this.avatars = await this.engine!.avatars();
+        break;
+      case 'names':
+        this.names = await this.engine!.names();
+        this.names = await this.engine!.names();
         break;
       case 'messages':
         if (this.messages[e.chat] || this.chatId === e.chat) await this.load(e.chat);
@@ -303,6 +310,7 @@ class Store {
   searchUsers = (q: string) => this.engine!.api.searchUsers(q);
   setChat = (chat: number, b: { pinned?: boolean; muted?: boolean; archived?: boolean }) => this.engine!.api.chatSettings(chat, b).then(() => this.engine!.refreshState());
   setAvatar = (image: Img | null) => this.engine!.setAvatar(image);
+  setName = (name: string | null) => this.engine!.setName(name);
   devices = () => this.engine!.api.devices();
   pushKey = () => this.engine!.api.pushKey();
   pushAdd = (b: { kind: string; endpoint: string; p256dh?: string; auth?: string }) => this.engine!.api.pushAdd(b);

@@ -58,7 +58,8 @@
   let flash = $state<number | null>(null);
 
   let showArchived = $state(false);
-  const title = (c: ChatInfo) => (c.kind === 'self' ? 'Note to self' : c.peer);
+  /** What a chat is called here: the person's display name when they set one, and their username otherwise. */
+  const title = (c: ChatInfo) => (c.kind === 'self' ? 'Note to self' : (store.names[c.peer] ?? c.peer));
 
   $effect(() => setBadge(store.unreadTotal()));
   $effect(() => {
@@ -195,7 +196,7 @@
   <section class="pane" aria-label="Messages">
     <header class="top">
       <button class="ic tog menu-btn" aria-label="Chats" aria-expanded={drawer} onclick={() => (drawer = !drawer)}><Icon name="menu" /></button>
-      {#if chat}<button class="top-person" onclick={() => chat.kind === 'dm' && (profile = true)} aria-label={chat.kind === 'dm' ? 'Open profile' : undefined}><Avatar user={title(chat)} size={28} /><h1>{title(chat)}</h1></button>{/if}
+      {#if chat}<button class="top-person" onclick={() => chat.kind === 'dm' && (profile = true)} aria-label={chat.kind === 'dm' ? 'Open profile' : undefined}><Avatar user={title(chat)} size={28} /><h1>{title(chat)}</h1>{#if chat.kind === 'dm' && store.names[chat.peer]}<small class="uname">{chat.peer}</small>{/if}</button>{/if}
       <span class="link" data-state={store.link} title={store.link === 'online' ? 'online' : undefined} role="status" aria-live="polite">
         <i class="dot" aria-hidden="true"></i>{#if store.link === 'connecting'}<span>connecting</span>{:else if store.link === 'offline'}<span>offline, sending later</span>{:else if store.link === 'auth'}<span>sign in again</span>{/if}
       </span>

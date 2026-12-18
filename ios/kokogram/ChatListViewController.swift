@@ -107,7 +107,12 @@ final class ChatListViewController: UITableViewController {
         tableView.reloadData()
     }
 
-    static func title(_ c: FfiChat) -> String { c.kind == "self" ? "notes to self" : c.peer }
+    /// What a chat is called: the name the other person set, or their username when they have none.
+    static func title(_ c: FfiChat) -> String {
+        if c.kind == "self" { return "notes to self" }
+        if c.kind == "dm", let n = Core.shared.core?.displayName(username: c.peer), !n.isEmpty { return n }
+        return c.peer
+    }
 
     /// Pinned chats first, archived ones hidden. The order inside each group is the server's.
     func reload() {

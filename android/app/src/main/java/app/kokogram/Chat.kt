@@ -64,7 +64,7 @@ fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
     val me = st?.username ?: ""
     val chatId = m.chatId ?: return
     val chat = st?.chats?.firstOrNull { it.id == chatId }
-    val name = chat?.let { chatTitle(it) } ?: ""
+    val name = chat?.let { chatTitle(it) { n -> m.displayName(n) } } ?: ""
 
     val zone = remember { ZoneId.systemDefault() }
     val rows by remember { derivedStateOf { buildRows(m.messages.toList(), m.openUnread, zone, LocalDate.now(zone)).asReversed() } }

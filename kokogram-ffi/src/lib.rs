@@ -321,6 +321,21 @@ impl KokogramCore {
         self.core.avatar(&username).map(Into::into)
     }
 
+    /// The display name this person last sent, if any. Clients show the username when there is none.
+    pub fn display_name(&self, username: String) -> Option<String> {
+        self.core.display_name(&username)
+    }
+
+    /// My own display name, as last set on this account.
+    pub fn my_display_name(&self) -> Option<String> {
+        self.core.my_display_name()
+    }
+
+    /// Sets my display name, or clears it with an empty one.
+    pub fn set_display_name(&self, name: String) -> Result<(), FfiError> {
+        Ok(self.core.set_display_name(&name)?)
+    }
+
     pub fn session(&self) -> Option<FfiSession> {
         self.core.session_info().map(|s| FfiSession { server: s.server, username: s.username })
     }

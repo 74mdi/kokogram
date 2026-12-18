@@ -22,6 +22,18 @@ async function wait(page, selector) {
     const text = await page.evaluate(() => document.body.innerText).catch(() => '(could not read the page)');
     console.error(`timed out after ${WAIT_MS}ms waiting for: ${selector}`);
     console.error(`the page held:\n${text.slice(0, 4000)}`);
+    // Which chat rows are in the DOM, how big they are, and whether the page thinks it is connected. A row that
+    // is present but zero-sized is a different bug from a row that is missing, and this says which.
+    const rows = await page
+      .evaluate(() => ({
+        rows: [...document.querySelectorAll('.chan')].map((el) => {
+          const r = el.getBoundingClientRect();
+          return { text: (el.innerText || '').replace(/\n/g, ' | ').slice(0, 80), w: Math.round(r.width), h: Math.round(r.height), display: getComputedStyle(el).display, visibility: getComputedStyle(el).visibility };
+        }),
+        link: document.querySelector('.conn, .pill, [class*=conn]')?.textContent ?? '',
+      }))
+      .catch(() => null);
+    console.error('chat rows: ' + JSON.stringify(rows));
     throw e;
   }
 }

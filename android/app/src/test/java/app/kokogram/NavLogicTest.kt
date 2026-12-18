@@ -18,6 +18,14 @@ class NavLogicTest {
         assertEquals("amy", chatTitle(chat(2, "amy")))
     }
 
+    @Test fun aDisplayNameIsShownWhenThereIsOne() {
+        assertEquals("Amy Smith", chatTitle(chat(2, "amy")) { "Amy Smith" })
+        assertEquals("amy", chatTitle(chat(2, "amy")) { null })
+        assertEquals("amy", chatTitle(chat(2, "amy")) { "   " })
+        assertEquals("notes to self", chatTitle(chat(1, "me", kind = "self")) { "Anything" })
+        assertEquals("crew", chatTitle(chat(3, "crew", kind = "group")) { "Someone" })
+    }
+
     @Test fun pinnedFirstAndArchivedHidden() {
         val l = listOf(chat(1, "a"), chat(2, "b", pinned = true), chat(3, "c", archived = true), chat(4, "d", pinned = true))
         assertEquals(listOf(2L, 4L, 1L), visibleChats(l).map { it.id })

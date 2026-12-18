@@ -51,6 +51,8 @@ export type Payload =
   | { kind: 'receipt'; upto: Ref }
   /** The sender's profile picture, or null to remove it. Only ever applies to the sender. */
   | { kind: 'avatar'; image: Img | null; ts: number }
+  /** The sender's display name, or null to clear it. Only ever applies to the sender. */
+  | { kind: 'name'; name: string | null; ts: number }
   /** Sent over the pairwise session: the key to read this device's group messages from now on. */
   | { kind: 'group_key'; session_id: string; session_key: string }
   /** A well-formed payload of a kind this version does not know. Dropped quietly so newer clients can add kinds. */
@@ -84,6 +86,8 @@ export function parsePayload(bytes: Uint8Array): Payload | null {
       return isRef(o.upto) ? { kind: 'receipt', upto: o.upto } : null;
     case 'avatar':
       return num('ts') && (o.image === null || isImg(o.image)) ? { kind: 'avatar', image: o.image as Img | null, ts: o.ts as number } : null;
+    case 'name':
+      return num('ts') && (o.name === null || (str('name') && (o.name as string).trim().length > 0 && (o.name as string).trim().length <= 32)) ? { kind: 'name', name: o.name === null ? null : (o.name as string).trim(), ts: o.ts as number } : null;
     case 'group_key':
       return str('session_id') && str('session_key') ? { kind: 'group_key', session_id: o.session_id as string, session_key: o.session_key as string } : null;
     default:

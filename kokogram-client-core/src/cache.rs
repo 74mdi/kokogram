@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS group_out(chat_id INTEGER PRIMARY KEY, pickle TEXT NO
 CREATE TABLE IF NOT EXISTS group_shared(chat_id INTEGER NOT NULL, username TEXT NOT NULL, device INTEGER NOT NULL, session_id TEXT NOT NULL, PRIMARY KEY(chat_id, username, device, session_id));
 CREATE TABLE IF NOT EXISTS pictures(message_id INTEGER PRIMARY KEY, mime TEXT NOT NULL, w INTEGER NOT NULL, h INTEGER NOT NULL, data BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS avatars(username TEXT PRIMARY KEY, ts INTEGER NOT NULL, mime TEXT, w INTEGER, h INTEGER, data BLOB);
+CREATE TABLE IF NOT EXISTS names(username TEXT PRIMARY KEY, ts INTEGER NOT NULL, name TEXT);
 CREATE TABLE IF NOT EXISTS group_in(chat_id INTEGER NOT NULL, username TEXT NOT NULL, device INTEGER NOT NULL, session_id TEXT NOT NULL, pickle TEXT NOT NULL, PRIMARY KEY(chat_id, username, device, session_id));
 ";
 
@@ -258,6 +259,28 @@ impl Cache {
             .flatten()
     }
 
+    /// Keeps `name` (or none, which clears it) unless a newer one is already stored. True when it changed.
+    pub fn name_put(&self, username: &str, name: Option<&str>, ts: i64) -> bool {
+        let c = self.c();
+        let newer = c.query_row("SELECT ts FROM names WHERE username=?", [username], |r| r.get::<_, i64>(0)).optional().ok().flatten().is_none_or(|old| ts >= old);
+        if !newer {
+            return false;
+        }
+        if name.is_none() {
+            let _ = c.execute("DELETE FROM names WHERE username=?", [username]);
+            return true;
+        }
+        let _ = c.execute(
+            "INSERT INTO names VALUES(?1,?2,?3) ON CONFLICT(username) DO UPDATE SET ts=?2, name=?3",
+            params![username, ts, name],
+        );
+        true
+    }
+
+    pub fn name_get(&self, username: &str) -> Option<String> {
+        self.c().query_row("SELECT name FROM names WHERE username=?", [username], |r| r.get::<_, Option<String>>(0)).optional().ok().flatten().flatten()
+    }
+
     /// Newest `limit` messages older than `before`, returned oldest first.
     pub fn messages(&self, chat: i64, before: Option<i64>, limit: usize) -> Vec<Message> {
         let c = self.c();
@@ -294,7 +317,7 @@ impl Cache {
     }
 
     pub fn clear_all(&self) {
-        let _ = self.c().execute_batch("DELETE FROM messages; DELETE FROM pictures; DELETE FROM avatars; DELETE FROM outbox; DELETE FROM kv; DELETE FROM sessions; DELETE FROM pins; DELETE FROM reads; DELETE FROM processed; DELETE FROM group_out; DELETE FROM group_shared; DELETE FROM group_in;");
+        let _ = self.c().execute_batch("DELETE FROM messages; DELETE FROM pictures; DELETE FROM avatars; DELETE FROM names; DELETE FROM outbox; DELETE FROM kv; DELETE FROM sessions; DELETE FROM pins; DELETE FROM reads; DELETE FROM processed; DELETE FROM group_out; DELETE FROM group_shared; DELETE FROM group_in;");
     }
 
     /// A new login is a new server device: its own identity, no sessions, no device id yet.
@@ -321,6 +344,11 @@ impl Cache {
     /// The profile picture sends still waiting for a chat.
     pub fn outbox_avatars(&self, chat_id: i64) -> Vec<OutRow> {
         self.outbox_rows("WHERE kind='avatar' AND chat_id=?1", &chat_id)
+    }
+
+    /// The display name sends still waiting for a chat.
+    pub fn outbox_names(&self, chat_id: i64) -> Vec<OutRow> {
+        self.outbox_rows("WHERE kind='name' AND chat_id=?1", &chat_id)
     }
 
     pub fn outbox_remove(&self, client_id: &str) -> bool {
@@ -489,6 +517,14 @@ mod tests {
         assert!(c.avatar_put("bob", None, 11));
         assert_eq!(c.avatar_get("bob"), None);
         assert_eq!(c.avatar_get("nobody"), None);
+
+        assert!(c.name_put("bob", Some("Bob"), 10));
+        assert_eq!(c.name_get("bob").as_deref(), Some("Bob"));
+        assert!(!c.name_put("bob", Some("Older"), 5), "an older name is ignored");
+        assert_eq!(c.name_get("bob").as_deref(), Some("Bob"));
+        assert!(c.name_put("bob", None, 11));
+        assert_eq!(c.name_get("bob"), None);
+        assert_eq!(c.name_get("nobody"), None);
     }
 
     #[test]
