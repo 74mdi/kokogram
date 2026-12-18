@@ -25,6 +25,8 @@ export interface WsData {
   username: string;
   conn: number;
   helloTimer: ReturnType<typeof setTimeout> | null;
+  /** Counts the frames this connection has sent, so each one's log lines can be matched up. */
+  req: number;
 }
 
 type Ws = ServerWebSocket<WsData>;
@@ -65,8 +67,18 @@ export const websocket = {
     const d = ws.data;
     const bytes = new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
     if (d.stage === "hello") return hello(ws, bytes);
-    const reply = handle(d, bytes);
-    if (reply) sendMsg(ws, reply);
+    // One line per inbound frame with a request id, and one line for its answer. A frame that arrives and
+    // gets no answer is the thing that used to be invisible.
+    const req = ++d.req;
+    const name = frameName(bytes);
+    try {
+      const reply = handle(d, bytes);
+      log(`req=${req} in=${name} answer=${reply ? reply.t : "none"}`);
+      if (reply) sendMsg(ws, reply);
+    } catch (e) {
+      log(`req=${req} in=${name} threw=${e instanceof Error ? e.message : String(e)}`);
+      sendMsg(ws, err("internal", "the server could not handle that"));
+    }
   },
   close(ws: Ws) {
     const d = ws.data;
@@ -104,6 +116,17 @@ function hello(ws: Ws, bytes: Uint8Array): void {
   for (const e of mail) sendMsg(ws, { t: "Envelope", envelope: e });
   d.app.presenceSnapshot(u.id);
   if (!wasOnline) d.app.announce(u.id, u.username, true);
+}
+
+/** Frames are logged only when KOKOGRAM_LOG is set, so an ordinary server stays quiet. */
+function log(line: string) {
+  if (process.env.KOKOGRAM_LOG) console.error(`ws ${line}`);
+}
+
+/** The frame's type, read from the MessagePack map key without decoding the whole frame. */
+function frameName(bytes: Uint8Array): string {
+  const m = decodeClient(bytes);
+  return m ? m.t : "undecodable";
 }
 
 /** Returns a frame for this connection only; deliveries go through the hub. */

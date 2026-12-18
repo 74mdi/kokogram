@@ -15,7 +15,7 @@ export function serve(db: Db, opts: AppOptions & { hostname?: string; port: numb
         const url = new URL(req.url);
         if (url.pathname === "/healthz" && req.method === "GET") return new Response("ok", { headers: { "content-type": "text/plain; charset=utf-8" } });
         if (url.pathname === "/ws" && req.method === "GET") {
-          const data: WsData = { app, stage: "hello", uid: 0, device: 0, username: "", conn: -1, helloTimer: null };
+          const data: WsData = { app, stage: "hello", uid: 0, device: 0, username: "", conn: -1, helloTimer: null, req: 0 };
           if (server.upgrade(req, { data })) return undefined as unknown as Response;
           return new Response("expected a WebSocket upgrade", { status: 400 });
         }
