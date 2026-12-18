@@ -319,3 +319,10 @@ browser kept the results it found when the question was typed, so a message that
 while the panel was open left a list pointing at something that had changed. Both now re-run against the store as it
 is. The presence set in the core already had this rule - it is cleared the moment the socket drops, because without a
 socket nobody's presence is known - and the updater asks GitHub each time rather than trusting a stored tag.
+
+## A job gated on one event runs nothing on another, and says so quietly
+
+The iOS workflow's test job was gated on `pull_request`, and a hand dispatch skipped it. The ipa job was gated the
+other way and was cancelled by the runner, so the dispatch reported a failure while nothing had run and nothing had
+failed. A skipped job is not a pass and a cancelled one is not a test: gate each job on every event it should serve,
+and make the test step fail when it executes no tests, so a workflow cannot go green on nothing.
