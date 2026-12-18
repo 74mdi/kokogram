@@ -641,7 +641,9 @@ impl Inner {
                 self.cache.kv_set("avatar-resend", "0");
                 let chats = lock(&self.state).as_ref().map(|s| s.chats.iter().map(|c| c.id).collect::<Vec<_>>()).unwrap_or_default();
                 for chat in chats {
+                    // A new device missed every picture and name sent before it existed, so both go out again.
                     self.cache.kv_set(&format!("avatar-sent:{chat}"), "");
+                    self.cache.kv_set(&format!("name-sent:{chat}"), "");
                 }
                 self.sync_avatar();
                 self.sync_name();
