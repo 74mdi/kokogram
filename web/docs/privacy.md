@@ -25,6 +25,18 @@ Who talks to whom, when, how big each message is, and from which address. Hiding
 
 The desktop client keeps a local cache of messages and an outbox of unsent messages in its data directory. Nothing is sent to anyone except the server you signed in to. The website loads no third-party scripts, fonts, analytics or trackers.
 
+## Deleting a message
+
+Deleting removes the message from every client that shows it. Your copy goes at once, and a delete is
+sent to the other person and to your other devices, so their copy becomes "message deleted" as well.
+It is not a local hide, and it does not depend on them being online: if they are not, the delete goes
+out when the connection is back.
+
+The server keeps the ciphertext it already stored. There is no server-side message deletion, so deleted
+means the clients stop showing it, not that every stored copy is gone.
+
+There is no undo and no confirm step: one tap deletes the message on both sides for good.
+
 ## Logs
 
 The server has no message content to log. It prints start-up lines and internal errors to standard error.
