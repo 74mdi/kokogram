@@ -38,7 +38,11 @@ fn start_server(tag: &str) -> Server {
         if ureq::get(&format!("{url}/healthz")).call().is_ok() {
             break;
         }
-        assert!(up.elapsed() < Duration::from_secs(60), "server did not start");
+        if up.elapsed() >= Duration::from_secs(60) {
+            // Say what the server itself said. "did not start" on its own cost an afternoon once.
+            let log = std::fs::read_to_string(dir.join("server.log")).unwrap_or_else(|_| "(the server wrote no log)".into());
+            panic!("server did not start; it said:\n{log}");
+        }
         std::thread::sleep(Duration::from_millis(50));
     }
     Server { child, url, dir }

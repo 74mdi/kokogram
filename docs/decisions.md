@@ -232,3 +232,14 @@ a re-run, a loaded machine and a CPU-throttled browser without ever reproducing.
 The helper now forwards the options. The failure that finally explained it was the diagnostic added for exactly
 this: on timeout it printed the chat rows, and the removed member's row was already gone - the product had done
 its job and the test was asking for it to come back.
+
+## A picture in the chat list, instead of the word for it
+
+Every client used to put the placeholder text "[image]" in the chat list preview. That is the one message type
+where a small picture says more than any word, so each client now draws the newest message's picture as a 32
+pixel square with rounded corners and drops the word when there is no caption. A caption still shows.
+
+Placement follows what each row already means rather than being identical everywhere. The desktop row has no
+avatar, so the picture takes the leading slot where the chat-kind icon was. The web row leads with the person's
+avatar, which says who the chat is with, so the picture goes at the trailing edge there. Android and iOS have no
+avatar in that row and put it leading, like the desktop.
