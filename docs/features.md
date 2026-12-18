@@ -24,7 +24,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Read receipts, sending | run | run | compile | compile |
 | Pin, mute, archive a chat | run | compile | compile | compile |
 | Search in a chat | compile | compile | compile | compile |
-| Block a person | run | compile | compile | **absent** |
+| Block a person | run | compile | compile | compile |
 | Safety numbers | run | compile | compile | compile |
 | Notifications | compile | compile | compile | compile |
 | Theme, shape and accent | compile | compile | compile | compile |
@@ -65,7 +65,10 @@ of that is read from the code, not watched on a second screen.
   `/api/users/:name/block`, and the desktop and Android clients both call them. The web client had no
   block control at all and iOS does not call the function. Web is closed: a block button in the
   profile panel, a notice and a disabled composer in a blocked chat, the blocked list read back from
-  the server, and `web/e2e/chat.mjs` drives block and unblock end to end. iOS is still open.
+  the server, and `web/e2e/chat.mjs` drives block and unblock end to end. iOS now has the same three
+  pieces in code - a block switch on the chat details screen for direct chats, and a blocked chat whose
+  composer is off and reads "you blocked <name>" - but it is compile-only: the iOS build is green and
+  nobody has watched the flow on a device.
 
 
 ## Untested on every client, and why

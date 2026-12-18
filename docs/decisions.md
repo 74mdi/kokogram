@@ -151,3 +151,11 @@ eyes, and the privacy page says so in those words so nobody reads "undo" as "un-
 The hold lives in each client's delete path rather than in the core, because the core's delete is the
 thing that sends and a held send inside the core would need a timer on every platform anyway. Web and
 desktop have it; Android and iOS still delete on the tap, and the feature table says which.
+
+## A blocked chat says so where the typing happens
+
+The web client shows a line in the transcript, because that is where its layout puts notices. On iOS
+the notice sits in the composer instead: the field is disabled and its placeholder reads "you blocked
+<name>". The composer is always on screen, it is where a person who cannot type will look, and a line
+in the transcript scrolls away as soon as the chat is long. Unblocking stays on the details screen,
+beside the switch that blocked them.

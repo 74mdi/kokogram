@@ -695,6 +695,15 @@ next step is to keep the harness running where it fails and read the error kind 
 
 What will not be done: retrying on the sender (that hides the bug), or dropping the failure silently.
 
+## Deleting a message
+
+A delete now holds for five seconds with an undo beside it, on web and desktop (both driven) and on
+Android and iOS (both compile-only). The hold is not a recall: the other person already has the
+message, because delivery happens on send. The privacy page and `docs/decisions.md` say so.
+
+iOS blocking is built too: a block switch on the chat details screen, and a blocked chat whose
+composer is off and says why. Green on CI, not yet watched on a device, so its cell is compile.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
