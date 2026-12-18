@@ -415,6 +415,55 @@ fn hhmm_in<Tz: chrono::TimeZone>(secs: i64, zone: &Tz) -> String {
     zone.timestamp_opt(secs, 0).single().map(|t| format!("{:02}:{:02}", t.hour(), t.minute())).unwrap_or_default()
 }
 
+/// A short window of `text` around the first case-insensitive match of `query`, so a long message still shows the
+/// word it was found by.
+fn around_match(text: &str, query: &str, width: usize) -> String {
+    let q = query.trim().to_lowercase();
+    let Some(at) = (if q.is_empty() { None } else { text.to_lowercase().find(&q) }) else {
+        return text.chars().take(width).collect();
+    };
+    let chars: Vec<char> = text.chars().collect();
+    let byte_to_char = |b: usize| text[..b].chars().count();
+    let hit = byte_to_char(at);
+    let half = width / 2;
+    let start = hit.saturating_sub(half);
+    let end = (start + width).min(chars.len());
+    let mut out: String = chars[start..end].iter().collect();
+    if start > 0 {
+        out.insert_str(0, "...");
+    }
+    if end < chars.len() {
+        out.push_str("...");
+    }
+    out
+}
+
+/// Splits `text` into runs, marking every case-insensitive occurrence of `query`, so a result can show the word.
+fn match_parts(text: &str, query: &str) -> Vec<(String, bool)> {
+    let q = query.trim().to_lowercase();
+    if q.is_empty() {
+        return vec![(text.to_string(), false)];
+    }
+    let hay = text.to_lowercase();
+    let mut out = Vec::new();
+    let mut at = 0;
+    while let Some(i) = hay[at..].find(&q) {
+        let start = at + i;
+        if start > at {
+            out.push((text[at..start].to_string(), false));
+        }
+        out.push((text[start..start + q.len()].to_string(), true));
+        at = start + q.len();
+    }
+    if at < text.len() {
+        out.push((text[at..].to_string(), false));
+    }
+    if out.is_empty() {
+        out.push((text.to_string(), false));
+    }
+    out
+}
+
 fn hhmm(secs: i64) -> String {
     hhmm_in(secs, &chrono::Local)
 }
@@ -2362,8 +2411,23 @@ impl App {
                 card = card.push(text_input("search saved messages", &self.dialog_text).id("dialog-input").on_input(Msg::DialogIn).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
                 let mut res = Column::new().spacing(2);
                 for m in &self.results {
-                    let snip: String = m.content.chars().take(90).collect();
-                    res = res.push(row![text(m.author.clone()).size(TEXT_SM).font(MEDIUM).color(user_color(p, &m.author)), text(snip).size(TEXT_SM).color(p.ink)].spacing(SPACE_2));
+                    // Who, when, and the word that matched, marked. Two bare lines with no time leave a person
+                    // reading every one of them to work out which is the one they meant.
+                    let snip = around_match(&m.content, &self.dialog_text, 90);
+                    let mut spans: Vec<iced::widget::text::Span<'_, String>> = Vec::new();
+                    for (part, hit) in match_parts(&snip, &self.dialog_text) {
+                        let sp = iced::widget::span(part).color(p.ink);
+                        spans.push(if hit { sp.background(p.mention).color(p.bg) } else { sp });
+                    }
+                    res = res.push(
+                        row![
+                            text(m.author.clone()).size(TEXT_SM).font(MEDIUM).color(user_color(p, &m.author)),
+                            text(hhmm(m.created)).size(TEXT_XS).color(p.ink3),
+                            iced::widget::rich_text(spans).size(TEXT_SM),
+                        ]
+                        .spacing(SPACE_2)
+                        .align_y(iced::Center),
+                    );
                 }
                 card = card.push(scrollable(res).height(200));
                 card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel))].align_y(iced::Center));

@@ -289,3 +289,10 @@ desktop now writes the request to its log before it calls the notifier - the tit
 chat and message they are for - so the half that can be checked without a desktop session is checkable, and the
 cell says "requested, not displayed" rather than "compile". Compile would have claimed a control nobody had run;
 run would have claimed a bubble nobody had seen.
+
+## A search result has to say which one it is
+
+Two identical lines with no time and no marked word make a person read every result to find the one they meant. Both
+clients now show who said it, when they said it, and the word that matched, marked in the accent colour. The browser
+searches every message this device holds; the desktop searches its own store. A new device has nothing to search
+until messages arrive, which is the same rule that keeps a fresh sign-in from seeing old history.
