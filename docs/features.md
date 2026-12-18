@@ -103,8 +103,9 @@ of that is read from the code, not watched on a second screen.
 - **Password recovery**: said compile everywhere. The browser has it and it works: a throwaway account was made,
   its 12 words read from the word list on the screen (never printed, never typed by hand), the session signed out,
   "Forgot your password? Use your recovery phrase" used with those words and a new password, and the account signed
-  back in. Driven by a harness that generates the phrase itself, so no real account's phrase passed through
-  anything. The desktop has the same path on its sign-in screen and has not been driven. The browser also refuses a
+  back in. The harness that does this is checked in as `web/e2e/recover.mjs` and runs under CI beside the chat
+  suite: it generates the phrase itself, so no real account's phrase passes through anything, and it also asserts
+  that the new password is the one that works afterwards. The desktop has the same path on its sign-in screen and has not been driven. The browser also refuses a
   wrong phrase with "That is not a valid recovery phrase. Check the 12 words." - seen when the harness first read
   the panel's labels along with the words.
 - **Search in a chat**: both clients have it now. The desktop's magnifier opens "search saved messages"; the
