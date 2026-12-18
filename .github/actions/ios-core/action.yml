@@ -1,0 +1,38 @@
+name: ios core
+description: >
+  Everything an iOS job needs before it can build or test: the Rust core for the target it asks for, the Swift
+  bindings the app imports, and xcodegen. One place, because two jobs listing their own setup drift apart the moment
+  someone adds a step to one of them - which is how a test job came to copy the core into a directory that did not
+  exist and then run xcodegen without the bindings.
+inputs:
+  targets:
+    description: Rust targets to install, comma separated (the packaged job needs the device and simulator ones).
+    required: false
+    default: aarch64-apple-ios-sim
+  lib-target:
+    description: The target whose static library the app links.
+    required: false
+    default: aarch64-apple-ios-sim
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: ${{ inputs.targets }}
+    - uses: Swatinem/rust-cache@v2
+    - run: brew install xcodegen
+      shell: bash
+    - name: rust core and swift bindings
+      shell: bash
+      env:
+        IPHONEOS_DEPLOYMENT_TARGET: "12.0"
+      run: |
+        set -euo pipefail
+        cargo build --release --locked -p kokogram-ffi --features blocking --target "${{ inputs.lib-target }}"
+        cargo build -p kokogram-ffi --features bindgen,blocking --locked
+        # Neither directory is in the repository, so a fresh checkout makes them.
+        mkdir -p ios/lib ios/Generated
+        cp "target/${{ inputs.lib-target }}/release/libkokogram_ffi.a" ios/lib/
+        cargo run -p kokogram-ffi --features bindgen,blocking --bin uniffi-bindgen -- generate --library target/debug/libkokogram_ffi.dylib --language swift --out-dir ios/Generated
+        mv ios/Generated/*.modulemap ios/Generated/module.modulemap
+        ls ios/Generated
