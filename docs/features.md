@@ -19,7 +19,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Edit your message | run | run | compile | compile |
 | Delete your message | run, undo holds it five seconds | run, undo holds it five seconds | compile | compile |
 | Pictures in a message | run | receive only | compile | receive only |
-| Profile pictures | run | compile | compile | receive only |
+| Profile pictures | run | receive only | compile | receive only |
 | Small groups | run | run | compile | compile |
 | Mentions | receive only | **absent** | **absent** | **absent** |
 | Typing indicator | run | run | compile | compile |
@@ -88,6 +88,11 @@ of that is read from the code, not watched on a second screen.
   works too: the owner's member list offers a remove control per person, and the removed member left the list.
   The removed member's own client was not open during that step, so the far side of a removal was not watched
   here - the browser suite covers that path.
+- **Profile pictures on the desktop**: said compile. Receiving works and was driven: a picture set in a browser
+  arrived on the desktop and is drawn beside the person's name in the conversation header. Setting one from the
+  desktop needs the file chooser, which is not something this sandbox can drive, so the cell says receive only.
+  Open question rather than a defect: the browser draws that picture in the chat list row as well, and the desktop
+  row keeps its chat-type icon, so the same person looks different in the two clients' lists.
 - **Pictures on the desktop**: said compile, and the desktop draws a picture it receives - driven here from a
   browser account, the picture arriving in the open chat with the sender and the time above it. Sending stays
   compile: the picker is a portal file dialog and this environment has no portal, so the button opens nothing
