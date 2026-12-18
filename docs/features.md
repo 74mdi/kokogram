@@ -21,14 +21,14 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Pictures in a message | run | compile | compile | receive only |
 | Profile pictures | run | compile | compile | receive only |
 | Small groups | run | compile | compile | compile |
-| Mentions | compile | compile | compile | compile |
+| Mentions | receive only | **absent** | **absent** | **absent** |
 | Typing indicator | run | run | compile | compile |
 | Read receipts, showing | run | run | render | render |
 | Read receipts, sending | run | run | compile | compile |
 | Pin, mute, archive a chat | run | run | compile | compile |
 | Search in a chat | compile | compile | compile | compile |
 | Block a person | run | compile | compile | compile |
-| Safety numbers | run | compile | compile | compile |
+| Safety numbers | run | **absent** | compile | compile |
 | Notifications | compile | compile | compile | compile |
 | Theme, shape and accent | compile | compile | compile | compile |
 | Recovery phrase | run | run | compile | compile |
@@ -63,6 +63,12 @@ of that is read from the code, not watched on a second screen.
  Not every row in the table was driven that way, which is why the other cells say compile.
 
 ## Gaps this table found
+
+- **Mentions**: the row said compile everywhere. The web client highlights your own name in a group
+  message, which is display, not a way to mention anybody; no client has a mention picker. Web is now
+  receive only and the other three are absent.
+- **Safety numbers on the desktop**: said compile, and the desktop only shows a notice when a number
+  changes. There is no screen that shows the numbers to compare, so the cell is absent.
 
 - **Pictures and profile pictures on iOS**: both said compile and neither has a control to send a
   picture or set a profile picture. The client draws a received picture and a received avatar
