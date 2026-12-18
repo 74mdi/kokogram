@@ -725,6 +725,16 @@ and web. Password recovery is driven by `web/e2e/recover.mjs`, which makes its o
 in CI. `docs/android-test.md` is the five things to try on a phone, in the order that would break
 first, against this release's APK.
 
+## Next: 0.11.0
+
+Version bumped and released-ready on main (0ca358b, CI green on a4128ac). Not tagged yet: the iOS Swift in it - the
+search result's time and marked word, and the new `SearchText` XCTest - has not been run, because the iOS workflow
+is queued behind macOS runners. Tag `v0.11.0` once that run passes, then verify the assets the way a stranger would
+before saying published.
+
+The iOS workflow now also runs on a pull request, and a hand dispatch runs the tests alone unless "package" is
+ticked. Both test steps fail if the run executes no tests.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
