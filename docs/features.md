@@ -14,7 +14,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Text messages, send and receive | run | run | compile | compile |
 | Reply to a message | run | run | compile | compile |
 | Edit your message | run | run | compile | compile |
-| Delete your message | run, undo holds it five seconds | run, no undo yet, deletes on the other side too | compile | compile |
+| Delete your message | run, undo holds it five seconds | run, undo holds it five seconds | compile | compile |
 | Pictures in a message | run | compile | compile | compile |
 | Profile pictures | run | compile | compile | compile |
 | Small groups | run | compile | compile | compile |
@@ -50,7 +50,9 @@ delete to the other person and to your other devices, so their copy becomes the 
 are offline it goes when the connection is back. Nothing in the client restores a deleted message, and
 there is no confirm step, so on the clients without an undo a mistap is final. The web client holds the
 delete for five seconds with an undo beside it, and the e2e drives both the undo and the delete that
-follows it; the desktop, Android and iOS clients delete on the tap until the same hold is built there. The server keeps the encrypted envelope it already
+follows it; the desktop does the same in its composer strip, driven here under Xvfb: the bar appears,
+undo keeps the message, and letting the hold run out leaves the tombstone. Android and iOS delete on
+the tap until the same hold is built there. The server keeps the encrypted envelope it already
 stored: deleted means the clients no longer show it, not that every stored copy is gone. The peer side
 of that is read from the code, not watched on a second screen.
  Not every row in the table was driven that way, which is why the other cells say compile.

@@ -36,7 +36,7 @@ The server keeps the ciphertext it already stored. There is no server-side messa
 means the clients stop showing it, not that every stored copy is gone.
 
 Deleting holds for five seconds before it goes out, with an undo beside it, so a mistap can be taken
-back. After that there is no way to restore the message on either side.
+back. The web and desktop clients have this; the phone clients delete on the tap until they do. After that there is no way to restore the message on either side.
 
 The hold is not a recall. The other person already has the message, because it was delivered when you
 sent it; undoing a delete stops the delete, it does not take back the message they have already seen.

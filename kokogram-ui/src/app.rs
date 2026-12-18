@@ -20,6 +20,8 @@ const FONT_MEDIUM: &[u8] = include_bytes!("../assets/PaperMono-Medium.subset.ttf
 const FAMILY: Font = Font::with_name("Paper Mono");
 const MEDIUM: Font = Font { weight: Weight::Medium, ..Font::with_name("Paper Mono") };
 /// Rows rendered at once. Scrolling to the top grows the window and pages older history in.
+/** How long a delete waits so it can be taken back. */
+const DELETE_HOLD_SECS: u64 = 5;
 const WINDOW_STEP: usize = 60;
 /// Error toasts close themselves after this long.
 const NOTICE_TTL: Duration = Duration::from_secs(8);
@@ -203,6 +205,8 @@ struct App {
     window: usize,
     typing: Vec<(i64, String, Instant)>,
     selected_msg: Option<i64>,
+    /// A delete waiting out its undo window. Nothing has left the device while this is set.
+    held_delete: Option<i64>,
     // composer
     input: String,
     reply: Option<i64>,
@@ -317,6 +321,8 @@ enum Msg {
     Reply(i64),
     Edit(i64),
     Delete(i64),
+    CommitDelete(i64),
+    UndoDelete,
     CancelCompose,
     Scrolled(f32),
     OpenDialog(Dialog),
@@ -502,6 +508,7 @@ impl App {
             window: WINDOW_STEP,
             typing: vec![],
             selected_msg: None,
+            held_delete: None,
             input: String::new(),
             reply: None,
             editing: None,
@@ -965,11 +972,26 @@ impl App {
                 }
             }
             Msg::Delete(id) => {
+                // Hold the delete for a moment so a mistap can be taken back. The core sends nothing until it lands.
                 self.selected_msg = None;
-                if let Err(e) = self.core.delete(id) {
-                    self.notice = Some(err(e));
+                self.held_delete = Some(id);
+                return Task::perform(
+                    async move {
+                        tokio::time::sleep(std::time::Duration::from_secs(DELETE_HOLD_SECS)).await;
+                        id
+                    },
+                    Msg::CommitDelete,
+                );
+            }
+            Msg::CommitDelete(id) => {
+                if self.held_delete == Some(id) {
+                    self.held_delete = None;
+                    if let Err(e) = self.core.delete(id) {
+                        self.notice = Some(err(e));
+                    }
                 }
             }
+            Msg::UndoDelete => self.held_delete = None,
             Msg::CancelCompose => {
                 self.editing = None;
                 self.reply = None;
@@ -1903,6 +1925,12 @@ impl App {
         if self.editing.is_some() {
             col = col.push(container(strip(EDIT, "editing".into())).padding([0.0, SPACE_3]));
             above = true;
+        }
+        if let Some(id) = self.held_delete {
+            let undo = button(text("undo").size(TEXT_SM).color(p.accent)).on_press(Msg::UndoDelete).padding(0).style(move |_, st| btn_style(p, false, false, r_sm(), st));
+            col = col.push(container(row![text("deleting that message").size(TEXT_SM).color(p.ink2), undo].spacing(SPACE_2).align_y(iced::Center)).padding([0.0, SPACE_3]));
+            above = true;
+            let _ = id;
         }
         let radius = if above { iced::border::Radius { top_left: 0.0, top_right: 0.0, bottom_left: r_md(), bottom_right: r_md() } } else { r_md().into() };
         let send: Element<'_, Msg> = if self.editing.is_some() { self.ibtn_at(CHECK, "save", Some(Msg::Send), tooltip::Position::Top) } else if self.input.trim().is_empty() { space().into() } else { self.ibtn_at(SEND, "send", Some(Msg::Send), tooltip::Position::Top) };

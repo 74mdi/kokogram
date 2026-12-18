@@ -137,3 +137,17 @@ Why vodozemac over libsignal:
 
 Cost we accept: the wire format is the Olm/Megolm family, not compatible
 with Signal's own service. Kokogram runs its own protocol anyway.
+
+## A delete waits five seconds, and the hold is not a recall
+
+Deleting a message used to leave on the tap, with no confirm and no way back. One slipped finger lost
+the message on both sides. Now the client holds the delete for five seconds and shows an undo beside
+it; the core still sends nothing until the hold ends, so undo means the delete never went out.
+
+It does not take the message back. The other person already has it, because delivery happens when the
+message is sent, not when it is deleted. The hold protects the sender's mistap, not the recipient's
+eyes, and the privacy page says so in those words so nobody reads "undo" as "un-send".
+
+The hold lives in each client's delete path rather than in the core, because the core's delete is the
+thing that sends and a held send inside the core would need a timer on every platform anyway. Web and
+desktop have it; Android and iOS still delete on the tap, and the feature table says which.
