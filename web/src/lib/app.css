@@ -129,6 +129,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .msg .quote b{font-weight:500;flex:none}
 .msg .quote span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .msg.flash{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.mentions{display:flex;flex-wrap:wrap;gap:var(--s2);margin:0 var(--s3);padding:var(--s1) 0}
+.mentions button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:var(--r-sm);padding:2px var(--s2);font:inherit;font-size:var(--t-sm);cursor:pointer}
+.mentions button:hover{background:var(--surface2)}
 .replying{display:flex;align-items:center;gap:var(--s2);margin:0 var(--s3);padding:2px var(--s2) 2px var(--s3);border-radius:var(--r-sm);background:var(--surface2);color:var(--ink2);font-size:var(--t-sm)}
 .replying>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .replying b{font-weight:500}

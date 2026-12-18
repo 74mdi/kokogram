@@ -24,7 +24,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Pictures in a message | run | run | compile | harness |
 | Profile pictures | run | run | compile | harness |
 | Small groups | run | run | compile | compile |
-| Mentions | receive only | run | receive only | receive only |
+| Mentions | compile (picker in the composer, `web/src/lib/Chat.svelte`; highlight `web/src/lib/markdown.ts`) | run | receive only | receive only |
 | Typing indicator | run | run | compile | compile |
 | Read receipts, showing | run | run | render | render |
 | Read receipts, sending | run | run | compile | compile |

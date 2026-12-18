@@ -58,6 +58,24 @@
   const lastReadMine = $derived(readId === null ? null : (msgs.filter((m) => m.author === store.me && m.id <= readId).at(-1)?.id ?? null));
   const replying = $derived(replyTo === null ? null : (byId.get(replyTo) ?? null));
   let flash = $state<number | null>(null);
+  // Who you can call out: the word after the last @, in a group, matched against the members.
+  const mentionHits = $derived.by(() => {
+    if (chat?.kind !== 'group' || editing !== null) return [] as string[];
+    const at = draft.lastIndexOf('@');
+    if (at < 0) return [] as string[];
+    const token = draft.slice(at + 1);
+    if (/\s/.test(token)) return [] as string[];
+    return (chat.members ?? [])
+      .filter((m) => m !== store.me && m.toLowerCase().startsWith(token.toLowerCase()))
+      .sort()
+      .slice(0, 6);
+  });
+  function pickMention(name: string) {
+    const at = draft.lastIndexOf('@');
+    draft = (at < 0 ? draft : draft.slice(0, at)) + '@' + name + ' ';
+    // The field keeps the keyboard: nothing here rebuilds it, and focus is asked for anyway.
+    area?.focus();
+  }
 
   let showArchived = $state(false);
   /** What a chat is called here: the person's display name when they set one, and their username otherwise. */
@@ -130,6 +148,11 @@
     void store.setDraft(store.chatId, '');
   }
   function keydown(e: KeyboardEvent) {
+    if (mentionHits.length > 0 && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey))) {
+      e.preventDefault();
+      pickMention(mentionHits[0]);
+      return;
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       (e.currentTarget as HTMLTextAreaElement).form?.requestSubmit();
@@ -242,6 +265,13 @@
     {/if}
     {#if picked}
       <div class="replying"><img class="thumb" src="data:{picked.mime};base64,{picked.data}" alt="Selected for sending" /><button type="button" class="ic" aria-label="Remove picture" title="Remove picture" onclick={() => (picked = null)}><Icon name="close" /></button></div>
+    {/if}
+    {#if mentionHits.length > 0}
+      <div class="mentions" role="listbox" aria-label="People you can mention">
+        {#each mentionHits as name (name)}
+          <button type="button" role="option" aria-selected="false" onclick={() => pickMention(name)}>@{name}</button>
+        {/each}
+      </div>
     {/if}
     <form class="composer" onsubmit={submit}>
       <label class="sr" for="msg">Message</label>
