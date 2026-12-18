@@ -29,8 +29,8 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Search in a chat | **absent** | compile | compile | compile |
 | Block a person | run | run | compile | compile |
 | Safety numbers | run | run | compile | compile |
-| Notifications | compile | requested, not displayed | compile | compile |
-| Theme, shape and accent | compile | compile | compile | compile |
+| Notifications | compile | run, look unverified | compile | compile |
+| Theme, shape and accent | compile | run | compile | compile |
 | Recovery phrase | run | run | compile | compile |
 | Password recovery | compile | compile | compile | compile |
 | Display name | run | run | compile | compile |
@@ -88,12 +88,15 @@ of that is read from the code, not watched on a second screen.
   works too: the owner's member list offers a remove control per person, and the removed member left the list.
   The removed member's own client was not open during that step, so the far side of a removal was not watched
   here - the browser suite covers that path.
-- **Notifications on the desktop**: said compile. The app's request is now observable and was driven: with the
-  window showing "nadia (you)", a message from sam logged `notification: chat=5 message=1 title="sam" body="did
-  the notification ask?"` and a white box carrying exactly that title and body appeared in the corner of the
-  screen. That box came from the machine's own notifier, not from the app drawing it, so the cell says "requested,
-  not displayed" - what was seen is that the app asked with the right words for the right message. Whether the
-  words appear as a bubble on a real desktop, and how they look, still needs a person with a session on one.
+- **Notifications on the desktop**: said compile. Driven: with the window showing "nadia (you)", a message from
+  sam logged `notification: chat=5 message=1 title="sam" body="did the notification ask?"` and a bubble carrying
+  exactly that title and body appeared in the corner of the screen, while the app stayed on the wrong conversation
+  and the row in the list picked up the preview and the badge. The bubble was drawn by the machine's own notifier
+  rather than by the app, so the cell says run with the look unverified: how it is styled, where a real desktop
+  puts it, and whether clicking it opens the conversation all need a person with a session on a real desktop.
+- **Theme, shape and accent on the desktop**: said compile. Driven: choosing light turned the whole window light,
+  and choosing the pill shape rounded the panel and its buttons, with the chosen option marked in each group. The
+  accent swatches and the custom colour field were not driven, so the cell says run for the theme and the shape.
 - **Profile pictures on the desktop**: said compile. Receiving works and was driven: a picture set in a browser
   arrived on the desktop and is drawn beside the person's name in the conversation header. Setting one from the
   desktop needs the file chooser, which is not something this sandbox can drive, so the cell says receive only.
