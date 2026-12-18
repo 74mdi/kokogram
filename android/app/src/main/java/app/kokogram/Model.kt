@@ -129,6 +129,12 @@ class Model(private val app: App) : ViewModel() {
     }
 
     /** The newest local message is enough for the compact home-row preview. */
+    /** The newest message's id in this chat, or null when it has none. */
+    fun lastMessageId(chat: Long): Long? {
+        unreadTick
+        return core.cached(chat, null, 1u).firstOrNull()?.id
+    }
+
     fun preview(chat: Long): String {
         unreadTick
         val message = core.cached(chat, null, 1u).firstOrNull() ?: return ""

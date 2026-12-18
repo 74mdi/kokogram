@@ -36,6 +36,9 @@ const val IMAGE_PLACEHOLDER = "[image]"
 
 private fun decode(p: FfiPicture): ImageBitmap? = BitmapFactory.decodeByteArray(p.bytes, 0, p.bytes.size)?.asImageBitmap()
 
+/** The picture of a message, decoded for a small square in the chat list. Null when it has none. */
+fun pictureThumb(m: Model, messageId: Long): ImageBitmap? = m.picture(messageId)?.let(::decode)
+
 private fun savePicture(ctx: Context, picture: FfiPicture): String {
     val values = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, "kokogram-${System.currentTimeMillis()}.jpg")

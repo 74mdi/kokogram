@@ -1704,12 +1704,26 @@ impl App {
                 ChatKind::Group => MEMBERS,
                 ChatKind::Dm => DM,
             };
-            let preview = self.core.cached(c.id, None, 1).first().map(|m| if m.deleted { "message deleted".to_string() } else { m.content.lines().next().unwrap_or_default().chars().take(64).collect() }).unwrap_or_default();
+            let last = self.core.cached(c.id, None, 1).into_iter().next();
+            let preview = last.as_ref().map(|m| if m.deleted { "message deleted".to_string() } else { m.content.lines().next().unwrap_or_default().chars().take(64).collect() }).unwrap_or_default();
+            // A picture says more in a 32 pixel square than the word for it does, so the row shows the picture itself.
+            let thumb = last.as_ref().filter(|m| !m.deleted).and_then(|m| self.picture_of(m.id));
             let mut copy = column![text(label).size(TEXT_BASE).color(tint).font(if unread > 0 { MEDIUM } else { FAMILY }).wrapping(text::Wrapping::None)].spacing(1);
+            // The picture is right there; the word for it adds nothing. A caption still shows.
+            let preview = if thumb.is_some() && preview == "[image]" { String::new() } else { preview };
             if !preview.is_empty() {
                 copy = copy.push(text(preview).size(TEXT_XS).color(p.ink3).wrapping(text::Wrapping::None));
             }
-            let mut r = row![icon(glyph, SIZE_ICON, tint), copy.width(Fill)].spacing(SPACE_2).height(Fill).align_y(iced::Center);
+            let mut r = match thumb {
+                Some(h) => row![
+                    iced::widget::image(h).width(32).height(32).content_fit(iced::ContentFit::Cover).border_radius(6.0),
+                    copy.width(Fill)
+                ]
+                .spacing(SPACE_2)
+                .height(Fill)
+                .align_y(iced::Center),
+                None => row![icon(glyph, SIZE_ICON, tint), copy.width(Fill)].spacing(SPACE_2).height(Fill).align_y(iced::Center),
+            };
             if c.kind == ChatKind::Dm {
                 r = r.push(self.presence_dot(self.core.user_online(&c.peer)));
             }

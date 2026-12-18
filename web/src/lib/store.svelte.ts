@@ -33,6 +33,8 @@ class Store {
   unread = $state<Record<number, number>>({});
   /** Newest message text per chat, for the list. Never leaves this device. */
   preview = $state<Record<number, string>>({});
+  /** A data URL of the newest message's picture, per chat, so the row can show it instead of the word for it. */
+  previewPic = $state<Record<number, string>>({});
   archived = $state<ChatInfo[]>([]);
   /** Profile pictures people sent you (and yours), by username. */
   avatars = $state<Record<string, Img>>({});
@@ -179,13 +181,20 @@ class Store {
   private async refreshUnread(): Promise<void> {
     const next: Record<number, number> = {};
     const prev: Record<number, string> = {};
+    const pics: Record<number, string> = {};
     for (const c of this.chats) {
       next[c.id] = await this.engine!.unread(c.id);
       const last = (await this.engine!.history(c.id, null, 1))[0];
-      if (last && !last.deleted) prev[c.id] = (last.author === this.me ? 'You: ' : '') + last.content.replace(/\s+/g, ' ').slice(0, 80);
+      if (last && !last.deleted) {
+        if (last.image) pics[c.id] = `data:${last.image.mime};base64,${last.image.data}`;
+        // The picture is right there; the word for it adds nothing. A caption still shows.
+        const text = last.image && last.content === '[image]' ? '' : last.content.replace(/\s+/g, ' ').slice(0, 80);
+        if (text) prev[c.id] = (last.author === this.me ? 'You: ' : '') + text;
+      }
     }
     this.unread = next;
     this.preview = prev;
+    this.previewPic = pics;
   }
 
   private async load(chat: number): Promise<void> {
@@ -250,6 +259,7 @@ class Store {
         this.recoveryPending = false;
         this.chats = [];
         this.avatars = {};
+        this.previewPic = {};
         this.messages = {};
         this.unread = {};
         this.chatId = null;

@@ -38,7 +38,11 @@ fn start_server(tag: &str) -> Server {
         if ureq::get(&format!("{url}/healthz")).call().is_ok() {
             break;
         }
-        assert!(up.elapsed() < Duration::from_secs(60), "server did not start");
+        if up.elapsed() >= Duration::from_secs(60) {
+            // Say what the server itself said. "did not start" on its own cost an afternoon once.
+            let log = std::fs::read_to_string(dir.join("server.log")).unwrap_or_else(|_| "(the server wrote no log)".into());
+            panic!("server did not start; it said:\n{log}");
+        }
         std::thread::sleep(Duration::from_millis(50));
     }
     Server { child, url, dir }
@@ -47,7 +51,9 @@ fn start_server(tag: &str) -> Server {
 fn wait_for(what: &str, mut ok: impl FnMut() -> bool) {
     let start = Instant::now();
     while !ok() {
-        assert!(start.elapsed() < Duration::from_secs(15), "timed out waiting for: {what}");
+        // The same budget the server start gets, and the same reason: a shared runner is slower than a laptop,
+        // and a real bug fails at the same wait every time rather than drifting between them.
+        assert!(start.elapsed() < Duration::from_secs(60), "timed out after 60s waiting for: {what}");
         std::thread::sleep(Duration::from_millis(40));
     }
 }
