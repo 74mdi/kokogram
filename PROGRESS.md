@@ -3,8 +3,16 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-12-18 (0.12.1 released: a group message reaches every member again, and a mention arrives
-as a mention on the other account).
+Last updated: 2026-12-18 (0.12.1 released; mentions can now be produced on the desktop, the web, Android and
+iOS, with the rules unit-tested on every client and the web path driven end to end).
+
+Mentions, client by client: the desktop picker is driven end to end (typing @, Tab completing, the name arriving
+highlighted on the other account's own client); the web picker is driven by `web/e2e/chat.mjs`, which asserts the
+text in the field at each step rather than the row appearing; Android (`Chat.kt`, rules in `ChatLogic.kt` with
+tests in `ChatLogicTest.kt`) and iOS (`ChatViewController.swift`, rules in `Mention.swift` with tests in
+`MentionTests.swift`) are compile with their rules proved by tests. What no cell claims yet is that a phone's
+keyboard drives the picker: Robolectric and XCTest type through a synthetic door, so that claim needs an emulator
+run through the real input connection, and decisions.md says so.
 
 0.12.1 is published. A group message is one envelope per member device and one frame may carry only twenty, so a
 group with more devices than that was refused whole and nothing was sent; the server now says the number in a
