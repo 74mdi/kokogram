@@ -764,7 +764,8 @@ ticked. Both test steps fail if the run executes no tests.
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
-  and release.
+  and release, as the `secrets` workflow - read that check by name before tagging, because ci itself ignores
+  markdown and packaging changes and would not have scanned them.
 - One host-anywhere install script for the server (no tied hosting).
 - iOS 12: build and verify only; no device testing. Gaps get documented.
 - Everything claimed in docs was actually run, or is marked untested.

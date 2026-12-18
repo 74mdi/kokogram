@@ -1,4 +1,8 @@
 name: ci
+# What this workflow ignores, and why: markdown and packaging changes skip it because they cannot break a build, and
+# the packaging scripts have their own checks in the release run. The cost is that a check living here is skipped
+# with them - gitleaks used to, and a key pasted into a .md file would never have been scanned. Anything that must
+# run on every commit belongs in its own workflow (see secrets.yml), not in this one.
 on:
   push:
     branches: [main]
