@@ -712,6 +712,19 @@ impl Inner {
                 if code == "update" {
                     self.sign_out_local("This app is too old for the server. Update Kokogram.");
                 }
+                // The server answers a frame over the connection's budget with a plain Error, not a Rejected.
+                // It is not a refusal: the queue stays and goes out again once the budget refills.
+                if code == "rate" {
+                    eprintln!("kokogram: server said slow down, trying the queue again shortly");
+                    let me = self.clone();
+                    self.handle.spawn(async move {
+                        tokio::time::sleep(Duration::from_secs(2)).await;
+                        me.kick_flush();
+                    });
+                } else if code != "auth" && code != "update" {
+                    // Any other error can leave a queued send unanswered, which used to look like success.
+                    eprintln!("kokogram: server error code={code} message={message}");
+                }
             }
         }
     }
