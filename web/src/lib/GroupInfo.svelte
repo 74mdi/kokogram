@@ -41,7 +41,7 @@
     <p class="note">Made by {chat.owner}. {members.length} of 8 people. Messages are encrypted; the server knows the name and who is in the group.</p>
     <div class="pick">
       {#each members as n (n)}
-        <div class="member"><span>{n}{n === store.me ? ' (you)' : ''}{n === chat.owner ? ', owner' : ''}</span>
+        <div class="member"><span>{#if store.names[n]}{store.names[n]} <small class="uname">{n}</small>{:else}{n}{/if}{n === store.me ? ' (you)' : ''}{n === chat.owner ? ', owner' : ''}</span>
           {#if owner && n !== store.me}<button class="mini" onclick={() => act(() => store.removeGroupMember(chat.id, n))}>Remove</button>{/if}
         </div>
       {/each}

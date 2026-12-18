@@ -29,6 +29,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .top h1{font-size:var(--t-md);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top-person{display:flex;align-items:center;gap:var(--s2);flex:1;min-width:0;border:0;background:none;color:inherit;padding:0;text-align:left;font:inherit;cursor:pointer}
 .top-person h1{flex:none;max-width:100%}
+.profile-head .uname,.member .uname{font-size:var(--t-xs);color:var(--ink2);font-weight:400}
 .top-person .uname{font-size:var(--t-xs);color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-actions{position:relative;flex:none}
 .top-menu{position:absolute;z-index:var(--layer-menu);right:0;top:calc(100% + var(--s1));width:176px;padding:var(--s1);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--elev-menu);animation:menu-in var(--d-ui) var(--ease-out) both}

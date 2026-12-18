@@ -10,7 +10,7 @@
 <div class="scrim" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
   <dialog class="settings profile" open aria-label="Profile information">
     <header><h2>Profile</h2><button class="ic" aria-label="Close" onclick={onclose}><Icon name="close" /></button></header>
-    <div class="profile-head"><Avatar {user} size={72} /><div><h3>@{user}</h3><p class="note">{store.isOnline(user) ? 'online now' : 'offline'}</p></div></div>
+    <div class="profile-head"><Avatar {user} size={72} /><div><h3>{#if store.names[user]}{store.names[user]} <small class="uname">@{user}</small>{:else}@{user}{/if}</h3><p class="note">{store.isOnline(user) ? 'online now' : 'offline'}</p></div></div>
     <p class="note">Messages with @{user} are end-to-end encrypted. The server cannot read their text or attachments.</p>
     <p class="note">Profile pictures are shared only through encrypted chat messages and stay on your devices.</p>
     <div class="field">
