@@ -22,7 +22,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Typing indicator | run | run | compile | compile |
 | Read receipts, showing | run | run | render | render |
 | Read receipts, sending | run | run | compile | compile |
-| Pin, mute, archive a chat | run | compile | compile | compile |
+| Pin, mute, archive a chat | run | **absent** | compile | compile |
 | Search in a chat | compile | compile | compile | compile |
 | Block a person | run | compile | compile | compile |
 | Safety numbers | run | compile | compile | compile |
@@ -59,6 +59,10 @@ of that is read from the code, not watched on a second screen.
  Not every row in the table was driven that way, which is why the other cells say compile.
 
 ## Gaps this table found
+
+- **Pin, mute and archive on the desktop**: the cell said compile, and that was wrong. The desktop client
+  draws a pin marker on a chat but never calls `set_chat_flags`, so there is no control to pin, mute or
+  archive anything. The core and the FFI both have it, Android calls it, and the desktop has to be built.
 
 - **Typing indicator on iOS**: absent on the first pass, built since (sent as you type, shown above the
   composer, cleared after five seconds). Compile-only like every other iOS cell.
