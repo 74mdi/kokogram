@@ -273,6 +273,15 @@ class Model(private val app: App) : ViewModel() {
 
     fun avatar(name: String) = core.avatar(name)
 
+    /** The name this person set, if they have set one. */
+    fun displayName(name: String): String? = core.displayName(name)
+
+    /** My own display name, or null when I have not set one. */
+    val myDisplayName: String? get() = core.myDisplayName()
+
+    /** Sets my display name, or clears it with an empty one. Every chat gets it. */
+    fun setDisplayName(name: String) = act { core.setDisplayName(name.trim()) }
+
     fun startChat(name: String) = act { open(core.openChat(name.trim())); newChatOpen = false }
 
     fun startGroup(name: String, members: List<String>) = act { open(core.createGroup(name.trim(), members)); newChatOpen = false }

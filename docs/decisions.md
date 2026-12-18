@@ -200,6 +200,8 @@ The client now treats that frame the way it already treated a rejected send with
 queued and try again shortly. Nothing about the message changes, and nothing is retried twice, because the row
 only leaves the outbox when the server acknowledges it.
 
-The end-to-end waits also went from fifteen seconds to sixty. Fifteen was a quiet laptop's budget; a shared
+The end-to-end waits also went from fifteen seconds to sixty. A run that reaches the sixty second ceiling is a
+bug, not a slow machine: do not raise the number again without finding out why a send took a minute. The budget
+exists for a shared runner's jitter, not for a stall. Fifteen was a quiet laptop's budget; a shared
 runner is not that, and a real bug fails at the same wait every time rather than drifting between waits, so a
 longer budget does not hide one.

@@ -89,7 +89,7 @@ fun ChatList(m: Model, width: Dp?) {
 private fun ChatRow(m: Model, ch: FfiChat, on: Boolean, onClick: () -> Unit) {
     val c = Kokogram.colors
     val unread = m.unread(ch.id)
-    val title = chatTitle(ch)
+    val title = chatTitle(ch) { n -> m.displayName(n) }
     val tint = if (on || unread > 0) c.ink else c.ink2
     Row(
         Modifier.fillMaxWidth().heightIn(min = COMPACT).padding(horizontal = 8.dp, vertical = 1.dp)
