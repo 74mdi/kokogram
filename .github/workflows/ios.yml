@@ -114,10 +114,15 @@ jobs:
       - run: brew install xcodegen
       - name: rust core and swift bindings
         run: |
+          export IPHONEOS_DEPLOYMENT_TARGET=12.0
           cargo build --release --locked -p kokogram-ffi --features blocking --target aarch64-apple-ios-sim
-          # ios/lib is where the app links the core from and it is not in the repo, so a fresh checkout has to make it.
-          mkdir -p ios/lib
+          cargo build -p kokogram-ffi --features bindgen,blocking --locked
+          # ios/lib and ios/Generated are where the app links and imports the core from, and neither is in the
+          # repository, so a fresh checkout has to make them.
+          mkdir -p ios/lib ios/Generated
           cp target/aarch64-apple-ios-sim/release/libkokogram_ffi.a ios/lib/
+          cargo run -p kokogram-ffi --features bindgen,blocking --bin uniffi-bindgen -- generate --library target/debug/libkokogram_ffi.dylib --language swift --out-dir ios/Generated
+          mv ios/Generated/*.modulemap ios/Generated/module.modulemap; ls ios/Generated
       - name: the ios tests
         working-directory: ios
         run: |
