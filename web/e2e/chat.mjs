@@ -15,9 +15,13 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/
 // Waits are longer now, and a timeout prints what the page actually held, so the next failure says
 // whether it was timing or a message that never arrived.
 const WAIT_MS = 60_000;
-async function wait(page, selector) {
+/** Every page this run opened, so a timeout can say what each side of the conversation actually held. */
+const opened = [];
+async function wait(page, selector, opts = {}) {
   try {
-    await page.waitForSelector(selector, { timeout: WAIT_MS });
+    // The options matter: several waits below ask for a row to be gone, and a helper that ignored the options
+    // would wait for that same row to appear, which passes only while it is still there and then hangs.
+    await page.waitForSelector(selector, { timeout: WAIT_MS, ...opts });
   } catch (e) {
     const text = await page.evaluate(() => document.body.innerText).catch(() => '(could not read the page)');
     console.error(`timed out after ${WAIT_MS}ms waiting for: ${selector}`);
@@ -34,6 +38,10 @@ async function wait(page, selector) {
       }))
       .catch(() => null);
     console.error('chat rows: ' + JSON.stringify(rows));
+    for (const { name, page: p } of opened) {
+      const held = await p.evaluate(() => document.body.innerText).catch(() => '(gone)');
+      console.error(`--- ${name} held:\n${held.slice(0, 1500)}`);
+    }
     throw e;
   }
 }
@@ -56,6 +64,7 @@ async function open(name) {
   await page.check('input[type=checkbox]');
   await page.click('button.primary');
   await wait(page, '.shell');
+  opened.push({ name, page });
   return page;
 }
 
@@ -185,6 +194,9 @@ await wait(pb, '.msg:has-text("hi from cy")');
 await pa.getByRole('button', { name: 'More chat actions' }).click();
 await pa.getByRole('menuitem', { name: 'View members', exact: true }).click();
 await pa.click(`dialog .member:has-text("${cy}") button:has-text("Remove")`);
+// The removal has to land on the remover's own screen first. If it does not, the failure is here and not on the
+// other person's client, and saying so beats waiting a minute on the far side of a request that never happened.
+await pa.waitForSelector(`dialog .member:has-text("${cy}")`, { state: 'detached', timeout: WAIT_MS });
 await pa.keyboard.press('Escape');
 await wait(pc, '.chan:has-text("crew")', { state: 'detached' });
 await pa.fill('#msg', 'cy is gone');

@@ -215,3 +215,18 @@ every push and pull request, next to the Rust, web and server jobs.
 
 The iOS job is still manual or called by a release, because it needs a macOS runner and takes far longer than
 the rest; running it on every push is a spending decision rather than a technical one.
+
+## A wait that ignored what it was asked to wait for
+
+The web end-to-end helper took a page and a selector and passed a timeout to Playwright, but not the options its
+callers gave it. Four of those callers ask for something to be *gone* - a removed member's chat row, a taken-back
+profile picture, a blocked person's notice. The helper dropped that and waited for the thing to be *visible*.
+
+That inverted the failures. While the row was still there the wait passed instantly, and once the client removed
+it quickly the wait hung for a minute on something that was never coming back. So the suite failed when the
+product was fast and passed when it was slow, which is why it looked like a slow-runner flake and why it survived
+a re-run, a loaded machine and a CPU-throttled browser without ever reproducing.
+
+The helper now forwards the options. The failure that finally explained it was the diagnostic added for exactly
+this: on timeout it printed the chat rows, and the removed member's row was already gone - the product had done
+its job and the test was asking for it to come back.
