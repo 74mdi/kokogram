@@ -26,14 +26,14 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Read receipts, showing | run | run | render | render |
 | Read receipts, sending | run | run | compile | compile |
 | Pin, mute, archive a chat | run | run | compile | compile |
-| Search in a chat | compile | compile | compile | compile |
+| Search in a chat | **absent** | compile | compile | compile |
 | Block a person | run | compile | compile | compile |
 | Safety numbers | run | **absent** | compile | compile |
 | Notifications | compile | compile | compile | compile |
 | Theme, shape and accent | compile | compile | compile | compile |
 | Recovery phrase | run | run | compile | compile |
 | Password recovery | compile | compile | compile | compile |
-| Profile and display name | compile | compile | compile | compile |
+| Profile and display name | **absent** | **absent** | **absent** | **absent** |
 
 ## What "run" means for the web
 
@@ -63,6 +63,13 @@ of that is read from the code, not watched on a second screen.
  Not every row in the table was driven that way, which is why the other cells say compile.
 
 ## Gaps this table found
+
+- **Display name**: the row said compile on all four. There is no display name anywhere - not in the
+  core, not in any client - and the profile picture it was bundled with has its own row. A person is
+  known by their username and nothing else, so the row is absent everywhere until it is built.
+- **Search in a chat on the web**: said compile and the web chat has no search control at all. The
+  search the web does have is the user search when starting a chat, which is a different thing. The
+  desktop, Android and iOS all have a search button in the chat.
 
 - **Mentions**: the row said compile everywhere. The web client highlights your own name in a group
   message, which is display, not a way to mention anybody; no client has a mention picker. Web is now
