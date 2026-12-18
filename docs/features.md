@@ -32,7 +32,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Notifications | compile | run, look unverified | compile | compile |
 | Theme, shape and accent | compile | run | compile | compile |
 | Recovery phrase | run | run | compile | compile |
-| Password recovery | run | compile | compile | compile |
+| Password recovery | run | run | compile | compile |
 | Display name | run | run | compile | compile |
 
 ## What "run" means for the web
@@ -105,7 +105,9 @@ of that is read from the code, not watched on a second screen.
   "Forgot your password? Use your recovery phrase" used with those words and a new password, and the account signed
   back in. The harness that does this is checked in as `web/e2e/recover.mjs` and runs under CI beside the chat
   suite: it generates the phrase itself, so no real account's phrase passes through anything, and it also asserts
-  that the new password is the one that works afterwards. The desktop has the same path on its sign-in screen and has not been driven. The browser also refuses a
+  that the new password is the one that works afterwards. The desktop was driven the same way: a throwaway account
+  made in the harness, its words typed into "recover account" from the file the harness wrote (never through a
+  shell command's text), and the recovered account signed in. The browser also refuses a
   wrong phrase with "That is not a valid recovery phrase. Check the 12 words." - seen when the harness first read
   the panel's labels along with the words.
 - **Search in a chat**: both clients have it now. The desktop's magnifier opens "search saved messages"; the
