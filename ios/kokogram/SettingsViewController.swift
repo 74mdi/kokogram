@@ -22,18 +22,19 @@ final class SettingsViewController: UITableViewController {
     private let accents = KokogramThemes.accents
 
     /// Sections: 0 theme, 1 accent, 2 notifications, 3 account.
-    override func numberOfSections(in tableView: UITableView) -> Int { 5 }
+    override func numberOfSections(in tableView: UITableView) -> Int { 6 }
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        ["Theme", "Accent color", "Notifications", "Recovery phrase", "Account"][section]
+        ["Theme", "Accent color", "Notifications", "Recovery phrase", "Account", "Display name"][section]
     }
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        [KokogramThemes.all.count, accents.count, 2, 2, 1][section]
+        [KokogramThemes.all.count, accents.count, 2, 2, 1, 1][section]
     }
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
         switch section {
         case 1: return "Theme and accent are saved on your account so your other devices follow."
         case 2: return "Alerts only show while kokogram is running. There is no push on iOS yet."
         case 3: return "Only the device that made the phrase can show it. Making a new one stops the old one working. It restores account access, not lost message history."
+        case 5: return "Shown to the people you chat with, and your other devices. Up to 32 characters. Leave it empty and they see your username."
         default: return nil
         }
     }
@@ -58,6 +59,20 @@ final class SettingsViewController: UITableViewController {
         case 4:
             cell.textLabel?.text = "sign out"
             cell.textLabel?.textColor = .systemRed
+        case 5:
+            let field = UITextField()
+            field.text = Core.shared.core?.myDisplayName() ?? ""
+            field.placeholder = "your name"
+            field.textColor = p.ink
+            field.font = .preferredFont(forTextStyle: .body)
+            field.autocapitalizationType = .words
+            field.returnKeyType = .done
+            field.addTarget(self, action: #selector(nameEdited(_:)), for: .editingDidEndOnExit)
+            field.addTarget(self, action: #selector(nameEdited(_:)), for: .editingDidEnd)
+            field.frame = cell.contentView.bounds.insetBy(dx: 16, dy: 0)
+            field.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            cell.contentView.addSubview(field)
+            cell.selectionStyle = .none
         default:
             let sw = UISwitch()
             sw.tag = indexPath.row
@@ -68,6 +83,17 @@ final class SettingsViewController: UITableViewController {
             cell.selectionStyle = .none
         }
         return cell
+    }
+
+    /// Saves the name in the field, or clears it when the field is empty.
+    @objc private func nameEdited(_ f: UITextField) {
+        let name = (f.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        Core.shared.run({ try $0.setDisplayName(name: name) }, done: { [weak self] err in
+            guard let err = err else { return }
+            let a = UIAlertController(title: "could not save the name", message: err.localizedDescription, preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: "ok", style: .default))
+            self?.present(a, animated: Theme.shouldAnimate)
+        })
     }
 
     @objc private func flip(_ s: UISwitch) {

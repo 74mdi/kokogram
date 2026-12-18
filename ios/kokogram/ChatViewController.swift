@@ -180,6 +180,14 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             stack.addArrangedSubview(image)
         }
         stack.addArrangedSubview(title)
+        // The username stays visible beside the name: the name is decoration, the username is the identity.
+        if chat.kind == "dm", let n = Core.shared.core?.displayName(username: chat.peer), !n.isEmpty {
+            let user = UILabel()
+            user.text = chat.peer
+            user.textColor = Theme.palette.ink3
+            user.font = .preferredFont(forTextStyle: .caption1)
+            stack.addArrangedSubview(user)
+        }
         return stack
     }
 
