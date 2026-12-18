@@ -242,6 +242,10 @@ struct App {
     scroll_off: f32,
     dialog: Option<Dialog>,
     dialog_text: String,
+    /// The display name field in settings.
+    name_in: String,
+    /// What the last save said, shown under the field.
+    name_note: Option<String>,
     pw_next: String,
     group_members: String,
     dm_hits: Vec<String>,
@@ -315,6 +319,10 @@ enum Msg {
     Copied(Result<(), CoreError>),
     /// Open a file dialog to pick my profile picture.
     PickAvatar,
+    /// Text in the display name field.
+    NameIn(String),
+    /// Save the display name in the field.
+    SaveName,
     /// Set my profile picture from this file, or take it back with none.
     SetAvatar(Option<PathBuf>),
     Select(i64),
@@ -541,6 +549,8 @@ impl App {
             hl: Tween::new(0.0, if kokogram_core::env_var_os("KOKOGRAM_REDUCED_MOTION").is_some() { 0 } else { MS_UI }, EASE_IN_OUT),
             dialog: None,
             dialog_text: String::new(),
+            name_in: String::new(),
+            name_note: None,
             pw_next: String::new(),
             group_members: String::new(),
             dm_hits: Vec::new(),
@@ -647,6 +657,11 @@ impl App {
 
     fn chat(&self, id: i64) -> Option<&kokogram_client_core::ChatInfo> {
         self.state.as_ref()?.chats.iter().find(|c| c.id == id)
+    }
+
+    /// What to call a person here: the name they set, or their username when they have none.
+    fn display(&self, user: &str) -> String {
+        self.core.display_name(user).unwrap_or_else(|| user.to_string())
     }
 
     fn peer_of(&self, id: i64) -> String {
@@ -956,6 +971,14 @@ impl App {
                 Ok(()) => self.copied = Some(("Image copied".into(), Instant::now())),
                 Err(e) => self.notice = Some(err(e)),
             },
+            Msg::NameIn(v) => {
+                self.name_in = v;
+                self.name_note = None;
+            }
+            Msg::SaveName => match self.core.set_display_name(&self.name_in) {
+                Ok(()) => self.name_note = Some(if self.name_in.trim().is_empty() { "Cleared. People see your username again.".into() } else { "Saved. Your chats get it now.".into() }),
+                Err(e) => self.name_note = Some(e.to_string()),
+            },
             Msg::PickAvatar => return Task::perform(pick_picture(), |p| p.map_or(Msg::Tick, |p| Msg::SetAvatar(Some(p)))),
             Msg::SetAvatar(path) => {
                 let core = self.core.clone();
@@ -1054,6 +1077,8 @@ impl App {
                 let opening_settings = d == Dialog::Settings;
                 self.dialog = Some(d);
                 if opening_settings {
+                    self.name_in = self.core.my_display_name().unwrap_or_default();
+                    self.name_note = None;
                     let core = self.core.clone();
                     let core2 = self.core.clone();
                     let core3 = self.core.clone();
@@ -1667,7 +1692,13 @@ impl App {
             let sel = self.current == Some(c.id);
             let unread = self.core.unread(c.id);
             let tint = if sel || unread > 0 { p.ink } else { p.ink2 };
-            let label = if c.kind == ChatKind::SelfChat { format!("{} (you)", c.peer) } else { c.peer.clone() };
+            let label = if c.kind == ChatKind::SelfChat {
+                format!("{} (you)", c.peer)
+            } else if c.kind == ChatKind::Dm {
+                self.display(&c.peer)
+            } else {
+                c.peer.clone()
+            };
             let glyph = match c.kind {
                 ChatKind::SelfChat => LOCK,
                 ChatKind::Group => MEMBERS,
@@ -1903,12 +1934,17 @@ impl App {
         let peer = info.map(|c| c.peer.clone()).unwrap_or_default();
         let group = info.map(|c| c.kind == ChatKind::Group).unwrap_or(false);
         let online = self.core.user_online(&peer);
-        let title = if self_chat { format!("{peer} (you)") } else { peer.clone() };
+        let shown = if group { peer.clone() } else { self.display(&peer) };
+        let title = if self_chat { format!("{peer} (you)") } else { shown.clone() };
         let mut t = row![].spacing(SPACE_2).align_y(iced::Center);
         if !group {
             if let Some(a) = self.avatar_chip(&peer) { t = t.push(a); }
         }
         t = t.push(icon(if self_chat { LOCK } else if group { MEMBERS } else { DM }, SIZE_ICON, p.ink2)).push(text(title).size(TEXT_MD).font(MEDIUM).color(p.ink));
+        if !self_chat && !group && shown != peer {
+            // The username stays visible beside the name: the name is decoration, the username is the identity.
+            t = t.push(text(peer.clone()).size(TEXT_XS).color(p.ink3));
+        }
         if !self_chat && !group {
             t = t.push(container(text(if online { "online" } else { "offline" }).size(TEXT_XS).color(if online { p.ok } else { p.ink3 })).padding([1.0, 6.0]).style(move |_| container::Style { background: flat(p.surface2), border: Border { radius: 8.0.into(), ..Default::default() }, ..Default::default() }));
         }
@@ -2125,6 +2161,9 @@ impl App {
         let mut card = Column::new()
             .spacing(SPACE_4)
             .width(420.0 - 2.0 * SPACE_4)
+            .push(group("Display name", false))
+            .push(column![text_input("your name", &self.name_in).on_input(Msg::NameIn).on_submit(Msg::SaveName).padding(10).size(TEXT_BASE).style(move |_, s| field_style(p, s)), row![seg("save".into(), false, Msg::SaveName), space().width(Fill)].spacing(SPACE_2)].spacing(SPACE_2))
+            .push(text(self.name_note.clone().unwrap_or_else(|| "Shown to the people you chat with, and your other devices. Up to 32 characters. Leave it empty and they see your username.".into())).size(TEXT_XS).color(if self.name_note.is_some() { p.ink2 } else { p.ink3 }))
             .push(group("Profile picture", false))
             .push(column![text("Shown beside your name").size(TEXT_SM).font(MEDIUM).color(p.ink2), picture_row].spacing(SPACE_2))
             .push(text("Your chats get it, and your other devices. The middle square of the picture is used, at 128 pixels.").size(TEXT_XS).color(p.ink3))
