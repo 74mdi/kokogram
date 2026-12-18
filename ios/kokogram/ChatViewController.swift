@@ -9,6 +9,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private var messages: [FfiMessage] = []
     private var replyTo: Int64?
     private var editId: Int64?
+    /// A delete waiting out its undo window. Nothing has left the device while this is set.
+    private var heldDelete: Int64?
+    private var heldTimer: Timer?
     /// Newest message id of yours the other person has read in this chat, nil when they have read none.
     private var peerRead: Int64?
     private var bottom = NSLayoutConstraint()
@@ -218,11 +221,42 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         ]
         if mine {
             actions.append(("edit", { self.editId = m.id; self.input.text = m.content; self.input.becomeFirstResponder() }))
-            actions.append(("delete", { try? Core.shared.core?.delete(id: m.id); self.reload() }))
+            actions.append(("delete", { self.holdDelete(m.id) }))
         }
         if let url = Markdown.firstLink(m.content) { actions.append(("open link", { UIApplication.shared.open(url) })); actions.append(("copy link", { CopiedToast.copy(url.absoluteString) })) }
         tableView.deselectRow(at: indexPath, animated: false)
         cell.showMenu(actions)
+    }
+
+    /// Holds the delete for a few seconds so a mistap can be taken back. The core sends nothing until it lands.
+    private func holdDelete(_ id: Int64) {
+        cancelHeldDelete()
+        heldDelete = id
+        Theme.placeholder(input, "deleting that message")
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "undo", style: .plain, target: self, action: #selector(undoDelete))
+        heldTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
+            guard let self, self.heldDelete == id else { return }
+            try? Core.shared.core?.delete(id: id)
+            self.clearHeldDelete()
+            self.reload()
+        }
+    }
+
+    @objc private func undoDelete() {
+        // Undo stops the delete. It does not take back a message the other person has already read.
+        cancelHeldDelete()
+    }
+
+    private func cancelHeldDelete() {
+        heldTimer?.invalidate()
+        heldTimer = nil
+        if heldDelete != nil { clearHeldDelete() }
+    }
+
+    private func clearHeldDelete() {
+        heldDelete = nil
+        Theme.placeholder(input, "message")
+        navigationItem.leftBarButtonItem = nil
     }
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
