@@ -85,8 +85,9 @@ of that is read from the code, not watched on a second screen.
 - **Small groups on the desktop**: said compile. Built and driven: the new chat dialog offers "make a group", the
   group takes a name and a comma-separated member list, and the group then works - a message sent from the
   desktop arrived live in a browser member's open group, with the typing indicator running. Removing a member
-  from the desktop was not driven, so the row says run for what was driven and the removal is the next thing to
-  take.
+  works too: the owner's member list offers a remove control per person, and the removed member left the list.
+  The removed member's own client was not open during that step, so the far side of a removal was not watched
+  here - the browser suite covers that path.
 - **Pictures on the desktop**: said compile, and the desktop draws a picture it receives - driven here from a
   browser account, the picture arriving in the open chat with the sender and the time above it. Sending stays
   compile: the picker is a portal file dialog and this environment has no portal, so the button opens nothing
@@ -125,3 +126,9 @@ of that is read from the code, not watched on a second screen.
   pictures of either client drawing anything.
 - **Real Web Push delivery** through a browser push service: the encryption and VAPID signing are
   tested against the RFC vector, the delivery itself is not.
+
+- **Block on the desktop**: the row said compile and the desktop could only *unblock* - settings listed blocked
+  people with an unblock button, and nothing anywhere blocked anyone. A block control now sits in the chat header
+  beside the safety numbers. It compiles; it has not been driven, because the header's text buttons shift as their
+  labels change ("pin" and "unpin" are different widths) and my clicks kept landing on the pin button beside it.
+  The cell still says compile and stays that way until someone drives it.

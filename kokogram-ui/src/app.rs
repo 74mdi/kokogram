@@ -363,6 +363,8 @@ enum Msg {
     DismissNotice,
     ClearSelect,
     Unblock(String),
+    /// Block this person, so their messages stop arriving here.
+    Block(String),
     Devices(Result<Vec<DeviceInfo>, CoreError>),
     Blocked(Vec<String>),
     PrivacyGot((bool, bool, bool)),
@@ -1231,6 +1233,12 @@ impl App {
                 }
                 Err(e) => self.notice = Some(err(e)),
             },
+            Msg::Block(name) => {
+                let core = self.core.clone();
+                let who = name.clone();
+                self.notice = Some(format!("{name} is blocked. Their messages stop here; unblock them in settings."));
+                return Task::perform(async move { let _ = core.block(&who).await; core.blocked().await }, Msg::Blocked);
+            }
             Msg::Unblock(name) => {
                 let core = self.core.clone();
                 return Task::perform(async move { core.unblock(&name).await }, Msg::Done);
@@ -1969,6 +1977,12 @@ impl App {
         head = head.push(self.ibtn(SEARCH, "search", Some(Msg::OpenDialog(Dialog::Search))));
         if !self_chat && !group {
             head = head.push(self.ibtn(SHIELD, "safety numbers", Some(Msg::OpenDialog(Dialog::Safety))));
+            // Blocking belongs beside the other things you can do to a conversation, not buried in settings.
+            let blocked = self.blocked.iter().any(|b| b == &peer);
+            if !blocked {
+                let name = peer.clone();
+                head = head.push(button(text("block").size(TEXT_XS).color(p.ink2)).on_press(Msg::Block(name)).padding([2.0, 6.0]).style(move |_, st| btn_style(p, false, false, r_sm(), st)));
+            }
         }
         let flags = info.map(|c| (c.pinned, c.muted, c.archived)).unwrap_or((false, false, false));
         for (which, label, on) in [(0u8, if flags.0 { "unpin" } else { "pin" }, flags.0), (1, if flags.1 { "unmute" } else { "mute" }, flags.1), (2, if flags.2 { "unarchive" } else { "archive" }, flags.2)] {
