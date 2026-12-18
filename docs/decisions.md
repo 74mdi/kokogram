@@ -205,3 +205,13 @@ bug, not a slow machine: do not raise the number again without finding out why a
 exists for a shared runner's jitter, not for a stall. Fifteen was a quiet laptop's budget; a shared
 runner is not that, and a real bug fails at the same wait every time rather than drifting between waits, so a
 longer budget does not hide one.
+
+## A push to main compiles every client
+
+The Android job was gated to manual runs, so a push to main could carry a Kotlin build that does not compile
+and nothing said so. That is not hypothetical: adding a method to the FFI leaves the checked-in uniffi Kotlin
+bindings out of date, and Kotlin cannot see the method until that file is regenerated. The job now runs on
+every push and pull request, next to the Rust, web and server jobs.
+
+The iOS job is still manual or called by a release, because it needs a macOS runner and takes far longer than
+the rest; running it on every push is a spending decision rather than a technical one.
