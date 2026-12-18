@@ -176,7 +176,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         input.text = ""
         Theme.placeholder(input, "message")
         do {
-            _ = try core.sendPicture(chatId: chatId, caption: caption, file: [UInt8](data), replyTo: replyTo)
+            _ = try core.sendPicture(chatId: chatId, caption: caption, file: data, replyTo: replyTo)
             replyTo = nil
         } catch {
             let a = UIAlertController(title: "that did not work", message: "\(error)", preferredStyle: .alert)
