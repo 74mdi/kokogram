@@ -715,6 +715,16 @@ message, because delivery happens on send. The privacy page and `docs/decisions.
 iOS blocking is built too: a block switch on the chat details screen, and a blocked chat whose
 composer is off and says why. Green on CI, not yet watched on a device, so its cell is compile.
 
+## 0.10.0
+
+Released. Search in a chat is in the browser now, and a search result in either client says who
+said it, when, and marks the word that matched, in the accent colour. The chat list row leads with
+the person's picture, the desktop receives profile pictures and can request a notification, theme,
+shape and accent reach the whole desktop window, and small groups and blocking are on the desktop
+and web. Password recovery is driven by `web/e2e/recover.mjs`, which makes its own phrase and runs
+in CI. `docs/android-test.md` is the five things to try on a phone, in the order that would break
+first, against this release's APK.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
