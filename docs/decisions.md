@@ -213,8 +213,10 @@ and nothing said so. That is not hypothetical: adding a method to the FFI leaves
 bindings out of date, and Kotlin cannot see the method until that file is regenerated. The job now runs on
 every push and pull request, next to the Rust, web and server jobs.
 
-The iOS job is still manual or called by a release, because it needs a macOS runner and takes far longer than
-the rest; running it on every push is a spending decision rather than a technical one.
+The iOS job stays manual or called by a release. Not for money - the repositories are public and Actions minutes
+are free there - but because it needs a macOS runner, takes far longer than everything else, and the macOS queue
+is a lottery that would hold up every push. It is a required dependency of the publish job in release.yml, so a
+tag cannot ship without an iOS build.
 
 ## A wait that ignored what it was asked to wait for
 
