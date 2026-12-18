@@ -155,7 +155,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// A blocked person cannot reach you, so the composer says why instead of taking words that go nowhere.
     /// Unblocking lives on the details screen, where the switch is.
     private func refreshBlock() {
-        guard editing == nil, replyTo == nil else { return }
+        guard editId == nil, replyTo == nil else { return }
         guard let chat = Core.shared.core?.state()?.chats.first(where: { $0.id == chatId }), chat.kind == "dm" else { return }
         let blocked = Core.shared.core?.blocked().contains(chat.peer) ?? false
         input.isEnabled = !blocked
