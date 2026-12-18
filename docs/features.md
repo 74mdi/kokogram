@@ -156,6 +156,8 @@ of that is read from the code, not watched on a second screen.
 - **macOS desktop**: the code has macOS branches for the same four things and no CI job has ever
   compiled it. Unknown, not working.
 - **Firefox and Safari**: only Chrome has been driven.
+- **Trying it on a phone**: `docs/android-test.md` is the list to hand to someone with the APK - five things, in the
+  order that would break first, and what to write down when one does.
 - **Android and iOS on a device**: neither has run on hardware; the two `render` cells are the only
   pictures of either client drawing anything.
 - **Real Web Push delivery** through a browser push service: the encryption and VAPID signing are
