@@ -8,6 +8,19 @@ uses [semantic versioning](https://semver.org/).
 
 Nothing unreleased.
 
+## [0.10.0] - 2026-12-18
+
+- Search in a chat, on the web client, which did not have it: the magnifier in the header searches every message
+  this device holds and opens the conversation a result belongs to.
+- A search result now says who said it and when, and marks the word that matched, in both clients. Two identical
+  lines with no time left a person reading every result to find the one they meant.
+- The chat list row leads with the person's picture, and the desktop receives profile pictures.
+- The desktop can show a notification, and the app can say what it asked for when the desktop has no notification
+  daemon to show it.
+- Theme, shape and accent reach the whole desktop window, light included, and a custom hex colour applies.
+- Small groups on the desktop: create, message, remove a member. Blocking on the web.
+- The password recovery flow is driven by an end-to-end test in CI, with a phrase the test makes itself.
+
 ## [0.9.0] - 2026-12-18
 
 - A display name: set it in settings on every client, and the people you chat with see it in the chat list,
