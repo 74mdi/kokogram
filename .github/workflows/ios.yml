@@ -115,6 +115,8 @@ jobs:
       - name: rust core and swift bindings
         run: |
           cargo build --release --locked -p kokogram-ffi --features blocking --target aarch64-apple-ios-sim
+          # ios/lib is where the app links the core from and it is not in the repo, so a fresh checkout has to make it.
+          mkdir -p ios/lib
           cp target/aarch64-apple-ios-sim/release/libkokogram_ffi.a ios/lib/
       - name: the ios tests
         working-directory: ios
