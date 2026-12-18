@@ -59,6 +59,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         Alerts.looking = chatId
         Core.shared.core?.setForeground(chatId: chatId)
         reload()
+        refreshBlock()
     }
 
     override var keyCommands: [UIKeyCommand]? {
@@ -148,6 +149,17 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         if !messages.isEmpty { table.scrollToRow(at: IndexPath(row: messages.count - 1, section: 0), at: .bottom, animated: false) }
         core.markRead(chatId: chatId)
         peerRead = core.peerRead(chatId: chatId)
+        refreshBlock()
+    }
+
+    /// A blocked person cannot reach you, so the composer says why instead of taking words that go nowhere.
+    /// Unblocking lives on the details screen, where the switch is.
+    private func refreshBlock() {
+        guard editing == nil, replyTo == nil else { return }
+        guard let chat = Core.shared.core?.state()?.chats.first(where: { $0.id == chatId }), chat.kind == "dm" else { return }
+        let blocked = Core.shared.core?.blocked().contains(chat.peer) ?? false
+        input.isEnabled = !blocked
+        Theme.placeholder(input, blocked ? "you blocked \(chat.peer)" : "message")
     }
 
     private func header(for chat: FfiChat) -> UIView {
