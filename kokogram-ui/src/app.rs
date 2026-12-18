@@ -335,6 +335,8 @@ enum Msg {
     SetAvatarPath,
     /// Put this member's name into the composer in place of the @token being typed.
     MentionPick(String),
+    /// Tab completes the name the picker is showing.
+    MentionTab,
     /// Text in the display name field.
     NameIn(String),
     /// Save the display name in the field.
@@ -1042,6 +1044,10 @@ impl App {
                 }
             }
             Msg::Send => {
+                // Enter completes the name the picker is showing before it ever sends the message.
+                if let Some(name) = self.mention_hits.first().cloned() {
+                    return self.update(Msg::MentionPick(name));
+                }
                 let (Some(ch), content) = (self.current, self.input.trim().to_string()) else { return Task::none() };
                 if content.is_empty() {
                     return Task::none();
@@ -1093,6 +1099,11 @@ impl App {
                 Err(e) => self.name_note = Some(e.to_string()),
             },
             Msg::PickAvatar => return Task::perform(pick_picture(), |p| p.map_or(Msg::AttachNothing, |p| Msg::SetAvatar(Some(p)))),
+            Msg::MentionTab => {
+                if let Some(name) = self.mention_hits.first().cloned() {
+                    return self.update(Msg::MentionPick(name));
+                }
+            }
             Msg::MentionPick(name) => {
                 // Replace the @token being typed with the whole name, and leave the cursor after it.
                 let mut text = self.input.clone();
@@ -1573,6 +1584,7 @@ impl App {
                     Key::Character("k") if modifiers.command() => Some(Msg::OpenDialog(Dialog::Search)),
                     Key::Character("n") if modifiers.command() => Some(Msg::OpenDialog(Dialog::NewChat)),
                     Key::Character(",") if modifiers.command() => Some(Msg::OpenDialog(Dialog::Settings)),
+                    Key::Named(Named::Tab) => Some(Msg::MentionTab),
                     Key::Named(Named::ArrowUp) if modifiers.alt() => Some(Msg::CycleChat(-1)),
                     Key::Named(Named::ArrowDown) if modifiers.alt() => Some(Msg::CycleChat(1)),
                     _ => None,

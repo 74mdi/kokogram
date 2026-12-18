@@ -24,7 +24,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Pictures in a message | run | run | compile | harness |
 | Profile pictures | run | run | compile | harness |
 | Small groups | run | run | compile | compile |
-| Mentions | receive only | **absent** | **absent** | **absent** |
+| Mentions | receive only | **absent** | run | **absent** |
 | Typing indicator | run | run | compile | compile |
 | Read receipts, showing | run | run | render | render |
 | Read receipts, sending | run | run | compile | compile |
