@@ -99,6 +99,8 @@ function hello(ws: Ws, bytes: Uint8Array): void {
   d.username = u.username;
   d.conn = conn;
   sendMsg(ws, { t: "Welcome", username: u.username });
+  // One Send may carry only so many envelopes. The client learns the number here instead of guessing it.
+  sendMsg(ws, { t: "Limits", max_envelopes: MAX_ENVELOPES_PER_SEND });
   for (const e of mail) sendMsg(ws, { t: "Envelope", envelope: e });
   d.app.presenceSnapshot(u.id);
   if (!wasOnline) d.app.announce(u.id, u.username, true);

@@ -71,6 +71,8 @@ pub enum ClientMsg {
 pub enum ServerMsg {
     /// Sent after Hello. Unacked envelopes follow.
     Welcome { username: String },
+    /// The most envelopes one Send may carry. The server sends it right after Welcome.
+    Limits { max_envelopes: u32 },
     Envelope { envelope: InEnvelope },
     /// The server stored every envelope of `client_id`; `ids` are the mailbox ids.
     Ack { client_id: String, ids: Vec<i64> },

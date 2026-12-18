@@ -625,8 +625,19 @@ impl Inner {
                 eprintln!("kokogram: flush step=nobody_to_send id={} kind={}", o.client_id, o.kind);
                 self.complete_outbox(&o.client_id);
             } else {
-                eprintln!("kokogram: flush step=transmit id={} kind={} chat={}", o.client_id, o.kind, o.chat_id);
-                self.frame(ClientMsg::Send { chat_id: o.chat_id, client_id: o.client_id, envelopes: envs });
+                let cap = self.envelope_cap();
+                let parts = Self::split_envelopes(envs, cap);
+                let total = parts.len();
+                if total > 1 {
+                    // Every part is acked on its own, so the row only counts as sent once the last one is.
+                    self.cache.kv_set(&format!("parts:{}", o.client_id), &total.to_string());
+                    self.cache.kv_set(&format!("acked:{}", o.client_id), "0");
+                }
+                for (i, part) in parts.into_iter().enumerate() {
+                    let part_id = if total > 1 { format!("{}#{i}", o.client_id) } else { o.client_id.clone() };
+                    eprintln!("kokogram: flush step=transmit id={} part={}/{} envelopes={} chat={}", o.client_id, i + 1, total, part.len(), o.chat_id);
+                    self.frame(ClientMsg::Send { chat_id: o.chat_id, client_id: part_id, envelopes: part });
+                }
             }
         }
     }
@@ -636,6 +647,36 @@ impl Inner {
         self.emit(Event::OutboxChanged { chat_id: o.chat_id });
         if o.kind != "read" && o.kind != "gkey" {
             self.emit(Event::SendFailed { client_id: o.client_id.clone(), chat_id: o.chat_id, message: message.to_string() });
+        }
+    }
+
+    /// The most envelopes one Send may carry, as the server last said. Before the server says anything the
+    /// queue is still sent one envelope at a time rather than in one frame that could be refused.
+    fn envelope_cap(&self) -> usize {
+        self.cache.kv_get("max-envelopes").and_then(|v| v.parse::<usize>().ok()).filter(|n| *n > 0).unwrap_or(1)
+    }
+
+    /// Splits the envelopes of one message into frames the server will accept. The parts cover every device
+    /// exactly once, and they all carry the same message id inside the payload, so a device that somehow
+    /// receives two of them still sees one message.
+    fn split_envelopes(envs: Vec<OutEnvelope>, cap: usize) -> Vec<Vec<OutEnvelope>> {
+        let cap = cap.max(1);
+        envs.chunks(cap).map(|c| c.to_vec()).collect()
+    }
+
+    /// One part of a message was taken. The row is finished only when every part has been.
+    fn acked(self: &Arc<Self>, id: &str) {
+        let Some((base, _)) = id.split_once('#') else {
+            return self.complete_outbox(id);
+        };
+        let total = self.cache.kv_get(&format!("parts:{base}")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(1);
+        let done = self.cache.kv_get(&format!("acked:{base}")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0) + 1;
+        self.cache.kv_set(&format!("acked:{base}"), &done.to_string());
+        eprintln!("kokogram: ack step=part id={base} done={done}/{total}");
+        if done >= total {
+            self.cache.kv_set(&format!("parts:{base}"), "");
+            self.cache.kv_set(&format!("acked:{base}"), "");
+            self.complete_outbox(base);
         }
     }
 
@@ -679,6 +720,7 @@ impl Inner {
     fn server_frame_name(f: &ServerMsg) -> &'static str {
         match f {
             ServerMsg::Welcome { .. } => "welcome",
+            ServerMsg::Limits { .. } => "limits",
             ServerMsg::Envelope { .. } => "envelope",
             ServerMsg::Ack { .. } => "ack",
             ServerMsg::Rejected { .. } => "rejected",
@@ -705,7 +747,7 @@ impl Inner {
             ServerMsg::Envelope { envelope } => {
                 let _ = self.inbox.send(envelope);
             }
-            ServerMsg::Ack { client_id, .. } => self.complete_outbox(&client_id),
+            ServerMsg::Ack { client_id, .. } => self.acked(&client_id),
             ServerMsg::Presence { username, online } => {
                 let changed = {
                     let mut p = lock(&self.present);
@@ -718,6 +760,16 @@ impl Inner {
             ServerMsg::Typing { chat_id, username } => self.emit(Event::Typing { chat_id, username }),
             ServerMsg::Rejected { client_id, code, message } => {
                 eprintln!("kokogram: send rejected id={client_id} code={code} message={message}");
+                // A part that was refused is named, and the whole message stays in the composer.
+                let (base, part) = match client_id.split_once('#') {
+                    Some((b, n)) => (b.to_string(), n.parse::<usize>().ok()),
+                    None => (client_id.clone(), None),
+                };
+                let client_id = base;
+                let message = match part {
+                    Some(n) => format!("part {} of {}: {message}", n + 1, self.cache.kv_get(&format!("parts:{client_id}")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0)),
+                    None => message,
+                };
                 if code == "rate" {
                     // A rate limit is not a refusal: the item stays queued and goes out again shortly.
                     let me = self.clone();
@@ -732,6 +784,11 @@ impl Inner {
             ServerMsg::StateChanged => {
                 let me = self.clone();
                 self.handle.spawn(async move { me.refresh_state().await });
+            }
+            ServerMsg::Limits { max_envelopes } => {
+                // One Send may carry only so many envelopes. The server's number, kept in one place.
+                eprintln!("kokogram: server allows {max_envelopes} envelopes per send");
+                self.cache.kv_set("max-envelopes", &max_envelopes.to_string());
             }
             ServerMsg::Welcome { .. } | ServerMsg::Pong => {}
             ServerMsg::Error { code, message } => {
@@ -1732,5 +1789,40 @@ mod tests {
             assert_eq!(std::fs::metadata(dir.join("storage.key")).unwrap().permissions().mode() & 0o777, 0o600);
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod split_tests {
+    use super::*;
+
+    fn devices(n: i64) -> Vec<OutEnvelope> {
+        (0..n).map(|d| OutEnvelope { device_id: d, prekey: false, body: format!("b{d}") }).collect()
+    }
+
+    /// A message to more devices than one frame may carry: the parts have to cover every device once.
+    #[test]
+    fn more_devices_than_the_cap_is_split_without_losing_or_repeating_one() {
+        let all = devices(24);
+        let parts = Inner::split_envelopes(all.clone(), 20);
+        assert_eq!(parts.len(), 2, "24 devices at 20 per frame is two frames");
+        assert!(parts.iter().all(|p| p.len() <= 20), "no frame may carry more than the cap");
+        let mut got: Vec<i64> = parts.iter().flatten().map(|e| e.device_id).collect();
+        let mut want: Vec<i64> = all.iter().map(|e| e.device_id).collect();
+        got.sort();
+        want.sort();
+        assert_eq!(got, want, "every device gets exactly one copy");
+    }
+
+    #[test]
+    fn a_message_that_fits_is_one_frame() {
+        let parts = Inner::split_envelopes(devices(20), 20);
+        assert_eq!(parts.len(), 1);
+    }
+
+    #[test]
+    fn an_unknown_cap_still_sends_rather_than_building_one_oversized_frame() {
+        let parts = Inner::split_envelopes(devices(3), 0);
+        assert_eq!(parts.len(), 3);
     }
 }

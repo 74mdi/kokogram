@@ -59,6 +59,8 @@ export type ClientMsg =
 
 export type ServerMsg =
   | { t: "Welcome"; username: string }
+  /// Sent right after Welcome: the most envelopes one Send may carry. Clients split a message to fit it.
+  | { t: "Limits"; max_envelopes: number }
   | { t: "Envelope"; envelope: InEnvelope }
   | { t: "Ack"; client_id: string; ids: number[] }
   | { t: "Rejected"; client_id: string; code: string; message: string }
@@ -91,6 +93,7 @@ export interface DeviceInfo {
 export function encodeServer(m: ServerMsg): Uint8Array {
   switch (m.t) {
     case "Welcome": return encode({ Welcome: [m.username] });
+    case "Limits": return encode({ Limits: [m.max_envelopes] });
     case "Envelope": {
       const e = m.envelope;
       return encode({ Envelope: [[e.id, e.chat_id, e.sender, e.sender_device, e.client_id, e.prekey, e.body]] });
@@ -175,6 +178,7 @@ export function decodeServer(b: Uint8Array): ServerMsg | null {
   if (!Array.isArray(f)) return null;
   switch (name) {
     case "Welcome": return f.length === 1 && isStr(f[0]) ? { t: "Welcome", username: f[0] } : null;
+    case "Limits": return f.length === 1 && isInt(f[0]) ? { t: "Limits", max_envelopes: f[0] } : null;
     case "Envelope": {
       const e = f[0];
       if (!Array.isArray(e) || e.length !== 7) return null;
