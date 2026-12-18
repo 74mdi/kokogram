@@ -5,6 +5,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private let chatId: Int64
     private let table = UITableView()
     private let input = UITextField()
+    /// The people you can call out, shown above the field while a name is being typed.
+    private let mentionRow = UIStackView()
     private let pictureButton = UIButton(type: .system)
     private let typingLabel = UILabel()
     private var typingTimer: Timer?
@@ -39,12 +41,16 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         input.returnKeyType = .send
         input.delegate = self
         input.addTarget(self, action: #selector(typed), for: .editingChanged)
+        mentionRow.axis = .horizontal
+        mentionRow.spacing = 8
+        mentionRow.alignment = .center
+        mentionRow.isHidden = true
         typingLabel.font = .systemFont(ofSize: 12)
         typingLabel.isHidden = true
         pictureButton.setTitle("picture", for: .normal)
         pictureButton.titleLabel?.font = .systemFont(ofSize: 13)
         pictureButton.addTarget(self, action: #selector(pictureTapped), for: .touchUpInside)
-        for v in [table, typingLabel, input, pictureButton] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
+        for v in [table, typingLabel, mentionRow, input, pictureButton] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
         bottom = input.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -6)
         NSLayoutConstraint.activate([
             table.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
@@ -53,7 +59,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             table.bottomAnchor.constraint(equalTo: typingLabel.topAnchor, constant: -2),
             typingLabel.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
             typingLabel.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
-            typingLabel.bottomAnchor.constraint(equalTo: input.topAnchor, constant: -4),
+            typingLabel.bottomAnchor.constraint(equalTo: mentionRow.topAnchor, constant: -4),
+            mentionRow.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
+            mentionRow.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
+            mentionRow.bottomAnchor.constraint(equalTo: input.topAnchor, constant: -4),
             input.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
             input.trailingAnchor.constraint(equalTo: pictureButton.leadingAnchor, constant: -6),
             pictureButton.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
@@ -85,7 +94,42 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
     }
 
-    @objc private func typed() { Core.shared.core?.typing(chatId: chatId) }
+    @objc private func typed() {
+        Core.shared.core?.typing(chatId: chatId)
+        showMentions()
+    }
+
+    private func showMentions() {
+        let state = Core.shared.core?.state()
+        let chat = state?.chats.first(where: { $0.id == chatId })
+        let group = chat?.kind == "group"
+        let me = state?.username ?? ""
+        let hits = Mention.candidates(in: input.text ?? "", members: chat?.members ?? [], me: me, group: group)
+        for v in mentionRow.arrangedSubviews { mentionRow.removeArrangedSubview(v); v.removeFromSuperview() }
+        mentionRow.isHidden = hits.isEmpty
+        for name in hits {
+            // UIButton.Configuration is iOS 15 and this app runs on 12, so the plain button API it is.
+            let b = UIButton(type: .system)
+            b.setTitle("@" + name, for: .normal)
+            b.titleLabel?.font = .systemFont(ofSize: 14)
+            b.setTitleColor(Theme.palette.ink, for: .normal)
+            b.contentEdgeInsets = UIEdgeInsets(top: 2, left: 8, bottom: 2, right: 8)
+            b.addTarget(self, action: #selector(mentionTapped(_:)), for: .touchUpInside)
+            mentionRow.addArrangedSubview(b)
+        }
+    }
+
+    @objc private func mentionTapped(_ sender: UIButton) {
+        guard let title = sender.title(for: .normal), title.hasPrefix("@") else { return }
+        pick(String(title.dropFirst()))
+    }
+
+    /// Picking a name writes it into the field and keeps the keyboard there, so typing carries on.
+    private func pick(_ name: String) {
+        input.text = Mention.completed(input.text ?? "", with: name)
+        showMentions()
+        input.becomeFirstResponder()
+    }
 
     /// The server says "typing" and never "stopped", so the line clears itself.
     private func showTyping(_ name: String) {
