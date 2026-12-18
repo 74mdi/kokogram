@@ -79,3 +79,22 @@ fun searchWindow(text: String, query: String, width: Int = 90): String {
     val end = (start + width).coerceAtMost(text.length)
     return (if (start > 0) "..." else "") + text.substring(start, end) + (if (end < text.length) "..." else "")
 }
+
+/**
+ * The members the word being typed can still become: the text after the last `@`, with no space in it, matched
+ * against the group's members. Empty when the draft is not in the middle of a mention.
+ */
+fun mentionHits(text: String, members: List<String>, me: String, editing: Boolean, group: Boolean): List<String> {
+    if (!group || editing) return emptyList()
+    val at = text.lastIndexOf('@')
+    if (at < 0) return emptyList()
+    val token = text.substring(at + 1)
+    if (token.any { it.isWhitespace() }) return emptyList()
+    return members.filter { it != me && it.startsWith(token, ignoreCase = true) }.sorted().take(6)
+}
+
+/** The draft with the half-typed mention replaced by the whole name and a space after it. */
+fun completeMention(text: String, who: String): String {
+    val at = text.lastIndexOf('@')
+    return (if (at < 0) text else text.substring(0, at)) + "@" + who + " "
+}

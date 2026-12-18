@@ -108,7 +108,7 @@ fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
             ) { KIcon("chevron-down", "jump to latest", tint = c.ink) }
         }
         Typing(m.typing)
-        Composer(m, name)
+        Composer(m, name, chat, me)
     }
 }
 
@@ -262,13 +262,23 @@ private fun Body(m: Model?, msg: FfiMessage, mention: String?, rtl: Boolean, onL
 }
 
 @Composable
-private fun Composer(m: Model, name: String) {
+private fun Composer(m: Model, name: String, chat: FfiChat?, me: String) {
     val c = Kokogram.colors
     val chatId = m.chatId ?: return
     var tfv by remember(chatId) { mutableStateOf((m.drafts[chatId] ?: "").let { TextFieldValue(it, TextRange(it.length)) }) }
     fun set(text: String) { tfv = TextFieldValue(text, TextRange(text.length)); if (text.isEmpty()) m.drafts.remove(chatId) else m.drafts[chatId] = text }
     LaunchedEffect(m.editing) { m.editing?.let { set(it.content) } }
     var lastTyping by remember { mutableStateOf(0L) }
+    // Who you can call out: the word after the last @, in a group, matched against the members. The keyboard is
+    // the thing to be careful of here - completion has to work while the IME is composing, not only for a
+    // hardware key, so the row offers a tap as well as Tab and Enter.
+    val mentionHits = remember(tfv.text, chat?.id) {
+        mentionHits(tfv.text, chat?.members ?: emptyList(), me, m.editing != null, chat?.kind == "group")
+    }
+    fun pickMention(who: String) {
+        set(completeMention(tfv.text, who))
+        focus.requestFocus()
+    }
     val focus = remember { FocusRequester() }
     val seenRefocus = remember { m.refocus }
     LaunchedEffect(m.refocus) { if (m.refocus != seenRefocus) focus.requestFocus() }
@@ -297,6 +307,17 @@ private fun Composer(m: Model, name: String) {
             Text(if (m.editing != null) "editing" else strip.author, KokogramType.sm, c.ink2, Modifier.weight(1f), maxLines = 1)
             IconBtn("close", "cancel", { if (m.editing != null) set(""); m.editing = null; m.reply = null })
         }
+        if (mentionHits.isNotEmpty()) Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(radius, radius, 0.dp, 0.dp)).background(c.surface2).padding(start = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("mention", KokogramType.xs, c.ink3)
+            for (who in mentionHits) Text(
+                "@$who", KokogramType.sm, c.ink,
+                Modifier.clip(RoundedCornerShape(4.dp)).clickable { pickMention(who) }.padding(horizontal = 8.dp, vertical = 6.dp),
+                maxLines = 1,
+            )
+        }
         Row(Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.line, shape), verticalAlignment = Alignment.Bottom) {
             if (m.editing == null) IconBtn("image", "send a picture", { pick.launch("image/*") })
             BasicTextField(
@@ -305,7 +326,9 @@ private fun Composer(m: Model, name: String) {
                   val now = System.currentTimeMillis()
                   if (changed && it.text.isNotEmpty() && m.editing == null && now - lastTyping > 2500) { lastTyping = now; m.core.typing(chatId) } },
                 Modifier.weight(1f).focusRequester(focus).padding(end = 12.dp, start = if (m.editing == null) 0.dp else 12.dp).padding(vertical = 14.dp).onPreviewKeyEvent {
-                    if (it.key == Key.Enter && !it.isShiftPressed) { if (it.type == KeyEventType.KeyDown) send(); true } else false
+                    if (mentionHits.isNotEmpty() && it.type == KeyEventType.KeyDown && (it.key == Key.Tab || (it.key == Key.Enter && !it.isShiftPressed))) {
+                        pickMention(mentionHits.first()); true
+                    } else if (it.key == Key.Enter && !it.isShiftPressed) { if (it.type == KeyEventType.KeyDown) send(); true } else false
                 },
                 textStyle = KokogramType.base.copy(color = c.ink),
                 cursorBrush = SolidColor(c.accent),

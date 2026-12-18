@@ -24,7 +24,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Pictures in a message | run | run | compile | harness |
 | Profile pictures | run | run | compile | harness |
 | Small groups | run | run | compile | compile |
-| Mentions | run (`web/e2e/chat.mjs` drives it: the field keeps the text, Tab completes, the other account draws it) | run | receive only | receive only |
+| Mentions | run (`web/e2e/chat.mjs` drives it: the field keeps the text, Tab completes, the other account draws it) | run | compile (chips above the composer; the candidate and completion rules are unit-tested in `ChatLogicTest.kt`) | receive only |
 | Typing indicator | run | run | compile | compile |
 | Read receipts, showing | run | run | render | render |
 | Read receipts, sending | run | run | compile | compile |

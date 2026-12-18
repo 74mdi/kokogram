@@ -33,4 +33,24 @@ class ChatLogicTest {
         assertFalse(useGutter(411f, 1.31f, 4))
         assertTrue(useGutter(840f, 1.3f, 16))
     }
+
+    /** The picker's rule: what counts as a half-typed mention, and what the field says once one is picked. */
+    @Test fun mentionHitsOnlyWhileTheWordIsBeingTyped() {
+        val members = listOf("ann", "bob", "bea", "me")
+        assertEquals(listOf("bea", "bob"), mentionHits("@b", members, "me", editing = false, group = true))
+        assertEquals(listOf("bob"), mentionHits("hi @bo", members, "me", editing = false, group = true))
+        assertTrue(mentionHits("@bo ", members, "me", editing = false, group = true).isEmpty())
+        assertTrue(mentionHits("no at here", members, "me", editing = false, group = true).isEmpty())
+        assertTrue(mentionHits("@bo", members, "me", editing = false, group = false).isEmpty(), "a direct chat has nobody to mention")
+        assertTrue(mentionHits("@bo", members, "me", editing = true, group = true).isEmpty(), "not while editing")
+        assertTrue(mentionHits("@me", members, "me", editing = false, group = true).isEmpty(), "not yourself")
+    }
+
+    @Test fun pickingAMentionLeavesTheNameAndASpace() {
+        assertEquals("@bob ", completeMention("@bo", "bob"))
+        assertEquals("hi @bob ", completeMention("hi @bo", "bob"))
+        assertEquals("@bob ", completeMention("@", "bob"))
+        // The rest of the sentence stays where it was before the half-typed name.
+        assertEquals("look @bob ", completeMention("look @bo", "bob"))
+    }
 }
