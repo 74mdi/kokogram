@@ -725,6 +725,12 @@ and web. Password recovery is driven by `web/e2e/recover.mjs`, which makes its o
 in CI. `docs/android-test.md` is the five things to try on a phone, in the order that would break
 first, against this release's APK.
 
+## 0.11.0
+
+Released, with the iOS job running the Swift tests as part of the release - which is what moved the iOS search cell
+to harness. The iOS picture button and its `PictureSend` XCTest are in after the tag, so they are proven only when a
+run next touches them: the dispatch for that commit was cancelled behind the macOS queue.
+
 ## Next: 0.11.0
 
 Version bumped and released-ready on main (0ca358b, CI green on a4128ac). Not tagged yet: the iOS Swift in it - the

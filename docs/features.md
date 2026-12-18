@@ -29,7 +29,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Read receipts, showing | run | run | render | render |
 | Read receipts, sending | run | run | compile | compile |
 | Pin, mute, archive a chat | run | run | compile | compile |
-| Search in a chat | run | run | harness | compile |
+| Search in a chat | run | run | harness | harness |
 | Block a person | run | run | compile | compile |
 | Safety numbers | run | run | compile | compile |
 | Notifications | compile | run, look unverified | compile | compile |
@@ -118,8 +118,9 @@ of that is read from the code, not watched on a second screen.
   marking and the window around a match through Robolectric in CI - so the cell reads harness. It has not been seen
   on a phone. The iOS client had search behind a magnifier already, but its results were plain message cells: no
   time and no marked word. They now say who and when, and mark the word that matched, in the accent colour, through
-  a `SearchText` helper with an XCTest that mirrors SearchLogicTest case for case. The cell stays compile until that
-  XCTest has actually run on a simulator, which the iOS workflow now does on a pull request as well as at a release.
+  a `SearchText` helper with an XCTest that mirrors SearchLogicTest case for case. The v0.11.0 release's own iOS job
+  ran that XCTest on a simulator and passed, with the zero-test guard requiring a positive executed count - so the
+  cell reads harness. It has not been seen on a phone.
 - **Search in a chat**: both clients have it now. The desktop's magnifier opens "search saved messages"; the
   browser's does the same and each result says who said it, when, and marks the word that matched. Driven in a
   browser: with one conversation holding the message "the notification is here", searching `notification` returned
