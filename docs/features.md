@@ -6,7 +6,10 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 - **run** - exercised end to end on this machine: two accounts, a real server, the real client.
 - **render** - the client's own code drew it and the picture was looked at (Robolectric on Android,
   a UIKit render test on iOS). It proves what it draws, not that the flow works on a phone.
-- **compile** - it builds in CI, and nothing more has been seen.
+- **compile** - there is a control a person can touch to reach the feature, and it builds in CI. Nothing
+  more has been seen. If you cannot name the thing a person touches, the cell is not compile, whatever
+  the core exports.
+- **receive only** - the client draws the result but has no control to produce it.
 - **absent** - the client does not have it.
 
 | Feature | Web | Desktop | Android | iOS |
@@ -15,8 +18,8 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Reply to a message | run | run | compile | compile |
 | Edit your message | run | run | compile | compile |
 | Delete your message | run, undo holds it five seconds | run, undo holds it five seconds | compile | compile |
-| Pictures in a message | run | compile | compile | compile |
-| Profile pictures | run | compile | compile | compile |
+| Pictures in a message | run | compile | compile | receive only |
+| Profile pictures | run | compile | compile | receive only |
 | Small groups | run | compile | compile | compile |
 | Mentions | compile | compile | compile | compile |
 | Typing indicator | run | run | compile | compile |
@@ -60,6 +63,10 @@ of that is read from the code, not watched on a second screen.
 
 ## Gaps this table found
 
+- **Pictures and profile pictures on iOS**: both said compile and neither has a control to send a
+  picture or set a profile picture. The client draws a received picture and a received avatar
+  (`picture(messageId:)`, `avatar(username:)`), which is why the cells looked plausible. They now say
+  receive only.
 - **Pin, mute and archive on the desktop**: the cell said compile, and that was wrong. The desktop client
   draws a pin marker on a chat but never calls `set_chat_flags`, so there is no control to pin, mute or
   archive anything. The core and the FFI both have it, Android calls it, and the desktop has to be built.
