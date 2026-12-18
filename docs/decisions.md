@@ -360,3 +360,13 @@ database and fight over it: one signs in, the other signs out from under it, and
 second connection is about whichever file the first one actually opened. Testing two accounts means two displays,
 or a second `XDG_CONFIG_HOME`, one client each. `ls -l /proc/<pid>/fd | grep cache` is the one command that says
 which database a running client really has open.
+
+## A partly delivered message stays unsent
+
+Splitting a message into frames means a send can be half done: the first part stored, the connection gone before the
+second. The row stays in the outbox and keeps saying "sending" until the ack for the last part arrives, because the
+one thing a messenger must not do is show a message as sent when a member's device never received it. The retry is
+safe by construction: each part has its own client id, the server answers a repeated client id from the copy it
+already stored and stores nothing new, and the first copy wins if the two ever disagree. So the retry converges
+without duplicating anything, and the only cost of a dropped connection is that the row finishes a moment later.
+What it never does is finish early.

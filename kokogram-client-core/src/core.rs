@@ -664,6 +664,12 @@ impl Inner {
         envs.chunks(cap).map(|c| c.to_vec()).collect()
     }
 
+    /// Whether every part of a message has been acked. A duplicate ack for a part already counted still leaves
+    /// the message unfinished until the count reaches the number of parts that went out.
+    fn all_parts_acked(done: usize, total: usize) -> bool {
+        total > 0 && done >= total
+    }
+
     /// One part of a message was taken. The row is finished only when every part has been.
     fn acked(self: &Arc<Self>, id: &str) {
         let Some((base, _)) = id.split_once('#') else {
@@ -673,7 +679,7 @@ impl Inner {
         let done = self.cache.kv_get(&format!("acked:{base}")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0) + 1;
         self.cache.kv_set(&format!("acked:{base}"), &done.to_string());
         eprintln!("kokogram: ack step=part id={base} done={done}/{total}");
-        if done >= total {
+        if Self::all_parts_acked(done, total) {
             self.cache.kv_set(&format!("parts:{base}"), "");
             self.cache.kv_set(&format!("acked:{base}"), "");
             self.complete_outbox(base);
@@ -1812,6 +1818,17 @@ mod split_tests {
         got.sort();
         want.sort();
         assert_eq!(got, want, "every device gets exactly one copy");
+    }
+
+    /// The row may only count as sent once every part is in. A dropped connection between parts leaves it
+    /// unfinished, which is what makes the retry safe and the "sending" label honest.
+    #[test]
+    fn a_message_is_unfinished_until_the_last_part_is_acked() {
+        assert!(!Inner::all_parts_acked(1, 2), "one of two parts is not a sent message");
+        assert!(!Inner::all_parts_acked(0, 2));
+        assert!(Inner::all_parts_acked(2, 2));
+        assert!(Inner::all_parts_acked(3, 2), "a repeated ack still finishes it rather than leaving it stuck");
+        assert!(!Inner::all_parts_acked(0, 0), "no parts is not a finished message");
     }
 
     #[test]

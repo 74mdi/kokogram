@@ -213,6 +213,28 @@ describe("db", () => {
     await expect(db.recover("alice", "ab".repeat(32), "new-password-2")).rejects.toBeInstanceOf(DbError);
   });
 
+  test("a message split into parts stores one copy per device and a retried part adds none", async () => {
+    const db = new Db(":memory:");
+    await db.register("alice", "correct-horse");
+    const uid = db.uidOf("alice")!;
+    const device = db.userForToken(await db.login("alice", "correct-horse"))!.device_id;
+    const [cid] = db.openChat(uid, "alice");
+    // One message, two parts: each part carries its own client id, and together they cover each device once.
+    const one = db.insertEnvelopes(uid, device, cid, "m1#0", [{ device_id: device, prekey: false, body: "part-one" }]);
+    // The connection drops before the ack reaches the sender, so the sender sends part one again.
+    const oneAgain = db.insertEnvelopes(uid, device, cid, "m1#0", [{ device_id: device, prekey: false, body: "part-one" }]);
+    expect(oneAgain.map((r) => r.id)).toEqual(one.map((r) => r.id));
+    expect(oneAgain[0]!.fresh).toBe(false);
+    const two = db.insertEnvelopes(uid, device, cid, "m1#1", [{ device_id: device, prekey: false, body: "part-two" }]);
+    expect(two[0]!.fresh).toBe(true);
+    const mail = db.mailboxFor(device);
+    expect(mail.map((m) => m.body).sort()).toEqual(["part-one", "part-two"]);
+    // The first copy wins for a given part: a retry re-acks what is already stored instead of adding another.
+    const third = db.insertEnvelopes(uid, device, cid, "m1#0", [{ device_id: device, prekey: false, body: "other" }]);
+    expect(third[0]!.fresh).toBe(false);
+    expect(db.mailboxFor(device).filter((m) => m.body === "other")).toEqual([]);
+  });
+
   test("the mailbox is idempotent per client id and acks delete", async () => {
     const db = new Db(":memory:");
     await db.register("alice", "correct-horse");

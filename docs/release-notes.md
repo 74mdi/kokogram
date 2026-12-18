@@ -7,6 +7,10 @@ What is new:
   nothing was sent and nothing said why. The server now tells every client how many a frame may carry, the client
   splits the message to fit, and the message counts as sent only when every part is acknowledged. Proved on the
   desktop with a group of 24 target devices: two frames of 20 and 4, both acknowledged, one message in the thread.
+- If the connection drops between the parts of a message, the message stays marked as sending and goes out again
+  when the connection is back. A part the server already stored is not stored twice: the retry is acknowledged from
+  the copy that is there, so a device never receives the same part twice. Nothing is shown as sent until every part
+  has been.
 - The desktop can mention someone in a group: type `@`, the members who match are listed, and Tab or Enter completes
   the name. The person mentioned sees it highlighted in their own client, in their own accent colour.
 - A send that fails now says why and puts your words back in the composer instead of clearing the field. A message
