@@ -2,6 +2,12 @@ name: ios
 # The iPhone app. release.yml calls this for release tags; run it by hand to try an iOS change without a release.
 on:
   workflow_dispatch:
+    # By hand runs the tests, which is the useful thing to try. Tick this to build and package the app as well.
+    inputs:
+      package:
+        description: "also build the packaged app"
+        type: boolean
+        default: false
   workflow_call:
   # The tests run on a pull request too, so a break shows up before a release rather than at one. The
   # packaged app is built only for a release: a pull request builds the simulator core and runs XCTest.
@@ -9,7 +15,7 @@ on:
     branches: [main]
 jobs:
   ipa:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.package)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -98,7 +104,7 @@ jobs:
 
   # Pull requests get the tests and nothing else: the device build and the packaged app are for a release.
   tests:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.package)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
