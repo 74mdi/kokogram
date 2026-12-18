@@ -19,7 +19,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Profile pictures | run | compile | compile | compile |
 | Small groups | run | compile | compile | compile |
 | Mentions | compile | compile | compile | compile |
-| Typing indicator | run | compile | compile | compile |
+| Typing indicator | run | run | compile | compile |
 | Read receipts, showing | run | run | render | render |
 | Read receipts, sending | run | run | compile | compile |
 | Pin, mute, archive a chat | run | compile | compile | compile |
@@ -44,7 +44,8 @@ because a unit test is not the same as the flow working.
 
 The desktop client was driven here under Xvfb against a real server: sign up, the recovery phrase
 gate, opening a chat, sending, receiving, and the read marker appearing when the other side read the
-message. Reply, edit and delete were driven too: selecting a message shows its actions, a reply shows the quoted message above the answer, an edit rewrites the message and marks it edited, a delete leaves the deleted tombstone. Each was looked at in a screenshot of its own.
+message. The typing indicator was driven too: with the other side typing in a browser, the desktop shows
+"sam is typing" above the composer, in three frames taken four seconds apart. Reply, edit and delete were driven too: selecting a message shows its actions, a reply shows the quoted message above the answer, an edit rewrites the message and marks it edited, a delete leaves the deleted tombstone. Each was looked at in a screenshot of its own.
 Delete is not a local hide. The client marks your copy deleted at once and sends a
 delete to the other person and to your other devices, so their copy becomes the same tombstone; if they
 are offline it goes when the connection is back. Nothing in the client restores a deleted message, and
