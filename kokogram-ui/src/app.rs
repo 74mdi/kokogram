@@ -322,6 +322,8 @@ enum Msg {
     Edit(i64),
     Delete(i64),
     CommitDelete(i64),
+    /// Pin, mute or archive the open chat: 0, 1, 2.
+    Flag(u8),
     UndoDelete,
     CancelCompose,
     Scrolled(f32),
@@ -992,6 +994,20 @@ impl App {
                 }
             }
             Msg::UndoDelete => self.held_delete = None,
+            Msg::Flag(which) => {
+                if let Some(ch) = self.current {
+                    let (pinned, muted, archived) = self.chat(ch).map(|c| (c.pinned, c.muted, c.archived)).unwrap_or((false, false, false));
+                    let core = self.core.clone();
+                    return Task::perform(
+                        async move {
+                            let _ = core
+                                .set_chat_flags(ch, (which == 0).then_some(!pinned), (which == 1).then_some(!muted), (which == 2).then_some(!archived))
+                                .await;
+                        },
+                        |_| Msg::Tick,
+                    );
+                }
+            }
             Msg::CancelCompose => {
                 self.editing = None;
                 self.reply = None;
@@ -1899,6 +1915,14 @@ impl App {
             head = head.push(self.ibtn(MEMBERS, "members", Some(Msg::OpenDialog(Dialog::Members))));
         }
         head = head.push(self.ibtn(SEARCH, "search", Some(Msg::OpenDialog(Dialog::Search))));
+        let flags = info.map(|c| (c.pinned, c.muted, c.archived)).unwrap_or((false, false, false));
+        for (which, label, on) in [(0u8, if flags.0 { "unpin" } else { "pin" }, flags.0), (1, if flags.1 { "unmute" } else { "mute" }, flags.1), (2, if flags.2 { "unarchive" } else { "archive" }, flags.2)] {
+            let b = button(text(label).size(TEXT_XS).color(if on { p.accent } else { p.ink2 }))
+                .on_press(Msg::Flag(which))
+                .padding([2.0, 6.0])
+                .style(move |_, st| btn_style(p, false, false, r_sm(), st));
+            head = head.push(b);
+        }
         let start = self.msgs.len().saturating_sub(self.window);
         let mut list = Column::new().spacing(0).padding([0.0, SPACE_2]);
         for m in &self.msgs[start..] {

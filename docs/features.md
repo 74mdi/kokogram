@@ -25,7 +25,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Typing indicator | run | run | compile | compile |
 | Read receipts, showing | run | run | render | render |
 | Read receipts, sending | run | run | compile | compile |
-| Pin, mute, archive a chat | run | **absent** | compile | compile |
+| Pin, mute, archive a chat | run | run | compile | compile |
 | Search in a chat | compile | compile | compile | compile |
 | Block a person | run | compile | compile | compile |
 | Safety numbers | run | compile | compile | compile |
@@ -47,7 +47,8 @@ because a unit test is not the same as the flow working.
 
 The desktop client was driven here under Xvfb against a real server: sign up, the recovery phrase
 gate, opening a chat, sending, receiving, and the read marker appearing when the other side read the
-message. The typing indicator was driven too: with the other side typing in a browser, the desktop shows
+message. Pin, mute and archive were driven in the chat header: the three labels follow the chat's state and
+an archived chat leaves the list. The typing indicator was driven too: with the other side typing in a browser, the desktop shows
 "sam is typing" above the composer, in three frames taken four seconds apart. Reply, edit and delete were driven too: selecting a message shows its actions, a reply shows the quoted message above the answer, an edit rewrites the message and marks it edited, a delete leaves the deleted tombstone. Each was looked at in a screenshot of its own.
 Delete is not a local hide. The client marks your copy deleted at once and sends a
 delete to the other person and to your other devices, so their copy becomes the same tombstone; if they
@@ -67,9 +68,11 @@ of that is read from the code, not watched on a second screen.
   picture or set a profile picture. The client draws a received picture and a received avatar
   (`picture(messageId:)`, `avatar(username:)`), which is why the cells looked plausible. They now say
   receive only.
-- **Pin, mute and archive on the desktop**: the cell said compile, and that was wrong. The desktop client
-  draws a pin marker on a chat but never calls `set_chat_flags`, so there is no control to pin, mute or
-  archive anything. The core and the FFI both have it, Android calls it, and the desktop has to be built.
+- **Pin, mute and archive on the desktop**: the cell said compile, and that was wrong - the desktop drew a
+  pin marker but never called `set_chat_flags`, so there was no control at all. Built since: three buttons
+  in the chat header that follow the chat's state (pin/unpin, mute/unmute, archive/unarchive) and call the
+  function that was already there. Driven here under Xvfb: the labels flip and the archived chat leaves the
+  list with "show archived" in its place.
 
 - **Typing indicator on iOS**: absent on the first pass, built since (sent as you type, shown above the
   composer, cleared after five seconds). Compile-only like every other iOS cell.
