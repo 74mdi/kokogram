@@ -8,11 +8,15 @@ iOS, with the rules unit-tested on every client and the web path driven end to e
 
 Mentions, client by client: the desktop picker is driven end to end (typing @, Tab completing, the name arriving
 highlighted on the other account's own client); the web picker is driven by `web/e2e/chat.mjs`, which asserts the
-text in the field at each step rather than the row appearing; Android (`Chat.kt`, rules in `ChatLogic.kt` with
-tests in `ChatLogicTest.kt`) and iOS (`ChatViewController.swift`, rules in `Mention.swift` with tests in
-`MentionTests.swift`) are compile with their rules proved by tests. What no cell claims yet is that a phone's
-keyboard drives the picker: Robolectric and XCTest type through a synthetic door, so that claim needs an emulator
-run through the real input connection, and decisions.md says so.
+text in the field at each step rather than the row appearing; Android is driven on an emulator by the nightly
+`android-emulator.yml` running `MentionImeTest.kt`, which types through a device's real text input on a plain field
+and asserts the text after a tap - the run for 401f56d booted, ran three tests, and finished with none failing;
+iOS is compile with its rules proved by `MentionTests.swift` in the iOS tests job.
+
+Two things the Android work taught, both now in the tests rather than in prose: a tap on the name moves focus to the
+chip and the composer's requestFocus is what brings the keyboard back, and a field that holds a bare string keeps the
+caret where it was, so the rest of the sentence lands inside the name. Neither shows up in a test that only asks
+whether the row appeared.
 
 0.12.1 is published. A group message is one envelope per member device and one frame may carry only twenty, so a
 group with more devices than that was refused whole and nothing was sent; the server now says the number in a
