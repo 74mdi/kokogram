@@ -22,7 +22,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Edit your message | run | run | compile | compile |
 | Delete your message | run, undo holds it five seconds | run, undo holds it five seconds | compile | compile |
 | Pictures in a message | run | run | compile | compile |
-| Profile pictures | run | receive only | compile | receive only |
+| Profile pictures | run | run | compile | receive only |
 | Small groups | run | run | compile | compile |
 | Mentions | receive only | **absent** | **absent** | **absent** |
 | Typing indicator | run | run | compile | compile |
@@ -125,7 +125,10 @@ of that is read from the code, not watched on a second screen.
   browser: with one conversation holding the message "the notification is here", searching `notification` returned
   that one result with the word marked and the time beside it. The browser searches what this device has stored,
   which for a fresh sign-in is nothing until messages arrive - a new device has no history to search.
-- **Profile pictures on the desktop**: said compile. Receiving works and was driven: a picture set in a browser
+- **Profile pictures on the desktop**: setting one is driven. The settings panel has the chooser, and now also a
+  path field beside it, because the chooser needs a portal that a bare desktop does not have. Driven through the
+  path: the picture appeared beside "choose a picture", in the chat header and beside the name in the footer.
+  Receiving works too: a picture set in a browser
   arrived on the desktop and is drawn beside the person's name in the conversation header. Setting one from the
   desktop needs the file chooser, which is not something this sandbox can drive, so the cell says receive only.
   The chat list row leads with that picture too, and keeps the chat-type icon when there is none - and a group row

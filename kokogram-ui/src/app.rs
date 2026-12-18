@@ -327,6 +327,8 @@ enum Msg {
     Copied(Result<(), CoreError>),
     /// Open a file dialog to pick my profile picture.
     PickAvatar,
+    /// Set my profile picture from the path in `dialog_text`, for a desktop where no file chooser answers.
+    SetAvatarPath,
     /// Text in the display name field.
     NameIn(String),
     /// Save the display name in the field.
@@ -1046,7 +1048,15 @@ impl App {
                 Ok(()) => self.name_note = Some(if self.name_in.trim().is_empty() { "Cleared. People see your username again.".into() } else { "Saved. Your chats get it now.".into() }),
                 Err(e) => self.name_note = Some(e.to_string()),
             },
-            Msg::PickAvatar => return Task::perform(pick_picture(), |p| p.map_or(Msg::Tick, |p| Msg::SetAvatar(Some(p)))),
+            Msg::PickAvatar => return Task::perform(pick_picture(), |p| p.map_or(Msg::AttachNothing, |p| Msg::SetAvatar(Some(p)))),
+            Msg::SetAvatarPath => {
+                let path = self.dialog_text.trim().to_string();
+                if path.is_empty() {
+                    return Task::none();
+                }
+                self.dialog_text.clear();
+                return self.update(Msg::SetAvatar(Some(PathBuf::from(path))));
+            }
             Msg::SetAvatar(path) => {
                 let core = self.core.clone();
                 return Task::perform(set_avatar(core, path), Msg::Done);
@@ -2276,6 +2286,14 @@ impl App {
             picture_row = picture_row.push(a);
         }
         let picture_row: Element<'_, Msg> = picture_row.push(seg("choose a picture".into(), false, Msg::PickAvatar)).push(seg("remove".into(), false, Msg::SetAvatar(None))).into();
+        // The chooser needs a portal; a path always works, and the card above says so when the chooser comes back
+        // with nothing.
+        let picture_path = row![
+            text_input("or a path to a picture", &self.dialog_text).id("avatar-path").on_input(Msg::DialogIn).on_submit(Msg::SetAvatarPath).padding(9).size(TEXT_SM).style(move |_, s| field_style(p, s)),
+            seg("set".into(), false, Msg::SetAvatarPath),
+        ]
+        .spacing(SPACE_2)
+        .align_y(iced::Center);
         let head = row![icon(SETTINGS, SIZE_ICON, p.ink2), text("settings").size(TEXT_MD).font(MEDIUM).color(p.ink), space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel))].spacing(SPACE_2).align_y(iced::Center);
         let mut card = Column::new()
             .spacing(SPACE_4)
@@ -2284,7 +2302,7 @@ impl App {
             .push(column![text_input("your name", &self.name_in).on_input(Msg::NameIn).on_submit(Msg::SaveName).padding(10).size(TEXT_BASE).style(move |_, s| field_style(p, s)), row![seg("save".into(), false, Msg::SaveName), space().width(Fill)].spacing(SPACE_2)].spacing(SPACE_2))
             .push(text(self.name_note.clone().unwrap_or_else(|| "Shown to the people you chat with, and your other devices. Up to 32 characters. Leave it empty and they see your username.".into())).size(TEXT_XS).color(if self.name_note.is_some() { p.ink2 } else { p.ink3 }))
             .push(group("Profile picture", false))
-            .push(column![text("Shown beside your name").size(TEXT_SM).font(MEDIUM).color(p.ink2), picture_row].spacing(SPACE_2))
+            .push(column![text("Shown beside your name").size(TEXT_SM).font(MEDIUM).color(p.ink2), picture_row, picture_path].spacing(SPACE_2))
             .push(text("Your chats get it, and your other devices. The middle square of the picture is used, at 128 pixels.").size(TEXT_XS).color(p.ink3))
             .push(group("Appearance", true))
             .push(field("Theme", tr.into()))
