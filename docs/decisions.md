@@ -273,3 +273,11 @@ land on mute, and adding a block control beside them made the problem obvious be
 
 They now have one fixed width, the width of the longest label, with the text centred inside. The header still fits
 at 760 pixels wide, and a control no longer moves when its neighbour changes.
+
+## A face is content, not decoration
+
+The browser drew a person's profile picture in the chat list row and the desktop drew the chat-type icon there, so
+the same person looked like two different people depending on which window was open. The row's leading element is
+now the person's picture when there is one and the type icon when there is not; a group row keeps its members icon,
+because that icon is the only thing in the row that says it is a group. The picture in a last message keeps its
+32 pixel square at the end of the row, where the browser already put it.

@@ -91,8 +91,10 @@ of that is read from the code, not watched on a second screen.
 - **Profile pictures on the desktop**: said compile. Receiving works and was driven: a picture set in a browser
   arrived on the desktop and is drawn beside the person's name in the conversation header. Setting one from the
   desktop needs the file chooser, which is not something this sandbox can drive, so the cell says receive only.
-  Open question rather than a defect: the browser draws that picture in the chat list row as well, and the desktop
-  row keeps its chat-type icon, so the same person looks different in the two clients' lists.
+  The chat list row leads with that picture too, and keeps the chat-type icon when there is none - and a group row
+  keeps its members icon, because that is the only thing in the row that says it is a group. A picture in the last
+  message keeps its 32 pixel square, now at the end of the row where the browser puts it, so the face and the
+  picture it sent do not compete for the same corner.
 - **Pictures on the desktop**: said compile, and the desktop draws a picture it receives - driven here from a
   browser account, the picture arriving in the open chat with the sender and the time above it. Sending stays
   compile: the picker is a portal file dialog and this environment has no portal, so the button opens nothing

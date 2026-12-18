@@ -1722,16 +1722,20 @@ impl App {
             if !preview.is_empty() {
                 copy = copy.push(text(preview).size(TEXT_XS).color(p.ink3).wrapping(text::Wrapping::None));
             }
-            let mut r = match thumb {
-                Some(h) => row![
-                    iced::widget::image(h).width(32).height(32).content_fit(iced::ContentFit::Cover).border_radius(6.0),
-                    copy.width(Fill)
-                ]
-                .spacing(SPACE_2)
-                .height(Fill)
-                .align_y(iced::Center),
-                None => row![icon(glyph, SIZE_ICON, tint), copy.width(Fill)].spacing(SPACE_2).height(Fill).align_y(iced::Center),
+            // The row leads with the person's picture when there is one, and with the chat-type icon when there is
+            // not - and for a group the icon stays, because it is the only thing in the row that says it is a group.
+            // A person's face is content, and the browser has drawn it this way all along.
+            let face = if c.kind == ChatKind::Dm { self.avatar_of(&c.peer) } else { None };
+            let lead: Element<Msg> = match face {
+                Some(h) => iced::widget::image(h).width(AVATAR_PX).height(AVATAR_PX).border_radius(AVATAR_PX / 2.0).content_fit(iced::ContentFit::Cover).into(),
+                None => icon(glyph, SIZE_ICON, tint).into(),
             };
+            let mut r = row![lead, copy.width(Fill)].spacing(SPACE_2).height(Fill).align_y(iced::Center);
+            // A picture in the last message keeps its 32 pixel square, now at the end of the row where the browser
+            // puts it, so the face and the picture it sent do not compete for the same corner.
+            if let Some(h) = thumb {
+                r = r.push(iced::widget::image(h).width(32).height(32).content_fit(iced::ContentFit::Cover).border_radius(6.0));
+            }
             if c.kind == ChatKind::Dm {
                 r = r.push(self.presence_dot(self.core.user_online(&c.peer)));
             }
