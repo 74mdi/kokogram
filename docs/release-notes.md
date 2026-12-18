@@ -1,4 +1,8 @@
-Kokogram 0.12.0 makes a group message reach everyone, and a mention arrive as a mention.
+Kokogram 0.12.1 makes a group message reach everyone, and a mention arrive as a mention.
+
+0.12.0's release run stopped at the Linux AppImage step: the packaging tool downloads its runtime once and that
+fetch was refused, so nothing was published for 0.12.0. 0.12.1 is the same code with the packaging fixed - the
+runtime is fetched with retries and handed to the tool - and it is the release to install.
 
 What is new:
 
