@@ -3,8 +3,16 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-12-18 (display name in the core, the web and the desktop; a web send that a rate limit
-silently dropped is fixed).
+Last updated: 2026-12-18 (0.12.1 released: a group message reaches every member again, and a mention arrives
+as a mention on the other account).
+
+0.12.1 is published. A group message is one envelope per member device and one frame may carry only twenty, so a
+group with more devices than that was refused whole and nothing was sent; the server now says the number in a
+`Limits` frame and the client splits the message to fit, finishing the row only when the last part is acked.
+Proved on the desktop with 24 target devices, two frames of 20 and 4, and a received mention highlighted on the
+other account's own client. 0.12.0's release run stopped at the AppImage step because the packaging tool could
+not fetch its runtime; its tag stays where it is and 0.12.1 carries the fix. iOS tests ran in CI (ten, none
+failing) and the picture and profile-picture screens are built; Android is still compile.
 
 A web send that the server rate limited used to sit in the outbox with nothing retrying it; the client now
 retries it the way it already retried a rejected send. The web end-to-end waits went from 15s to 60s, which is
