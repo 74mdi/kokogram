@@ -2417,7 +2417,9 @@ impl App {
                     let mut spans: Vec<iced::widget::text::Span<'_, String>> = Vec::new();
                     for (part, hit) in match_parts(&snip, &self.dialog_text) {
                         let sp = iced::widget::span(part).color(p.ink);
-                        spans.push(if hit { sp.background(p.mention).color(p.bg) } else { sp });
+                        // The accent is the colour the person picked for selection and focus, so a search match
+                        // wears it too - the same as the browser does, and not a colour of our own.
+                        spans.push(if hit { sp.background(p.accent).color(p.bg) } else { sp });
                     }
                     res = res.push(
                         row![

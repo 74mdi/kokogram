@@ -32,7 +32,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Notifications | compile | run, look unverified | compile | compile |
 | Theme, shape and accent | compile | run | compile | compile |
 | Recovery phrase | run | run | compile | compile |
-| Password recovery | compile | compile | compile | compile |
+| Password recovery | run | compile | compile | compile |
 | Display name | run | run | compile | compile |
 
 ## What "run" means for the web
@@ -100,6 +100,13 @@ of that is read from the code, not watched on a second screen.
   moved the mark to that swatch and tinted the window with it; and a custom hex colour took effect too, which the
   search field's focus ring showed in that colour. The field rejects anything that is not six digits with "use six
   hex digits" in red beside it.
+- **Password recovery**: said compile everywhere. The browser has it and it works: a throwaway account was made,
+  its 12 words read from the word list on the screen (never printed, never typed by hand), the session signed out,
+  "Forgot your password? Use your recovery phrase" used with those words and a new password, and the account signed
+  back in. Driven by a harness that generates the phrase itself, so no real account's phrase passed through
+  anything. The desktop has the same path on its sign-in screen and has not been driven. The browser also refuses a
+  wrong phrase with "That is not a valid recovery phrase. Check the 12 words." - seen when the harness first read
+  the panel's labels along with the words.
 - **Search in a chat**: both clients have it now. The desktop's magnifier opens "search saved messages"; the
   browser's does the same and each result says who said it, when, and marks the word that matched. Driven in a
   browser: with one conversation holding the message "the notification is here", searching `notification` returned
