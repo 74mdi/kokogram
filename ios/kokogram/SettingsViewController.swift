@@ -1,6 +1,7 @@
+import PhotosUI
 import UIKit
 
-final class SettingsViewController: UITableViewController {
+final class SettingsViewController: UITableViewController, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         tableView.rowHeight = 40
@@ -22,12 +23,12 @@ final class SettingsViewController: UITableViewController {
     private let accents = KokogramThemes.accents
 
     /// Sections: 0 theme, 1 accent, 2 notifications, 3 account.
-    override func numberOfSections(in tableView: UITableView) -> Int { 6 }
+    override func numberOfSections(in tableView: UITableView) -> Int { 7 }
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        ["Theme", "Accent color", "Notifications", "Recovery phrase", "Account", "Display name"][section]
+        ["Theme", "Accent color", "Notifications", "Recovery phrase", "Account", "Display name", "Profile picture"][section]
     }
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        [KokogramThemes.all.count, accents.count, 2, 2, 1, 1][section]
+        [KokogramThemes.all.count, accents.count, 2, 2, 1, 1, 2][section]
     }
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
         switch section {
@@ -35,6 +36,7 @@ final class SettingsViewController: UITableViewController {
         case 2: return "Alerts only show while kokogram is running. There is no push on iOS yet."
         case 3: return "Only the device that made the phrase can show it. Making a new one stops the old one working. It restores account access, not lost message history."
         case 5: return "Shown to the people you chat with, and your other devices. Up to 32 characters. Leave it empty and they see your username."
+        case 6: return "Shown beside your name, and sent to your chats the same way a message is."
         default: return nil
         }
     }
@@ -59,6 +61,8 @@ final class SettingsViewController: UITableViewController {
         case 4:
             cell.textLabel?.text = "sign out"
             cell.textLabel?.textColor = .systemRed
+        case 6:
+            cell.textLabel?.text = indexPath.row == 0 ? "choose a picture" : "remove"
         case 5:
             let field = UITextField()
             field.text = Core.shared.core?.myDisplayName() ?? ""
@@ -113,6 +117,27 @@ final class SettingsViewController: UITableViewController {
             }, done: { _ in })
             return
         }
+        if indexPath.section == 6 {
+            if indexPath.row == 1 {
+                Core.shared.run({ c in try c.setAvatar(file: nil) }, done: { _ in self.tableView.reloadData() })
+                return
+            }
+            let version = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+            if #available(iOS 14, *), PictureSend.usesPhotoPicker(majorVersion: version) {
+                var config = PHPickerConfiguration()
+                config.filter = .images
+                config.selectionLimit = 1
+                let picker = PHPickerViewController(configuration: config)
+                picker.delegate = self
+                present(picker, animated: Theme.shouldAnimate)
+            } else {
+                let picker = UIImagePickerController()
+                picker.sourceType = .photoLibrary
+                picker.delegate = self
+                present(picker, animated: Theme.shouldAnimate)
+            }
+            return
+        }
         if indexPath.section == 3 {
             if indexPath.row == 0 {
                 if Core.shared.core?.recoveryPhrase() != nil {
@@ -147,6 +172,31 @@ final class SettingsViewController: UITableViewController {
             self?.dismiss(animated: Theme.shouldAnimate) {
                 UIApplication.shared.keyWindow?.rootViewController = UINavigationController(rootViewController: LoginViewController())
             }
+        }
+    }
+
+    /// Saves the chosen picture as the profile picture, sealed to every chat the same way a message is.
+    fileprivate func setAvatar(_ data: Data) {
+        Core.shared.run({ c in try c.setAvatar(file: [UInt8](data)) }, done: { _ in self.tableView.reloadData() })
+    }
+
+    func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+        picker.dismiss(animated: Theme.shouldAnimate)
+        guard let image = info[.originalImage] as? UIImage, let data = image.jpegData(compressionQuality: 0.9) else { return }
+        setAvatar(data)
+    }
+
+    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { picker.dismiss(animated: Theme.shouldAnimate) }
+}
+
+@available(iOS 14, *)
+extension SettingsViewController: PHPickerViewControllerDelegate {
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: Theme.shouldAnimate)
+        guard let item = results.first?.itemProvider, item.canLoadObject(ofClass: UIImage.self) else { return }
+        item.loadObject(ofClass: UIImage.self) { [weak self] object, _ in
+            guard let self, let image = object as? UIImage, let data = image.jpegData(compressionQuality: 0.9) else { return }
+            DispatchQueue.main.async { self.setAvatar(data) }
         }
     }
 }

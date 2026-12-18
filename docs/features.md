@@ -22,7 +22,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Edit your message | run | run | compile | compile |
 | Delete your message | run, undo holds it five seconds | run, undo holds it five seconds | compile | compile |
 | Pictures in a message | run | run | compile | compile |
-| Profile pictures | run | run | compile | receive only |
+| Profile pictures | run | run | compile | compile |
 | Small groups | run | run | compile | compile |
 | Mentions | receive only | **absent** | **absent** | **absent** |
 | Typing indicator | run | run | compile | compile |
@@ -149,7 +149,9 @@ of that is read from the code, not watched on a second screen.
   helper with an XCTest. The picker itself and the send stay unproven here: there is no simulator to drive by hand
   and no camera roll in CI, so the cell is compile until the XCTest has run, and the picker is the part that stays
   unproven with the reason beside it.
-- **Profile pictures on iOS**: said compile and has no control to set one. The client draws a received picture and a received avatar
+- **Profile pictures on iOS**: said receive only. Settings has a "Profile picture" section now: choose a picture or
+  remove it, through the same picker as a chat picture, sealed to every chat the way a message is. Compile until a
+  run builds it and the picker is exercised; the picker itself needs a photo library, which CI has not got. The client draws a received picture and a received avatar
   (`picture(messageId:)`, `avatar(username:)`), which is why the cells looked plausible. They now say
   receive only.
 - **Pin, mute and archive on the desktop**: the cell said compile, and that was wrong - the desktop drew a
