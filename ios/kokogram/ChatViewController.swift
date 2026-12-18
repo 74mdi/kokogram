@@ -198,7 +198,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let cell = MessageCell()
         let p = Theme.palette
         cell.backgroundColor = p.bg
-        cell.author.text = m.author
+        // A search result says when it was said as well as who said it: two matching lines with no time leave a
+        // person reading every result to find the one they meant. Outside a search the cell keeps just the name.
+        cell.author.text = query.map { q in "\(m.author)  \(MessageCell.clock(m.created))" } ?? m.author
         cell.author.textColor = p.ink2
         let core = Core.shared.core
         let picture = m.deleted || m.id <= 0 ? nil : core?.picture(messageId: m.id).flatMap { p in UIImage(data: p.bytes) }
@@ -212,7 +214,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             cell.body.attributedText = nil
         } else {
             let mention = Core.shared.core?.state()?.chats.first(where: { $0.id == chatId && $0.kind == "group" }) != nil ? Core.shared.core?.state()?.username : nil
-            cell.body.attributedText = Markdown.render(m.content, ink: p.ink, dim: p.ink2, accent: p.accent, surface: p.surface2, mentionColor: p.mention, mention: mention)
+            let rendered = Markdown.render(m.content, ink: p.ink, dim: p.ink2, accent: p.accent, surface: p.surface2, mentionColor: p.mention, mention: mention)
+            // While searching, the word that matched wears the accent: a result that does not say which word it was
+            // found by leaves the person hunting for it in their own message.
+            cell.body.attributedText = query.map { SearchText.mark(rendered, query: $0, highlight: p.accent.withAlphaComponent(0.35)) } ?? rendered
         }
         let rtl = !m.deleted && isRtl(text: m.content)
         cell.body.textAlignment = rtl ? .right : .left
@@ -294,6 +299,14 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
 /// One message: author, an optional quote chip (background only, tap jumps to the original) and the body.
 final class MessageCell: UITableViewCell {
+    /// The time a message was sent, in the reader's own clock: 24 hour, because the other clients are.
+    static func clock(_ seconds: Int64) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_GB")
+        f.dateFormat = "HH:mm"
+        return f.string(from: Date(timeIntervalSince1970: TimeInterval(seconds)))
+    }
+
     let author = UILabel()
     let body = UILabel()
     let read = UILabel()
