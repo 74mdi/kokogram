@@ -377,3 +377,11 @@ first copy and the newer bytes are dropped. That is right because a part is dete
 message sealed once, sent again unchanged - and it stops being right the moment anything regenerates a part with
 different bytes. Whatever does that has to mint a new id, not reuse the old one. The id is the identity of the
 bytes, not of the message.
+
+## The register rate limit bites the test suite, not the users
+
+The server allows a handful of registrations per minute per address, which is right for a public server and wrong
+for an end-to-end suite that makes two accounts every run. After a few runs in a row signup answers 429 "slow
+down" and the suite fails at the recovery-phrase screen with a timeout that says nothing about the cause. The
+limiter lives in the server process, so a fresh server on a fresh database is the way to re-run the suite; if a
+signup fails and the page shows the landing page instead of the phrase, look at the response before the browser.

@@ -187,6 +187,23 @@ for (const p of [pb, pc]) {
   await p.click('.chan:has-text("crew")');
   await p.waitForSelector('.msg:has-text("hello crew")');
 }
+// A mention, asserted on the field at each step rather than on the row appearing: typing @ keeps what was typed,
+// Tab completes the name and leaves a space, the rest types normally, and the other account draws the name as a
+// mention. This is the case that broke on the desktop when the picker took the keyboard away.
+await pa.click('#msg');
+await pa.type('#msg', '@bo');
+assert.equal(await pa.inputValue('#msg'), '@bo', 'the field holds what was typed while the row is up');
+await pa.waitForSelector(`.mentions button:has-text("@${bob}")`);
+assert.equal(await pa.inputValue('#msg'), '@bo', 'the row appearing does not take the text with it');
+await pa.press('#msg', 'Tab');
+assert.equal(await pa.inputValue('#msg'), `@${bob} `, 'Tab completes the name and leaves a space');
+await pa.type('#msg', 'look at this');
+assert.equal(await pa.inputValue('#msg'), `@${bob} look at this`, 'typing carries on after the pick');
+await pa.press('#msg', 'Enter');
+await wait(pb, `.msg:has-text("look at this") mark.mention:has-text("${bob}")`);
+await wait(pa, `.msg:has-text("look at this")`);
+console.log('mention ok: the field kept the text, Tab completed the name, and the other account drew the mention');
+
 await pc.fill('#msg', 'hi from cy');
 await pc.press('#msg', 'Enter');
 await wait(pa, '.msg:has-text("hi from cy")');
