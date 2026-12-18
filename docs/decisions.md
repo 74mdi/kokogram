@@ -334,3 +334,21 @@ packaging: making `ios/lib` and generating the Swift bindings into `ios/Generate
 before it compiled a line of Swift. The setup is now a composite action both jobs call, so there is one place that
 knows how to prepare the tree. A copied step list is a second source of truth, and the cost is a dispatch per
 difference.
+
+## A message is not one frame
+
+One Send may carry only so many envelopes, and one message to a group is one envelope per target device, so a
+group with more devices than the cap was refused whole: 24 devices against a cap of 20 meant nothing went, and
+the refusal was read as "sending sometimes fails". The cap belongs to the server, so the server says it in a
+`Limits` frame right after `Welcome` and the client keeps that one number; a constant on the client that the
+server can move is the same bug with a longer fuse. The client splits the envelopes into frames that fit, every
+part covering each device once and carrying the same message id, and the row counts as sent only when the last
+part is acked. A refused part is named in the failure and the words stay in the composer, because a
+half-delivered message with a cleared field is the worst of both.
+
+## Typing per keystroke spent the connection's frame budget
+
+Typing went out once per keystroke: twelve frames while typing one short message, against a budget of twenty
+frames per five seconds on a connection. The send that followed was over budget and came back as a rate error,
+which hid the real refusal behind it. One typing frame every three seconds carries the same meaning. When a
+limit is shared, the client's chattiness is part of the bug.

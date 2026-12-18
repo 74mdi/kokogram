@@ -21,8 +21,8 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Reply to a message | run | run | compile | compile |
 | Edit your message | run | run | compile | compile |
 | Delete your message | run, undo holds it five seconds | run, undo holds it five seconds | compile | compile |
-| Pictures in a message | run | run | compile | compile |
-| Profile pictures | run | run | compile | compile |
+| Pictures in a message | run | run | compile | harness |
+| Profile pictures | run | run | compile | harness |
 | Small groups | run | run | compile | compile |
 | Mentions | receive only | **absent** | **absent** | **absent** |
 | Typing indicator | run | run | compile | compile |
