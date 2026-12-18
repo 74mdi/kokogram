@@ -8,6 +8,18 @@ uses [semantic versioning](https://semver.org/).
 
 Nothing unreleased.
 
+## [0.11.0] - 2026-12-18
+
+- A search result says who said it, when, and marks the word that matched, on every client: the browser, the
+  desktop, Android and iOS. Android and iOS were the two still showing a plain list.
+- Search results follow the store while the panel is open: a message that arrives, is edited or is deleted no
+  longer leaves a list pointing at something that changed.
+- The desktop's attach button opens a card - the drop hint, a path field, a chooser and send - instead of a portal
+  file dialog that opens nothing on a desktop without a portal. An empty chooser says what to do instead.
+- The iOS tests run on a pull request, not only at a release, and a test run that executes no tests now fails the
+  job instead of passing.
+- Two tests that pinned a number now assert a shape: the tray menu and the reconnect backoff.
+
 ## [0.10.0] - 2026-12-18
 
 - Search in a chat, on the web client, which did not have it: the magnifier in the header searches every message
