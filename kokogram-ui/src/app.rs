@@ -127,6 +127,8 @@ enum Dialog {
     NewPhrase,
     /// A local image opened from the chat.
     Image(i64),
+    /// Send a picture: the system chooser, or a path typed into `dialog_text`.
+    Attach,
 }
 
 struct CoreKey(Core);
@@ -308,8 +310,10 @@ enum Msg {
     Core(Event),
     Input(String),
     Send,
-    /// Open a file dialog to pick a picture for the open chat.
+    /// Open the card that sends a picture: the system chooser, or a path.
     Attach,
+    /// Ask the system chooser for a picture.
+    AttachPick,
     /// A picture file chosen or dropped on the window, to send to the open chat.
     Picture(PathBuf),
     SaveImage(i64),
@@ -1006,8 +1010,12 @@ impl App {
                     Err(e) => self.notice = Some(err(e)),
                 }
             }
-            Msg::Attach => return Task::perform(pick_picture(), |p| p.map_or(Msg::Tick, Msg::Picture)),
+            Msg::Attach => return self.update(Msg::OpenDialog(Dialog::Attach)),
+            // The chooser may not answer at all on a desktop without a portal, so the card stays open with the
+            // path field in front of the person instead of the click doing nothing.
+            Msg::AttachPick => return Task::perform(pick_picture(), |p| p.map_or(Msg::Tick, |p| Msg::Picture(p))),
             Msg::Picture(path) => {
+                self.dialog = None;
                 let Some(ch) = self.current else { return Task::none() };
                 if !self.signed_in || self.editing.is_some() {
                     return Task::none();
@@ -1218,6 +1226,13 @@ impl App {
                 let v = self.dialog_text.trim().to_string();
                 let core = self.core.clone();
                 match self.dialog {
+                    Some(Dialog::Attach) => {
+                        if v.is_empty() {
+                            return Task::none();
+                        }
+                        self.dialog = None;
+                        return self.update(Msg::Picture(PathBuf::from(v)));
+                    }
                     Some(Dialog::DeleteAccount) => {
                         if v != self.me() {
                             return Task::none();
@@ -2433,6 +2448,22 @@ impl App {
                 }
                 card = card.push(scrollable(res).height(200));
                 card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel))].align_y(iced::Center));
+            }
+            Dialog::Attach => {
+                card = card.push(row![icon(IMAGE, SIZE_ICON, p.ink2), text("send a picture").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
+                let to = self.current.and_then(|c| self.chat(c)).map(|c| c.peer.clone()).unwrap_or_default();
+                card = card.push(text(format!("To {to}. Drop a file on the window, or choose one.")).size(TEXT_SM).color(p.ink2));
+                card = card.push(text_input("path to a picture", &self.dialog_text).id("dialog-input").on_input(Msg::DialogIn).on_submit(Msg::DialogOk).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
+                card = card.push(
+                    row![
+                        self.ibtn(CLOSE, "close", Some(Msg::DialogCancel)),
+                        space().width(Fill),
+                        self.ibtn(IMAGE, "choose a file", Some(Msg::AttachPick)),
+                        self.pbtn(SEND, "send", Some(Msg::DialogOk)),
+                    ]
+                    .spacing(SPACE_2)
+                    .align_y(iced::Center),
+                );
             }
             Dialog::Safety => {
                 let peer = self.current.and_then(|c| self.chat(c)).map(|c| c.peer.clone()).unwrap_or_default();

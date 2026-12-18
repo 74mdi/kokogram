@@ -18,7 +18,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Reply to a message | run | run | compile | compile |
 | Edit your message | run | run | compile | compile |
 | Delete your message | run, undo holds it five seconds | run, undo holds it five seconds | compile | compile |
-| Pictures in a message | run | receive only | compile | receive only |
+| Pictures in a message | run | run | compile | receive only |
 | Profile pictures | run | receive only | compile | receive only |
 | Small groups | run | run | compile | compile |
 | Mentions | receive only | **absent** | **absent** | **absent** |
@@ -122,11 +122,13 @@ of that is read from the code, not watched on a second screen.
   keeps its members icon, because that is the only thing in the row that says it is a group. A picture in the last
   message keeps its 32 pixel square, now at the end of the row where the browser puts it, so the face and the
   picture it sent do not compete for the same corner.
-- **Pictures on the desktop**: said compile, and the desktop draws a picture it receives - driven here from a
-  browser account, the picture arriving in the open chat with the sender and the time above it. Sending stays
-  compile: the picker is a portal file dialog and this environment has no portal, so the button opens nothing
-  that can be driven. The cell says receive only for that reason, and the send side is untested rather than
-  broken.
+- **Pictures on the desktop**: the desktop draws a picture it receives, driven here from a browser account, and it
+  sends one too. The attach button used to open only a portal file dialog, which on a desktop without a portal
+  opens nothing at all - the click did nothing and said nothing. It now opens a small card: "drop a file on the
+  window, or choose one", a path field, a chooser button and send. Driven through the card's path field: the
+  picture went out, came back from the server and drew in the chat, and the chat list row took it as its
+  thumbnail. The drop and the chooser are the same message once a path is in hand, so they share that path; the
+  chooser itself still cannot be opened here, because there is no portal to open it.
 - **Pictures and profile pictures on iOS**: both said compile and neither has a control to send a
   picture or set a profile picture. The client draws a received picture and a received avatar
   (`picture(messageId:)`, `avatar(username:)`), which is why the cells looked plausible. They now say
