@@ -73,13 +73,19 @@ jobs:
       - name: render the message cell
         working-directory: ios
         run: |
+          set -euo pipefail
           xcodegen generate
           # The runner's simulator set changes; take whichever iPhone it actually has.
           SIM=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name|startswith("iPhone"))][0].name')
           echo "using simulator: $SIM"
           xcodebuild -project kokogram.xcodeproj -scheme kokogramTests -sdk iphonesimulator \
             -destination "platform=iOS Simulator,name=$SIM" -derivedDataPath build-tests \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" test
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" test | tee /tmp/ios-tests.log
+          # A job that runs no test goes green and means nothing. xcodebuild prints "Executed N tests"; if that
+          # number is zero, or the line never appears, this fails instead of passing.
+          executed=$(grep -oE "Executed [0-9]+ test" /tmp/ios-tests.log | tail -1 | grep -oE "[0-9]+" || echo 0)
+          echo "tests executed: $executed"
+          test "${executed:-0}" -gt 0
           mkdir -p renders
           find "$HOME/Library/Developer/CoreSimulator/Devices" -name 'chat-read.png' -newermt '-10 minutes' -exec cp {} renders/ \;
           ls -l renders
@@ -107,9 +113,15 @@ jobs:
       - name: the ios tests
         working-directory: ios
         run: |
+          set -euo pipefail
           xcodegen generate
           SIM=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name|startswith("iPhone"))][0].name')
           echo "using simulator: $SIM"
           xcodebuild -project kokogram.xcodeproj -scheme kokogramTests -sdk iphonesimulator \
             -destination "platform=iOS Simulator,name=$SIM" -derivedDataPath build-tests \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" test
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" test | tee /tmp/ios-tests.log
+          # A run of zero tests is not a pass. xcodebuild says "Executed N tests"; anything but a positive
+          # number here fails the job.
+          executed=$(grep -oE "Executed [0-9]+ test" /tmp/ios-tests.log | tail -1 | grep -oE "[0-9]+" || echo 0)
+          echo "tests executed: $executed"
+          test "${executed:-0}" -gt 0
