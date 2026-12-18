@@ -116,7 +116,10 @@ of that is read from the code, not watched on a second screen.
 - **Search in a chat on Android**: the cell said compile. The sheet is there and its results now carry who said it,
   when, and the marked word, the same three things as the browser and the desktop, and `SearchLogicTest` drives the
   marking and the window around a match through Robolectric in CI - so the cell reads harness. It has not been seen
-  on a phone. The iOS client has no search sheet at all, so its cell stays compile rather than being promoted.
+  on a phone. The iOS client had search behind a magnifier already, but its results were plain message cells: no
+  time and no marked word. They now say who and when, and mark the word that matched, in the accent colour, through
+  a `SearchText` helper with an XCTest that mirrors SearchLogicTest case for case. The cell stays compile until that
+  XCTest has actually run on a simulator, which the iOS workflow now does on a pull request as well as at a release.
 - **Search in a chat**: both clients have it now. The desktop's magnifier opens "search saved messages"; the
   browser's does the same and each result says who said it, when, and marks the word that matched. Driven in a
   browser: with one conversation holding the message "the notification is here", searching `notification` returned
