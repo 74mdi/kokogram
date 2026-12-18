@@ -243,3 +243,13 @@ Placement follows what each row already means rather than being identical everyw
 avatar, so the picture takes the leading slot where the chat-kind icon was. The web row leads with the person's
 avatar, which says who the chat is with, so the picture goes at the trailing edge there. Android and iOS have no
 avatar in that row and put it leading, like the desktop.
+
+## The end-to-end harness asks the operating system for a port
+
+The core end-to-end tests used to derive their server port from the process id and the length of each test's tag.
+It looked unique and it was not: a runner can already have that port busy, and then bun refuses to bind, the
+server never answers, and the test reports "server did not start" - which reads like a slow machine and is
+actually a collision. It cost two red runs and a re-run before the harness printed the server's own words,
+"Failed to start server. Is port 33272 in use?".
+
+It now binds port zero first, takes the number the operating system hands out, and gives that to the server.

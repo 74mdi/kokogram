@@ -23,7 +23,15 @@ fn start_server(tag: &str) -> Server {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../server");
     let dir = std::env::temp_dir().join(format!("kokogram-e2e-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let port = 30000 + (std::process::id() % 20000) as u16 + tag.len() as u16;
+    // A port nothing is listening on right now. Deriving one from the process id and the tag's length looked
+    // unique and was not: a runner can already have that port busy, and then the server refuses to bind and the
+    // whole test reads as a server that would not start.
+    let port = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").expect("a port to try");
+        let p = l.local_addr().map(|a| a.port()).unwrap_or(0);
+        drop(l);
+        p
+    };
     let child = Command::new("bun")
         .arg(root.join("src/main.ts"))
         .env("KOKOGRAM_BIND", format!("127.0.0.1:{port}"))
