@@ -40,19 +40,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           # A boot that never finishes fails the step; the script then has nothing to run and the guard below says so.
-          script: |
-            adb wait-for-device
-            # A device that has answered is not a device that has booted. Wait for the boot to finish rather than
-            # checking once: the first run of this job failed on a boot that was still going.
-            booted=""
-            for i in $(seq 1 60); do
-              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then booted=yes; break; fi
-              sleep 5
-            done
-            test -n "$booted" || { echo "::error::the emulator did not finish booting in five minutes"; exit 1; }
-            echo "emulator booted after about $((i * 5)) seconds"
-            cd android
-            ./gradlew connectedDebugAndroidTest --no-daemon || exit 1
+          script: bash android/ci/emulator-tests.sh
       # A green emulator job has to mean the test ran. The report is the proof, and it is uploaded either way.
       - name: the tests actually ran
         if: always()
