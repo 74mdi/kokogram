@@ -27,7 +27,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Read receipts, sending | run | run | compile | compile |
 | Pin, mute, archive a chat | run | run | compile | compile |
 | Search in a chat | **absent** | compile | compile | compile |
-| Block a person | run | compile | compile | compile |
+| Block a person | run | run | compile | compile |
 | Safety numbers | run | run | compile | compile |
 | Notifications | compile | compile | compile | compile |
 | Theme, shape and accent | compile | compile | compile | compile |
@@ -129,6 +129,9 @@ of that is read from the code, not watched on a second screen.
 
 - **Block on the desktop**: the row said compile and the desktop could only *unblock* - settings listed blocked
   people with an unblock button, and nothing anywhere blocked anyone. A block control now sits in the chat header
-  beside the safety numbers. It compiles; it has not been driven, because the header's text buttons shift as their
-  labels change ("pin" and "unpin" are different widths) and my clicks kept landing on the pin button beside it.
-  The cell still says compile and stays that way until someone drives it.
+  beside the safety numbers, and it is driven: blocking sam removed the control from the header and put him in the
+  settings list under "Blocked" with an unblock beside him.
+- **The chat header's toggle labels moved their neighbours**: "pin" and "unpin" are different widths, so toggling
+  one shifted every control after it - a person reaching for unpin could get the thing next to it, and my clicks
+  kept landing on pin. The controls now have one fixed width, the width of the longest label, and the header still
+  fits at 760 pixels wide.

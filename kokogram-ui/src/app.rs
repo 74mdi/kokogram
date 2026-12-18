@@ -1981,14 +1981,19 @@ impl App {
             let blocked = self.blocked.iter().any(|b| b == &peer);
             if !blocked {
                 let name = peer.clone();
-                head = head.push(button(text("block").size(TEXT_XS).color(p.ink2)).on_press(Msg::Block(name)).padding([2.0, 6.0]).style(move |_, st| btn_style(p, false, false, r_sm(), st)));
+                head = head.push(button(container(text("block").size(TEXT_XS).color(p.ink2)).center_x(Fill)).on_press(Msg::Block(name)).width(74.0).padding([2.0, 0.0]).style(move |_, st| btn_style(p, false, false, r_sm(), st)));
             }
         }
         let flags = info.map(|c| (c.pinned, c.muted, c.archived)).unwrap_or((false, false, false));
+        // A fixed width on each of these: their labels change length as they toggle ("pin" to "unpin"), and a
+        // button that grows moves every control after it, so the thing under the pointer is not the thing you
+        // reached for. One width for the longest of them keeps every control where it was.
+        const HEAD_BTN: f32 = 74.0;
         for (which, label, on) in [(0u8, if flags.0 { "unpin" } else { "pin" }, flags.0), (1, if flags.1 { "unmute" } else { "mute" }, flags.1), (2, if flags.2 { "unarchive" } else { "archive" }, flags.2)] {
-            let b = button(text(label).size(TEXT_XS).color(if on { p.accent } else { p.ink2 }))
+            let b = button(container(text(label).size(TEXT_XS).color(if on { p.accent } else { p.ink2 })).center_x(Fill))
                 .on_press(Msg::Flag(which))
-                .padding([2.0, 6.0])
+                .width(HEAD_BTN)
+                .padding([2.0, 0.0])
                 .style(move |_, st| btn_style(p, false, false, r_sm(), st));
             head = head.push(b);
         }

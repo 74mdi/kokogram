@@ -263,3 +263,13 @@ draws - and handed all of it to `gh release create`. The file has been deleted f
 The publish job now names the three artifacts it wants (linux, android, the unsigned ipa) instead of taking
 everything, and a check after the download fails the job if anything that is not a package, an APK or an IPA is
 sitting in the directory. A release page is the one place where a stray file is worse than a failed build.
+
+## A control that moves is a control that gets mis-clicked
+
+The chat header's toggles were text buttons whose labels change length - "pin" becomes "unpin", "mute" becomes
+"unmute", "archive" becomes "unarchive". Each of those grew its button and pushed everything after it sideways, so
+the control under the pointer after a click was not the one that had been there before it. Reaching for unpin could
+land on mute, and adding a block control beside them made the problem obvious because my own clicks kept hitting pin.
+
+They now have one fixed width, the width of the longest label, with the text centred inside. The header still fits
+at 760 pixels wide, and a control no longer moves when its neighbour changes.
