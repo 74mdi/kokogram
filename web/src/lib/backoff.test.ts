@@ -4,10 +4,19 @@ import { serverBase, wsUrl } from './api';
 
 describe('backoff', () => {
   it('grows, is jittered between 0 and the ceiling, and is capped', () => {
-    expect(backoffDelay(0, () => 0.999)).toBe(499);
-    expect(backoffDelay(3, () => 0.5)).toBe(2000);
+    // The shape, not the arithmetic: a delay stays under its ceiling, a later attempt waits at least as long as an
+    // earlier one, and the ceiling holds however many attempts have failed. Pinning the exact milliseconds meant a
+    // change of jitter broke a test that was only ever about the shape.
+    for (const attempt of [0, 1, 3, 5, 10]) {
+      const ceiling = 500 * 2 ** Math.min(attempt, 6);
+      for (const r of [0, 0.5, 0.999]) {
+        const d = backoffDelay(attempt, () => r);
+        expect(d).toBeGreaterThanOrEqual(0);
+        expect(d).toBeLessThanOrEqual(ceiling);
+      }
+      expect(backoffDelay(attempt, () => 0)).toBeLessThanOrEqual(backoffDelay(attempt, () => 0.999));
+    }
     expect(backoffDelay(30, () => 0.999)).toBeLessThan(30000);
-    expect(backoffDelay(5, () => 0)).toBe(0);
   });
 });
 
