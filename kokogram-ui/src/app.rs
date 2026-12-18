@@ -261,6 +261,8 @@ struct App {
     results: Vec<Message>,
     notice: Option<String>,
     notice_since: Option<Instant>,
+    /// The message just handed to the core, so a send that fails puts its words back in the composer.
+    last_sent: Option<(String, String)>,
     /// Account data loaded while settings are open.
     devices: Vec<DeviceInfo>,
     blocked: Vec<String>,
@@ -626,6 +628,7 @@ impl App {
             results: vec![],
             notice: None,
             notice_since: None,
+            last_sent: None,
             devices: vec![],
             blocked: vec![],
             privacy: (true, true, true),
@@ -1038,11 +1041,14 @@ impl App {
                     return Task::none();
                 }
                 let res = match self.editing.take() {
-                    Some(id) => self.core.edit(id, &content),
-                    None => self.core.send(ch, &content, self.reply.take()).map(|_| ()),
+                    Some(id) => self.core.edit(id, &content).map(|_| None),
+                    None => self.core.send(ch, &content, self.reply.take()).map(Some),
                 };
                 match res {
-                    Ok(()) => {
+                    Ok(id) => {
+                        // The core only answers Ok once the words are in the outbox. A send that fails after
+                        // that puts them back in the composer instead of leaving a cleared field and no message.
+                        self.last_sent = id.map(|client_id| (client_id, content));
                         self.input.clear();
                         self.reply = None;
                     }
@@ -1512,7 +1518,15 @@ impl App {
             }
             // The views read `Core::user_online` on every draw, so the event only has to trigger one.
             Event::PresenceChanged => {}
-            Event::SendFailed { message, .. } => self.notice = Some(format!("Message not sent: {message}")),
+            Event::SendFailed { client_id, message, .. } => {
+                self.notice = Some(format!("Message not sent: {message}"));
+                if let Some((failed, words)) = self.last_sent.clone() {
+                    if failed == client_id && self.input.trim().is_empty() {
+                        self.input = words;
+                    }
+                    self.last_sent = None;
+                }
+            }
             Event::KeyChanged { username } => self.notice = Some(format!("{username}'s safety number changed. Nothing is sent to them until you check it.")),
             Event::DecryptFailed { username } => self.notice = Some(format!("A message from {username} could not be decrypted and was dropped.")),
         }

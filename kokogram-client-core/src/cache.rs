@@ -326,11 +326,18 @@ impl Cache {
         let _ = c.execute_batch("DELETE FROM sessions; DELETE FROM group_out; DELETE FROM group_shared; DELETE FROM group_in; DELETE FROM kv WHERE k IN ('identity','published','device_id');");
     }
 
-    pub fn outbox_add(&self, o: &OutRow) {
-        let _ = self.c().execute(
+    /// True when the row is in the outbox afterwards. A failed insert says so instead of looking like a send.
+    pub fn outbox_add(&self, o: &OutRow) -> bool {
+        match self.c().execute(
             "INSERT OR IGNORE INTO outbox VALUES(?,?,?,?,?,?,NULL,strftime('%s','now'))",
             params![o.client_id, o.chat_id, o.kind, o.content, o.reply_to, o.payload],
-        );
+        ) {
+            Ok(_) => true,
+            Err(e) => {
+                eprintln!("kokogram: outbox insert failed for {}: {e}", o.client_id);
+                false
+            }
+        }
     }
 
     pub fn outbox_prepared(&self, client_id: &str, envelopes: &str) {

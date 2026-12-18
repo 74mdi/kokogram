@@ -273,12 +273,12 @@ impl Inner {
         if newest > 0 && self.cache.set_read_upto(chat_id, newest) {
             if let Some(m) = self.cache.get(newest) {
                 let mine = Ref { author: m.author.clone(), id: m.client_id.clone() };
-                self.queue(chat_id, "read", "", None, |_| Payload::Read { upto: mine });
+                let _ = self.queue(chat_id, "read", "", None, |_| Payload::Read { upto: mine });
                 // Tell the other person, unless they are you (a note to yourself) or receipts are off.
                 // Only a one-to-one chat has one person to tell: a group has no single reader.
                 if lock(&self.privacy).1 && self.group_members(chat_id).is_none() && self.chat_info(chat_id).map(|(_, peer)| peer != self.me()).unwrap_or(false) {
                     let upto = Ref { author: m.author, id: m.client_id };
-                    self.queue(chat_id, "receipt", "", None, |_| Payload::Receipt { upto });
+                    let _ = self.queue(chat_id, "receipt", "", None, |_| Payload::Receipt { upto });
                 }
             }
         }
@@ -289,7 +289,7 @@ impl Inner {
     }
 
     /// Puts one sealed-later item in the outbox and nudges the sender. Returns its client id.
-    fn queue(self: &Arc<Self>, chat_id: i64, kind: &str, content: &str, reply_to: Option<i64>, payload: impl FnOnce(&str) -> Payload) -> String {
+    fn queue(self: &Arc<Self>, chat_id: i64, kind: &str, content: &str, reply_to: Option<i64>, payload: impl FnOnce(&str) -> Payload) -> Result<String, CoreError> {
         if kind != "read" && self.group_members(chat_id).is_some() {
             // Hand the group key to any device that lacks it first. It sends nothing when everyone already has it.
             let key_id = format!("{:x}-{}", self.nonce, self.counter.fetch_add(1, Ordering::Relaxed));
@@ -297,12 +297,17 @@ impl Inner {
         }
         let client_id = format!("{:x}-{}", self.nonce, self.counter.fetch_add(1, Ordering::Relaxed));
         let p = serde_json::to_string(&payload(&client_id)).unwrap_or_default();
-        self.cache.outbox_add(&OutRow { client_id: client_id.clone(), chat_id, kind: kind.into(), content: content.into(), reply_to, payload: p, prepared: None });
+        let queued = self.cache.outbox_add(&OutRow { client_id: client_id.clone(), chat_id, kind: kind.into(), content: content.into(), reply_to, payload: p, prepared: None });
+        eprintln!("kokogram: queue step=insert chat={chat_id} kind={kind} id={client_id} stored={queued}");
+        if !queued {
+            // Nothing left this machine. Say so here rather than clearing the composer over an empty outbox.
+            return Err(CoreError::Invalid("the message could not be stored to send".into()));
+        }
         if kind == "msg" {
             self.emit(Event::OutboxChanged { chat_id });
         }
         self.kick_flush();
-        client_id
+        Ok(client_id)
     }
 
     /// Sends my current profile picture, or its removal, to each chat that has not had this version yet. A send that
@@ -320,7 +325,7 @@ impl Inner {
                 continue;
             }
             let image = image.clone();
-            self.queue(chat, "avatar", &stamp, None, move |_| Payload::Avatar { image, ts });
+            let _ = self.queue(chat, "avatar", &stamp, None, move |_| Payload::Avatar { image, ts });
         }
     }
 
@@ -339,7 +344,7 @@ impl Inner {
                 continue;
             }
             let name = name.clone();
-            self.queue(chat, "name", &stamp, None, move |_| Payload::Name { name, ts });
+            let _ = self.queue(chat, "name", &stamp, None, move |_| Payload::Name { name, ts });
         }
     }
 
@@ -581,18 +586,23 @@ impl Inner {
     /// Seals and sends everything waiting in the outbox. Items already sealed are resent as they are.
     async fn flush_outbox(self: &Arc<Self>) {
         let _g = self.flush.lock().await;
-        for o in self.cache.outbox_all() {
+        let rows = self.cache.outbox_all();
+        eprintln!("kokogram: flush step=start rows={} online={}", rows.len(), self.online.load(Ordering::SeqCst));
+        for o in rows {
             if !self.online.load(Ordering::SeqCst) {
+                eprintln!("kokogram: flush step=offline id={} left in the outbox", o.client_id);
                 return;
             }
             let envs: Vec<OutEnvelope> = match o.prepared.as_deref().map(serde_json::from_str) {
                 Some(Ok(e)) => e,
                 _ => match self.prepare(&o).await {
                     Ok(e) => {
+                        eprintln!("kokogram: flush step=prepared id={} kind={} envelopes={}", o.client_id, o.kind, e.len());
                         self.cache.outbox_prepared(&o.client_id, &serde_json::to_string(&e).unwrap_or_default());
                         e
                     }
                     Err(Prep::Retry) => {
+                        eprintln!("kokogram: flush step=prepare_retry id={} kind={}", o.client_id, o.kind);
                         // The server may just have asked us to slow down: look again shortly.
                         let me = self.clone();
                         self.handle.spawn(async move {
@@ -602,14 +612,17 @@ impl Inner {
                         return;
                     }
                     Err(Prep::Fail(message)) => {
+                        eprintln!("kokogram: flush step=prepare_failed id={} kind={} reason={message}", o.client_id, o.kind);
                         self.fail_outbox(&o, &message);
                         continue;
                     }
                 },
             };
             if envs.is_empty() {
+                eprintln!("kokogram: flush step=nobody_to_send id={} kind={}", o.client_id, o.kind);
                 self.complete_outbox(&o.client_id);
             } else {
+                eprintln!("kokogram: flush step=transmit id={} kind={} chat={}", o.client_id, o.kind, o.chat_id);
                 self.frame(ClientMsg::Send { chat_id: o.chat_id, client_id: o.client_id, envelopes: envs });
             }
         }
@@ -625,7 +638,11 @@ impl Inner {
 
     /// The server took the item, or nobody else needed it: a sent message joins the history now.
     fn complete_outbox(self: &Arc<Self>, client_id: &str) {
-        let Some(o) = self.cache.outbox_get(client_id) else { return };
+        let Some(o) = self.cache.outbox_get(client_id) else {
+            eprintln!("kokogram: complete step=missing id={client_id}");
+            return;
+        };
+        eprintln!("kokogram: complete step=stored id={client_id} kind={}", o.kind);
         self.cache.outbox_remove(client_id);
         if o.kind == "msg" {
             let reply = o.reply_to;
@@ -1226,7 +1243,7 @@ impl Core {
         Self::check_text(content)?;
         let reply = reply_to.and_then(|id| inner.cache.get(id)).filter(|m| m.chat_id == chat_id).map(|m| Ref { author: m.author, id: m.client_id });
         let text = content.to_string();
-        Ok(inner.queue(chat_id, "msg", content, reply_to, move |id| Payload::Msg { id: id.to_string(), text, reply, ts: now_secs(), image: None }))
+        inner.queue(chat_id, "msg", content, reply_to, move |id| Payload::Msg { id: id.to_string(), text, reply, ts: now_secs(), image: None })
     }
 
     /// Sends a picture file with an optional caption. The file is drawn again at a sendable size (no camera
@@ -1239,7 +1256,7 @@ impl Core {
         Self::check_text(&text)?;
         let reply = reply_to.and_then(|id| inner.cache.get(id)).filter(|m| m.chat_id == chat_id).map(|m| Ref { author: m.author, id: m.client_id });
         let content = text.clone();
-        Ok(inner.queue(chat_id, "msg", &content, reply_to, move |id| Payload::Msg { id: id.to_string(), text, reply, ts: now_secs(), image: Some(image) }))
+        inner.queue(chat_id, "msg", &content, reply_to, move |id| Payload::Msg { id: id.to_string(), text, reply, ts: now_secs(), image: Some(image) })
     }
 
     /// Sets my profile picture from a picture file, or takes it back with `None`, and sends it to every chat,
@@ -1284,7 +1301,7 @@ impl Core {
         self.inner.cache.set_content(id, content, at);
         self.inner.emit(Event::MessagesChanged { chat_id: m.chat_id });
         let text = content.to_string();
-        self.inner.queue(m.chat_id, "edit", "", None, move |_| Payload::Edit { target: m.client_id, text, ts: at });
+        let _ = self.inner.queue(m.chat_id, "edit", "", None, move |_| Payload::Edit { target: m.client_id, text, ts: at });
         Ok(())
     }
 
@@ -1293,7 +1310,7 @@ impl Core {
         let m = self.own_message(id)?;
         self.inner.cache.mark_deleted(id);
         self.inner.emit(Event::MessagesChanged { chat_id: m.chat_id });
-        self.inner.queue(m.chat_id, "delete", "", None, move |_| Payload::Delete { target: m.client_id });
+        let _ = self.inner.queue(m.chat_id, "delete", "", None, move |_| Payload::Delete { target: m.client_id });
         Ok(())
     }
 
