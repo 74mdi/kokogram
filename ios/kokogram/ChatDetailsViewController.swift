@@ -22,6 +22,10 @@ final class ChatDetailsViewController: UITableViewController {
 
     private var hasNumbers: Bool { chat.kind == "dm" }
 
+    /// Only a person can be blocked; a group is left alone.
+    private var canBlock: Bool { chat.kind == "dm" }
+    private var blocked: Bool { canBlock && (Core.shared.core?.blocked().contains(chat.peer) ?? false) }
+
     /// Sections: 0 safety numbers (not for the note to self), then switches, then accept.
     override func numberOfSections(in tableView: UITableView) -> Int { hasNumbers ? 3 : 1 }
     private func section(_ s: Int) -> Int { hasNumbers ? s : s + 1 }
@@ -41,7 +45,7 @@ final class ChatDetailsViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, numberOfRowsInSection s: Int) -> Int {
         switch section(s) {
         case 0: return max(numbers.count, 1)
-        case 1: return 3
+        case 1: return canBlock ? 4 : 3
         default: return 1
         }
     }
@@ -67,9 +71,9 @@ final class ChatDetailsViewController: UITableViewController {
         case 1:
             let sw = UISwitch()
             sw.tag = ip.row
-            sw.isOn = [chat.pinned, chat.muted, chat.archived][ip.row]
+            sw.isOn = ip.row == 3 ? blocked : [chat.pinned, chat.muted, chat.archived][ip.row]
             sw.addTarget(self, action: #selector(flip(_:)), for: .valueChanged)
-            cell.textLabel?.text = ["pinned", "muted", "archived"][ip.row]
+            cell.textLabel?.text = ip.row == 3 ? "blocked" : ["pinned", "muted", "archived"][ip.row]
             cell.accessoryView = sw
             cell.selectionStyle = .none
         default:
@@ -81,6 +85,16 @@ final class ChatDetailsViewController: UITableViewController {
 
     @objc private func flip(_ s: UISwitch) {
         let id = chat.id, on = s.isOn, which = s.tag
+        if which == 3 {
+            // Blocking is the server's decision, so the switch follows what the call did, not the tap.
+            let peer = chat.peer
+            Core.shared.run({ c in
+                if on { try c.block(username: peer) } else { try c.unblock(username: peer) }
+            }, done: { err in
+                if err != nil { s.setOn(!on, animated: Theme.shouldAnimate) }
+            })
+            return
+        }
         Core.shared.run({ c in
             try c.setChatFlags(chatId: id, pinned: which == 0 ? on : nil, muted: which == 1 ? on : nil, archived: which == 2 ? on : nil)
         }, done: { _ in })
