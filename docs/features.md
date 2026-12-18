@@ -94,9 +94,11 @@ of that is read from the code, not watched on a second screen.
   and the row in the list picked up the preview and the badge. The bubble was drawn by the machine's own notifier
   rather than by the app, so the cell says run with the look unverified: how it is styled, where a real desktop
   puts it, and whether clicking it opens the conversation all need a person with a session on a real desktop.
-- **Theme, shape and accent on the desktop**: said compile. Driven: choosing light turned the whole window light,
-  and choosing the pill shape rounded the panel and its buttons, with the chosen option marked in each group. The
-  accent swatches and the custom colour field were not driven, so the cell says run for the theme and the shape.
+- **Theme, shape and accent on the desktop**: said compile. Driven: choosing light turned the whole window light -
+  the chat list, the header and the message pane, with the dialog closed to be sure the light was the window and
+  not just the panel; the pill shape rounded the panel, its buttons and the message box; and choosing an accent
+  swatch moved the mark to that swatch and tinted the window with it. The custom colour field takes hex and rejects
+  anything that is not six digits with "use six hex digits" in red beside it.
 - **Profile pictures on the desktop**: said compile. Receiving works and was driven: a picture set in a browser
   arrived on the desktop and is drawn beside the person's name in the conversation header. Setting one from the
   desktop needs the file chooser, which is not something this sandbox can drive, so the cell says receive only.
