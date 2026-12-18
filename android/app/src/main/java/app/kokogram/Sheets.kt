@@ -2,11 +2,16 @@ package app.kokogram
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.kokogram.design.Kokogram
 import app.kokogram.design.KokogramType
 import app.kokogram.design.userColor
@@ -53,10 +58,22 @@ fun SearchSheet(m: Model) {
         TextBox(q, { q = it }, "words in this chat", Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         if (q.isNotBlank() && hits.isEmpty()) KText("nothing found", KokogramType.sm, c.ink3)
+        val clock = remember { java.time.format.DateTimeFormatter.ofPattern("HH:mm").withZone(java.time.ZoneId.systemDefault()) }
         for (h in hits) {
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                KText(h.author, KokogramType.xs, userColor(c, h.author))
-                KText(h.content, KokogramType.base, c.ink)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    KText(h.author, KokogramType.xs, userColor(c, h.author))
+                    Spacer(Modifier.width(8.dp))
+                    // When it was said, beside who said it: two matching lines with no time leave a person
+                    // reading every result to find the one they meant.
+                    KText(clock.format(java.time.Instant.ofEpochSecond(h.created)), KokogramType.xs, c.ink3)
+                }
+                val marked = buildAnnotatedString {
+                    for (part in searchParts(searchWindow(h.content, q.trim()), q.trim())) {
+                        if (part.hit) withStyle(SpanStyle(background = c.highlight)) { append(part.text) } else append(part.text)
+                    }
+                }
+                Text(marked, color = c.ink, fontSize = 15.sp)
             }
         }
     }

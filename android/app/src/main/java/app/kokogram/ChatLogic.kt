@@ -43,3 +43,39 @@ fun useGutter(widthDp: Float, fontScale: Float, longestAuthor: Int, chipDp: Floa
     val gutter = 38f * fontScale + who + 16f
     return gutter <= widthDp * KokogramTokens.GUTTER_MAX_SHARE
 }
+
+/** A run of a search result's text, marked when it is the part the query matched. */
+class SearchPart(val text: String, val hit: Boolean)
+
+/**
+ * Splits a message into runs, marking every case-insensitive occurrence of the query, so a search result can show
+ * the word it was found by instead of leaving the person to find it. Same rule as the other clients.
+ */
+fun searchParts(text: String, query: String): List<SearchPart> {
+    val needle = query.trim()
+    if (needle.isEmpty()) return listOf(SearchPart(text, false))
+    val out = ArrayList<SearchPart>()
+    val hay = text.lowercase()
+    val low = needle.lowercase()
+    var at = 0
+    while (true) {
+        val i = hay.indexOf(low, at)
+        if (i < 0) break
+        if (i > at) out.add(SearchPart(text.substring(at, i), false))
+        out.add(SearchPart(text.substring(i, i + needle.length), true))
+        at = i + needle.length
+    }
+    if (at < text.length) out.add(SearchPart(text.substring(at), false))
+    return out.ifEmpty { listOf(SearchPart(text, false)) }
+}
+
+/** A short window around the first match, so a long message still shows the word it was found by. */
+fun searchWindow(text: String, query: String, width: Int = 90): String {
+    val needle = query.trim()
+    if (needle.isEmpty() || text.length <= width) return text
+    val at = text.lowercase().indexOf(needle.lowercase())
+    if (at < 0) return text.take(width)
+    val start = (at - width / 2).coerceAtLeast(0)
+    val end = (start + width).coerceAtMost(text.length)
+    return (if (start > 0) "..." else "") + text.substring(start, end) + (if (end < text.length) "..." else "")
+}
