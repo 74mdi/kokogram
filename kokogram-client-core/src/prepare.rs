@@ -110,6 +110,30 @@ mod tests {
         assert_eq!(&bytes(&i)[..2], &[0xff, 0xd8]);
     }
 
+    /// A profile picture is the middle square at 128 pixels. Proved on the bytes rather than by looking: a 2:1
+    /// file with a white square in the middle has to keep that square's proportions and its place. Stretching the
+    /// whole file into a square would move the square and squash it, and at 24 pixels in a header that looks fine.
+    #[test]
+    fn a_profile_picture_is_the_middle_square_at_128() {
+        let mut canvas = image::RgbImage::from_pixel(400, 200, image::Rgb([0, 0, 0]));
+        for (x, y, px) in canvas.enumerate_pixels_mut() {
+            if (180..220).contains(&x) && (80..120).contains(&y) {
+                *px = image::Rgb([255, 255, 255]);
+            }
+        }
+        let i = avatar(&file(&DynamicImage::ImageRgb8(canvas), image::ImageFormat::Png)).unwrap();
+        assert_eq!((i.w, i.h), (128, 128), "a square, at 128");
+        let decoded = decode(&bytes(&i)).unwrap();
+        let row: Vec<bool> = (0..128).map(|x| decoded.to_rgb8().get_pixel(x, 64).0[0] > 128).collect();
+        let first = row.iter().position(|w| *w).expect("the white square is still there");
+        let last = row.iter().rposition(|w| *w).unwrap();
+        let width = last - first + 1;
+        // The square is 40 of the middle 200 pixels, so about a fifth of 128. A stretch would give about a tenth.
+        assert!((20..32).contains(&width), "the square keeps its share of the picture, got {width}");
+        // And it stays in the middle rather than sliding to an edge.
+        assert!((first as i32 - (128 - width as i32) / 2).abs() <= 3, "the square stays centred, starts at {first}");
+    }
+
     #[test]
     fn a_small_picture_keeps_its_size_and_webp_is_read() {
         let i = picture(&file(&gradient(96, 64), image::ImageFormat::WebP)).unwrap();

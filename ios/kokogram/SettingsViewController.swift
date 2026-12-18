@@ -62,7 +62,10 @@ final class SettingsViewController: UITableViewController, UIImagePickerControll
             cell.textLabel?.text = "sign out"
             cell.textLabel?.textColor = .systemRed
         case 6:
-            cell.textLabel?.text = indexPath.row == 0 ? "choose a picture" : "remove"
+            // Changing a picture is the common case, so the row says what it will do rather than always "choose".
+            let me = Core.shared.core?.state()?.username ?? ""
+            let has = !me.isEmpty && Core.shared.core?.avatar(username: me) != nil
+            cell.textLabel?.text = indexPath.row == 0 ? (has ? "change picture" : "choose a picture") : "remove"
         case 5:
             let field = UITextField()
             field.text = Core.shared.core?.myDisplayName() ?? ""
