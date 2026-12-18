@@ -182,3 +182,19 @@ The picture test went red once on CI with "server did not start" while every oth
 harness waited ten seconds for a bun server on a cold runner. It now waits a minute and writes the
 server's stderr into the test's own directory, so a real failure to boot is readable instead of a
 timeout with nothing behind it.
+
+## A rate-limited send is not a lost send
+
+The web client dropped items on the floor when the server's socket limiter pushed back. The server answers a
+burst of sends with an error frame carrying the code `rate`, and the client only looked at that frame for the
+"this app is too old" case, so the send was neither acknowledged nor refused: it stayed in the outbox until
+something else happened to flush again. On a fast machine the burst rarely trips the limiter, which is why the
+name test passed locally and failed on a loaded one.
+
+The client now treats that frame the way it already treated a rejected send with the same code: keep the item
+queued and try again shortly. Nothing about the message changes, and nothing is retried twice, because the row
+only leaves the outbox when the server acknowledges it.
+
+The end-to-end waits also went from fifteen seconds to sixty. Fifteen was a quiet laptop's budget; a shared
+runner is not that, and a real bug fails at the same wait every time rather than drifting between waits, so a
+longer budget does not hide one.

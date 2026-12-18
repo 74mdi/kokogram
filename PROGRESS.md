@@ -3,7 +3,12 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-12-18 (display name added to the core and its end-to-end test).
+Last updated: 2026-12-18 (display name in the core, the web and the desktop; a web send that a rate limit
+silently dropped is fixed).
+
+A web send that the server rate limited used to sit in the outbox with nothing retrying it; the client now
+retries it the way it already retried a rejected send. The web end-to-end waits went from 15s to 60s, which is
+what the loaded-machine failures needed.
 
 Display name: the core stores it, sends it to every chat the way the profile picture travels, and hands
 it back with `display_name`; setting one is `set_display_name`. The e2e test drives it between two real

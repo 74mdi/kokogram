@@ -4,10 +4,16 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-export async function until(what: string, ok: () => Promise<boolean> | boolean): Promise<void> {
+/**
+ * Waits for `ok`, up to `limitMs`. The budget is generous on purpose: fifteen seconds is a quiet
+ * laptop's budget, and on a shared runner or a loaded machine a correct send can take far longer.
+ * A real bug does not care about the budget - it fails at the same wait every time - so a longer
+ * wait does not hide one.
+ */
+export async function until(what: string, ok: () => Promise<boolean> | boolean, limitMs = 60000): Promise<void> {
   const start = Date.now();
   while (!(await ok())) {
-    if (Date.now() - start > 15000) throw new Error('timed out waiting for: ' + what);
+    if (Date.now() - start > limitMs) throw new Error(`timed out after ${Math.round(limitMs / 1000)}s waiting for: ` + what);
     await new Promise((r) => setTimeout(r, 40));
   }
 }

@@ -229,6 +229,9 @@ export class Engine {
         break;
       case 'Error':
         if (m.code === 'update') void this.signedOut('This app is too old for the server. Reload to update Kokogram.');
+        // The socket-level limiter answers a burst of sends this way. A rate limit is not a refusal: the item is
+        // still in the outbox, so try again shortly rather than leaving it there for good.
+        else if (m.code === 'rate') this.retrySoon();
         break;
       default:
         break;
