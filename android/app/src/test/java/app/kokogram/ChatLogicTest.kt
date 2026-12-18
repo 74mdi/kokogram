@@ -41,9 +41,9 @@ class ChatLogicTest {
         assertEquals(listOf("bob"), mentionHits("hi @bo", members, "me", editing = false, group = true))
         assertTrue(mentionHits("@bo ", members, "me", editing = false, group = true).isEmpty())
         assertTrue(mentionHits("no at here", members, "me", editing = false, group = true).isEmpty())
-        assertTrue(mentionHits("@bo", members, "me", editing = false, group = false).isEmpty(), "a direct chat has nobody to mention")
-        assertTrue(mentionHits("@bo", members, "me", editing = true, group = true).isEmpty(), "not while editing")
-        assertTrue(mentionHits("@me", members, "me", editing = false, group = true).isEmpty(), "not yourself")
+        assertTrue("a direct chat has nobody to mention", mentionHits("@bo", members, "me", editing = false, group = false).isEmpty())
+        assertTrue("not while editing", mentionHits("@bo", members, "me", editing = true, group = true).isEmpty())
+        assertTrue("not yourself", mentionHits("@me", members, "me", editing = false, group = true).isEmpty())
     }
 
     @Test fun pickingAMentionLeavesTheNameAndASpace() {
