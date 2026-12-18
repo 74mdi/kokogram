@@ -26,7 +26,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Read receipts, showing | run | run | render | render |
 | Read receipts, sending | run | run | compile | compile |
 | Pin, mute, archive a chat | run | run | compile | compile |
-| Search in a chat | **absent** | run | compile | compile |
+| Search in a chat | run | run | compile | compile |
 | Block a person | run | run | compile | compile |
 | Safety numbers | run | run | compile | compile |
 | Notifications | compile | run, look unverified | compile | compile |
@@ -100,10 +100,11 @@ of that is read from the code, not watched on a second screen.
   moved the mark to that swatch and tinted the window with it; and a custom hex colour took effect too, which the
   search field's focus ring showed in that colour. The field rejects anything that is not six digits with "use six
   hex digits" in red beside it.
-- **Search in a chat**: the desktop said compile and the browser says absent. The desktop has it and it works: the
-  magnifier opens "search saved messages", typing `notification` listed the two messages that contain it. So the
-  browser is the client that is missing this, and the row now reads run for the desktop and absent for the web -
-  the gap is on the web side, not the desktop's.
+- **Search in a chat**: both clients have it now. The desktop's magnifier opens "search saved messages"; the
+  browser's does the same and each result says who said it, when, and marks the word that matched. Driven in a
+  browser: with one conversation holding the message "the notification is here", searching `notification` returned
+  that one result with the word marked and the time beside it. The browser searches what this device has stored,
+  which for a fresh sign-in is nothing until messages arrive - a new device has no history to search.
 - **Profile pictures on the desktop**: said compile. Receiving works and was driven: a picture set in a browser
   arrived on the desktop and is drawn beside the person's name in the conversation header. Setting one from the
   desktop needs the file chooser, which is not something this sandbox can drive, so the cell says receive only.

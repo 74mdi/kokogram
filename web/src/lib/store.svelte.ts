@@ -355,6 +355,8 @@ class Store {
   getDraft = (chat: number) => this.engine!.db.kvGet<string>('draft:' + chat);
   setDraft = (chat: number, text: string) => (text ? this.engine!.db.kvSet('draft:' + chat, text) : this.engine!.db.kvDel('draft:' + chat));
   safetyNumbers = (user: string) => this.engine!.safetyNumbers(user);
+  /** Every stored message whose text matches, newest first, across every conversation this browser holds. */
+  search = (query: string): Promise<Msg[]> => (query.trim() ? this.engine!.db.searchMessages(query) : Promise.resolve([]));
 
   isBlocked(name: string): boolean {
     return this.blocked.includes(name);

@@ -242,7 +242,18 @@ export function openStore(name = 'kokogram') {
     });
   }
 
-  return { kvGet, kvSet, kvDel, keep, sessionDrop, pinsOf, forgetPeer, isProcessed, markProcessed, putMessage, findMessage, getMessage, patchMessage, setContent, markDeleted, history, readUpto, setReadUpto, unread, outboxPut, outboxDel, outboxAll, resetDevice, wipe };
+  /**
+   * Every message this browser holds whose text contains `query`, newest first. A search that only looked at the
+   * chat on screen would miss the conversation the person is trying to find, so this walks the whole store.
+   */
+  async function searchMessages(query: string, limit = 100): Promise<Msg[]> {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return [];
+    const rows = (await tx(['messages'], 'readonly', (t) => wrap<Msg[]>(t.objectStore('messages').getAll()))) as Msg[];
+    return rows.filter((m) => !m.deleted && m.content.toLowerCase().includes(needle)).sort((a, b) => b.created - a.created).slice(0, limit);
+  }
+
+  return { kvGet, kvSet, kvDel, keep, sessionDrop, pinsOf, forgetPeer, isProcessed, markProcessed, putMessage, findMessage, getMessage, patchMessage, setContent, markDeleted, history, readUpto, setReadUpto, unread, outboxPut, outboxDel, outboxAll, resetDevice, wipe, searchMessages };
 }
 
 export type Store = ReturnType<typeof openStore>;

@@ -9,6 +9,7 @@
   import type { Img } from './e2e';
   import Settings from './Settings.svelte';
   import SafetyNumber from './SafetyNumber.svelte';
+  import Search from './Search.svelte';
   import NewChat from './NewChat.svelte';
   import GroupInfo from './GroupInfo.svelte';
   import ImageViewer from './ImageViewer.svelte';
@@ -37,6 +38,7 @@
   let settings = $state(false);
   let newChat = $state(false);
   let verify = $state(false);
+  let searching = $state(false);
   let members = $state(false);
   let actions = $state(false);
   let image = $state<Img | null>(null);
@@ -213,8 +215,10 @@
           {/if}
         </div>
       {/if}
+      <button class="ic tog" aria-label="Search messages" title="Search messages" onclick={() => (searching = true)}><Icon name="search" /></button>
       {#if chat?.kind === 'dm'}<button class="ic tog" aria-label="Safety number" title="Safety number" onclick={() => (verify = true)}><Icon name="shield" /></button>{/if}
     </header>
+    {#if searching}<Search onclose={() => (searching = false)} />{/if}
     <ol class="msgs" bind:this={list} {onscroll} aria-live="polite" aria-relevant="additions" aria-label="Message list">
       {#each msgs as m (m.id)}
         {@const q = m.reply_to === null ? null : (byId.get(m.reply_to) ?? null)}
