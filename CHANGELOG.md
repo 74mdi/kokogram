@@ -8,6 +8,15 @@ uses [semantic versioning](https://semver.org/).
 
 Nothing unreleased.
 
+## [0.9.0] - 2026-12-18
+
+- A display name: set it in settings on every client, and the people you chat with see it in the chat list,
+  the chat header and their profile views, with your username kept beside it as the identity. It travels
+  sealed to every chat the way a profile picture does, including to a device that appears later.
+- The chat list shows the newest picture as a small square instead of the word "[image]", on all four clients.
+- The web client retries a send the server rate limited instead of leaving it in the outbox unacknowledged.
+- The Android build is compiled on every push and pull request, not only by hand.
+
 ## [0.8.1] - 2026-11-30
 
 ### Changed
