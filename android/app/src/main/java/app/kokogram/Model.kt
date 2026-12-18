@@ -334,7 +334,27 @@ class Model(private val app: App) : ViewModel() {
 
     fun dismissUpdate() { updateJob?.cancel(); update = UpdateUi.Idle }
 
+    /** A delete waiting out its undo window. Nothing has left the device while this is set. */
+    var heldDelete by mutableStateOf<Long?>(null)
+        private set
+    private var heldJob: kotlinx.coroutines.Job? = null
+
+    /** Holds the delete for a moment so a mistap can be taken back. The core sends nothing until it lands. */
     fun delete(m: FfiMessage) {
-        try { core.delete(m.id) } catch (e: Exception) { error = clean(e) }
+        heldJob?.cancel()
+        heldDelete = m.id
+        heldJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(5000)
+            if (heldDelete != m.id) return@launch
+            heldDelete = null
+            try { core.delete(m.id) } catch (e: Exception) { error = clean(e) }
+        }
+    }
+
+    /** Undo stops the delete. It does not take back a message the other person has already read. */
+    fun undoDelete() {
+        heldJob?.cancel()
+        heldJob = null
+        heldDelete = null
     }
 }

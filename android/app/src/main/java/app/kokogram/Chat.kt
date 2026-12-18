@@ -281,6 +281,13 @@ private fun Composer(m: Model, name: String) {
     val shape = if (strip != null) RoundedCornerShape(0.dp, 0.dp, radius, radius) else RoundedCornerShape(radius)
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 6.dp)) {
+        if (m.heldDelete != null) Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(radius, radius, 0.dp, 0.dp)).background(c.surface2).padding(start = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("deleting that message", KokogramType.sm, c.ink2, Modifier.weight(1f), maxLines = 1)
+            Text("undo", KokogramType.sm, c.accent, Modifier.clickable { m.undoDelete() }.padding(12.dp))
+        }
         if (strip != null) Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(radius, radius, 0.dp, 0.dp)).background(c.surface2).padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
