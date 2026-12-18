@@ -79,6 +79,9 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     // The emulator job runs these on a device, through the real input connection.
+    // The compose BOM above is on the implementation configuration only, so the test configuration needs its own
+    // or the artifact resolves with an empty version.
+    androidTestImplementation(platform("androidx.compose:compose-bom:2024.09.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
