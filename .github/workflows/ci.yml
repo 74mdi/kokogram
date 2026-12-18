@@ -76,15 +76,19 @@ jobs:
       # gets a fresh server, because registration is rate limited per address.
       - working-directory: web
         run: |
+          # Its own ports per pass: killing a server does not free its port instantly, and a pass that
+          # silently talked to the previous pass's server looked like a pass that did nothing.
           for pass in 1 2 3; do
             rm -f /tmp/race.db
-            npx vite preview --host 127.0.0.1 --port 4173 &
+            SP=$((18090 + pass))
+            WP=$((4173 + pass))
+            npx vite preview --host 127.0.0.1 --port $WP --strictPort &
             PV=$!
-            KOKOGRAM_CORS_ORIGIN=http://127.0.0.1:4173 KOKOGRAM_BIND=127.0.0.1:18090 KOKOGRAM_DB=/tmp/race.db bun ../server/src/main.ts &
+            KOKOGRAM_CORS_ORIGIN=http://127.0.0.1:$WP KOKOGRAM_BIND=127.0.0.1:$SP KOKOGRAM_DB=/tmp/race.db bun ../server/src/main.ts &
             SRV=$!
-            for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/app/ >/dev/null && curl -sf http://127.0.0.1:18090/healthz >/dev/null && break; sleep 1; done
-            echo "== pass $pass"
-            PAIRS=2 node e2e/race.mjs || true
+            for i in $(seq 1 30); do curl -sf http://127.0.0.1:$WP/app/ >/dev/null && curl -sf http://127.0.0.1:$SP/healthz >/dev/null && break; sleep 1; done
+            echo "== pass $pass on $WP / $SP"
+            KOKOGRAM_E2E_SERVER=http://127.0.0.1:$SP KOKOGRAM_E2E_SITE=http://127.0.0.1:$WP PAIRS=2 node e2e/race.mjs || true
             kill $SRV $PV 2>/dev/null || true
             sleep 1
           done
