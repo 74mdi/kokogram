@@ -130,7 +130,17 @@ final class ChatListViewController: UITableViewController {
         let unread = Core.shared.core?.unread(chatId: c.id) ?? 0
         cell.textLabel?.text = ChatListViewController.title(c)
         let latest = Core.shared.core?.cached(chatId: c.id, before: nil, limit: 1).last
-        let preview = latest.map { $0.deleted ? "message deleted" : String($0.content.split(separator: "\n", maxSplits: 1).first ?? "") } ?? ""
+        var preview = latest.map { $0.deleted ? "message deleted" : String($0.content.split(separator: "\n", maxSplits: 1).first ?? "") } ?? ""
+        // A picture says more in a 32 point square than the word for it does.
+        if let latest = latest, !latest.deleted, let pic = Core.shared.core?.picture(messageId: latest.id), let img = UIImage(data: pic.bytes) {
+            cell.imageView?.image = img
+            cell.imageView?.contentMode = .scaleAspectFill
+            cell.imageView?.clipsToBounds = true
+            cell.imageView?.layer.cornerRadius = 6
+            cell.imageView?.frame = CGRect(x: 0, y: 0, width: 32, height: 32)
+            // The picture is right there; the word for it adds nothing. A caption still shows.
+            if preview == "[image]" { preview = "" }
+        }
         let badges = [preview, unread > 0 && !c.muted ? "(unread) unread" : "", c.muted ? "muted" : ""].filter { !$0.isEmpty }
         cell.detailTextLabel?.text = badges.joined(separator: " · ")
         cell.backgroundColor = Theme.palette.bg

@@ -99,9 +99,16 @@ private fun ChatRow(m: Model, ch: FfiChat, on: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (ch.kind == "dm") { PresenceDot(m.userOnline(ch.peer)); Spacer(Modifier.width(8.dp)) }
+        // A picture says more in a 32dp square than the word for it does.
+        val thumb = m.lastMessageId(ch.id)?.let { remember(it) { pictureThumb(m, it) } }
+        if (thumb != null) {
+            androidx.compose.foundation.Image(bitmap = thumb, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(32.dp).clip(RoundedCornerShape(6.dp)))
+            Spacer(Modifier.width(8.dp))
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             KText(title, if (unread > 0) KokogramType.mdMedium else KokogramType.base, tint, maxLines = 1)
-            val preview = m.preview(ch.id)
+            // The picture is right there; the word for it adds nothing. A caption still shows.
+            val preview = m.preview(ch.id).let { if (thumb != null && it == IMAGE_PLACEHOLDER) "" else it }
             if (preview.isNotEmpty()) KText(preview, KokogramType.xs, c.ink3, maxLines = 1)
         }
         if (ch.pinned) KIcon("pin", "pinned", size = 14.dp, tint = c.ink3)
