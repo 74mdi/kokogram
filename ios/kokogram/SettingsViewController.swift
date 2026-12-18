@@ -180,7 +180,7 @@ final class SettingsViewController: UITableViewController, UIImagePickerControll
 
     /// Saves the chosen picture as the profile picture, sealed to every chat the same way a message is.
     fileprivate func setAvatar(_ data: Data) {
-        Core.shared.run({ c in try c.setAvatar(file: [UInt8](data)) }, done: { _ in self.tableView.reloadData() })
+        Core.shared.run({ c in try c.setAvatar(file: data) }, done: { _ in self.tableView.reloadData() })
     }
 
     func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
