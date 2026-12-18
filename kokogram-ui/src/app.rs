@@ -1357,9 +1357,13 @@ impl App {
                     self.refresh_msgs();
                 }
             }
-            Event::Notify { author, content, .. } => {
+            Event::Notify { chat_id, message_id, author, content, .. } => {
                 if self.notify {
                     let (title, body) = kokogram_platform::notify::text(&author, &content, self.hide_text);
+                    // The request is the half that can be checked on a machine with no notification daemon: what
+                    // would be shown, and for which message. Written before the notifier is asked, so a log shows
+                    // the app asked even when nothing can appear on screen.
+                    eprintln!("notification: chat={chat_id} message={message_id} title={title:?} body={body:?}");
                     kokogram_platform::notify::show(&title, &body);
                 }
             }

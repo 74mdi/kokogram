@@ -281,3 +281,11 @@ the same person looked like two different people depending on which window was o
 now the person's picture when there is one and the type icon when there is not; a group row keeps its members icon,
 because that icon is the only thing in the row that says it is a group. The picture in a last message keeps its
 32 pixel square at the end of the row, where the browser already put it.
+
+## Say which half of a notification was seen
+
+A machine with no notification daemon cannot show a bubble, which is not the same as the app never asking. The
+desktop now writes the request to its log before it calls the notifier - the title and body it would show, and the
+chat and message they are for - so the half that can be checked without a desktop session is checkable, and the
+cell says "requested, not displayed" rather than "compile". Compile would have claimed a control nobody had run;
+run would have claimed a bubble nobody had seen.

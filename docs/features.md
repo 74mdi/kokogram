@@ -29,7 +29,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Search in a chat | **absent** | compile | compile | compile |
 | Block a person | run | run | compile | compile |
 | Safety numbers | run | run | compile | compile |
-| Notifications | compile | compile | compile | compile |
+| Notifications | compile | requested, not displayed | compile | compile |
 | Theme, shape and accent | compile | compile | compile | compile |
 | Recovery phrase | run | run | compile | compile |
 | Password recovery | compile | compile | compile | compile |
@@ -88,6 +88,12 @@ of that is read from the code, not watched on a second screen.
   works too: the owner's member list offers a remove control per person, and the removed member left the list.
   The removed member's own client was not open during that step, so the far side of a removal was not watched
   here - the browser suite covers that path.
+- **Notifications on the desktop**: said compile. The app's request is now observable and was driven: with the
+  window showing "nadia (you)", a message from sam logged `notification: chat=5 message=1 title="sam" body="did
+  the notification ask?"` and a white box carrying exactly that title and body appeared in the corner of the
+  screen. That box came from the machine's own notifier, not from the app drawing it, so the cell says "requested,
+  not displayed" - what was seen is that the app asked with the right words for the right message. Whether the
+  words appear as a bubble on a real desktop, and how they look, still needs a person with a session on one.
 - **Profile pictures on the desktop**: said compile. Receiving works and was driven: a picture set in a browser
   arrived on the desktop and is drawn beside the person's name in the conversation header. Setting one from the
   desktop needs the file chooser, which is not something this sandbox can drive, so the cell says receive only.
