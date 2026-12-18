@@ -253,3 +253,13 @@ actually a collision. It cost two red runs and a re-run before the harness print
 "Failed to start server. Is port 33272 in use?".
 
 It now binds port zero first, takes the number the operating system hands out, and gives that to the server.
+
+## A release carries only what it is meant to carry
+
+The v0.9.0 release page had a test render on it, `chat-read.png`, because the publish job downloaded every
+artifact of the run - including the iOS render artifact that exists so a person can look at what the message cell
+draws - and handed all of it to `gh release create`. The file has been deleted from that release.
+
+The publish job now names the three artifacts it wants (linux, android, the unsigned ipa) instead of taking
+everything, and a check after the download fails the job if anything that is not a package, an APK or an IPA is
+sitting in the directory. A release page is the one place where a stray file is worse than a failed build.
