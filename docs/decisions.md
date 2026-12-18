@@ -171,6 +171,11 @@ like every other message.
 Limits are 32 characters, trimmed, with no control characters. A messenger that lets a name hold a line
 break can forge a system line in the transcript.
 
+A device that appears after the fact is the awkward case: it missed every name and picture sent before it
+existed. Both clients that send - the core and the web engine - now notice when they seal to a device they have
+no session with and send the profile picture and the name to that chat again, once, on the next completed
+message. The receiving side keeps the newest by timestamp, so the repeat costs nothing when it is not needed.
+
 Clients show the display name where they show a person - chat header, chat list, member list, profile -
 and fall back to the username when there is none, so a name is never a blank space. The username stays
 visible beside it wherever two people could otherwise be confused, because the username is the identity

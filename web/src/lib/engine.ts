@@ -495,6 +495,8 @@ export class Engine {
     for (const t of targets) {
       let bundle: BundleJson | undefined;
       if (!(await hasSession(this.db.keep, t.user, t.device))) {
+        // A device this one has never sent to: it missed every picture and name sent before it existed.
+        await this.db.kvSet('resend', '1');
         try {
           bundle = await this.api.bundle(t.user, t.device);
         } catch (e) {
@@ -614,7 +616,17 @@ export class Engine {
     if (!o) return;
     await this.db.outboxDel(clientId);
     if (o.kind === 'avatar') await this.db.kvSet(`avatar-sent:${o.chat_id}`, o.content);
+    if (o.kind === 'name') await this.db.kvSet(`name-sent:${o.chat_id}`, o.content);
     if (o.kind === 'msg') {
+      if ((await this.db.kvGet<string>('resend')) === '1') {
+        await this.db.kvSet('resend', '0');
+        for (const c of this.state?.chats ?? []) {
+          await this.db.kvSet(`avatar-sent:${c.id}`, '');
+          await this.db.kvSet(`name-sent:${c.id}`, '');
+        }
+        await this.syncAvatar();
+        await this.syncName();
+      }
       await this.db.putMessage({ chat_id: o.chat_id, author: this.username ?? '', client_id: o.client_id, content: o.content, ...(o.image ? { image: o.image } : {}), reply_to: o.reply_to, created: nowSecs(), edited: null, deleted: false });
       this.emit({ t: 'messages', chat: o.chat_id });
     }
