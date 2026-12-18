@@ -53,6 +53,7 @@ import app.kokogram.design.*
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import uniffi.kokogram_ffi.FfiChat
 import uniffi.kokogram_ffi.FfiMessage
 
 private const val TIME_W = 38f
@@ -272,14 +273,14 @@ private fun Composer(m: Model, name: String, chat: FfiChat?, me: String) {
     // Who you can call out: the word after the last @, in a group, matched against the members. The keyboard is
     // the thing to be careful of here - completion has to work while the IME is composing, not only for a
     // hardware key, so the row offers a tap as well as Tab and Enter.
-    val mentionHits = remember(tfv.text, chat?.id) {
+    val hits = remember(tfv.text, chat?.id) {
         mentionHits(tfv.text, chat?.members ?: emptyList(), me, m.editing != null, chat?.kind == "group")
     }
+    val focus = remember { FocusRequester() }
     fun pickMention(who: String) {
         set(completeMention(tfv.text, who))
         focus.requestFocus()
     }
-    val focus = remember { FocusRequester() }
     val seenRefocus = remember { m.refocus }
     LaunchedEffect(m.refocus) { if (m.refocus != seenRefocus) focus.requestFocus() }
     val send = { val t = tfv.text; if (t.isNotBlank()) { m.send(t); set("") } }
@@ -307,12 +308,12 @@ private fun Composer(m: Model, name: String, chat: FfiChat?, me: String) {
             Text(if (m.editing != null) "editing" else strip.author, KokogramType.sm, c.ink2, Modifier.weight(1f), maxLines = 1)
             IconBtn("close", "cancel", { if (m.editing != null) set(""); m.editing = null; m.reply = null })
         }
-        if (mentionHits.isNotEmpty()) Row(
+        if (hits.isNotEmpty()) Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(radius, radius, 0.dp, 0.dp)).background(c.surface2).padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("mention", KokogramType.xs, c.ink3)
-            for (who in mentionHits) Text(
+            for (who in hits) Text(
                 "@$who", KokogramType.sm, c.ink,
                 Modifier.clip(RoundedCornerShape(4.dp)).clickable { pickMention(who) }.padding(horizontal = 8.dp, vertical = 6.dp),
                 maxLines = 1,
@@ -326,8 +327,8 @@ private fun Composer(m: Model, name: String, chat: FfiChat?, me: String) {
                   val now = System.currentTimeMillis()
                   if (changed && it.text.isNotEmpty() && m.editing == null && now - lastTyping > 2500) { lastTyping = now; m.core.typing(chatId) } },
                 Modifier.weight(1f).focusRequester(focus).padding(end = 12.dp, start = if (m.editing == null) 0.dp else 12.dp).padding(vertical = 14.dp).onPreviewKeyEvent {
-                    if (mentionHits.isNotEmpty() && it.type == KeyEventType.KeyDown && (it.key == Key.Tab || (it.key == Key.Enter && !it.isShiftPressed))) {
-                        pickMention(mentionHits.first()); true
+                    if (hits.isNotEmpty() && it.type == KeyEventType.KeyDown && (it.key == Key.Tab || (it.key == Key.Enter && !it.isShiftPressed))) {
+                        pickMention(hits.first()); true
                     } else if (it.key == Key.Enter && !it.isShiftPressed) { if (it.type == KeyEventType.KeyDown) send(); true } else false
                 },
                 textStyle = KokogramType.base.copy(color = c.ink),
