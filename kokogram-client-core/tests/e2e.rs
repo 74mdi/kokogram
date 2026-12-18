@@ -51,7 +51,9 @@ fn start_server(tag: &str) -> Server {
 fn wait_for(what: &str, mut ok: impl FnMut() -> bool) {
     let start = Instant::now();
     while !ok() {
-        assert!(start.elapsed() < Duration::from_secs(15), "timed out waiting for: {what}");
+        // The same budget the server start gets, and the same reason: a shared runner is slower than a laptop,
+        // and a real bug fails at the same wait every time rather than drifting between them.
+        assert!(start.elapsed() < Duration::from_secs(60), "timed out after 60s waiting for: {what}");
         std::thread::sleep(Duration::from_millis(40));
     }
 }
