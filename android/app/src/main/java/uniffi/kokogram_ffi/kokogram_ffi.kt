@@ -853,6 +853,12 @@ internal open class UniffiVTableCallbackInterfaceEventListener(
 
 
 
+
+
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -902,11 +908,15 @@ fun uniffi_kokogram_ffi_checksum_method_kokogramcore_delete_account(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_devices(
 ): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_display_name(
+): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_edit(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_is_online(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_mark_read(
+): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_my_display_name(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_network_changed(
 ): Short
@@ -953,6 +963,8 @@ fun uniffi_kokogram_ffi_checksum_method_kokogramcore_session_token(
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_set_avatar(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_set_chat_flags(
+): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_set_display_name(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_set_foreground(
 ): Short
@@ -1070,12 +1082,16 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_delete_account(`ptr`: Pointer,`na
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_devices(`ptr`: Pointer,
 ): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_display_name(`ptr`: Pointer,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_edit(`ptr`: Pointer,`id`: Long,`content`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_is_online(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_mark_read(`ptr`: Pointer,`chatId`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_my_display_name(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_network_changed(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_new_recovery_phrase(`ptr`: Pointer,`password`: RustBuffer.ByValue,
@@ -1122,6 +1138,8 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_avatar(`ptr`: Pointer,`file`:
 ): Unit
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_chat_flags(`ptr`: Pointer,`chatId`: Long,`pinned`: RustBuffer.ByValue,`muted`: RustBuffer.ByValue,`archived`: RustBuffer.ByValue,
 ): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_display_name(`ptr`: Pointer,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_foreground(`ptr`: Pointer,`chatId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_settings_get(`ptr`: Pointer,
@@ -1325,6 +1343,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_devices() != 27900.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_display_name() != 21694.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_edit() != 35103.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1332,6 +1353,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_mark_read() != 44295.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_my_display_name() != 57028.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_network_changed() != 2559.toShort()) {
@@ -1401,6 +1425,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_set_chat_flags() != 14260.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_set_display_name() != 15633.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_set_foreground() != 13513.toShort()) {
@@ -2221,11 +2248,21 @@ public interface KokogramCoreInterface {
     
     suspend fun `devices`(): List<FfiDevice>
     
+    /**
+     * The display name this person last sent, if any. Clients show the username when there is none.
+     */
+    fun `displayName`(`username`: kotlin.String): kotlin.String?
+    
     fun `edit`(`id`: kotlin.Long, `content`: kotlin.String)
     
     fun `isOnline`(): kotlin.Boolean
     
     fun `markRead`(`chatId`: kotlin.Long)
+    
+    /**
+     * My own display name, as last set on this account.
+     */
+    fun `myDisplayName`(): kotlin.String?
     
     fun `networkChanged`()
     
@@ -2317,6 +2354,11 @@ public interface KokogramCoreInterface {
      * Per-user flags on one chat. Pass none to leave a flag alone.
      */
     suspend fun `setChatFlags`(`chatId`: kotlin.Long, `pinned`: kotlin.Boolean?, `muted`: kotlin.Boolean?, `archived`: kotlin.Boolean?)
+    
+    /**
+     * Sets my display name, or clears it with an empty one.
+     */
+    fun `setDisplayName`(`name`: kotlin.String)
     
     fun `setForeground`(`chatId`: kotlin.Long?)
     
@@ -2703,6 +2745,21 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     }
 
     
+    /**
+     * The display name this person last sent, if any. Clients show the username when there is none.
+     */override fun `displayName`(`username`: kotlin.String): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_display_name(
+        it, FfiConverterString.lower(`username`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `edit`(`id`: kotlin.Long, `content`: kotlin.String)
         = 
     callWithPointer {
@@ -2735,6 +2792,21 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
 }
     }
     
+    
+
+    
+    /**
+     * My own display name, as last set on this account.
+     */override fun `myDisplayName`(): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_my_display_name(
+        it, _status)
+}
+    }
+    )
+    }
     
 
     override fun `networkChanged`()
@@ -3141,6 +3213,21 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
         FfiException.ErrorHandler,
     )
     }
+
+    
+    /**
+     * Sets my display name, or clears it with an empty one.
+     */
+    @Throws(FfiException::class)override fun `setDisplayName`(`name`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_set_display_name(
+        it, FfiConverterString.lower(`name`),_status)
+}
+    }
+    
+    
 
     override fun `setForeground`(`chatId`: kotlin.Long?)
         = 
