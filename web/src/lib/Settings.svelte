@@ -45,6 +45,16 @@
       pushErr = e instanceof Error ? e.message : 'Could not change notifications.';
     }
   }
+  let nameDraft = $state(store.names[store.me] ?? '');
+  let nameErr = $state('');
+  async function saveName() {
+    nameErr = '';
+    try {
+      await store.setName(nameDraft.trim() ? nameDraft.trim() : null);
+    } catch (e) {
+      nameErr = e instanceof Error ? e.message : 'Could not set the name.';
+    }
+  }
   let avatarErr = $state('');
   async function pickAvatar(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
@@ -139,6 +149,16 @@
 
     <h3 class="group">Shortcuts</h3>
     <p class="note">Ctrl/⌘ N opens a new chat. Ctrl/⌘ , opens settings. Escape closes an open panel. Enter sends a message; Shift+Enter adds a line.</p>
+
+    <h3 class="group">Display name</h3>
+    <div class="field">
+      <div class="seg" role="group" aria-label="Display name">
+        <input bind:value={nameDraft} maxlength="32" placeholder="your name" aria-label="Display name" oninput={() => (nameErr = '')} />
+        <button onclick={() => void saveName()}>Save</button>
+      </div>
+      {#if nameErr}<p class="note" role="alert">{nameErr}</p>{/if}
+      <p class="note">Shown to the people you chat with, sealed like a message. The server never sees it. Leave it empty and they see your username.</p>
+    </div>
 
     <h3 class="group">Profile picture</h3>
     <div class="field">

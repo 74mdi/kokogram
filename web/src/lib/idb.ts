@@ -27,7 +27,7 @@ export interface Msg {
 export interface OutRow {
   client_id: string;
   chat_id: number;
-  kind: 'msg' | 'edit' | 'delete' | 'read' | 'receipt' | 'avatar' | 'gkey';
+  kind: 'msg' | 'edit' | 'delete' | 'read' | 'receipt' | 'avatar' | 'name' | 'gkey';
   /** The text the UI shows while the message is pending. */
   content: string;
   image?: Img;
