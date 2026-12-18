@@ -18,7 +18,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Reply to a message | run | run | compile | compile |
 | Edit your message | run | run | compile | compile |
 | Delete your message | run, undo holds it five seconds | run, undo holds it five seconds | compile | compile |
-| Pictures in a message | run | compile | compile | receive only |
+| Pictures in a message | run | receive only | compile | receive only |
 | Profile pictures | run | compile | compile | receive only |
 | Small groups | run | compile | compile | compile |
 | Mentions | receive only | **absent** | **absent** | **absent** |
@@ -82,6 +82,11 @@ of that is read from the code, not watched on a second screen.
   opens the numbers for the open direct chat, one line per device, grouped in fives. Driven here under
   Xvfb against a real second account.
 
+- **Pictures on the desktop**: said compile, and the desktop draws a picture it receives - driven here from a
+  browser account, the picture arriving in the open chat with the sender and the time above it. Sending stays
+  compile: the picker is a portal file dialog and this environment has no portal, so the button opens nothing
+  that can be driven. The cell says receive only for that reason, and the send side is untested rather than
+  broken.
 - **Pictures and profile pictures on iOS**: both said compile and neither has a control to send a
   picture or set a profile picture. The client draws a received picture and a received avatar
   (`picture(messageId:)`, `avatar(username:)`), which is why the cells looked plausible. They now say
