@@ -82,6 +82,13 @@ await wait(pb, '.msg:has-text("hello bob, edited")');
 const edited = pa.locator('.msg', { hasText: 'hello bob, edited' });
 await edited.hover();
 await edited.locator('button[aria-label="Delete message"]').click();
+// The delete holds for a moment, so a mistap can be taken back. Undo it first and check Bob still has the message.
+await wait(pa, 'p.held');
+await pa.click('p.held button:has-text("undo")');
+await wait(pa, '.msgs:not(:has(p.held))');
+if ((await pb.locator('.msgs').innerText()).includes('message deleted')) throw new Error('undo sent the delete anyway');
+await edited.hover();
+await edited.locator('button[aria-label="Delete message"]').click();
 await wait(pb, '.msg:has-text("message deleted")');
 
 // Safety numbers match on both sides.

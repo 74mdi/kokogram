@@ -8,6 +8,9 @@ import { initCrypto, type Img } from './e2e';
 import { openStore, type Msg, type OutRow } from './idb';
 import type { ChatInfo } from './protocol';
 
+/** How long a delete waits so it can be taken back. */
+const DELETE_HOLD_MS = 5000;
+
 const SERVER_KEY = 'kokogram.server';
 const PAGE = 50;
 
@@ -306,7 +309,30 @@ class Store {
   pushRemove = (endpoint: string) => this.engine!.api.pushRemove(endpoint);
   send = (chat: number, text: string, replyTo: number | null, image?: Img) => this.engine!.send(chat, text, replyTo, image).catch((e) => void (this.error = e instanceof Error ? e.message : 'Could not send.'));
   edit = (id: number, text: string) => this.engine!.edit(id, text).catch((e) => void (this.error = e instanceof Error ? e.message : 'Could not edit.'));
-  remove = (id: number) => this.engine!.delete(id).catch((e) => void (this.error = e instanceof Error ? e.message : 'Could not delete.'));
+  /** A delete that is holding for its undo window. Only one at a time: a new delete settles the last one first. */
+  pendingDelete = $state<{ id: number } | null>(null);
+  private deleteTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Holds the delete for a moment so a mistap can be taken back. Nothing leaves the device until the hold ends. */
+  remove = (id: number) => {
+    this.commitDelete();
+    this.pendingDelete = { id };
+    this.deleteTimer = setTimeout(() => this.commitDelete(), DELETE_HOLD_MS);
+  };
+
+  /** Sends the held delete now. */
+  commitDelete = () => {
+    if (this.deleteTimer) { clearTimeout(this.deleteTimer); this.deleteTimer = null; }
+    const held = this.pendingDelete;
+    this.pendingDelete = null;
+    if (held) this.engine!.delete(held.id).catch((e) => void (this.error = e instanceof Error ? e.message : 'Could not delete.'));
+  };
+
+  /** Takes the delete back. The message stays, here and on the other person's device. */
+  undoDelete = () => {
+    if (this.deleteTimer) { clearTimeout(this.deleteTimer); this.deleteTimer = null; }
+    this.pendingDelete = null;
+  };
   sendTyping = (chat: number) => this.engine?.typing(chat);
   getDraft = (chat: number) => this.engine!.db.kvGet<string>('draft:' + chat);
   setDraft = (chat: number, text: string) => (text ? this.engine!.db.kvSet('draft:' + chat, text) : this.engine!.db.kvDel('draft:' + chat));

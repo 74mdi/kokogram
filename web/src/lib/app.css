@@ -64,6 +64,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .ic{display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:var(--r-sm);background:none;color:var(--ink2);cursor:pointer}
 .ic:hover{background:var(--surface2);color:var(--ink)}
 .typing{margin:0;padding:0 var(--s4);min-height:1.5em;color:var(--ink3);font-size:var(--t-sm)}
+.held{margin:0;padding:0 var(--s4) var(--s2);color:var(--ink2);font-size:var(--t-sm)}
 .composer{display:flex;align-items:flex-end;gap:var(--s2);padding:var(--s2) var(--s3) var(--s3)}
 .composer textarea{flex:1;min-width:0}
 .send,.attach{flex:0 0 var(--sz-touch);width:var(--sz-touch);height:var(--sz-touch);border:0;border-radius:var(--r-md);display:grid;place-items:center;cursor:pointer;transition:background var(--d-hover),color var(--d-hover)}

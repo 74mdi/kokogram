@@ -14,7 +14,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Text messages, send and receive | run | run | compile | compile |
 | Reply to a message | run | run | compile | compile |
 | Edit your message | run | run | compile | compile |
-| Delete your message | run | run, no undo, deletes on the other side too | compile | compile |
+| Delete your message | run, undo holds it five seconds | run, no undo yet, deletes on the other side too | compile | compile |
 | Pictures in a message | run | compile | compile | compile |
 | Profile pictures | run | compile | compile | compile |
 | Small groups | run | compile | compile | compile |
@@ -45,10 +45,12 @@ because a unit test is not the same as the flow working.
 The desktop client was driven here under Xvfb against a real server: sign up, the recovery phrase
 gate, opening a chat, sending, receiving, and the read marker appearing when the other side read the
 message. Reply, edit and delete were driven too: selecting a message shows its actions, a reply shows the quoted message above the answer, an edit rewrites the message and marks it edited, a delete leaves the deleted tombstone. Each was looked at in a screenshot of its own.
-Delete is not a local hide and there is no undo. The client marks your copy deleted at once and sends a
+Delete is not a local hide. The client marks your copy deleted at once and sends a
 delete to the other person and to your other devices, so their copy becomes the same tombstone; if they
 are offline it goes when the connection is back. Nothing in the client restores a deleted message, and
-there is no confirm step, so a mistap is final. The server keeps the encrypted envelope it already
+there is no confirm step, so on the clients without an undo a mistap is final. The web client holds the
+delete for five seconds with an undo beside it, and the e2e drives both the undo and the delete that
+follows it; the desktop, Android and iOS clients delete on the tap until the same hold is built there. The server keeps the encrypted envelope it already
 stored: deleted means the clients no longer show it, not that every stored copy is gone. The peer side
 of that is read from the code, not watched on a second screen.
  Not every row in the table was driven that way, which is why the other cells say compile.

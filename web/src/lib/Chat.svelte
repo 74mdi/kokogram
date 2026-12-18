@@ -224,6 +224,9 @@
       {/each}
     </ol>
     <p class="typing" aria-live="polite">{typers.length ? typers.join(', ') + (typers.length > 1 ? ' are typing' : ' is typing') : ''}</p>
+    {#if store.pendingDelete}
+      <p class="held" role="status">Deleting that message. <button type="button" class="linkish" onclick={() => store.undoDelete()}>undo</button></p>
+    {/if}
     {#if chat?.kind === 'dm' && store.isBlocked(title(chat))}
       <p class="err" role="status">You blocked {title(chat)}. Their messages are refused. <button type="button" class="linkish" onclick={() => store.setBlocked(title(chat), false)}>unblock</button></p>
     {/if}

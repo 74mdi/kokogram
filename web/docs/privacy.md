@@ -35,7 +35,11 @@ out when the connection is back.
 The server keeps the ciphertext it already stored. There is no server-side message deletion, so deleted
 means the clients stop showing it, not that every stored copy is gone.
 
-There is no undo and no confirm step: one tap deletes the message on both sides for good.
+Deleting holds for five seconds before it goes out, with an undo beside it, so a mistap can be taken
+back. After that there is no way to restore the message on either side.
+
+The hold is not a recall. The other person already has the message, because it was delivered when you
+sent it; undoing a delete stops the delete, it does not take back the message they have already seen.
 
 ## Logs
 
