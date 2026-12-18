@@ -6,6 +6,9 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 - **run** - exercised end to end on this machine: two accounts, a real server, the real client.
 - **render** - the client's own code drew it and the picture was looked at (Robolectric on Android,
   a UIKit render test on iOS). It proves what it draws, not that the flow works on a phone.
+- **harness** - the platform's own test harness drove it in CI and asserted the screen it produced: Robolectric on
+  Android, XCTest on an iOS simulator. It proves the wiring and what the screen says, not that the flow works on a
+  phone. A green job that runs no test of that feature is not harness; it is compile.
 - **compile** - there is a control a person can touch to reach the feature, and it builds in CI. Nothing
   more has been seen. If you cannot name the thing a person touches, the cell is not compile, whatever
   the core exports.
@@ -26,7 +29,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Read receipts, showing | run | run | render | render |
 | Read receipts, sending | run | run | compile | compile |
 | Pin, mute, archive a chat | run | run | compile | compile |
-| Search in a chat | run | run | compile | compile |
+| Search in a chat | run | run | harness | compile |
 | Block a person | run | run | compile | compile |
 | Safety numbers | run | run | compile | compile |
 | Notifications | compile | run, look unverified | compile | compile |
@@ -110,6 +113,10 @@ of that is read from the code, not watched on a second screen.
   shell command's text), and the recovered account signed in. The browser also refuses a
   wrong phrase with "That is not a valid recovery phrase. Check the 12 words." - seen when the harness first read
   the panel's labels along with the words.
+- **Search in a chat on Android**: the cell said compile. The sheet is there and its results now carry who said it,
+  when, and the marked word, the same three things as the browser and the desktop, and `SearchLogicTest` drives the
+  marking and the window around a match through Robolectric in CI - so the cell reads harness. It has not been seen
+  on a phone. The iOS client has no search sheet at all, so its cell stays compile rather than being promoted.
 - **Search in a chat**: both clients have it now. The desktop's magnifier opens "search saved messages"; the
   browser's does the same and each result says who said it, when, and marks the word that matched. Driven in a
   browser: with one conversation holding the message "the notification is here", searching `notification` returned
