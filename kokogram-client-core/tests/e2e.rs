@@ -29,7 +29,7 @@ fn start_server(tag: &str) -> Server {
         .env("KOKOGRAM_BIND", format!("127.0.0.1:{port}"))
         .env("KOKOGRAM_DB", dir.join("server.db"))
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(Stdio::from(std::fs::File::create(dir.join("server.log")).unwrap()))
         .spawn()
         .expect("bun must be installed to run the end-to-end test");
     let url = format!("http://127.0.0.1:{port}");
@@ -38,7 +38,7 @@ fn start_server(tag: &str) -> Server {
         if ureq::get(&format!("{url}/healthz")).call().is_ok() {
             break;
         }
-        assert!(up.elapsed() < Duration::from_secs(10), "server did not start");
+        assert!(up.elapsed() < Duration::from_secs(60), "server did not start");
         std::thread::sleep(Duration::from_millis(50));
     }
     Server { child, url, dir }
@@ -245,6 +245,29 @@ fn pictures_and_profile_pictures_travel_from_one_client_to_another() {
     alice.set_avatar(None).unwrap();
     wait_for("bob sees it taken back", || bob.avatar("alicepic").is_none());
     assert!(alice.send_picture(chat, "", b"not a picture", None).is_err());
+}
+
+#[test]
+fn a_display_name_travels_from_one_client_to_another() {
+    let srv = start_server("display-name");
+    let alice = client(&srv, "alicename", "laptop");
+    let bob = client(&srv, "bobname", "phone");
+    alice.block_on(alice.open_chat("bobname")).unwrap();
+    bob.block_on(bob.open_chat("alicename")).unwrap();
+
+    alice.set_display_name("Alice From Agadir").unwrap();
+    wait_for("bob sees the name", || bob.display_name("alicename").as_deref() == Some("Alice From Agadir"));
+    assert_eq!(alice.my_display_name().as_deref(), Some("Alice From Agadir"));
+    assert_eq!(bob.display_name("bobname"), None, "a client without a name of its own has none");
+
+    assert!(alice.set_display_name(&"x".repeat(33)).is_err(), "too long is refused");
+    assert!(alice.set_display_name("two\nlines").is_err(), "a line break is refused");
+
+    alice.set_display_name("  Alice  ").unwrap();
+    wait_for("a trimmed name travels", || bob.display_name("alicename").as_deref() == Some("Alice"));
+
+    alice.set_display_name("").unwrap();
+    wait_for("bob sees it cleared", || bob.display_name("alicename").is_none());
 }
 
 #[test]

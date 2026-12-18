@@ -159,3 +159,26 @@ the notice sits in the composer instead: the field is disabled and its placehold
 <name>". The composer is always on screen, it is where a person who cannot type will look, and a line
 in the transcript scrolls away as soon as the chat is long. Unblocking stays on the details screen,
 beside the switch that blocked them.
+
+## A display name rides the same envelope as the profile picture
+
+The name is set per account and sent to every chat as its own payload, with a millisecond timestamp,
+exactly the way the profile picture travels: newest version wins, an older version that arrives late is
+dropped, a send that fails is retried on the next refresh, and a device that signs in later gets it from
+the next sync. An empty name clears it. The server never sees it - it is inside the encrypted payload,
+like every other message.
+
+Limits are 32 characters, trimmed, with no control characters. A messenger that lets a name hold a line
+break can forge a system line in the transcript.
+
+Clients show the display name where they show a person - chat header, chat list, member list, profile -
+and fall back to the username when there is none, so a name is never a blank space. The username stays
+visible beside it wherever two people could otherwise be confused, because the username is the identity
+and the name is decoration.
+
+## The end-to-end harness waits a minute for its server, and keeps the server's log
+
+The picture test went red once on CI with "server did not start" while every other job passed: the
+harness waited ten seconds for a bun server on a cold runner. It now waits a minute and writes the
+server's stderr into the test's own directory, so a real failure to boot is readable instead of a
+timeout with nothing behind it.

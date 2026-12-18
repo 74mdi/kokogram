@@ -38,6 +38,12 @@ pub enum Payload {
     },
     /// The sender's profile picture, or none to take it back.
     Avatar { image: Option<Image>, ts: i64 },
+    /// The sender's display name, or none to clear it.
+    Name {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+        ts: i64,
+    },
     /// Replaces the text of the sender's own message `target`.
     Edit { target: String, text: String, ts: i64 },
     Delete { target: String },

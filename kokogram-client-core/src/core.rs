@@ -324,6 +324,25 @@ impl Inner {
         }
     }
 
+    /// Sends my current display name, or its clearing, to each chat that has not had this version yet. Same rules as
+    /// the profile picture: a failed send is tried again on the next refresh, and an older version never overwrites.
+    fn sync_name(self: &Arc<Self>) {
+        let Some(mine) = self.cache.kv_get("name-mine").and_then(|v| serde_json::from_str::<serde_json::Value>(&v).ok()) else { return };
+        let ts = mine["ts"].as_i64().unwrap_or(0);
+        let name: Option<String> = mine["name"].as_str().map(|n| n.to_string());
+        let Some(chats) = lock(&self.state).as_ref().map(|s| s.chats.iter().map(|c| c.id).collect::<Vec<_>>()) else { return };
+        let queued: Vec<OutRow> = chats.iter().flat_map(|c| self.cache.outbox_names(*c)).collect();
+        let stamp = ts.to_string();
+        for chat in chats {
+            let sent = self.cache.kv_get(&format!("name-sent:{chat}")).as_deref() == Some(stamp.as_str());
+            if sent || queued.iter().any(|o| o.chat_id == chat && o.content == stamp) {
+                continue;
+            }
+            let name = name.clone();
+            self.queue(chat, "name", &stamp, None, move |_| Payload::Name { name, ts });
+        }
+    }
+
     fn kick_flush(self: &Arc<Self>) {
         if self.online.load(Ordering::SeqCst) {
             let me = self.clone();
@@ -398,6 +417,7 @@ impl Inner {
                 self.save_state(&st);
                 *lock(&self.state) = Some(st);
                 self.sync_avatar();
+                self.sync_name();
                 self.emit(Event::StateChanged);
             }
             Err(CoreError::Auth(_)) => self.sign_out_local("Your session ended. Sign in again."),
@@ -624,6 +644,7 @@ impl Inner {
                     self.cache.kv_set(&format!("avatar-sent:{chat}"), "");
                 }
                 self.sync_avatar();
+                self.sync_name();
             }
         }
         if o.kind == "avatar" {
@@ -803,6 +824,17 @@ impl Inner {
                     if mine {
                         // Another device of mine changed it: that is now the picture to send to new chats.
                         self.cache.kv_set("avatar-mine", &serde_json::json!({ "image": wire, "ts": ts }).to_string());
+                    }
+                    self.emit(Event::StateChanged);
+                }
+            }
+            Payload::Name { name, ts } => {
+                let mine = e.sender == me;
+                let clean = name.as_deref().map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
+                if self.cache.name_put(&e.sender, clean.as_deref(), ts) {
+                    if mine {
+                        // Another device of mine changed it: that is now the name to send to new chats.
+                        self.cache.kv_set("name-mine", &serde_json::json!({ "name": clean, "ts": ts }).to_string());
                     }
                     self.emit(Event::StateChanged);
                 }
@@ -1018,6 +1050,37 @@ impl Core {
     /// The profile picture `username` last sent us, if any.
     pub fn avatar(&self, username: &str) -> Option<Picture> {
         self.inner.cache.avatar_get(username)
+    }
+
+    /// The display name `username` last sent us, if any. Clients show the username when there is none.
+    pub fn display_name(&self, username: &str) -> Option<String> {
+        self.inner.cache.name_get(username)
+    }
+
+    /// Sets my display name, or clears it with an empty one. Every chat gets the new version.
+    pub fn set_display_name(&self, name: &str) -> Result<(), CoreError> {
+        let inner = &self.inner;
+        inner.need_session()?;
+        let name = name.trim();
+        if name.chars().count() > 32 {
+            return Err(CoreError::Invalid("A display name can be at most 32 characters.".into()));
+        }
+        if name.chars().any(|c| c.is_control()) {
+            return Err(CoreError::Invalid("A display name cannot hold line breaks or control characters.".into()));
+        }
+        let clean = Some(name.to_string()).filter(|n| !n.is_empty());
+        // Milliseconds, so a change right after another one still wins.
+        let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+        inner.cache.kv_set("name-mine", &serde_json::json!({ "name": clean, "ts": ts }).to_string());
+        inner.cache.name_put(&inner.me(), clean.as_deref(), ts);
+        inner.sync_name();
+        inner.emit(Event::StateChanged);
+        Ok(())
+    }
+
+    /// My own display name, as last set on this account.
+    pub fn my_display_name(&self) -> Option<String> {
+        self.inner.cache.name_get(&self.inner.me())
     }
 
     /// True when the server last said `username` has a live socket.
