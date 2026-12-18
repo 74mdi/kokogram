@@ -12,9 +12,9 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Feature | Web | Desktop | Android | iOS |
 | --- | --- | --- | --- | --- |
 | Text messages, send and receive | run | run | compile | compile |
-| Reply to a message | run | compile | compile | compile |
-| Edit your message | run | compile | compile | compile |
-| Delete your message | run | compile | compile | compile |
+| Reply to a message | run | run | compile | compile |
+| Edit your message | run | run | compile | compile |
+| Delete your message | run | run | compile | compile |
 | Pictures in a message | run | compile | compile | compile |
 | Profile pictures | run | compile | compile | compile |
 | Small groups | run | compile | compile | compile |
@@ -44,7 +44,7 @@ because a unit test is not the same as the flow working.
 
 The desktop client was driven here under Xvfb against a real server: sign up, the recovery phrase
 gate, opening a chat, sending, receiving, and the read marker appearing when the other side read the
-message. Not every row in the table was driven that way, which is why the other cells say compile.
+message. Reply, edit and delete were driven too: selecting a message shows its actions, a reply shows the quoted message above the answer, an edit rewrites the message and marks it edited, a delete leaves the deleted tombstone. Each was looked at in a screenshot of its own. Not every row in the table was driven that way, which is why the other cells say compile.
 
 ## Gaps this table found
 
