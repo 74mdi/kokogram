@@ -13,8 +13,11 @@ android {
         targetSdk = 34
         // CI passes the run number and the tag, so every release installs over the last one. Local builds stay at 1.
         versionCode = (System.getenv("KOKOGRAM_VERSION_CODE") ?: "1").toInt()
-        versionName = System.getenv("KOKOGRAM_VERSION_NAME") ?: "0.11.0"
-        ndk { abiFilters += listOf("arm64-v8a") }
+        versionName = System.getenv("KOKOGRAM_VERSION_NAME") ?: "0.12.1"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The phone build is arm64 only. The debug build also carries x86_64 so the emulator job can run the
+        // instrumentation tests against the same code; a release never gets it.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     // The release key comes from the environment (CI secrets), never from the repo. Local builds may use debug; release CI must opt into the guard.
     val releaseKey = System.getenv("KOKOGRAM_KEYSTORE_FILE")
@@ -75,4 +78,9 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.13")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    // The emulator job runs these on a device, through the real input connection.
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
 }
