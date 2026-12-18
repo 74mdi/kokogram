@@ -326,3 +326,11 @@ The iOS workflow's test job was gated on `pull_request`, and a hand dispatch ski
 other way and was cancelled by the runner, so the dispatch reported a failure while nothing had run and nothing had
 failed. A skipped job is not a pass and a cancelled one is not a test: gate each job on every event it should serve,
 and make the test step fail when it executes no tests, so a workflow cannot go green on nothing.
+
+## Two jobs that list their own setup drift apart
+
+The iOS test job was the packaged job's steps with the packaging removed, and two of the steps it dropped were not
+packaging: making `ios/lib` and generating the Swift bindings into `ios/Generated`. It failed twice, once for each,
+before it compiled a line of Swift. The setup is now a composite action both jobs call, so there is one place that
+knows how to prepare the tree. A copied step list is a second source of truth, and the cost is a dispatch per
+difference.
