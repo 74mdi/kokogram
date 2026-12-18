@@ -21,7 +21,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Reply to a message | run | run | compile | compile |
 | Edit your message | run | run | compile | compile |
 | Delete your message | run, undo holds it five seconds | run, undo holds it five seconds | compile | compile |
-| Pictures in a message | run | run | compile | receive only |
+| Pictures in a message | run | run | compile | compile |
 | Profile pictures | run | receive only | compile | receive only |
 | Small groups | run | run | compile | compile |
 | Mentions | receive only | **absent** | **absent** | **absent** |
@@ -139,8 +139,13 @@ of that is read from the code, not watched on a second screen.
   picture went out, came back from the server and drew in the chat, and the chat list row took it as its
   thumbnail. The drop and the chooser are the same message once a path is in hand, so they share that path; the
   chooser itself still cannot be opened here, because there is no portal to open it.
-- **Pictures and profile pictures on iOS**: both said compile and neither has a control to send a
-  picture or set a profile picture. The client draws a received picture and a received avatar
+- **Pictures on iOS**: said receive only. The composer now has a picture button: the system photo picker on iOS 14
+  and later, the older picker below that, sending with whatever words are in the composer. The rules that need no
+  camera roll - when the button is offered, which picker this version has, what caption travels - are a `PictureSend`
+  helper with an XCTest. The picker itself and the send stay unproven here: there is no simulator to drive by hand
+  and no camera roll in CI, so the cell is compile until the XCTest has run, and the picker is the part that stays
+  unproven with the reason beside it.
+- **Profile pictures on iOS**: said compile and has no control to set one. The client draws a received picture and a received avatar
   (`picture(messageId:)`, `avatar(username:)`), which is why the cells looked plausible. They now say
   receive only.
 - **Pin, mute and archive on the desktop**: the cell said compile, and that was wrong - the desktop drew a

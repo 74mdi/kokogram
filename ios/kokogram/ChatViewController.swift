@@ -1,9 +1,11 @@
+import PhotosUI
 import UIKit
 
-final class ChatViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate {
+final class ChatViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
     private let chatId: Int64
     private let table = UITableView()
     private let input = UITextField()
+    private let pictureButton = UIButton(type: .system)
     private let typingLabel = UILabel()
     private var typingTimer: Timer?
     private var messages: [FfiMessage] = []
@@ -39,7 +41,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         input.addTarget(self, action: #selector(typed), for: .editingChanged)
         typingLabel.font = .systemFont(ofSize: 12)
         typingLabel.isHidden = true
-        for v in [table, typingLabel, input] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
+        pictureButton.setTitle("picture", for: .normal)
+        pictureButton.titleLabel?.font = .systemFont(ofSize: 13)
+        pictureButton.addTarget(self, action: #selector(pictureTapped), for: .touchUpInside)
+        for v in [table, typingLabel, input, pictureButton] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
         bottom = input.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -6)
         NSLayoutConstraint.activate([
             table.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
@@ -50,7 +55,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             typingLabel.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
             typingLabel.bottomAnchor.constraint(equalTo: input.topAnchor, constant: -4),
             input.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
-            input.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
+            input.trailingAnchor.constraint(equalTo: pictureButton.leadingAnchor, constant: -6),
+            pictureButton.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
+            pictureButton.centerYAnchor.constraint(equalTo: input.centerYAnchor),
             bottom,
         ])
         NotificationCenter.default.addObserver(self, selector: #selector(keyboard(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
@@ -141,6 +148,44 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         present(a, animated: Theme.shouldAnimate)
     }
 
+    /// The system photo picker: iOS 14 and later hand back only the picture the person chose, with no library
+    /// access; below that the older picker is the only one there is.
+    @objc private func pictureTapped() {
+        let version = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        guard PictureSend.usesPhotoPicker(majorVersion: version) else {
+            let picker = UIImagePickerController()
+            picker.sourceType = .photoLibrary
+            picker.delegate = self
+            present(picker, animated: Theme.shouldAnimate)
+            return
+        }
+        if #available(iOS 14, *) {
+            var config = PHPickerConfiguration()
+            config.filter = .images
+            config.selectionLimit = 1
+            let picker = PHPickerViewController(configuration: config)
+            picker.delegate = self
+            present(picker, animated: Theme.shouldAnimate)
+        }
+    }
+
+    /// Sends the chosen picture with whatever words are in the composer, the same way the other clients do.
+    fileprivate func sendPicture(_ data: Data) {
+        guard let core = Core.shared.core else { return }
+        let caption = PictureSend.caption(input.text ?? "")
+        input.text = ""
+        Theme.placeholder(input, "message")
+        do {
+            _ = try core.sendPicture(chatId: chatId, caption: caption, file: [UInt8](data), replyTo: replyTo)
+            replyTo = nil
+        } catch {
+            let a = UIAlertController(title: "that did not work", message: "\(error)", preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: "ok", style: .default))
+            present(a, animated: Theme.shouldAnimate)
+        }
+        reload()
+    }
+
     func reload() {
         guard let core = Core.shared.core else { return }
         if let q = query { messages = core.search(query: q, chatId: chatId, limit: 100).reversed() }
@@ -159,6 +204,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         guard let chat = Core.shared.core?.state()?.chats.first(where: { $0.id == chatId }), chat.kind == "dm" else { return }
         let blocked = Core.shared.core?.blocked().contains(chat.peer) ?? false
         input.isEnabled = !blocked
+        // Same rule for the picture button: a blocked person cannot reach you, so a picture to them goes nowhere.
+        pictureButton.isEnabled = PictureSend.canOffer(hasChat: true, blocked: blocked)
+        pictureButton.alpha = pictureButton.isEnabled ? 1 : 0.4
         Theme.placeholder(input, blocked ? "you blocked \(chat.peer)" : "message")
     }
 
@@ -294,6 +342,33 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         Theme.placeholder(textField, "message")
         reload()
         return false
+    }
+
+    // MARK: - picking a picture
+
+    func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+        picker.dismiss(animated: Theme.shouldAnimate)
+        guard let image = info[.originalImage] as? UIImage, let data = image.jpegData(compressionQuality: 0.9) else { return }
+        sendPicture(data)
+    }
+
+    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+        picker.dismiss(animated: Theme.shouldAnimate)
+    }
+}
+
+/// The photo picker is iOS 14 and later, and this app runs on 12: the conformance lives here rather than on the
+/// class, so the older versions compile and keep the older picker.
+@available(iOS 14, *)
+extension ChatViewController: PHPickerViewControllerDelegate {
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: Theme.shouldAnimate)
+        guard let item = results.first?.itemProvider, item.canLoadObject(ofClass: UIImage.self) else { return }
+        item.loadObject(ofClass: UIImage.self) { [weak self] object, _ in
+            guard let self, let image = object as? UIImage, let data = image.jpegData(compressionQuality: 0.9) else { return }
+            // Back on the main thread: the send touches the store and the table.
+            DispatchQueue.main.async { self.sendPicture(data) }
+        }
     }
 }
 
