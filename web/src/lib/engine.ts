@@ -21,6 +21,7 @@ export type EngineEvent =
   | { t: 'receipt'; chat: number }
   | { t: 'presence' }
   | { t: 'avatars' }
+  | { t: 'names' }
   | { t: 'typing'; chat: number; user: string }
   | { t: 'notify'; chat: number; message: Msg; direct: boolean }
   | { t: 'key-changed'; user: string }
@@ -244,6 +245,47 @@ export class Engine {
       return;
     }
     await this.syncAvatar();
+    await this.syncName();
+  }
+
+  /** The display names this device knows, by username. A person without one is shown by username. */
+  async names(): Promise<Record<string, string>> {
+    return (await this.db.kvGet<Record<string, string>>('names')) ?? {};
+  }
+
+  /** Sets or clears your display name here and sends it to every chat, including your own other devices. */
+  async setName(name: string | null): Promise<void> {
+    const me = this.needSession();
+    const clean = name === null ? null : name.trim();
+    if (clean !== null && clean.length > 32) throw new Error('A display name can be at most 32 characters.');
+    if (clean !== null && /[\u0000-\u001f\u007f]/.test(clean)) throw new Error('A display name cannot hold line breaks or control characters.');
+    const value = clean ? clean : null;
+    // Milliseconds, so a change right after another one still wins.
+    const ts = Date.now();
+    await this.db.kvSet('name-mine', { name: value, ts });
+    await this.db.kvSet('name-ts', { ...((await this.db.kvGet<Record<string, number>>('name-ts')) ?? {}), [me]: ts });
+    await this.keepName(me, value);
+    await this.syncName();
+  }
+
+  private async keepName(user: string, name: string | null): Promise<void> {
+    const all = await this.names();
+    if (name) all[user] = name;
+    else delete all[user];
+    await this.db.kvSet('names', all);
+    this.emit({ t: 'names' });
+  }
+
+  /** Sends your current name to each chat that has not got this version of it yet. A send that failed is tried again on the next refresh. */
+  private async syncName(): Promise<void> {
+    const mine = await this.db.kvGet<{ name: string | null; ts: number }>('name-mine');
+    if (!mine || !this.state) return;
+    const pending = (await this.db.outboxAll()).filter((o) => o.kind === 'name');
+    for (const c of this.state.chats) {
+      const queued = pending.filter((o) => o.chat_id === c.id);
+      if (queued.some((o) => o.content === String(mine.ts)) || (await this.db.kvGet<string>(`name-sent:${c.id}`)) === String(mine.ts)) continue;
+      await this.queue(c.id, 'name', String(mine.ts), null, () => ({ kind: 'name', name: mine.name, ts: mine.ts }));
+    }
   }
 
   /** The profile pictures this device knows, by username. */
@@ -715,6 +757,16 @@ export class Engine {
         await this.db.kvSet('avatar-ts', seen);
         if (e.sender === me) await this.db.kvSet('avatar-mine', { image: p.image, ts: p.ts });
         await this.keepAvatar(e.sender, p.image);
+        return;
+      }
+      case 'name': {
+        // A name only ever applies to the person who sent it. Your own devices keep yours in sync this way.
+        const seen = (await this.db.kvGet<Record<string, number>>('name-ts')) ?? {};
+        if ((seen[e.sender] ?? 0) >= p.ts) return;
+        seen[e.sender] = p.ts;
+        await this.db.kvSet('name-ts', seen);
+        if (e.sender === me) await this.db.kvSet('name-mine', { name: p.name, ts: p.ts });
+        await this.keepName(e.sender, p.name);
         return;
       }
       case 'receipt': {

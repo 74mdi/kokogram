@@ -125,6 +125,18 @@ describe('encrypted conversation across devices', () => {
     expect(fails).toEqual([]);
     // The picture is not a message: no chat shows it.
     expect((await ivy.history(await ivy.openChat('alice'), null, 50)).some((m) => m.content.includes('avatar'))).toBe(false);
+    // A display name travels the same way, and clears the same way.
+    await hal.setName('  Alice From Agadir  ');
+    expect((await hal.names()).alice).toBe('Alice From Agadir');
+    await until('ivy gets the name', async () => (await ivy.names()).alice === 'Alice From Agadir');
+    expect((await ivy.names()).bob).toBeUndefined();
+    await expect(hal.setName('x'.repeat(33))).rejects.toThrow(/32 characters/);
+    await expect(hal.setName('two\nlines')).rejects.toThrow(/control characters/);
+    const nameFails: string[] = [];
+    hal.on((e) => e.t === 'send-failed' && nameFails.push(e.message));
+    await hal.setName(null);
+    await until('ivy sees the name cleared', async () => nameFails.length > 0 || (await ivy.names()).alice === undefined);
+    expect(nameFails).toEqual([]);
   }, 60000);
 
   it('sends a picture at the size limit through the real server, and refuses bad ones', async () => {
