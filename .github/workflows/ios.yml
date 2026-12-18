@@ -3,8 +3,13 @@ name: ios
 on:
   workflow_dispatch:
   workflow_call:
+  # The tests run on a pull request too, so a break shows up before a release rather than at one. The
+  # packaged app is built only for a release: a pull request builds the simulator core and runs XCTest.
+  pull_request:
+    branches: [main]
 jobs:
   ipa:
+    if: github.event_name != 'pull_request'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -84,3 +89,27 @@ jobs:
           name: ios-renders
           path: ios/renders/*.png
           if-no-files-found: warn
+
+  # Pull requests get the tests and nothing else: the device build and the packaged app are for a release.
+  tests:
+    if: github.event_name == 'pull_request'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: aarch64-apple-ios-sim }
+      - uses: Swatinem/rust-cache@v2
+      - run: brew install xcodegen
+      - name: rust core and swift bindings
+        run: |
+          cargo build --release --locked -p kokogram-ffi --features blocking --target aarch64-apple-ios-sim
+          cp target/aarch64-apple-ios-sim/release/libkokogram_ffi.a ios/lib/
+      - name: the ios tests
+        working-directory: ios
+        run: |
+          xcodegen generate
+          SIM=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name|startswith("iPhone"))][0].name')
+          echo "using simulator: $SIM"
+          xcodebuild -project kokogram.xcodeproj -scheme kokogramTests -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,name=$SIM" -derivedDataPath build-tests \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" test
