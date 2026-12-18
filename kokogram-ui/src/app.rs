@@ -2158,7 +2158,14 @@ impl App {
             list = list.push(self.message_row(m));
         }
         for o in self.core.outbox(Some(ch)) {
-            list = list.push(container(text(o.content.clone()).size(TEXT_BASE).color(p.ink2)).padding([2.0, SPACE_3 + if phone { 0.0 } else { self.gutter() }]));
+            // A row that has not been acked yet says so: dim words alone look like a message that went.
+            let line = row![
+                text(o.content.clone()).size(TEXT_BASE).color(p.ink2),
+                text("sending").size(TEXT_XS).color(p.ink2),
+            ]
+            .spacing(SPACE_2)
+            .align_y(iced::Center);
+            list = list.push(container(line).padding([2.0, SPACE_3 + if phone { 0.0 } else { self.gutter() }]));
         }
         let scroll = scrollable(list).id(MSG_LIST).anchor_bottom().on_scroll(|v| Msg::Scrolled(v.absolute_offset().y)).height(Fill);
         let typing = self.typing.iter().any(|(c, u, _)| *c == ch && *u != self.me());

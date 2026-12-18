@@ -138,6 +138,9 @@ struct Inner {
     nonce: u64,
     /// (presence, read receipts, typing) as the user set them on the server. All on until the server says otherwise.
     privacy: Mutex<(bool, bool, bool)>,
+    /// When the last typing frame went out and for which chat. The server allows 20 frames per 5 seconds on a
+    /// connection, so one frame per keystroke spent the budget and the message that followed was refused.
+    last_typing: Mutex<Option<(i64, std::time::Instant)>>,
 }
 
 struct RuntimeHolder(Option<Runtime>);
@@ -672,6 +675,31 @@ impl Inner {
         self.emit(Event::OutboxChanged { chat_id: o.chat_id });
     }
 
+    /// The frame's type as it goes on the wire, for logs. A frame type nobody handles has to be visible.
+    fn server_frame_name(f: &ServerMsg) -> &'static str {
+        match f {
+            ServerMsg::Welcome { .. } => "welcome",
+            ServerMsg::Envelope { .. } => "envelope",
+            ServerMsg::Ack { .. } => "ack",
+            ServerMsg::Rejected { .. } => "rejected",
+            ServerMsg::Typing { .. } => "typing",
+            ServerMsg::Presence { .. } => "presence",
+            ServerMsg::StateChanged => "state-changed",
+            ServerMsg::Pong => "pong",
+            ServerMsg::Error { .. } => "error",
+        }
+    }
+
+    fn client_frame_name(m: &ClientMsg) -> &'static str {
+        match m {
+            ClientMsg::Hello { .. } => "hello",
+            ClientMsg::Send { .. } => "send",
+            ClientMsg::Ack { .. } => "ack",
+            ClientMsg::Typing { .. } => "typing",
+            ClientMsg::Ping => "ping",
+        }
+    }
+
     fn on_frame(self: &Arc<Self>, f: ServerMsg) {
         match f {
             ServerMsg::Envelope { envelope } => {
@@ -689,6 +717,7 @@ impl Inner {
             }
             ServerMsg::Typing { chat_id, username } => self.emit(Event::Typing { chat_id, username }),
             ServerMsg::Rejected { client_id, code, message } => {
+                eprintln!("kokogram: send rejected id={client_id} code={code} message={message}");
                 if code == "rate" {
                     // A rate limit is not a refusal: the item stays queued and goes out again shortly.
                     let me = self.clone();
@@ -922,7 +951,9 @@ impl Inner {
         loop {
             let Some(sess) = self.session() else { return };
             let _ = self.wake.notified().now_or_never(); // drop a stale wake-up
+            eprintln!("kokogram: ws step=connecting attempt={} server={}", attempt, sess.server);
             if let Ok((ws, _)) = tokio_tungstenite::connect_async(rest::ws_url(&sess.server)).await {
+                eprintln!("kokogram: ws step=open");
                 let (mut sink, mut stream) = ws.split();
                 let hello = ClientMsg::Hello { token: sess.token.clone(), version: PROTOCOL_VERSION };
                 if sink.send(T::Binary(encode(&hello))).await.is_ok() {
@@ -932,10 +963,22 @@ impl Inner {
                     loop {
                         tokio::select! {
                             f = stream.next() => {
-                                let Some(Ok(f)) = f else { break };
+                                let Some(Ok(f)) = f else {
+                                    eprintln!("kokogram: ws step=stream_ended");
+                                    break;
+                                };
                                 heard = tokio::time::Instant::now();
-                                let T::Binary(b) = f else { continue };
-                                let Ok(m) = decode::<ServerMsg>(&b) else { continue };
+                                let T::Binary(b) = f else {
+                                    eprintln!("kokogram: ws step=not_binary frame={f:?}");
+                                    continue;
+                                };
+                                let Ok(m) = decode::<ServerMsg>(&b) else {
+                                    // A frame this build cannot read used to vanish here. Name it.
+                                    let head: String = b.iter().take(24).map(|x| format!("{x:02x}")).collect();
+                                    eprintln!("kokogram: ws step=undecodable bytes={} head={head}", b.len());
+                                    continue;
+                                };
+                                eprintln!("kokogram: ws step=frame type={}", Self::server_frame_name(&m));
                                 if let ServerMsg::Welcome { .. } = &m {
                                     attempt = 0;
                                     *lock(&self.ws_tx) = Some(tx.clone());
@@ -953,16 +996,27 @@ impl Inner {
                             }
                             c = rx.recv() => {
                                 let Some(c) = c else { break };
-                                if sink.send(T::Binary(encode(&c))).await.is_err() { break }
+                                eprintln!("kokogram: ws step=send type={}", Self::client_frame_name(&c));
+                                if sink.send(T::Binary(encode(&c))).await.is_err() {
+                                    eprintln!("kokogram: ws step=send_failed type={}", Self::client_frame_name(&c));
+                                    break;
+                                }
                             }
                             _ = ping.tick() => {
-                                if heard.elapsed() > DEAD_AFTER { break }
-                                if sink.send(T::Binary(encode(&ClientMsg::Ping))).await.is_err() { break }
+                                if heard.elapsed() > DEAD_AFTER {
+                                    eprintln!("kokogram: ws step=dead heard={:?}", heard.elapsed());
+                                    break;
+                                }
+                                if sink.send(T::Binary(encode(&ClientMsg::Ping))).await.is_err() {
+                                    eprintln!("kokogram: ws step=ping_failed");
+                                    break;
+                                }
                             }
                             _ = self.wake.notified() => break,
                         }
                     }
                 }
+                eprintln!("kokogram: ws step=closed");
                 *lock(&self.ws_tx) = None;
                 if self.online.swap(false, Ordering::SeqCst) {
                     // Without a socket nobody's presence is known.
@@ -977,8 +1031,10 @@ impl Inner {
             let base = (1u64 << attempt.min(5)).min(30) as f64;
             let jitter = 0.5 + (nanos() % 1000) as f64 / 2000.0; // 0.5 to 1.0
             attempt += 1;
+            let wait = base * jitter;
+            eprintln!("kokogram: ws step=reconnect_in {wait:.1}s");
             tokio::select! {
-                _ = tokio::time::sleep(Duration::from_secs_f64(base * jitter)) => {}
+                _ = tokio::time::sleep(Duration::from_secs_f64(wait)) => {}
                 _ = self.wake.notified() => {}
             }
         }
@@ -1042,6 +1098,7 @@ impl Core {
             counter: AtomicU64::new(0),
             nonce: nanos(),
             privacy: Mutex::new((true, true, true)),
+            last_typing: Mutex::new(None),
         });
         inner.load_identity();
         let worker = inner.clone();
@@ -1330,6 +1387,17 @@ impl Core {
     pub fn typing(&self, chat_id: i64) {
         if !lock(&self.inner.privacy).2 {
             return;
+        }
+        // One frame every few seconds carries the same meaning as one per keystroke, and leaves the
+        // connection's frame budget for the message itself.
+        {
+            let mut last = lock(&self.inner.last_typing);
+            if let Some((chat, at)) = *last {
+                if chat == chat_id && at.elapsed() < std::time::Duration::from_secs(3) {
+                    return;
+                }
+            }
+            *last = Some((chat_id, std::time::Instant::now()));
         }
         self.inner.frame(ClientMsg::Typing { chat_id });
     }
