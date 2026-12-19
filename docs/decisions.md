@@ -404,3 +404,12 @@ pick the caret stayed where it was and typing landed inside the name; the compos
 caret at the end. Both are the same shape as the bug the test was written to catch - state held differently in the
 test than in the real thing - and both were found by the assertion text rather than by reading the code. When a
 device test fails, check what the harness holds before checking what the app does.
+
+## Why the iOS mention cell has no device run
+
+Android got one because its emulator job can host the composer's rules with a plain field and a real text input, and
+because a server can be started on the runner for the core test. iOS would need an XCUITest, which launches the app
+itself - so it needs a signed-in session against a running server, and a group with a second account in it before a
+mention can be typed at all. That is the same shape as the web end-to-end suite, on a simulator, and it is a project
+rather than a test added to the existing job. Until it exists the cell says compile and names what it would take,
+which is more useful to the next person than a run that means something else.
