@@ -19,6 +19,17 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: latest }
+      # The device tests talk to a real server: the emulator reaches the host at 10.0.2.2.
+      - name: server for the device tests
+        run: |
+          KOKOGRAM_BIND=127.0.0.1:18090 KOKOGRAM_DB="$RUNNER_TEMP/device.db" bun server/src/main.ts > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18090/healthz > /dev/null; then echo "server up"; break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18090/healthz > /dev/null || { echo "::error::the server did not come up, so the device tests would fail for the wrong reason"; cat "$RUNNER_TEMP/server.log"; exit 1; }
       # The emulator is x86_64, so the core has to exist for it: the release build is arm64 only.
       - name: x86_64 native library
         run: |
