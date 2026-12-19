@@ -6,6 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import uniffi.kokogram_ffi.KokogramCore
+import kotlinx.coroutines.runBlocking
 import java.io.File
 
 /**
@@ -26,8 +27,9 @@ class CoreDeviceTest {
         val dir = File(ctx.filesDir, "core-device-test").apply { deleteRecursively(); mkdirs() }
         val core = KokogramCore.open(dir.path, false)
         val name = "dev" + System.currentTimeMillis().toString().takeLast(7)
-        core.signIn(server, name, "password123", true, "emulator")
-        val self = core.state().chats.firstOrNull { it.kind == "self" }
+        // signIn is a suspend function: the core does its network work on a coroutine.
+        runBlocking { core.signIn(server, name, "password123", true, "emulator") }
+        val self = core.state()?.chats?.firstOrNull { it.kind == "self" }
         assertTrue("a new account has a note-to-self chat", self != null)
         val text = "hello from the emulator"
         core.send(self!!.id, text, null)
