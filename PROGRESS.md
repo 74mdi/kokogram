@@ -13,6 +13,10 @@ text in the field at each step rather than the row appearing; Android is driven 
 and asserts the text after a tap - the run for 401f56d booted, ran three tests, and finished with none failing;
 iOS is compile with its rules proved by `MentionTests.swift` in the iOS tests job.
 
+The emulator job also proves the core itself on a device: `CoreDeviceTest.kt` signs up against the real server the
+job starts, sends into the note-to-self chat and waits for the message to come back stored. Before it, every Android
+cell assumed a core that loads through JNA on a phone, which nothing had run.
+
 Two things the Android work taught, both now in the tests rather than in prose: a tap on the name moves focus to the
 chip and the composer's requestFocus is what brings the keyboard back, and a field that holds a bare string keeps the
 caret where it was, so the rest of the sentence lands inside the name. Neither shows up in a test that only asks

@@ -38,6 +38,14 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Password recovery | run | run | compile | compile |
 | Display name | run | run | compile | compile |
 
+## What the emulator job proves
+
+`android-emulator.yml` runs nightly and by hand. It builds the x86_64 core, starts a real server, and runs
+`MentionImeTest.kt` (the composer's mention rules through a device's real text input, on a plain field rather than
+the chat screen) and `CoreDeviceTest.kt` (the core on a real device: sign up against the real server, send into the
+note-to-self chat, and wait for the message to come back stored). A green run means both executed: the job fails if
+the emulator does not finish booting, if no report is produced, if the report shows zero tests, or if any test fails.
+
 ## What "run" means for the web
 
 `web/e2e/chat.mjs` drives two real browsers against the real Bun server and the built site: create
