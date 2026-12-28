@@ -5,6 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -142,6 +146,43 @@ class SheetUiTest {
         rule.onNodeWithContentDescription("pinned").performClick()
         println("PROBE scrim and blocking column: taps=$taps on=${on.value} closed=$closed")
     }
+
+    /**
+     * Sheet's layout with one piece removed at a time. The switch takes a tap alone, in a scrolling column, and under a
+     * scrim with a click-blocking column; inside Sheet it does not. These four shapes narrow down which piece does it.
+     */
+    private fun sheetShape(name: String, clip: Boolean, maxHeight: Boolean, weighted: Boolean) {
+        var taps = 0
+        var closed = 0
+        val on = mutableStateOf(false)
+        rule.setContent {
+            KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
+                Box(
+                    Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable { closed++ },
+                    contentAlignment = androidx.compose.ui.Alignment.BottomCenter,
+                ) {
+                    var column = Modifier.widthIn(max = 640.dp).fillMaxWidth()
+                    if (maxHeight) column = column.heightIn(max = 432.dp)
+                    if (clip) column = column.clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                    Column(column.background(androidx.compose.ui.graphics.Color.DarkGray).clickable(enabled = false) {}) {
+                        Row(Modifier.fillMaxWidth().height(48.dp)) { }
+                        val body = Modifier.then(if (weighted) Modifier.weight(1f, fill = false) else Modifier).verticalScroll(rememberScrollState())
+                        Column(body) { Toggle("pinned", on.value) { on.value = it; taps++ } }
+                    }
+                }
+            }
+        }
+        rule.onNodeWithContentDescription("pinned").performClick()
+        println("PROBE $name: taps=$taps on=${on.value} closed=$closed")
+    }
+
+    @Test fun shapeFull() = sheetShape("full sheet layout", clip = true, maxHeight = true, weighted = true)
+
+    @Test fun shapeNoClip() = sheetShape("without the clip", clip = false, maxHeight = true, weighted = true)
+
+    @Test fun shapeNoMaxHeight() = sheetShape("without the max height", clip = true, maxHeight = false, weighted = true)
+
+    @Test fun shapeNoWeight() = sheetShape("without the weight", clip = true, maxHeight = true, weighted = false)
 
     /** The same switch inside a scrolling column, which is what the sheet's body is. */
     @Test fun aSwitchInAScrollingColumnTakesATap() {
