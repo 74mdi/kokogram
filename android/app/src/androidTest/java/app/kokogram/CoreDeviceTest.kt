@@ -41,4 +41,45 @@ class CoreDeviceTest {
         assertTrue("the message came back stored within thirty seconds", seen)
         core.close()
     }
+
+    /**
+     * Two accounts, two cores, one device: the first message from someone else, which is the path a note to self
+     * never touches. It fetches the peer's bundle, makes a prekey session, seals, and the other core has to open
+     * what arrives with a session it made from that prekey. Until this ran, every claim about a phone receiving a
+     * message rested on the desktop and the browser doing it.
+     */
+    @Test
+    fun twoAccountsExchangeAMessageOnTheDevice() {
+        val args = InstrumentationRegistry.getArguments()
+        val server = args.getString("serverUrl") ?: "http://10.0.2.2:18090"
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        fun fresh(tag: String): KokogramCore {
+            val dir = File(ctx.filesDir, "core-pair-$tag").apply { deleteRecursively(); mkdirs() }
+            return KokogramCore.open(dir.path, false)
+        }
+        val stamp = System.currentTimeMillis().toString().takeLast(7)
+        val aliceName = "pa$stamp"
+        val bobName = "pb$stamp"
+        val alice = fresh("a")
+        val bob = fresh("b")
+        val text = "hello alice, from bob on a phone"
+        runBlocking {
+            alice.signIn(server, aliceName, "password123", true, "emulator-a")
+            bob.signIn(server, bobName, "password123", true, "emulator-b")
+            val chat = bob.openChat(aliceName)
+            bob.send(chat, text, null)
+        }
+        var got = false
+        for (i in 0 until 60) {
+            val chat = alice.state()?.chats?.firstOrNull { it.kind == "dm" && it.peer == bobName }
+            if (chat != null && alice.cached(chat.id, null, 50u).any { it.content == text }) {
+                got = true
+                break
+            }
+            Thread.sleep(500)
+        }
+        assertTrue("bob's message reached alice's core on the device within thirty seconds", got)
+        alice.close()
+        bob.close()
+    }
 }
