@@ -667,7 +667,21 @@ is not evidence, and this one is withdrawn rather than carried: nothing in this 
 does not arrive" as a finding, because the passing tests say it does.
 
 What stands, and it is sharper than what the probe suggested: **the tap on that switch does not land, on a window that has
-focus, in a harness where model work demonstrably arrives.** That is a tap bug with a narrow search space rather than a
+focus, in a harness where model work demonstrably arrives.**
+
+### The bounds are inside the window, so that is not it either
+
+`theSwitchInsideTheSheetSitsInsideTheWindow` ran in the nightly of 6064277 (run 52281111391, ten tests, none failing, one
+skipped). It passed, which is the answer this measurement was built to give: the pin switch reports a `boundsInWindow`
+the decor view contains, with the window focused, on the screen the ignored tap test drives. A rect behind the navigation
+bar or below the bottom of the window would have failed it with the numbers attached; there was nothing to read.
+
+So the switch is on screen where it says it is, and the tap aimed at it still does nothing. What is left is narrower than
+it has ever been: the touch itself, and the one thing that differs between the device tests that work and the one that
+does not - the rule shape. `AppFlowTest` drives sign-up, send, edit, reply and delete through `createComposeRule()` and
+every one of those taps lands; `PinScreenTest` uses `createAndroidComposeRule<ComponentActivity>()`. That is one
+question, asked once, on a branch so the nightly keeps meaning what it means.
+ That is a tap bug with a narrow search space rather than a
 broken harness with a broad one, and it puts the pin cell back in the same family as the JVM half - where the tap was also
 the fault and the app was not. The next attempts belong there: the switch's reported bounds against the window on a
 device, whether the sheet's own `verticalScroll` is still settling when the tap is injected, and a tap aimed by
