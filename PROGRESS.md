@@ -11,12 +11,15 @@ the note to self, types a message, sends it, finds it on the screen, then long p
 message menu a person uses and finds the new words (the row carries `edited` after them, which is why the assertion
 matches on the words rather than the whole row). The run for 37f8a1f executed six tests with none failing.
 
-Two things that test taught, both now written beside it rather than discovered again: the composer takes the message
+Delete is driven too, through the hold the app has: the test chooses delete from the same menu, waits for the strip
+with `undo` - which is what proves the choice reached `Model.delete` - and then for the tombstone. The run for 56ccfd6
+executed six tests with none failing and the whole screen test took seventeen seconds.
+
+Two things that test taught, both now written beside it rather than discovered again. The composer takes the message
 being edited from an effect that runs after the menu click, so a rewrite typed straight away is overwritten and the
-save writes the old words back - the test waits for the field to hold the message first; and a delete chosen from the
-same menu never produced a tombstone in twenty seconds while edit beside it worked, so the delete step is out until
-that is understood. The hold itself is built (`Model.delete` cancels the previous job and waits five seconds), so the
-open question is whether the menu item reaches it. The run for 51db6e6 executed six
+save writes the old words back; the test waits for the field to hold the message first. And a row that has been edited
+carries `edited` after its words in the same text, so an assertion on the words alone has to match on a substring -
+the exact match passed once and failed the next run, which is exactly what a hidden suffix does. The run for 51db6e6 executed six
 instrumentation tests with none failing. It hosts the app's own `Root` over the app's own model and core rather than
 launching `MainActivity`, because the activity stayed STARTED behind the notification permission dialog with no
 composition the test could see - twice, in two rule shapes - and `docs/decisions.md` records both the finding and what
