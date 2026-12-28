@@ -988,6 +988,12 @@ That last step is inference from the number, not a second measurement: the mark 
 same background work holds the same three threads. What is measured is the three; what is inferred is that three of four
 is close enough to starve. Both are written here so the next person knows which is which.
 
+Two consequences. `Busy` will essentially never be returned in normal use now - with twenty-four slots and a mark of
+three, the guard exists for a case that no longer arises rather than for something a person may meet, and any cell that
+mentions it should say so. And the old number explains why this looked like three separate broken switches: the toggles
+were simply the first calls made after the burst that filled the last thread, so the feature nearest the edge took the
+blame for a pool that was one thread short.
+
 The core alone never had this defect: `settings_calls` runs three settings calls in a row and three at once from three
 threads against a real server, and delivery keeps working in both. The stall needed the Android process around the core.
 
