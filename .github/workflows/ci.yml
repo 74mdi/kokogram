@@ -138,8 +138,8 @@ jobs:
       - name: main carries no probe code
         run: |
           fail=0
-          if find android -name 'PinProbeTest.kt' | grep -q .; then
-            echo "::error::a probe test class is on main: $(find android -name 'PinProbeTest.kt')"
+          if find android -name '*ProbeTest.kt' | grep -q .; then
+            echo "::error::a probe test class is on main: $(find android -name '*ProbeTest.kt')"
             fail=1
           fi
           if grep -rn "trace.add" android/app/src/main/java/app/kokogram/Model.kt; then
