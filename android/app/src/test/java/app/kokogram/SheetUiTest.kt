@@ -136,6 +136,7 @@ class SheetUiTest {
                 }
             }
         }
+        println("PROBE real Sheet with $name bounds=" + rule.onNodeWithContentDescription("pinned").fetchSemanticsNode().boundsInRoot)
         rule.onNodeWithContentDescription("pinned").performClick()
         println("PROBE real Sheet with $name: taps=$taps on=${on.value} closed=$closed")
     }
@@ -243,6 +244,7 @@ class SheetUiTest {
                 }
             }
         }
+        println("PROBE $name bounds=" + rule.onNodeWithContentDescription("pinned").fetchSemanticsNode().boundsInRoot)
         rule.onNodeWithContentDescription("pinned").performClick()
         println("PROBE $name: taps=$taps on=${on.value} closed=$closed closeTaps=$closeTaps")
     }
