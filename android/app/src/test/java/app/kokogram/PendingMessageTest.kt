@@ -4,6 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -39,12 +42,19 @@ class PendingMessageTest {
         rule.setContent {
             KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
                 Column(Modifier.fillMaxSize().background(Kokogram.colors.bg)) {
+                    // A known colour, drawn by the same pipeline as everything else in the frame. The frame is refused
+                    // unless it comes back exactly, because a capture path that shifts colour is the one failure that
+                    // looks like a working picture: a decoder reading the pixel words in the wrong byte order turns a
+                    // monochrome screen into a blue one and nothing about the image says so.
+                    androidx.compose.foundation.layout.Box(Modifier.size(6.dp).background(KNOWN))
                     PendingItem(content, failed, onRetry)
                 }
             }
         }
         rule.waitForIdle()
     }
+
+    private val KNOWN = androidx.compose.ui.graphics.Color(0xFF00FF00)
 
     /** Draws the row to a PNG for the update, the same way ChatRenderTest draws the chat row. */
     private fun frame(name: String, content: String, failed: Boolean) {
@@ -60,7 +70,24 @@ class PendingMessageTest {
         val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
         view.draw(android.graphics.Canvas(bitmap))
         val dir = java.io.File(System.getProperty("kokogram.render.dir") ?: "build/renders").apply { mkdirs() }
-        java.io.File(dir, "$name.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        val out = java.io.File(dir, "$name.png")
+        out.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+
+        // Read the file back the way anything downstream will, and refuse it if the known colour did not survive.
+        val back = android.graphics.BitmapFactory.decodeFile(out.path)
+            ?: throw AssertionError("$name could not be decoded back, so it proves nothing")
+        var found: Int? = null
+        outer@ for (x in 0 until back.width step 2) for (y in 0 until back.height step 2) {
+            if (back.getPixel(x, y) == 0xFF00FF00.toInt()) { found = 0xFF00FF00.toInt(); break@outer }
+        }
+        if (found == null) {
+            // Report what the file actually holds where the known colour was drawn, so a shift is diagnosable.
+            val at = back.getPixel(3, 3)
+            throw AssertionError(
+                "$name was written but the known colour did not survive the capture: at (3,3) the file says " +
+                    "#%08X".format(at) + " and 00FF00 was drawn. Colour claims from this path are refused until it is fixed.",
+            )
+        }
     }
 
     // One frame per test: the rule hosts one composition, so a second setContent in the same test is an error rather
