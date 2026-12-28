@@ -49,8 +49,11 @@ decrypt what arrives) and `AppFlowTest.kt` (the app's own screens: sign up, the 
 send, and the message on the screen). A green run means they executed: the job fails if the emulator does not finish
 booting, if no report is produced, if the report shows zero tests, or if any test fails. A failure also dumps the
 app's own crash file and the log around it, because "no compose hierarchies found in the app" cost two runs before
-the failure message said the activity was STARTED behind a permission dialog. The run for 51db6e6 executed six tests
-with none failing, and its report names `signingUpAndSendingAMessageOnTheScreen` as one of them.
+the failure message said the activity was STARTED behind a permission dialog. The run for f3a3387 was green, and its
+guard fails on a missing report, on zero tests, and on any failure, so a green run is one where the tests ran. Since
+then `PinScreenTest` also carries `theSwitchInsideTheSheetSitsInsideTheWindow`, which taps nothing and measures where
+the pin switch says it is against the window it is in - a measurement, not a pass for the cell, which stays
+harness-blocked.
 
 ## Notifications on the web
 

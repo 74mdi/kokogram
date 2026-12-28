@@ -19,12 +19,15 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The appearance controls in the app's settings, driven on the JVM: tap a theme and the theme changes.
+ * The appearance controls driven through the app's own `AppearanceSheet` over the app's own `Model`: tap a theme and
+ * `model.theme` changes.
  *
- * The Android cell for theme, shape and accent said compile - there was a control and it built. This drives it through
- * the app's own `AppearanceSheet` over the app's own `Model` and `App`, so the cell can say what the screen does rather
- * than that it exists. It runs with native graphics and a real screen size for the reason `SheetUiTest` records: under
- * the default setup a tap aimed at a control by its bounds is not delivered to those bounds.
+ * This is the half `AppearanceTest` cannot reach. That test proves the drawing - what the chips and swatches say and
+ * what they hand back - because `Appearance.kt` takes a value and a callback and no `Model`. What it cannot prove is
+ * that the value a chip hands back reaches the app's state, and that is what this drives. It is blocked on the same
+ * door as every other test that needs `App`, so the features cell says harness and names both tests rather than
+ * claiming the whole path. It runs with native graphics and a real screen size for the reason `SheetUiTest` records:
+ * under the default setup a tap aimed at a control by its bounds is not delivered to those bounds.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
