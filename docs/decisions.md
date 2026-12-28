@@ -1008,3 +1008,20 @@ its role now, which the list icon does not have.
 The rule this adds to the three above: when a control's description can also describe something else on the screen, select
 it by what it is (its role), not by its words. And un-ignore a test only after reading what it does when it gets past the
 assertion that was failing.
+
+### The class behind five of today's traps: a step whose failure does nothing
+
+Five separate things went wrong the same way today. A probe clicked a content description the control never set, inside
+`runCatching`, so a throw became "the block did not land". Two probe fields were read after an earlier step had closed the
+sheet, so the screen was a different one. `any { state == On }` over a set of nodes that stopped being one node reported
+what the wrong node said. A wait for a description to vanish could never end once the chat list drew its own icon. And a
+picture capture swallowed its own exception, so a broken capture read exactly like a missing file.
+
+They are one class: **any step whose failure is recorded by doing nothing will be read as absence rather than as failure,
+and absence is the same reading a healthy system gives.** The remedy is always the same and it is not more care: make the
+failure write something. The block probe should have let the click throw. The capture writes its message and stack beside
+where the picture would go, and deletes it on success so an old error cannot outlive its cause. The composer wait now
+carries three facts instead of timing out.
+
+Applied to a measurement, that means: before believing a zero, an empty list or a missing file, ask what the instrument
+would have said if it had worked and the answer was the same. If the two are identical, the instrument is not one.
