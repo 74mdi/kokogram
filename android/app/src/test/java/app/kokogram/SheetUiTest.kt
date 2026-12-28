@@ -225,8 +225,11 @@ class SheetUiTest {
                     ) {
                         if (realHeader) {
                             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                // Exactly what Sheet puts there, KIcon included: this is the last difference the test
+                                // can express between the copy that works and the sheet that does not.
+                                KIcon("shield", null)
                                 androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
-                                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { KText("chat", app.kokogram.design.KokogramType.base, androidx.compose.ui.graphics.Color.White) }
+                                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Label("chat", app.kokogram.design.KokogramType.mdMedium, androidx.compose.ui.graphics.Color.White) }
                                 IconBtn("close", "close", { closeTaps++ })
                             }
                         } else {
@@ -251,6 +254,8 @@ class SheetUiTest {
     @Test fun shapeEverything() = sheetShapeWith("with every piece", realHeader = true, bodyPadding = true, backHandler = true, navPadding = true)
 
     @Test fun shapeRealHeader() = sheetShapeWith("with the real header", realHeader = true, bodyPadding = false)
+
+    @Test fun shapeRealHeaderAndEverything() = sheetShapeWith("with the real header and every piece", realHeader = true, bodyPadding = true, backHandler = true, navPadding = true)
 
     @Test fun shapeBodyPadding() = sheetShapeWith("with the body's padding", realHeader = false, bodyPadding = true)
 
