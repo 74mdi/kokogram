@@ -84,7 +84,11 @@ fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
     val away by remember { derivedStateOf { listState.firstVisibleItemIndex > 4 } }
 
     Column(Modifier.fillMaxSize().background(c.bg)) {
-        TopBar(m, name, chat?.kind == "dm", m.online, onBack = onBack, onSearch = { m.searchOpen = true }, onDetails = { m.chatSheetOpen = true })
+        val isDm = chat?.kind == "dm"
+        TopBar(
+            m, name, isDm, presenceDot(localOnline = m.online, isDm = isDm, peerOnline = chat?.let { m.userOnline(it.peer) } == true),
+            onBack = onBack, onSearch = { m.searchOpen = true }, onDetails = { m.chatSheetOpen = true },
+        )
         (m.notice ?: m.error)?.let { Notice(it) { m.notice = null; m.error = null } }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val fs = LocalDensity.current.fontScale
@@ -119,16 +123,40 @@ fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
     }
 }
 
+/** What the dot in a chat header is allowed to say. */
+internal enum class Presence(val description: String, val ok: Boolean) {
+    /** This phone has no connection: the message will wait. It is a fact about this device, not about them. */
+    Offline("you are offline, messages send when you are back", false),
+    /** The other person is online, which the core knows from presence frames. */
+    Here("online", true),
+}
+
+/**
+ * The dot beside a chat's title, or null for no dot at all.
+ *
+ * The header used to show this phone's own connection as a green dot beside the other person's name, so a DM with
+ * someone who had the app closed read "online". The core knows the peer's presence (`user_online`) and this asks it;
+ * when nothing is known, nothing is drawn, because a dot that means nothing is worse than no dot.
+ */
+internal fun presenceDot(localOnline: Boolean, isDm: Boolean?, peerOnline: Boolean): Presence? = when {
+    !localOnline -> Presence.Offline
+    isDm == true && peerOnline -> Presence.Here
+    else -> null
+}
+
 @Composable
-private fun TopBar(m: Model, title: String, showAvatar: Boolean, online: Boolean, onBack: (() -> Unit)?, onSearch: () -> Unit, onDetails: () -> Unit) {
+private fun TopBar(m: Model, title: String, showAvatar: Boolean, presence: Presence?, onBack: (() -> Unit)?, onSearch: () -> Unit, onDetails: () -> Unit) {
     val c = Kokogram.colors
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) IconBtn("back", "back to chats", onBack) else Spacer(Modifier.width(12.dp))
         if (showAvatar) Avatar(m, title, size = 28.dp)
         Text(title, KokogramType.mdMedium, c.ink, Modifier.weight(1f), maxLines = 1)
-        val state = if (online) "online" else "offline, messages send when you are back"
-        Box(Modifier.size(COMPACT).semantics { contentDescription = state }, contentAlignment = Alignment.Center) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(if (online) c.ok else c.warn))
+        if (presence != null) {
+            Box(Modifier.size(COMPACT).semantics { contentDescription = presence.description }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(if (presence.ok) c.ok else c.warn))
+            }
+        } else {
+            Spacer(Modifier.size(COMPACT))
         }
         IconBtn("search", "search this chat", onSearch)
         IconBtn("shield", "safety numbers and chat options", onDetails)
