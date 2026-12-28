@@ -58,7 +58,15 @@ android {
     buildFeatures { compose = true }
     sourceSets["main"].kotlin.srcDir("../../design/generated")
     sourceSets["main"].res.srcDir("../../design/res")
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // AndroidX Test Orchestrator runs each instrumentation test in its own app process. That is the answer to the
+        // limit found on 2026-12-28: hosting KokogramApp a second time in one process gives no composition, so only the
+        // first hosted test class in a run could ever draw a screen, and every screen cell after it was blocked. One
+        // process per test lifts that, at the cost of a restart per test (about twenty seconds across the suite).
+        // It applies to the device run only; the JVM tests are untouched.
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
+    }
     // The JVM tests can load the real core (JNA) when a host build sits at this path, which CI provides.
     tasks.withType<Test>().configureEach {
         System.getProperty("kokogram.native.dir")?.let { systemProperty("jna.library.path", it) }
@@ -91,4 +99,7 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+    // The orchestrator APK itself. Version checked against Google's Maven index on 2026-12-28: 1.6.1 is the newest
+    // stable, and it matches the runner 1.6.2 above.
+    androidTestUtil("androidx.test:orchestrator:1.6.1")
 }
