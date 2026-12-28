@@ -454,6 +454,14 @@ at all, while the first test in the same class had just driven that screen. Two 
 share the process's compose test environment, and the second one did not get a composition of its own; nothing in the app
 was wrong.
 
-So the case comes out until it has a class of its own. The lesson is the one the device tests keep teaching: when a
+So the case came out, and the next attempt gave it a class of its own (`PeerChatTest`). That failed the same way, at the
+first wait: the login screen never appeared, so the composition was not there. That rules out the two-rules-in-one-class
+explanation, because `MentionImeTest`'s three tests each call `setContent` in the same process and all pass - including
+after `AppFlowTest`'s composition. What is different about the peer case is that it opens two cores and signs one of them
+up with `runBlocking` on the test thread before `setContent`, and that it hosts `KokogramApp` over a `Model` built on a
+core of its own rather than the app's. Those are the two things to separate next, one at a time: first a class of its own
+that does nothing but host `KokogramApp` over the app's core, then the same with a core of its own, then the peer.
+
+The case comes out until that is understood. The lesson is the one the device tests keep teaching: when a
 harness fails at the point where two pieces of machinery meet, the harness is the suspect - the app's own screens were
 proven in the test beside it, in the same run.
