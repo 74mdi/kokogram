@@ -51,15 +51,6 @@ class PinScreenTest {
         rule.waitUntil(timeout) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    /**
-     * Puts a line in logcat, which is the only channel a device probe has. A test's stdout never reaches the JUnit
-     * report, the report XML carries no system-out, and the app's own files are wiped between tests by clearPackageData -
-     * so the emulator job greps logcat for this tag after the run, whether it passed or failed.
-     */
-    private fun probe(line: String) {
-        android.util.Log.i("KOKOGRAM_PROBE", line)
-    }
-
     /** Every piece of text on the screen, for a failure message that says what the app was actually showing. */
     private fun screenText(): String =
         rule.onAllNodes(SemanticsMatcher("anything") { true }).fetchSemanticsNodes()
@@ -79,25 +70,24 @@ class PinScreenTest {
         val model = openChatWithThePeerAndItsSheet()
         val chat = model.chatId ?: throw AssertionError("the conversation never opened; the screen said: ${screenText()}")
 
-        // Probe, not a cell: two questions in one run. Does the switch's own click action reach the model, and does the
-        // model's flag call reach the core at all in this harness. The second one separates "the control is not wired"
-        // from "the model cannot talk to the core here".
+        // Two questions in one run, answered in the failure message because a device test has no other channel: does the
+        // switch's own click action reach the core, and does the model's flag call reach it at all in this harness.
         rule.onNodeWithContentDescription("pinned").performSemanticsAction(SemanticsActions.OnClick)
         val byAction = runCatching {
             rule.waitUntil(10_000) { model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned == true }
         }.isSuccess
         val afterAction = model.core.state()?.chats?.firstOrNull { it.id == chat }
-        probe("by action: reached=$byAction pinned=${afterAction?.pinned} error=${model.error}")
 
         rule.runOnIdle { model.setFlag(chat, pinned = true) }
         val byModel = runCatching {
             rule.waitUntil(20_000) { model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned == true }
         }.isSuccess
         val afterModel = model.core.state()?.chats?.firstOrNull { it.id == chat }
-        probe("by model: reached=$byModel pinned=${afterModel?.pinned} error=${model.error}")
-        probe("screen: ${screenText()}")
-    }
 
+        fail(
+            "device probe: byAction=$byAction (pinned=${afterAction?.pinned}) byModel=$byModel " +
+                "(pinned=${afterModel?.pinned}) error=${model.error} focus=${rule.activity.window.decorView.hasWindowFocus()}",
+        )
     /** Signs up, opens a conversation with a fresh account on the other side, and opens its options sheet. */
     private fun openChatWithThePeerAndItsSheet(): Model {
         val instr = InstrumentationRegistry.getInstrumentation()

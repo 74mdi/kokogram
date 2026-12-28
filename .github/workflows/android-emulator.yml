@@ -62,13 +62,6 @@ jobs:
       - name: the tests actually ran
         if: always()
         run: bash android/ci/emulator-report.sh android/app/build/outputs/androidTest-results
-      # A device test's stdout never reaches the report and its files are wiped between tests, so a probe logs to logcat
-      # under its own tag and this reads it whether the run passed or failed.
-      - name: what the device probes wrote
-        if: always()
-        # Bounded: a bare `logcat -d` hung on this emulator and would have taken the job to its timeout. The tail is
-        # enough for a probe and `timeout` means a stuck adb cannot turn a green run red.
-        run: timeout 60 adb logcat -d -t 5000 -s KOKOGRAM_PROBE || echo "(no probe output)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
