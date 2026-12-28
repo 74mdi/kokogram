@@ -1,5 +1,9 @@
 name: release
 # Pushing a tag like v0.1.0 builds every package and publishes a GitHub release.
+#
+# Re-running a failed tag run replays the workflow file **as it was at that tag**, not as it is on main. A fix to this
+# pipeline therefore never applies to a tag cut before it: the options are to re-run the old logic, or to cut the next
+# patch and let the fix take effect there. Nothing moves an existing tag.
 # Run it by hand (Actions tab) to build the same files as artifacts without publishing anything.
 on:
   push:

@@ -1060,3 +1060,15 @@ Two rules, both cheap:
 
 The general shape is the one this file keeps meeting: a write that fails by doing nothing is read as success, and the
 absence it leaves behind looks exactly like an empty table that is working.
+
+### A re-run replays the tag's workflow, not main's
+
+The release pipeline was fixed while a tag's run was failing - the IPA made pending-allowed, the notes derived from the
+assets that exist. The fix did not apply to that release: re-running a failed tag run uses the workflow file as it was at
+the tag, so a tag cut before a pipeline fix keeps the old pipeline forever. The choices are to re-run the old logic until
+it passes, or to cut the next patch and let the fix take effect there. Nothing moves a tag.
+
+The same day taught the second half: GitHub abandons a macOS job with "was not acquired by Runner of type hosted" when
+arm64 capacity runs out, and reports it as abandoned rather than cancelled - so a check keyed on "cancelled" misses the
+case it was written for. An artifact that depends on a lottery is pending-allowed: required means the release refuses and
+names what is missing, pending means it ships and the notes say so from the asset list itself.
