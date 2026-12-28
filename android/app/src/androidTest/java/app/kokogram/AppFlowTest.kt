@@ -15,7 +15,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.kokogram.design.Kokogram
@@ -83,5 +85,18 @@ class AppFlowTest {
         rule.onNode(hasSetTextAction()).performTextInput(text)
         rule.onNodeWithContentDescription("send").performClick()
         waitForText(text, 20_000)
+
+        // The message actions are behind a long press: edit rewrites it, and the list says it was edited.
+        val edited = "hello again from the screen"
+        rule.onNodeWithText(text, substring = true).performTouchInput { longClick() }
+        rule.onNodeWithText("edit").performClick()
+        rule.onNode(hasSetTextAction()).performTextReplacement(edited)
+        rule.onNodeWithContentDescription("save").performClick()
+        waitForText(edited, 20_000)
+
+        // Deleting holds for five seconds so a mistap can be taken back, then leaves the tombstone.
+        rule.onNodeWithText(edited, substring = true).performTouchInput { longClick() }
+        rule.onNodeWithText("delete").performClick()
+        waitForText("message deleted", 20_000)
     }
 }
