@@ -21,7 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -42,7 +43,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
 class SheetUiTest {
-    @get:Rule val rule = createComposeRule()
+    // A real ComponentActivity, not createComposeRule(): with the latter a tap aimed at a control inside a
+    // bottom-anchored sheet lands somewhere else, which is what the probes below were chasing. docs/decisions.md.
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun settingsTabKeepsTheBarAndMarksOnlySettingsSelected() {
         var chats = 0
@@ -116,12 +119,12 @@ class SheetUiTest {
         println("PROBE the sheet sizes itself from screenHeightDp=$screenH")
         rule.onNodeWithContentDescription("pinned").performScrollTo().assertIsDisplayed().performClick()
         println("PROBE by description: taps=$taps pinned=${pinned.value} closed=$closed")
-        // Open defect, so these print instead of asserting: a switch inside Sheet takes no tap while the same switch
-        // takes one alone, in a scrolling column, under a scrim with a click-blocking column, and under a copy of
-        // Sheet's own layout (SheetUiTest.shape*). docs/decisions.md has the bisect. Turn these back into assertions
-        // with the fix.
+        assertEquals("a tap on the switch reaches its callback", 1, taps)
+        assertEquals("and the sheet did not close instead", 0, closed)
+        assertTrue("the switch took the value the tap gave it", pinned.value)
+        rule.onNodeWithContentDescription("pinned").assertIsOn()
         rule.onNodeWithText("muted").performClick()
-        println("PROBE muted by text: mutedTaps=$mutedTaps closed=$closed")
+        assertEquals("the switch beside it reaches its callback too", 1, mutedTaps)
     }
 
     /** The real Sheet with one switch in it, and with three, to see whether the number of rows is what matters. */

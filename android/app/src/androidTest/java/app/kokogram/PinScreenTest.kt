@@ -2,7 +2,8 @@ package app.kokogram
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -38,8 +39,11 @@ import kotlinx.coroutines.runBlocking
  */
 @RunWith(AndroidJUnit4::class)
 class PinScreenTest {
+    // createAndroidComposeRule over a real ComponentActivity, not createComposeRule: the latter mis-maps the
+    // coordinates of a tap aimed at a control inside a bottom-anchored sheet, so the tap lands somewhere else - on the
+    // scrim on the JVM and on the chat behind the sheet on a device. docs/decisions.md has the evidence.
     @get:Rule
-    val rule = createComposeRule()
+    val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun waitForText(text: String, timeout: Long = 30_000) {
         rule.waitUntil(timeout) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
@@ -52,10 +56,6 @@ class PinScreenTest {
             .joinToString(" | ")
             .take(400)
 
-    // Expected failure, not a pass: the switches in the options sheet take no tap (two emulator runs, 52240089048 and
-    // 52241195335, and the JVM bisect in docs/decisions.md). Skipped so a red emulator job means something, and named so
-    // nobody mistakes the cell for proved - docs/features.md keeps it as a defect. Remove the @Ignore with the fix.
-    @org.junit.Ignore("open defect: a tap on a switch inside the options sheet reaches nothing - docs/decisions.md")
     @Test
     fun pinningAChatFromTheOptionsSheet() {
         val instr = InstrumentationRegistry.getInstrumentation()
