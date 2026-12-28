@@ -71,6 +71,75 @@ class PinScreenTest {
     @org.junit.Ignore("harness-blocked: the tap on the switch does not land on a device - docs/decisions.md")
     @Test
     fun pinningAChatFromTheOptionsSheet() {
+        val (model, chat, peerCore) = openTheOptionsSheetForAPeer()
+
+        // The switch itself. Scrolled into view first: the sheet's body scrolls, and a tap aimed at a row that is out of
+        // view lands nowhere.
+        rule.onNodeWithContentDescription("pinned").performScrollTo().assertIsDisplayed().performClick()
+
+        // The switch has to read selected, which is the thing no run could see before this one.
+        val flipped = runCatching {
+            rule.waitUntil(20_000) {
+                rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
+                    .any { it.config.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.On }
+            }
+        }.isSuccess
+        if (!flipped) {
+            val flags = model.core.state()?.chats?.firstOrNull { it.id == chat }
+            fail(
+                "the pinned switch was tapped and never read selected. The core says pinned=${flags?.pinned} " +
+                    "muted=${flags?.muted} archived=${flags?.archived}; the app's error is ${model.error}; " +
+                    "the screen said: ${screenText()}",
+            )
+        }
+
+        // And the core agrees, which is the half the switch cannot fake on its own.
+        assertTrue(
+            "the core's chat state says pinned after the switch was tapped",
+            model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned == true,
+        )
+
+        // Reopening the sheet draws it again from the state, so the selection is the state's and not a leftover of the tap.
+        rule.onNodeWithContentDescription("close").performClick()
+        rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
+        rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("pinned").assertIsOn()
+
+        peerCore.close()
+    }
+
+    /**
+     * The measurement the tap defect needs: where the switch says it is, against the window it is in.
+     *
+     * A touch injected at a node's own coordinates does nothing while everything else about the screen works, and the
+     * cheapest explanation is a node whose reported rect is somewhere the window is not - behind the navigation bar, or
+     * below the bottom of the window. This asserts the opposite and puts every number in the failure message, so a run
+     * either kills that explanation or hands over the numbers that prove it. It taps nothing, so it runs in the nightly
+     * job rather than waiting to be re-enabled, and it drives no flag, so a defect in the tap cannot make it pass.
+     */
+    @Test
+    fun theSwitchInsideTheSheetSitsInsideTheWindow() {
+        val (_, _, peerCore) = openTheOptionsSheetForAPeer()
+        val node = rule.onNodeWithContentDescription("pinned").performScrollTo().fetchSemanticsNode()
+        val decor = rule.activity.window.decorView
+        val inWindow = node.boundsInWindow
+        val measured = "the pinned switch reports boundsInWindow=$inWindow, boundsInRoot=${node.boundsInRoot}, " +
+            "size=${node.size}, inside a decor view of ${decor.width}x${decor.height} with window focus=${decor.hasWindowFocus()}"
+        assertTrue(
+            measured,
+            !inWindow.isEmpty && inWindow.left >= 0f && inWindow.top >= 0f &&
+                inWindow.right <= decor.width.toFloat() && inWindow.bottom <= decor.height.toFloat(),
+        )
+        peerCore.close()
+    }
+
+    /**
+     * Everything up to the options sheet being open on a conversation with another person: a second account made with the
+     * core, the app signed up through its own screen, the conversation opened the way the new-chat sheet opens one, and
+     * the sheet open with the switch in it. Shared so the measurement and the tap test drive the same screen.
+     */
+    private fun openTheOptionsSheetForAPeer(): Triple<Model, Long, KokogramCore> {
         val instr = InstrumentationRegistry.getInstrumentation()
         val app = instr.targetContext.applicationContext as App
         val server = InstrumentationRegistry.getArguments().getString("serverUrl") ?: "http://10.0.2.2:18090"
@@ -110,41 +179,8 @@ class PinScreenTest {
         }
         val chat = model.chatId ?: throw AssertionError("the conversation with $peer never opened; the screen said: ${screenText()}")
 
-        // The switch itself, from the header's shield. Scrolled into view first: the sheet's body scrolls, and a tap
-        // aimed at a row that is out of view lands nowhere.
         rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
         rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithContentDescription("pinned").performScrollTo().assertIsDisplayed().performClick()
-
-        // The switch has to read selected, which is the thing no run could see before this one.
-        val flipped = runCatching {
-            rule.waitUntil(20_000) {
-                rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
-                    .any { it.config.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.On }
-            }
-        }.isSuccess
-        if (!flipped) {
-            val flags = model.core.state()?.chats?.firstOrNull { it.id == chat }
-            fail(
-                "the pinned switch was tapped and never read selected. The core says pinned=${flags?.pinned} " +
-                    "muted=${flags?.muted} archived=${flags?.archived}; the app's error is ${model.error}; " +
-                    "the screen said: ${screenText()}",
-            )
-        }
-
-        // And the core agrees, which is the half the switch cannot fake on its own.
-        assertTrue(
-            "the core's chat state says pinned after the switch was tapped",
-            model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned == true,
-        )
-
-        // Reopening the sheet draws it again from the state, so the selection is the state's and not a leftover of the tap.
-        rule.onNodeWithContentDescription("close").performClick()
-        rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isEmpty() }
-        rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
-        rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithContentDescription("pinned").assertIsOn()
-
-        peerCore.close()
+        return Triple(model, chat, peerCore)
     }
 }
