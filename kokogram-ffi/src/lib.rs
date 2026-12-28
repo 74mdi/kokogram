@@ -209,6 +209,8 @@ pub struct FfiOutboxItem {
     pub chat_id: i64,
     pub content: String,
     pub reply_to: Option<i64>,
+    /// The server refused it. The message is kept so the screen can show it as not sent, with a way to try again.
+    pub failed: bool,
 }
 
 #[derive(uniffi::Record)]
@@ -407,7 +409,12 @@ impl KokogramCore {
     }
 
     pub fn outbox(&self, chat_id: Option<i64>) -> Vec<FfiOutboxItem> {
-        self.core.outbox(chat_id).into_iter().map(|o| FfiOutboxItem { client_id: o.client_id, chat_id: o.chat_id, content: o.content, reply_to: o.reply_to }).collect()
+        self.core.outbox(chat_id).into_iter().map(|o| FfiOutboxItem { client_id: o.client_id, chat_id: o.chat_id, content: o.content, reply_to: o.reply_to, failed: o.failed }).collect()
+    }
+
+    /// Puts a message the server refused back in the queue. False when there was nothing refused to retry.
+    pub fn retry_send(&self, client_id: String) -> bool {
+        self.core.retry_send(&client_id)
     }
 
     /// Queues the message and returns its client id. Delivery is retried until the server accepts or refuses it.

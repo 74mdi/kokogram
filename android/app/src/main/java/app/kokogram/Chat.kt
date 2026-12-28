@@ -93,6 +93,12 @@ fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
             val gutter = useGutter(maxWidth.value, fs, longest, chip)
             val whoW = (longest.coerceIn(3, 16) * 8.2f + 4f + chip) * fs
             LazyColumn(Modifier.fillMaxSize(), state = listState, reverseLayout = true, contentPadding = PaddingValues(vertical = 4.dp)) {
+                // What this phone is still holding, newest first because the list is reversed. A refused message is
+                // here rather than in the chat, and it says so instead of vanishing: the composer clears on send, so
+                // without this the words were gone with nothing but a banner that goes away.
+                items(m.pending.asReversed(), key = { "out-${it.clientId}" }) { item ->
+                    PendingItem(item.content, item.failed) { m.retry(item.clientId) }
+                }
                 items(rows, key = { it.msg.clientId.ifEmpty { it.msg.id.toString() } }) { r ->
                     SwipeToReply(r.msg.deleted.not(), { m.editing = null; m.reply = r.msg }) {
                         MessageItem(m, m.peerRead, r, rows, me, if (chat?.kind == "group") me else null, gutter, whoW, fs, clock, onQuote = jump,
@@ -198,6 +204,30 @@ internal fun MessageItem(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * A message this phone is holding: either still on its way or refused by the server.
+ *
+ * The two states are the difference between "wait" and "this will never arrive", so they say different words and only
+ * the refused one is a control. Tapping it tries again, which is the one thing a person can do about it.
+ */
+@Composable
+fun PendingItem(content: String, failed: Boolean, onRetry: () -> Unit) {
+    val c = Kokogram.colors
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Text(content, KokogramType.base, if (failed) c.ink2 else c.ink3, maxLines = 6)
+        if (failed) {
+            Text(
+                "not sent - tap to try again",
+                KokogramType.xs,
+                c.danger,
+                Modifier.padding(top = 2.dp).clip(RoundedCornerShape(4.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onRetry).padding(vertical = 2.dp),
+            )
+        } else {
+            Text("sending", KokogramType.xs, c.ink3, Modifier.padding(top = 2.dp))
         }
     }
 }

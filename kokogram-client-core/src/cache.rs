@@ -43,6 +43,9 @@ pub struct OutboxItem {
     pub chat_id: i64,
     pub content: String,
     pub reply_to: Option<i64>,
+    /// True when the server refused it. A refused message stays here so the screen can say so and offer a retry; it is
+    /// not tried again on its own, because a refusal that will not change is not something a retry fixes.
+    pub failed: bool,
 }
 
 /// An outbox row as the sender sees it: a message or one of the invisible control kinds.
@@ -174,6 +177,15 @@ impl Cache {
             c.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
         c.execute_batch(EXTRA)?;
+        // Additive, so an existing install keeps its history: the version check above drops every table when the schema
+        // number moves, which is why a column added since then is added in place instead.
+        let has_failed: bool = c
+            .prepare("SELECT 1 FROM pragma_table_info('outbox') WHERE name='failed'")
+            .and_then(|mut s| s.exists([]))
+            .unwrap_or(false);
+        if !has_failed {
+            let _ = c.execute("ALTER TABLE outbox ADD COLUMN failed INTEGER NOT NULL DEFAULT 0", []);
+        }
         Ok(Cache(Mutex::new(c)))
     }
 
@@ -329,7 +341,9 @@ impl Cache {
     /// True when the row is in the outbox afterwards. A failed insert says so instead of looking like a send.
     pub fn outbox_add(&self, o: &OutRow) -> bool {
         match self.c().execute(
-            "INSERT OR IGNORE INTO outbox VALUES(?,?,?,?,?,?,NULL,strftime('%s','now'))",
+            // Columns named rather than positional: a column added since (the failed flag) would otherwise shift every
+            // value by one and the insert would fail silently behind `OR IGNORE`.
+            "INSERT OR IGNORE INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created) VALUES(?,?,?,?,?,?,NULL,strftime('%s','now'))",
             params![o.client_id, o.chat_id, o.kind, o.content, o.reply_to, o.payload],
         ) {
             Ok(_) => true,
@@ -372,13 +386,35 @@ impl Cache {
     }
 
     /// Everything waiting to go out, oldest first.
+    /// Everything that should go out, oldest first. A refused row is not here: retrying it on its own is not a fix, and
+    /// a person who wants to try again puts it back with `outbox_retry`.
     pub fn outbox_all(&self) -> Vec<OutRow> {
-        self.outbox_rows("WHERE ?1 IS NULL", &Option::<i64>::None)
+        self.outbox_rows("WHERE failed=0 AND ?1 IS NULL", &Option::<i64>::None)
     }
 
     /// The messages the UI shows as sending, in one chat or all of them.
     pub fn outbox(&self, chat: Option<i64>) -> Vec<OutboxItem> {
-        self.outbox_rows("WHERE kind='msg' AND (?1 IS NULL OR chat_id=?1)", &chat).into_iter().map(|o| OutboxItem { client_id: o.client_id, chat_id: o.chat_id, content: o.content, reply_to: o.reply_to }).collect()
+        let c = self.c();
+        let Ok(mut s) = c.prepare("SELECT client_id,chat_id,content,reply_to,failed FROM outbox WHERE kind='msg' AND (?1 IS NULL OR chat_id=?1) ORDER BY created, rowid") else { return vec![] };
+        let arg = chat;
+        s.query_map([&arg as &dyn rusqlite::ToSql], |r| Ok(OutboxItem { client_id: r.get(0)?, chat_id: r.get(1)?, content: r.get(2)?, reply_to: r.get(3)?, failed: r.get::<_, i64>(4)? != 0 }))
+            .map(|it| it.flatten().collect())
+            .unwrap_or_default()
+    }
+
+    /// Marks a row the server refused. It stays in the outbox so the screen can show it, and the flush skips it.
+    pub fn outbox_fail(&self, client_id: &str) {
+        let _ = self.c().execute("UPDATE outbox SET failed=1 WHERE client_id=?", [client_id]);
+    }
+
+    /// The chat a row belongs to, for an event that has to name it.
+    pub fn outbox_chat(&self, client_id: &str) -> Option<i64> {
+        self.c().query_row("SELECT chat_id FROM outbox WHERE client_id=?", [client_id], |r| r.get(0)).ok()
+    }
+
+    /// Puts a refused row back in the queue, for a person who wants to try again.
+    pub fn outbox_retry(&self, client_id: &str) -> bool {
+        self.c().execute("UPDATE outbox SET failed=0 WHERE client_id=? AND failed=1", [client_id]).map(|n| n > 0).unwrap_or(false)
     }
 
     pub fn session_get(&self, user: &str, device: i64) -> Option<(String, String)> {

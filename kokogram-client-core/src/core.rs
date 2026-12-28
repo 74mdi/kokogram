@@ -711,7 +711,14 @@ impl Inner {
     }
 
     fn fail_outbox(&self, o: &OutRow, message: &str) {
-        self.cache.outbox_remove(&o.client_id);
+        // A refused message is kept, marked, and never retried on its own. Dropping the row was how a message a person
+        // wrote and sent could disappear from the chat with nothing but a banner to say so: the composer had already
+        // cleared, so the words were gone. The other kinds have nothing to show, so they are dropped as before.
+        if o.kind == "msg" {
+            self.cache.outbox_fail(&o.client_id);
+        } else {
+            self.cache.outbox_remove(&o.client_id);
+        }
         self.emit(Event::OutboxChanged { chat_id: o.chat_id });
         if o.kind != "read" && o.kind != "gkey" {
             self.emit(Event::SendFailed { client_id: o.client_id.clone(), chat_id: o.chat_id, message: message.to_string() });
@@ -1449,6 +1456,16 @@ impl Core {
     /// no history, so this is everything there is.
     pub fn cached(&self, chat_id: i64, before: Option<i64>, limit: usize) -> Vec<Message> {
         self.inner.cache.messages(chat_id, before, limit)
+    }
+
+    /// Puts a refused message back in the queue. Returns false when there was nothing refused to retry.
+    pub fn retry_send(&self, client_id: &str) -> bool {
+        if !self.inner.cache.outbox_retry(client_id) {
+            return false;
+        }
+        self.inner.emit(Event::OutboxChanged { chat_id: self.inner.cache.outbox_chat(client_id).unwrap_or(0) });
+        self.inner.kick_flush();
+        true
     }
 
     pub fn outbox(&self, chat_id: Option<i64>) -> Vec<OutboxItem> {

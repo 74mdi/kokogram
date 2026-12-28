@@ -859,6 +859,8 @@ internal open class UniffiVTableCallbackInterfaceEventListener(
 
 
 
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -941,6 +943,8 @@ fun uniffi_kokogram_ffi_checksum_method_kokogramcore_recovery_unconfirmed(
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_remove_group_member(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_restore_session(
+): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_retry_send(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_revoke_device(
 ): Short
@@ -1116,6 +1120,8 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_remove_group_member(`ptr`: Pointe
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_restore_session(`ptr`: Pointer,`server`: RustBuffer.ByValue,`username`: RustBuffer.ByValue,`token`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_retry_send(`ptr`: Pointer,`clientId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_revoke_device(`ptr`: Pointer,`id`: Long,
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_revoke_other_devices(`ptr`: Pointer,
@@ -1392,6 +1398,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_restore_session() != 51954.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_retry_send() != 45541.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_revoke_device() != 149.toShort()) {
@@ -2315,6 +2324,11 @@ public interface KokogramCoreInterface {
     
     fun `restoreSession`(`server`: kotlin.String, `username`: kotlin.String, `token`: kotlin.String)
     
+    /**
+     * Puts a message the server refused back in the queue. False when there was nothing refused to retry.
+     */
+    fun `retrySend`(`clientId`: kotlin.String): kotlin.Boolean
+    
     suspend fun `revokeDevice`(`id`: kotlin.Long)
     
     suspend fun `revokeOtherDevices`(): kotlin.Long
@@ -3023,6 +3037,21 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
 }
     }
     
+    
+
+    
+    /**
+     * Puts a message the server refused back in the queue. False when there was nothing refused to retry.
+     */override fun `retrySend`(`clientId`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_retry_send(
+        it, FfiConverterString.lower(`clientId`),_status)
+}
+    }
+    )
+    }
     
 
     
@@ -3768,7 +3797,11 @@ data class FfiOutboxItem (
     var `clientId`: kotlin.String, 
     var `chatId`: kotlin.Long, 
     var `content`: kotlin.String, 
-    var `replyTo`: kotlin.Long?
+    var `replyTo`: kotlin.Long?, 
+    /**
+     * The server refused it. The message is kept so the screen can show it as not sent, with a way to try again.
+     */
+    var `failed`: kotlin.Boolean
 ) {
     
     companion object
@@ -3784,6 +3817,7 @@ public object FfiConverterTypeFfiOutboxItem: FfiConverterRustBuffer<FfiOutboxIte
             FfiConverterLong.read(buf),
             FfiConverterString.read(buf),
             FfiConverterOptionalLong.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -3791,7 +3825,8 @@ public object FfiConverterTypeFfiOutboxItem: FfiConverterRustBuffer<FfiOutboxIte
             FfiConverterString.allocationSize(value.`clientId`) +
             FfiConverterLong.allocationSize(value.`chatId`) +
             FfiConverterString.allocationSize(value.`content`) +
-            FfiConverterOptionalLong.allocationSize(value.`replyTo`)
+            FfiConverterOptionalLong.allocationSize(value.`replyTo`) +
+            FfiConverterBoolean.allocationSize(value.`failed`)
     )
 
     override fun write(value: FfiOutboxItem, buf: ByteBuffer) {
@@ -3799,6 +3834,7 @@ public object FfiConverterTypeFfiOutboxItem: FfiConverterRustBuffer<FfiOutboxIte
             FfiConverterLong.write(value.`chatId`, buf)
             FfiConverterString.write(value.`content`, buf)
             FfiConverterOptionalLong.write(value.`replyTo`, buf)
+            FfiConverterBoolean.write(value.`failed`, buf)
     }
 }
 

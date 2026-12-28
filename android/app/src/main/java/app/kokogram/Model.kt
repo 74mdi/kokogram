@@ -58,6 +58,12 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
     }
     var chatId by mutableStateOf<Long?>(null)
     val messages = mutableStateListOf<FfiMessage>()
+    /**
+     * Messages written here that the server has not accepted yet, newest last. A refused one stays here with `failed`
+     * set, which is the only way the screen can say so: the chat itself has no row for it, and before this the message
+     * simply disappeared after the composer cleared.
+     */
+    var pending by mutableStateOf<List<FfiOutboxItem>>(emptyList())
     var notice by mutableStateOf<String?>(null)
     var typing by mutableStateOf<String?>(null)
     var theme by mutableStateOf(app.prefs.theme)
@@ -106,13 +112,14 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
                 is FfiEvent.SignedOut -> { store.clear(); loggedIn = false; state = null; phrase = null; phrasePending = false; error = event.reason }
                 is FfiEvent.StateChanged -> refresh()
                 is FfiEvent.MessagesChanged -> { unreadTick++; if (event.chatId == chatId) { typingJob?.cancel(); typing = null; reload() } }
+                is FfiEvent.OutboxChanged -> if (event.chatId == chatId) pending = core.outbox(event.chatId)
                 is FfiEvent.ChatRead -> unreadTick++
                 is FfiEvent.Receipt -> if (event.chatId == chatId) peerRead = core.peerRead(event.chatId)
                 is FfiEvent.PresenceChanged -> presenceTick++
                 is FfiEvent.Typing -> if (event.chatId == chatId) showTyping(event.username)
                 is FfiEvent.KeyChanged -> { keyChanged = event.username; notice = "${event.username}'s safety number changed. Check it before you accept." }
                 is FfiEvent.DecryptFailed -> notice = "A message from ${event.username} could not be decrypted."
-                is FfiEvent.SendFailed -> error = event.message
+                is FfiEvent.SendFailed -> { error = event.message; chatId?.let { pending = core.outbox(it) } }
                 else -> {}
             }
         }
@@ -162,6 +169,7 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
         val id = chatId ?: return
         val list = core.cached(id, null, window).sortedBy { it.id.takeIf { i -> i > 0 } ?: Long.MAX_VALUE }
         messages.clear(); messages.addAll(list)
+        pending = core.outbox(id)
         core.markRead(id)
         peerRead = core.peerRead(id)
         unreadTick++
@@ -202,6 +210,9 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
         if (chat != null) reload()
         unreadTick++
     }
+
+    /** Tries a refused message again, and says so on the row if it is refused again. */
+    fun retry(clientId: String) = act { core.retrySend(clientId) }
 
     fun send(text: String) {
         val id = chatId ?: return
