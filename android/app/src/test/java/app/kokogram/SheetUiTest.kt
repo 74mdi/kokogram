@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import app.kokogram.design.KokogramTheme
@@ -72,21 +73,30 @@ class SheetUiTest {
      */
     @Test fun aSwitchInsideASheetReportsTheFlipWhenTapped() {
         var taps = 0
+        var mutedTaps = 0
         var closed = 0
         val pinned = mutableStateOf(false)
         rule.setContent {
             KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
                 Sheet("chat", "shield", { closed++ }) {
                     Toggle("pinned", pinned.value) { pinned.value = it; taps++ }
-                    Toggle("muted", false) { }
+                    Toggle("muted", false) { mutedTaps++ }
                     Toggle("archived", false) { }
                 }
             }
         }
         val node = rule.onNodeWithContentDescription("pinned").fetchSemanticsNode()
         println("PROBE pinned node bounds=" + node.boundsInRoot + " size=" + node.size)
+        val root = rule.onRoot().fetchSemanticsNode()
+        println("PROBE root bounds=" + root.boundsInRoot + " size=" + root.size)
         rule.onNodeWithContentDescription("pinned").performScrollTo().assertIsDisplayed().performClick()
-        println("PROBE after click: taps=$taps pinned=${pinned.value} closed=$closed")
+        println("PROBE by description: taps=$taps pinned=${pinned.value} closed=$closed")
+        // The same switch by its text, and then the muted one, to separate "the node's bounds are wrong" from
+        // "nothing in the sheet's body takes a tap".
+        rule.onNodeWithText("pinned").performClick()
+        println("PROBE by text on pinned: taps=$taps closed=$closed")
+        rule.onNodeWithText("muted").performClick()
+        println("PROBE by text on muted: mutedTaps=$mutedTaps closed=$closed")
         // Probe, not a cell: the tap does not arrive and these numbers say where it goes. Turned back into assertions
         // once the cause is fixed.
     }

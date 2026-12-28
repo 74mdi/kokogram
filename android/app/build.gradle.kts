@@ -74,6 +74,9 @@ android {
     // The JVM tests can load the real core (JNA) when a host build sits at this path, which CI provides.
     tasks.withType<Test>().configureEach {
         System.getProperty("kokogram.native.dir")?.let { systemProperty("jna.library.path", it) }
+        // A test that prints is how a probe answers a question without a device; without this the numbers it prints are
+        // thrown away and the only thing left is a pass or a fail.
+        testLogging { showStandardStreams = true }
     }
     packaging { jniLibs { useLegacyPackaging = false } }
 }
