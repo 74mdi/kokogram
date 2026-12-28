@@ -546,6 +546,12 @@ lesson that cost the most: when a control reports a rect, is reported displayed,
 first thing to check is not the control and not its parents - it is whether the tap arrived at all, which a pixel
 capture answers in one run and a structural bisect answers in fifteen.
 
+The mirror lesson belongs beside the first. A check that cannot fail is not a check, and this repo has that rule. The
+other side of it is worse: a check that can invent a failure sends you to change code that works. This one invented a
+failure in a control that was right, and the only reason the app came out unchanged is that the bisect reached the point
+where the copy and the original disagreed at the same bounds and the question moved from the code to the harness. So: when
+a control is reported displayed, takes a tap and nothing happens, capture the pixels first. One run against fifteen.
+
 The same round answered the morning's open question, and not the way it was framed: the note to self is pinnable.
 `CoreDeviceTest.theNoteToSelfChatCanBePinnedToo` sets the flag on the self chat through the core and reads it back in the
 state on a device. The screen failure was never about which chat it was.
