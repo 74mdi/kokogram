@@ -1,6 +1,8 @@
 package app.kokogram
 
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsOn
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -110,6 +112,19 @@ class PinScreenTest {
         rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
         rule.waitUntil(20_000) { rule.onAllNodes(theSheetSwitch).fetchSemanticsNodes().isNotEmpty() }
         rule.onNode(theSheetSwitch).assertIsOn()
+
+        // A picture of the thing working, written where the workflow can pull it: an update that says a switch works on a
+        // phone should show the switch. The sheet is its own window, so the last root is the one to take, and a capture
+        // that fails must not turn a green test red.
+        runCatching {
+            val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes()
+            if (roots.isNotEmpty()) {
+                val image = rule.onAllNodes(androidx.compose.ui.test.isRoot())[roots.size - 1]
+                    .captureToImage().asAndroidBitmap()
+                val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)
+                File(dir, "pin-sheet.png").outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        }
 
         peerCore.close()
     }
