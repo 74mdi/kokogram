@@ -80,6 +80,12 @@ class AppFlowTest {
 
         // The message actions are behind a long press: edit rewrites it, and the list says it was edited.
         val edited = "hello again from the screen"
+        // The composer holds the sent text until it clears, and while it does, the text matches two nodes and the press
+        // cannot be aimed. Wait for the field to let go first.
+        rule.waitUntil(20_000) {
+            rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes()
+                .none { it.config.getOrNull(SemanticsProperties.EditableText) != null }
+        }
         rule.onNodeWithText(text, substring = true).performTouchInput { longClick() }
         rule.onNodeWithText("edit").performClick()
         // The composer takes the message being edited from an effect that runs after the click; typing before it
