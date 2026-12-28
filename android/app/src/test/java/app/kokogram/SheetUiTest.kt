@@ -85,18 +85,22 @@ class SheetUiTest {
                 }
             }
         }
+        // The sheet rises into place over an animation, so let it land before aiming at anything: a tap aimed at where
+        // the sheet is still arriving hits the scrim behind it, which closes the sheet - the probe showed exactly that
+        // (taps stayed 0 while the sheet's own close fired).
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.waitForIdle()
         val node = rule.onNodeWithContentDescription("pinned").fetchSemanticsNode()
         println("PROBE pinned node bounds=" + node.boundsInRoot + " size=" + node.size)
-        val root = rule.onRoot().fetchSemanticsNode()
-        println("PROBE root bounds=" + root.boundsInRoot + " size=" + root.size)
         rule.onNodeWithContentDescription("pinned").performScrollTo().assertIsDisplayed().performClick()
         println("PROBE by description: taps=$taps pinned=${pinned.value} closed=$closed")
-        // The same switch by its text, and then the muted one, to separate "the node's bounds are wrong" from
-        // "nothing in the sheet's body takes a tap".
-        rule.onNodeWithText("pinned").performClick()
-        println("PROBE by text on pinned: taps=$taps closed=$closed")
+        assertEquals("a tap on the switch reaches its callback", 1, taps)
+        assertEquals("and the sheet did not close instead", 0, closed)
+        assertTrue("the switch took the value the tap gave it", pinned.value)
+        rule.onNodeWithContentDescription("pinned").assertIsOn()
+        // The switch beside it is the same control and answers the same way.
         rule.onNodeWithText("muted").performClick()
-        println("PROBE by text on muted: mutedTaps=$mutedTaps closed=$closed")
+        assertEquals("the switch beside it reaches its callback too", 1, mutedTaps)
         // Probe, not a cell: the tap does not arrive and these numbers say where it goes. Turned back into assertions
         // once the cause is fixed.
     }
