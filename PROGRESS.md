@@ -959,5 +959,7 @@ run was spent: the claim is about what the screen draws from the model's own sta
   and release, as the `secrets` workflow - read that check by name before tagging, because ci itself ignores
   markdown and packaging changes and would not have scanned them.
 - One host-anywhere install script for the server (no tied hosting).
-- iOS 12: build and verify only; no device testing. Gaps get documented.
+- iOS 12: build and verify only; no device testing. Gaps get documented. The iOS tests run nightly at 04:00 UTC as of
+  0.12.4 - before that they were wired to pull requests and to a release, and this project pushes straight to main,
+  so they had never run at all. A skipped job in a green column is not a passing one.
 - Everything claimed in docs was actually run, or is marked untested.
