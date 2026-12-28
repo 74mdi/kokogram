@@ -4,6 +4,15 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.4] - 2026-12-28
+
+- A message the server refuses no longer disappears. The chat is written before the server has it, so a refusal used to
+  remove the row while the composer had already cleared: the words were gone and a banner that goes away was the only
+  sign anything had happened. The phone now keeps the message and says what is true about it - "sending" while it is on
+  its way, "not sent - tap to try again" when the server refused it - and a tap tries again. A refused message is never
+  retried on its own, because a refusal that will not change is not something a retry fixes.
+- The outbox gains that flag through an additive migration, so an existing install keeps its history.
+
 ## [0.12.3] - 2026-12-28
 
 - The Android APK carries the arm64 core only, which is what the phone build has always been. The x86_64 filter for
