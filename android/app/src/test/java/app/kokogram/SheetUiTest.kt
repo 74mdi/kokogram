@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -184,13 +185,14 @@ class SheetUiTest {
     }
 
     /** The copy that works, with Sheet's real header (a labelled close button) and then with the body's padding. */
-    private fun sheetShapeWith(name: String, realHeader: Boolean, bodyPadding: Boolean) {
+    private fun sheetShapeWith(name: String, realHeader: Boolean, bodyPadding: Boolean, backHandler: Boolean = false, navPadding: Boolean = false) {
         var taps = 0
         var closed = 0
         var closeTaps = 0
         val on = mutableStateOf(false)
         rule.setContent {
             KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
+                if (backHandler) androidx.activity.compose.BackHandler { closed++ }
                 Box(
                     Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable { closed++ },
                     contentAlignment = androidx.compose.ui.Alignment.BottomCenter,
@@ -211,6 +213,7 @@ class SheetUiTest {
                         }
                         var body = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
                         if (bodyPadding) body = body.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                        if (navPadding) body = body.navigationBarsPadding()
                         Column(body) { Toggle("pinned", on.value) { on.value = it; taps++ } }
                     }
                 }
@@ -219,6 +222,12 @@ class SheetUiTest {
         rule.onNodeWithContentDescription("pinned").performClick()
         println("PROBE $name: taps=$taps on=${on.value} closed=$closed closeTaps=$closeTaps")
     }
+
+    @Test fun shapeBackHandler() = sheetShapeWith("with BackHandler", realHeader = false, bodyPadding = false, backHandler = true)
+
+    @Test fun shapeNavPadding() = sheetShapeWith("with navigationBarsPadding", realHeader = false, bodyPadding = false, navPadding = true)
+
+    @Test fun shapeEverything() = sheetShapeWith("with every piece", realHeader = true, bodyPadding = true, backHandler = true, navPadding = true)
 
     @Test fun shapeRealHeader() = sheetShapeWith("with the real header", realHeader = true, bodyPadding = false)
 
