@@ -1,6 +1,10 @@
 package app.kokogram
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -111,6 +115,28 @@ class SheetUiTest {
         rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithContentDescription("pinned").assertIsDisplayed().performClick()
         println("PROBE switch alone: taps=$taps on=${on.value}")
+    }
+
+    /** The sheet's shape without the sheet: a clickable scrim, a column that blocks clicks, a switch inside it. */
+    @Test fun aSwitchInsideAScrimAndABlockingColumnTakesATap() {
+        var taps = 0
+        var closed = 0
+        val on = mutableStateOf(false)
+        rule.setContent {
+            KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
+                Box(
+                    Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable { closed++ },
+                    contentAlignment = androidx.compose.ui.Alignment.BottomCenter,
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Color.DarkGray)
+                            .clickable(enabled = false) {},
+                    ) { Toggle("pinned", on.value) { on.value = it; taps++ } }
+                }
+            }
+        }
+        rule.onNodeWithContentDescription("pinned").performClick()
+        println("PROBE scrim and blocking column: taps=$taps on=${on.value} closed=$closed")
     }
 
     /** The same switch inside a scrolling column, which is what the sheet's body is. */
