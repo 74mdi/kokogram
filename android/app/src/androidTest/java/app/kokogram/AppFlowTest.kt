@@ -1,13 +1,5 @@
 package app.kokogram
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsSelected
@@ -24,10 +16,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import app.kokogram.design.Kokogram
-import app.kokogram.design.KokogramTheme
-import app.kokogram.design.ShapeName
-import app.kokogram.design.ThemeName
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
@@ -64,15 +52,8 @@ class AppFlowTest {
         val server = InstrumentationRegistry.getArguments().getString("serverUrl") ?: "http://10.0.2.2:18090"
         val name = "ui" + System.currentTimeMillis().toString().takeLast(7)
         val model = Model(app)
-        rule.setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF7C8CFF), background = Color(0xFF111214))) {
-                KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
-                    Surface(Modifier.fillMaxSize().systemBarsPadding().imePadding(), color = Kokogram.colors.bg) {
-                        Root(model)
-                    }
-                }
-            }
-        }
+        // The same composable the activity hosts, so the sheets and the toast are part of what is driven.
+        rule.setContent { KokogramApp(model) }
 
         waitForText("kokogram", 20_000)
         rule.onNodeWithContentDescription("server").performTextReplacement(server)

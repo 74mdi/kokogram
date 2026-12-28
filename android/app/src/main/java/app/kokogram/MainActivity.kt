@@ -62,63 +62,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         intent.getLongExtra("chat", -1L).takeIf { it > 0 }?.let { model.open(it) }
-        setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Bg, surface = Panel)) {
-                val night = androidx.compose.foundation.isSystemInDarkTheme()
-                val theme = if (model.theme == "system") (if (night) ThemeName.Dark else ThemeName.Light) else ThemeName.from(model.theme)
-                KokogramTheme(theme, ShapeName.from(model.shape), parseAccent(model.accent)) {
-                    val bg = Kokogram.colors.bg
-                    // Status and navigation bars take the theme background, with icons that stay readable on it.
-                    SideEffect {
-                        window.statusBarColor = bg.toArgb(); window.navigationBarColor = bg.toArgb()
-                        // The window behind the insets: without this the system default shows white for a frame when the keyboard closes with a dialog.
-                        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(bg.toArgb()))
-                        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
-                            isAppearanceLightStatusBars = theme == ThemeName.Light; isAppearanceLightNavigationBars = theme == ThemeName.Light
-                        }
-                    }
-                    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-                    val settingsUp = model.settingsOpen
-                    LaunchedEffect(settingsUp) { if (settingsUp) { focusManager.clearFocus(); androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime()) } }
-                    Surface(
-                        Modifier.fillMaxSize().systemBarsPadding().imePadding().onPreviewKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown || !(event.isCtrlPressed || event.isMetaPressed)) {
-                                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
-                                    when {
-                                        model.settingsOpen -> model.settingsOpen = false
-                                        model.searchOpen -> model.searchOpen = false
-                                        model.newChatOpen -> model.newChatOpen = false
-                                        model.chatSheetOpen -> model.chatSheetOpen = false
-                                        model.chatId != null -> model.open(null)
-                                        else -> return@onPreviewKeyEvent false
-                                    }
-                                    return@onPreviewKeyEvent true
-                                }
-                                return@onPreviewKeyEvent false
-                            }
-                            when (event.key) {
-                                Key.N -> { model.newChatOpen = true; true }
-                                Key.Comma -> { model.settingsOpen = true; true }
-                                else -> false
-                            }
-                        },
-                        color = bg,
-                        contentColor = Kokogram.colors.ink,
-                    ) {
-                        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
-                            if (model.loggedIn) UpdateBar(model)
-                            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Root(model) }
-                        }
-                        if (model.loggedIn && !model.phrasePending) {
-                            if (model.searchOpen) SearchSheet(model)
-                            if (model.newChatOpen) NewChatSheet(model)
-                            if (model.chatSheetOpen) model.state?.chats?.firstOrNull { it.id == model.chatId }?.let { ChatSheet(model, it) }
-                        }
-                        CopiedToast(model)
-                    }
-                }
-            }
-        }
+        setContent { KokogramApp(model) }
     }
 }
 
