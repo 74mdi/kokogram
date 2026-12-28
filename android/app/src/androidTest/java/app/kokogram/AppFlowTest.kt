@@ -2,7 +2,6 @@ package app.kokogram
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -122,7 +121,11 @@ class AppFlowTest {
         // state, so the list row carries the pin marker afterwards - that round trip is the point of the check.
         rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
         rule.onNodeWithContentDescription("pinned").performClick()
-        rule.onNodeWithContentDescription("pinned").assertIsSelected()
+        // The flag goes to the core and comes back in the state, so the toggle turns on a moment later.
+        rule.waitUntil(20_000) {
+            rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
+                .any { it.config.getOrNull(SemanticsProperties.Selected) == true }
+        }
         rule.onNodeWithContentDescription("dismiss").performClick()
         rule.onNodeWithContentDescription("back to chats").performClick()
         rule.waitUntil(20_000) {
