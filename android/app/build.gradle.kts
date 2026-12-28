@@ -16,8 +16,10 @@ android {
         versionName = System.getenv("KOKOGRAM_VERSION_NAME") ?: "0.12.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The phone build is arm64 only. The debug build also carries x86_64 so the emulator job can run the
-        // instrumentation tests against the same code; a release never gets it.
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // instrumentation tests against the same code. The extra ABI belongs to the debug build type and not here:
+        // declared here it reached the release too, and the published 0.12.2 APK advertises x86_64 while carrying
+        // no x86_64 core - a device of that kind would install it and find nothing to load.
+        ndk { abiFilters += "arm64-v8a" }
     }
     // The release key comes from the environment (CI secrets), never from the repo. Local builds may use debug; release CI must opt into the guard.
     val releaseKey = System.getenv("KOKOGRAM_KEYSTORE_FILE")
@@ -38,6 +40,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            ndk { abiFilters += "x86_64" }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
