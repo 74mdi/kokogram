@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
@@ -176,6 +180,49 @@ class SheetUiTest {
         rule.onNodeWithContentDescription("pinned").performClick()
         println("PROBE $name: taps=$taps on=${on.value} closed=$closed")
     }
+
+    /** The copy that works, with Sheet's real header (a labelled close button) and then with the body's padding. */
+    private fun sheetShapeWith(name: String, realHeader: Boolean, bodyPadding: Boolean) {
+        var taps = 0
+        var closed = 0
+        var closeTaps = 0
+        val on = mutableStateOf(false)
+        rule.setContent {
+            KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
+                Box(
+                    Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable { closed++ },
+                    contentAlignment = androidx.compose.ui.Alignment.BottomCenter,
+                ) {
+                    Column(
+                        Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = 432.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                            .background(androidx.compose.ui.graphics.Color.DarkGray).clickable(enabled = false) {},
+                    ) {
+                        if (realHeader) {
+                            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { KText("chat", app.kokogram.design.KokogramType.base, androidx.compose.ui.graphics.Color.White) }
+                                IconBtn("close", "close", { closeTaps++ })
+                            }
+                        } else {
+                            Row(Modifier.fillMaxWidth().height(48.dp)) { }
+                        }
+                        var body = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                        if (bodyPadding) body = body.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                        Column(body) { Toggle("pinned", on.value) { on.value = it; taps++ } }
+                    }
+                }
+            }
+        }
+        rule.onNodeWithContentDescription("pinned").performClick()
+        println("PROBE $name: taps=$taps on=${on.value} closed=$closed closeTaps=$closeTaps")
+    }
+
+    @Test fun shapeRealHeader() = sheetShapeWith("with the real header", realHeader = true, bodyPadding = false)
+
+    @Test fun shapeBodyPadding() = sheetShapeWith("with the body's padding", realHeader = false, bodyPadding = true)
+
+    @Test fun shapeRealHeaderAndPadding() = sheetShapeWith("with both", realHeader = true, bodyPadding = true)
 
     @Test fun shapeFull() = sheetShape("full sheet layout", clip = true, maxHeight = true, weighted = true)
 
