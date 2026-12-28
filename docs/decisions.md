@@ -445,3 +445,15 @@ the same state, and it is what the cell is about: whether a person can sign up, 
 type and send. What it gives up is the activity's own plumbing - the window, the permission dialog, the intent extras - so
 a bug in `MainActivity` itself would not be caught here. That is written beside the test rather than left to be assumed,
 and the next thing worth trying is a rule that grants the notification permission before the activity is launched.
+
+## One compose rule per test class
+
+The chat-with-a-person case was written as a second test in `AppFlowTest`, the class that already drives sign up, send,
+edit, reply and delete. It failed in a way that named nothing: the second test's composition came up with no login screen
+at all, while the first test in the same class had just driven that screen. Two `createComposeRule()` rules in one class
+share the process's compose test environment, and the second one did not get a composition of its own; nothing in the app
+was wrong.
+
+So the case comes out until it has a class of its own. The lesson is the one the device tests keep teaching: when a
+harness fails at the point where two pieces of machinery meet, the harness is the suspect - the app's own screens were
+proven in the test beside it, in the same run.
