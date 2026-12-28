@@ -17,6 +17,12 @@ use tokio_tungstenite::tungstenite::Message as T;
 const PING_EVERY: Duration = Duration::from_secs(25);
 const DEAD_AFTER: Duration = Duration::from_secs(60);
 
+/// How many calls may be in flight on the blocking pool at once, and how long a call waits for a slot before it is
+/// told the client is busy. The number is sized from what the client does: the seventeen blocking call sites, the state
+/// polls, and the key and appearance syncs, with room for a burst. It is a limit, not a target.
+const BLOCKING_CAP: usize = 24;
+const BLOCKING_WAIT: Duration = Duration::from_secs(5);
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum CoreError {
     Invalid(String),
@@ -25,6 +31,9 @@ pub enum CoreError {
     Server(String),
     NotSignedIn,
     Internal(String),
+    /// No thread was free to run the call. Transient, and the caller may try again; it exists so that a busy client
+    /// says so instead of waiting on a thread that may never come.
+    Busy,
 }
 
 impl fmt::Display for CoreError {
@@ -33,6 +42,7 @@ impl fmt::Display for CoreError {
             CoreError::Invalid(m) | CoreError::Server(m) | CoreError::Auth(m) => write!(f, "{m}"),
             CoreError::Network(m) => write!(f, "cannot reach server: {m}"),
             CoreError::NotSignedIn => write!(f, "not signed in"),
+            CoreError::Busy => write!(f, "the client is busy; try again"),
             CoreError::Internal(m) => write!(f, "internal error: {m}"),
         }
     }
@@ -134,6 +144,9 @@ struct Inner {
     /// Serializes outbox flushes and key setup so two tasks never seal the same message twice.
     flush: tokio::sync::Mutex<()>,
     keys: tokio::sync::Mutex<()>,
+    /// Bounds the calls that may be waiting for a blocking thread, so that a call which cannot get one fails instead
+    /// of waiting forever. See `blocking`.
+    busy: std::sync::Arc<tokio::sync::Semaphore>,
     counter: AtomicU64,
     nonce: u64,
     /// (presence, read receipts, typing) as the user set them on the server. All on until the server says otherwise.
@@ -402,7 +415,23 @@ impl Inner {
     }
 
     async fn blocking<T: Send + 'static>(&self, f: impl FnOnce() -> Result<T, CoreError> + Send + 'static) -> Result<T, CoreError> {
-        self.handle.spawn_blocking(f).await.map_err(|e| CoreError::Internal(e.to_string()))?
+        // A call that cannot get a thread has to come back as an error. `spawn_blocking` does not fail when the pool is
+        // full - it queues the task, and the caller waits for something that will not start until a thread frees. If a
+        // thread never frees, the call never returns and nothing anywhere says why, which is how a client stops working
+        // with no message at all. Five seconds is longer than a healthy call ever waits.
+        let permit = match tokio::time::timeout(BLOCKING_WAIT, self.busy.clone().acquire_owned()).await {
+            Ok(Ok(p)) => p,
+            Ok(Err(_)) => return Err(CoreError::Internal("the client's call pool is closed".into())),
+            Err(_) => return Err(CoreError::Busy),
+        };
+        self.handle
+            .spawn_blocking(move || {
+                let out = f();
+                drop(permit);
+                out
+            })
+            .await
+            .map_err(|e| CoreError::Internal(e.to_string()))?
     }
 
     /// Reads the privacy toggles from the server into memory, so typing and receipts respect them.
@@ -1117,7 +1146,11 @@ impl Core {
     /// With `persist_token` false the token is never written to disk: the host app keeps it
     /// in a secure store and calls `restore_session` on start.
     pub fn open(data_dir: Option<&str>, persist_token: bool) -> Result<Core, CoreError> {
-        let rt = Builder::new_multi_thread().worker_threads(1).max_blocking_threads(4).thread_name("kokogram-core").enable_all().build().map_err(|e| CoreError::Internal(e.to_string()))?;
+        // The blocking pool is where every network call runs. Four was not a considered number for a client with
+        // seventeen call sites plus state polls, and a full pool made a call wait on a thread that might never come -
+        // silently, because tokio queues a spawn_blocking rather than failing it. `BLOCKING_CAP` is both the pool size
+        // and the number of calls allowed to be waiting for one; see `blocking`.
+        let rt = Builder::new_multi_thread().worker_threads(2).max_blocking_threads(BLOCKING_CAP).thread_name("kokogram-core").enable_all().build().map_err(|e| CoreError::Internal(e.to_string()))?;
         let path = match data_dir {
             Some(d) => {
                 std::fs::create_dir_all(d).map_err(|e| CoreError::Internal(e.to_string()))?;
@@ -1158,6 +1191,7 @@ impl Core {
             conn: Mutex::new(None),
             flush: tokio::sync::Mutex::new(()),
             keys: tokio::sync::Mutex::new(()),
+            busy: std::sync::Arc::new(tokio::sync::Semaphore::new(BLOCKING_CAP)),
             counter: AtomicU64::new(0),
             nonce: nanos(),
             privacy: Mutex::new((true, true, true)),
@@ -1841,5 +1875,40 @@ mod split_tests {
     fn an_unknown_cap_still_sends_rather_than_building_one_oversized_frame() {
         let parts = Inner::split_envelopes(devices(3), 0);
         assert_eq!(parts.len(), 3);
+    }
+}
+
+#[cfg(test)]
+mod busy_tests {
+    use super::*;
+
+    /// A call that cannot get a thread comes back saying the client is busy, instead of waiting on a thread that may
+    /// never come. Before this guard, `spawn_blocking` queued the task and the caller awaited a task that would not
+    /// start - no error, no timeout, nothing anywhere to say why the client had stopped working.
+    #[test]
+    fn a_call_with_no_free_thread_is_told_the_client_is_busy() {
+        let core = Core::open(None, false).unwrap();
+        core.block_on(async {
+            let mut held = Vec::new();
+            for _ in 0..BLOCKING_CAP {
+                held.push(core.inner.busy.clone().acquire_owned().await.unwrap());
+            }
+            let started = std::time::Instant::now();
+            let r = core.inner.blocking(|| Ok::<i32, CoreError>(1)).await;
+            assert!(
+                matches!(r, Err(CoreError::Busy)),
+                "with every slot taken the call must say the client is busy",
+            );
+            assert!(
+                started.elapsed() >= BLOCKING_WAIT,
+                "it must wait for a slot before giving up, not fail at once: {:?}",
+                started.elapsed(),
+            );
+            drop(held);
+            match core.inner.blocking(|| Ok::<i32, CoreError>(2)).await {
+                Ok(v) => assert_eq!(v, 2),
+                Err(_) => panic!("a call with a free slot must work again"),
+            }
+        });
     }
 }

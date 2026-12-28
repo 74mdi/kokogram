@@ -33,6 +33,9 @@ impl From<core::CoreError> for FfiError {
             E::Server(reason) => FfiError::Server { reason },
             E::NotSignedIn => FfiError::NotSignedIn,
             E::Internal(reason) => FfiError::Internal { reason },
+            // Transient and retryable, which is what the Network error already means to every client. A new variant
+            // would change the generated bindings for a condition the callers treat the same way.
+            E::Busy => FfiError::Network { reason: "the client is busy; try again".into() },
         }
     }
 }

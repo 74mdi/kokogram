@@ -921,3 +921,23 @@ the moment a call hangs. Adding that to a probe is the next step, and it is a sm
 
 The negative results are worth keeping: two mechanisms that would each have been a satisfying story are not what happened,
 and the next person should not spend the same afternoon on them.
+
+### A full pool now says so, and the runtime has room
+
+Two changes, both because of what the markers showed rather than because of a theory about the pin switch:
+
+- `max_blocking_threads` was 4 and is now `BLOCKING_CAP` = 24, with two worker threads instead of one. Four was not a
+  considered number for a client with seventeen blocking call sites plus state polls, and a single worker meant anything
+  that stalled it stalled every call.
+- `blocking()` takes a slot from a semaphore before spawning, and waits at most five seconds for one. With no slot it
+  returns `CoreError::Busy` - "the client is busy; try again" - instead of awaiting a task that may never start. That was
+  the actual hazard: `spawn_blocking` does not fail when the pool is full, it queues, and the caller waits with no error
+  and no timeout. One stuck closure was enough to stop every network call in the client for good.
+
+`busy_tests::a_call_with_no_free_thread_is_told_the_client_is_busy` holds it: every slot taken, the next call returns
+`Busy` after the wait rather than hanging, and it works again once a slot frees. The whole core suite passes here (58
+tests) and the FFI crate compiles.
+
+What this does not do is claim to be the cause of the pin switch hang. The probe in flight asks that question directly -
+whether a message from the other side still arrives while the flags call is hanging - and until it answers, this is a
+hazard removed rather than a defect explained.
