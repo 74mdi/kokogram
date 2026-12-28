@@ -123,6 +123,27 @@ class SheetUiTest {
         println("PROBE muted by text: mutedTaps=$mutedTaps closed=$closed")
     }
 
+    /** The real Sheet with one switch in it, and with three, to see whether the number of rows is what matters. */
+    private fun realSheet(name: String, rows: Int) {
+        var taps = 0
+        var closed = 0
+        val on = mutableStateOf(false)
+        rule.setContent {
+            KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
+                Sheet("chat", "shield", { closed++ }) {
+                    Toggle("pinned", on.value) { on.value = it; taps++ }
+                    if (rows > 1) { Toggle("muted", false) { }; Toggle("archived", false) { } }
+                }
+            }
+        }
+        rule.onNodeWithContentDescription("pinned").performClick()
+        println("PROBE real Sheet with $name: taps=$taps on=${on.value} closed=$closed")
+    }
+
+    @Test fun realSheetOneRow() = realSheet("one switch", rows = 1)
+
+    @Test fun realSheetThreeRows() = realSheet("three switches", rows = 3)
+
     /** The same switch with nothing around it: is the control itself able to take a tap? */
     @Test fun aSwitchOnItsOwnTakesATap() {
         var taps = 0
