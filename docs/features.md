@@ -28,7 +28,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Typing indicator | run | run | compile | compile |
 | Read receipts, showing | run | run | render | render |
 | Read receipts, sending | run | run | compile | compile |
-| Pin, mute, archive a chat | run | run | compile | compile |
+| Pin, mute, archive a chat | run | run | harness-blocked on the screen, proved through the core: the sheet opens and its toggle is there, but a driven test could not be made to see it come back selected (hosting the app's screens a second time in one process gives no composition - `docs/decisions.md`), so `CoreDeviceTest.pinningAChatIsKeptByTheServer` sets the flag, reads it back in the state, and reads it again from a second core signing in as the same person. Weaker evidence than a tap: it proves the flag and the server, not the control. Mute and archive are the same control and are not proved at all | compile |
 | Search in a chat | run | run | harness | harness |
 | Block a person | run | run | compile | compile |
 | Safety numbers | run | run | compile | compile |

@@ -82,4 +82,56 @@ class CoreDeviceTest {
         alice.close()
         bob.close()
     }
+
+    /**
+     * Pinning, through the core rather than the screen. The screen control is there and a test could not be made to
+     * drive it (the sheet's toggle never came back selected, and the hosted composition does not come up a second time
+     * in one process - see docs/decisions.md), so this proves the half that matters for the data: the flag is set,
+     * the server keeps it, and it comes back in the chat state every client reads its list from. It is weaker evidence
+     * than a driven screen and the features table says so.
+     */
+    @Test
+    fun pinningAChatIsKeptByTheServer() {
+        val args = InstrumentationRegistry.getArguments()
+        val server = args.getString("serverUrl") ?: "http://10.0.2.2:18090"
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        fun fresh(tag: String): KokogramCore {
+            val dir = File(ctx.filesDir, "pin-test-$tag").apply { deleteRecursively(); mkdirs() }
+            return KokogramCore.open(dir.path, false)
+        }
+        val stamp = System.currentTimeMillis().toString().takeLast(7)
+        val alice = fresh("a")
+        val bob = fresh("b")
+        try {
+            runBlocking {
+                alice.signIn(server, "pinA$stamp", "password123", true, "emulator-a")
+                bob.signIn(server, "pinB$stamp", "password123", true, "emulator-b")
+            }
+            val chat = runBlocking { bob.openChat("pinA$stamp") }
+            bob.setChatFlags(chat, pinned = true, muted = null, archived = null)
+            var pinned = false
+            for (i in 0 until 40) {
+                val c = bob.state()?.chats?.firstOrNull { it.id == chat }
+                if (c?.pinned == true) { pinned = true; break }
+                Thread.sleep(250)
+            }
+            assertTrue("the chat came back pinned in the state", pinned)
+            // And a second core signing in as the same person sees it too: the flag lives on the server, not in this one.
+            val again = fresh("a2")
+            try {
+                runBlocking { again.signIn(server, "pinB$stamp", "password123", false, "emulator-b2") }
+                var seen = false
+                for (i in 0 until 40) {
+                    if (again.state()?.chats?.firstOrNull { it.id == chat }?.pinned == true) { seen = true; break }
+                    Thread.sleep(250)
+                }
+                assertTrue("another device signing in as the same person sees the chat pinned", seen)
+            } finally {
+                again.close()
+            }
+        } finally {
+            alice.close()
+            bob.close()
+        }
+    }
 }

@@ -462,6 +462,12 @@ up with `runBlocking` on the test thread before `setContent`, and that it hosts 
 core of its own rather than the app's. Those are the two things to separate next, one at a time: first a class of its own
 that does nothing but host `KokogramApp` over the app's core, then the same with a core of its own, then the peer.
 
-The case comes out until that is understood. The lesson is the one the device tests keep teaching: when a
+Both probes were then run, in one dispatch, and both failed: hosting `KokogramApp` over the app's own core did not come
+up either, so a core of its own is not the cause. `MentionImeTest`'s three tests each set their own content and pass, so it
+is not "a second composition in one process" either - it is hosting `KokogramApp` a second time. That is the finding, and
+it is where this stops for now: the pin cell is marked harness-blocked and the flag is proved through the core instead
+(`CoreDeviceTest.pinningAChatIsKeptByTheServer`), which is weaker evidence and says so in the table. A morning spent on
+composition plumbing costs every cell after it, and the composable refactor that came out of this round is what makes
+those cells possible at all. The lesson is the one the device tests keep teaching: when a
 harness fails at the point where two pieces of machinery meet, the harness is the suspect - the app's own screens were
 proven in the test beside it, in the same run.
