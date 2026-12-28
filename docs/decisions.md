@@ -851,3 +851,51 @@ main clock after the interaction (`rule.mainClock.autoAdvance = true` and a `wai
 coroutine dispatcher runs at all under the compose test rule, which is a different investigation from the control. Until
 then the device cells stay `@Ignore`d with their reasons, and the JVM cells - the sheet body's controls, which take their
 state as parameters - are the ones that can be proved tonight.
+
+### Three markers in one run: the call starts and never comes back
+
+With the error made visible (0a1b3f6), `Model.setFlag` on a probe branch records three markers into a list the failing
+assertion prints - the only channel that survives, since a device test's stdout never reaches the report and `logcat -d`
+hangs on this emulator. One run (52315377171) then said it in a line:
+
+```
+trace=[entered setFlag(chat=12 pinned=null), act body started,
+       entered setFlag(chat=12 pinned=true), act body started,
+       entered setFlag(chat=12 pinned=true), act body started]
+```
+
+The first pair is the muted click, the second the pinned click, the third the direct call. So the click reaches the model,
+the callback fires, the coroutine body starts - three times over - and `setChatFlags returned` never appears for any of
+them. The server log for that run has no settings request from that process either.
+
+So the defect is neither a dead control nor a stale model: **the suspend FFI call never returns and never sends**. Every
+earlier reading was a symptom of that one fact - no request because the call never got that far, no error because a hang
+raises nothing, no state change because nothing came back.
+
+### The likely cause, read out of the core: four blocking threads and one worker
+
+The runtime, from `Core::open`:
+
+```rust
+Builder::new_multi_thread().worker_threads(1).max_blocking_threads(4).thread_name("kokogram-core").enable_all().build()
+```
+
+One worker thread and **four blocking threads**, and every network call goes through the blocking pool: `api_post`,
+`api_get`, `api_put`, the state refresh, the key fetches, the bundle fetch, sign-in - seventeen call sites of
+`self.blocking(...)`, each one `spawn_blocking`. A `spawn_blocking` task that cannot get a thread does not fail and does
+not time out; it queues, and the future awaiting it waits forever.
+
+That is the shape of everything measured today. Early in a process the pool is free, so sign-up, the first state fetches
+and `openChat` all complete - which is why `startChat` reached the server in the same process where the flag write did
+not. Once a running app's background work - the websocket, presence, key counts, the appearance and name syncs, the state
+polls - occupies those four threads, the next call queues behind them. No request leaves, no error is raised, the
+coroutine parks, and the switch does nothing. On the JVM there is no core at all, and in `CoreDeviceTest` the core is bare
+with no app driving background work, which is why neither ever saw it.
+
+If that is right, a click on `block` - one more blocking call on the same pool - should hang too, and the app should still
+be responsive, because nothing is blocking the UI thread.
+
+The fix is not to raise the number and move on. Four blocking threads for a client that holds a websocket and polls state
+is too few by construction, and a long-lived connection has no business occupying a blocking thread at all. Both need
+looking at, and the test that fails before the fix is a core test that makes more concurrent calls than there are threads
+and asserts they all come back.
