@@ -13,9 +13,13 @@ on:
   # packaged app is built only for a release: a pull request builds the simulator core and runs XCTest.
   pull_request:
     branches: [main]
+  # Every night, because the work here goes straight to main: a pull request trigger alone meant the iOS tests never ran
+  # at all, and a job that never runs is not a passing job. Tests only - the packaged app stays a release step.
+  schedule:
+    - cron: "0 4 * * *"
 jobs:
   ipa:
-    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.package)
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.package)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
