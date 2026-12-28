@@ -127,6 +127,28 @@ jobs:
           path: kokogram-windows-x86_64.zip
           if-no-files-found: error
 
+  no-probe-code-on-main:
+    # Probe code lives on branches: a device probe carries markers inside Model and a test class that only exists to
+    # answer a question. Twice it reached main by a push that named main while a probe branch was checked out, and a
+    # pre-push hook cannot be relied on in an environment that turns hooks off. This asks the repo instead of the person.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: main carries no probe code
+        run: |
+          fail=0
+          if find android -name 'PinProbeTest.kt' | grep -q .; then
+            echo "::error::a probe test class is on main: $(find android -name 'PinProbeTest.kt')"
+            fail=1
+          fi
+          if grep -rn "trace.add" android/app/src/main/java/app/kokogram/Model.kt; then
+            echo "::error::probe markers are in Model on main"
+            fail=1
+          fi
+          test "$fail" = 0 || exit 1
+          echo "main carries no probe test class and no probe markers"
+
   # Every push and pull request, like the other jobs: a push to main must not be able to carry a broken
   # Kotlin build, which is exactly what an FFI method without its regenerated bindings is.
   android-tests:
