@@ -117,6 +117,16 @@ class PinProbeTest {
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isEmpty() }
         }.isSuccess
 
+        // The driver question, asked the way a person would notice it: while the flags call is hanging, have the other
+        // account send a message and see whether it arrives on this screen. A message arriving means the runtime is
+        // driving and the websocket is being polled, so the flags task is being dropped between spawn and poll rather
+        // than never scheduled. Nothing arriving means the driver itself is dead.
+        val peerChat = runBlocking { peerCore.openChat(me) }
+        val arrived = runCatching {
+            runBlocking { peerCore.send(peerChat, "are you alive", null) }
+            rule.waitUntil(25_000) { rule.onAllNodesWithText("are you alive", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        }.isSuccess
+
         // And the model's own call, with the control out of the way.
         rule.runOnIdle { model.setFlag(chat, pinned = true) }
         val direct = runCatching {
@@ -134,7 +144,7 @@ class PinProbeTest {
                 "mutedLanded=$mutedLanded coreMuted=$coreMuted " +
                 "pinnedClickedLanded=$clicked corePinnedAfterClick=$coreAfterClick " +
                 "directLanded=$direct corePinnedAfterDirect=$coreAfterDirect toggleAfter=$nodeAfter " +
-                "error=${model.error} chat=$chat blockLanded=$blockLanded uiAlive=$uiAlive blocked=${model.blocked} trace=${model.trace}",
+                "error=${model.error} chat=$chat blockLanded=$blockLanded uiAlive=$uiAlive messageArrived=$arrived blocked=${model.blocked} trace=${model.trace}",
         )
     }
 }
