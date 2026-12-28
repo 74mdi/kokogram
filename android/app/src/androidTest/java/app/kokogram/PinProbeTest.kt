@@ -102,35 +102,10 @@ class PinProbeTest {
         }.isSuccess
         val coreAfterClick = model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned
 
-        // A different model call that also goes over the network, from the same sheet and the same click path: if this
-        // one returns and the flags one does not, the hang is inside set_chat_flags. If both hang, it is how the app
-        // drives the FFI from a click.
-        val blockLanded = runCatching {
-            rule.onNodeWithContentDescription("block $peer").performScrollTo().performClick()
-            rule.waitUntil(15_000) { model.blocked.contains(peer) }
-        }.isSuccess
-
-        // Is the app still alive while the flags call is hanging? Closing the sheet needs the UI thread, so this says
-        // whether a thread is blocked or a coroutine is waiting for a completion that never arrives.
-        val uiAlive = runCatching {
-            rule.onNodeWithContentDescription("close").performClick()
-            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isEmpty() }
-        }.isSuccess
-
-        // The driver question, asked the way a person would notice it: while the flags call is hanging, have the other
-        // account send a message and see whether it arrives on this screen. A message arriving means the runtime is
-        // driving and the websocket is being polled, so the flags task is being dropped between spawn and poll rather
-        // than never scheduled. Nothing arriving means the driver itself is dead.
-        val peerChat = runBlocking { peerCore.openChat(me) }
-        val arrived = runCatching {
-            runBlocking { peerCore.send(peerChat, "are you alive", null) }
-            rule.waitUntil(25_000) { rule.onAllNodesWithText("are you alive", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        }.isSuccess
-
         // And the model's own call, with the control out of the way.
         rule.runOnIdle { model.setFlag(chat, pinned = true) }
         val direct = runCatching {
-            rule.waitUntil(60_000) {
+            rule.waitUntil(15_000) {
                 rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
                     .any { it.config.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.On }
             }
@@ -144,7 +119,7 @@ class PinProbeTest {
                 "mutedLanded=$mutedLanded coreMuted=$coreMuted " +
                 "pinnedClickedLanded=$clicked corePinnedAfterClick=$coreAfterClick " +
                 "directLanded=$direct corePinnedAfterDirect=$coreAfterDirect toggleAfter=$nodeAfter " +
-                "error=${model.error} chat=$chat blockLanded=$blockLanded uiAlive=$uiAlive messageArrived=$arrived blocked=${model.blocked} trace=${model.trace}",
+                "error=${model.error} chat=$chat",
         )
     }
 }
