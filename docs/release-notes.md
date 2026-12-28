@@ -1,4 +1,4 @@
-Kokogram 0.12.5 keeps a message the server refuses, and says so instead of losing it.
+Kokogram 0.12.6 keeps a message the server refuses, and says so instead of losing it.
 
 What is new:
 
@@ -7,8 +7,9 @@ What is new:
   was the only sign anything had happened. The chat now shows "sending" while a message is on its way, and "not sent -
   tap to try again" when the server refused it, with the words still on the screen. A tap tries again, and a message is
   never retried on its own, because a refusal that will not change is not something a retry fixes.
-- This release also carries the change 0.12.4 was cut for. 0.12.4's tag did not publish: its release run could not get a
-  macOS runner for the iOS build, and the publish step waited on it. The tag stays where it is.
+- Releases no longer wait for an iOS build that may never start. 0.12.4 and 0.12.5 were both tagged and neither
+  published: their release runs could not get a macOS runner for the iOS build, and the publish step waited on it. Those
+  tags stay where they are, and this release carries the fix they were cut for.
 
 What was and was not run, per client:
 

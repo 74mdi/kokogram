@@ -4,6 +4,14 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.6] - 2026-12-28
+
+- The release publishes even when the iOS build cannot be started. `continue-on-error` on that job did not help: GitHub
+  reports an unacquired macOS runner as cancelled, and a cancelled job in a dependency fails the job that waits on it
+  whatever its own setting says. The publish job now runs regardless and requires the desktop and Android artifacts
+  itself, so a missing iOS build is a note on the release rather than a reason not to have one. 0.12.4 and 0.12.5 were
+  both tagged and neither published for this reason; their tags stay where they are, and this release carries their fix.
+
 ## [0.12.5] - 2026-12-28
 
 - A message the server refuses is kept and says so. It used to disappear: the chat is written before the server has it, so
