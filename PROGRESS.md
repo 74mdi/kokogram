@@ -3,7 +3,7 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-12-28 (0.12.3 published; pinning a chat is proved on a phone by a named test - the cause of the day-long defect was the core's blocking pool, not the switch - and the block action and safety numbers are proved on the JVM; the Android screens are now driven on the emulator, not only the core; the web client alerts from a background tab, driven end to end by
+Last updated: 2026-12-28 (0.12.4 published; a message the server refuses is kept and says so; pinning a chat is proved on a phone by a named test - the cause of the day-long defect was the core's blocking pool, not the switch - and the block action and safety numbers are proved on the JVM; the Android screens are now driven on the emulator, not only the core; the web client alerts from a background tab, driven end to end by
 `web/e2e/notify.mjs`; the Android emulator job proves a message from another account arriving on a device).
 
 The Android app's own screens are driven on the emulator now: `AppFlowTest` signs up, passes the recovery gate, opens
@@ -939,6 +939,19 @@ name yet.
 
 The switch, the sheet and the model were right the whole time. What made the defect hard was that every harness test
 passed: the JVM cannot see a call that never returns from the platform underneath it.
+
+## A message the server refuses is kept, and says so
+
+A messenger writes the message to the phone before the server has it, so a refusal is a case the screen can get wrong in
+the worst way: 0.12.3 deleted the row, the composer had already cleared, and a banner that goes away was the only sign the
+words had ever existed. From 0.12.4 the outbox keeps the refused message with a failed flag, the flush stops retrying it on
+its own (a refusal that will not change is not something a retry fixes), and the chat draws what the phone is holding:
+"sending" while it is on its way, "not sent - tap to try again" when it was refused, with the words still on the screen
+either way. The flag arrives through an additive migration, so an existing install keeps its history.
+
+Proved twice: `a_refused_message_is_kept_and_says_it_failed` against a real server (refused, kept, marked, retried after
+unblocking, delivered) and `PendingMessageTest` on the JVM (both states, and only the refused one is a control). No device
+run was spent: the claim is about what the screen draws from the model's own state, and both halves are covered.
 
 ## Standing constraints
 
