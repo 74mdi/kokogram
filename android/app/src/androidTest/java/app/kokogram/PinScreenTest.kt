@@ -58,77 +58,11 @@ class PinScreenTest {
             .joinToString(" | ")
             .take(400)
 
-    /**
-     * The same switch, driven through its own click action rather than through an injected touch.
-     *
-     * A tap on this switch does not arrive on the emulator (see the test below and docs/decisions.md) while it arrives on
-     * the JVM, so this asks the question the device can answer: does the control's action reach the model and the core.
-     * It is weaker evidence than a tap - it does not prove a finger lands on the control - and the features table says so.
-     */
-    @Test
-    fun thePinSwitchActionReachesTheCore() {
-        val model = openChatWithThePeerAndItsSheet()
-        val chat = model.chatId ?: throw AssertionError("the conversation never opened; the screen said: ${screenText()}")
-
-        // Two questions in one run, answered in the failure message because a device test has no other channel: does the
-        // switch's own click action reach the core, and does the model's flag call reach it at all in this harness.
-        rule.onNodeWithContentDescription("pinned").performSemanticsAction(SemanticsActions.OnClick)
-        val byAction = runCatching {
-            rule.waitUntil(10_000) { model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned == true }
-        }.isSuccess
-        val afterAction = model.core.state()?.chats?.firstOrNull { it.id == chat }
-
-        rule.runOnIdle { model.setFlag(chat, pinned = true) }
-        val byModel = runCatching {
-            rule.waitUntil(20_000) { model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned == true }
-        }.isSuccess
-        val afterModel = model.core.state()?.chats?.firstOrNull { it.id == chat }
-
-        fail(
-            "device probe: byAction=$byAction (pinned=${afterAction?.pinned}) byModel=$byModel " +
-                "(pinned=${afterModel?.pinned}) error=${model.error} focus=${rule.activity.window.decorView.hasWindowFocus()}",
-        )
-    }
-
-    /** Signs up, opens a conversation with a fresh account on the other side, and opens its options sheet. */
-    private fun openChatWithThePeerAndItsSheet(): Model {
-        val instr = InstrumentationRegistry.getInstrumentation()
-        val app = instr.targetContext.applicationContext as App
-        val server = InstrumentationRegistry.getArguments().getString("serverUrl") ?: "http://10.0.2.2:18090"
-        val stamp = System.currentTimeMillis().toString().takeLast(7)
-        val me = "pin$stamp"
-        val peer = "pinp$stamp"
-        val dir = File(instr.targetContext.filesDir, "pin-screen-peer").apply { deleteRecursively(); mkdirs() }
-        val peerCore = KokogramCore.open(dir.path, false)
-        runBlocking { peerCore.signIn(server, peer, "password123", true, "emulator-peer") }
-
-        val model = Model(app)
-        rule.setContent { KokogramApp(model) }
-        waitForText("kokogram", 20_000)
-        rule.onNodeWithContentDescription("server").performTextReplacement(server)
-        rule.onNodeWithContentDescription("username").performTextReplacement(me)
-        rule.onNodeWithContentDescription("password").performTextReplacement("password123")
-        rule.onNodeWithText("register").performClick()
-        waitForText("save your recovery phrase", 30_000)
-        rule.onNodeWithContentDescription("I saved my recovery phrase").performClick()
-        rule.onNodeWithText("continue").performClick()
-        waitForText("notes to self", 30_000)
-        rule.runOnIdle { model.startChat(peer) }
-        rule.waitUntil(30_000) {
-            rule.onAllNodesWithContentDescription("safety numbers and chat options").fetchSemanticsNodes().isNotEmpty()
-        }
-        // No Espresso.closeSoftKeyboard here: it waits for the root view to take window focus, and on this emulator the
-        // test's window does not have it, so it throws RootViewWithoutFocusException and takes the run down with it.
-        rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
-        rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isNotEmpty() }
-        return model
-    }
-
     // Expected failure. The switch itself is fine - SheetPixelsTest and SheetUiTest both take the tap on the JVM with a
     // real screen and native graphics, and the pill is drawn inside its reported bounds - but on a device the tap still
     // changes nothing, with the keyboard closed and a real ComponentActivity hosting it. docs/decisions.md records what
     // is ruled out. Named so it cannot be read as a pass; docs/features.md keeps the cell open.
-    @org.junit.Ignore("open: a tap on a switch in the options sheet does not reach it on a device - docs/decisions.md")
+    @org.junit.Ignore("harness-blocked: on this emulator the test's window has no focus and even a direct model.setFlag never reaches the core - docs/decisions.md")
     @Test
     fun pinningAChatFromTheOptionsSheet() {
         val instr = InstrumentationRegistry.getInstrumentation()

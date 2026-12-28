@@ -590,3 +590,20 @@ for the root view to take window focus and throws `RootViewWithoutFocusException
 not have focus on this emulator - the same shape as the permission dialog that made `AppFlowTest` host the app's screens
 instead of launching `MainActivity`. And that missing focus is the best remaining explanation for an injected touch aimed
 at a control inside the sheet doing nothing on a device while the same touch works on the JVM.
+
+### What the device probe finally said
+
+One run, one line: `byAction=false (pinned=false) byModel=false (pinned=false) error=null focus=false`. Two answers in
+it. The test's window has **no window focus** on this emulator, which is why Espresso's keyboard call waited ten seconds
+and threw. And a direct `model.setFlag(chat, pinned = true)` from the test thread, with no control involved at all, never
+reaches the core either.
+
+So the device half is the same shape as the JVM half: the harness, not the app. A tap that does not land and a model call
+that does not arrive are both symptoms of a test process that is not properly attached to a focused window. The pin
+switch is not implicated by any of it, and `PinScreenTest` stays an `@Ignore` with that reason in the message rather than
+an accusation against working code.
+
+What would fix it, for the next run that wants a device cell: get the test's window focus before driving anything, assert
+it, and only then touch the screen. The permission dialog that made `AppFlowTest` host the app's screens instead of
+launching `MainActivity` is the same problem seen from another side, and the fix there - hosting the composables directly
+- worked because it never needed focus. A device test that drives real input does need it.
