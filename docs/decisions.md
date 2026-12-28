@@ -681,6 +681,35 @@ it has ever been: the touch itself, and the one thing that differs between the d
 does not - the rule shape. `AppFlowTest` drives sign-up, send, edit, reply and delete through `createComposeRule()` and
 every one of those taps lands; `PinScreenTest` uses `createAndroidComposeRule<ComponentActivity>()`. That is one
 question, asked once, on a branch so the nightly keeps meaning what it means.
+
+### Then it is not the harness, and the label has to change
+
+Three ways a semantics click reaches a control and the state still does not change were checked by reading the files,
+because they cost nothing and the label depends on them:
+
+1. **The assertion runs before the write lands.** No: the test waits up to twenty seconds with `waitUntil` for the toggle
+   to read on. That is the trap the `byModel` probe fell into, in a different place, and it is not this one.
+2. **The node carrying the click is a wrapper.** No: `Toggle` puts `toggleable` and the `contentDescription` on the same
+   `Row`, so the node `onNodeWithContentDescription("pinned")` resolves to is the control itself, with its own `OnClick`
+   action. There is no second node with that description either - the label inside is text, not a description.
+3. **The callback writes to a different model.** No: `ChatSheet(model, chat)` is built from `model.state` and the toggle
+   calls `m.setFlag(chat.id, ...)` on that same instance, so the write goes to the model the screen renders.
+
+And the input method is not it either: both `PinScreenTest` and the device tests that work use `performClick()`, which
+dispatches the `OnClick` semantics action directly. There is no `performTouchInput` in the device tests at all, so a
+scroll container cannot be eating a touch stream that was never injected.
+
+That leaves the honest sentence, and it is not "harness-blocked": **a semantics click reaches the pin switch on a device
+and the flag does not arrive, where the same click on the same control works on the JVM.** Something in the app's path
+from that control to `Model.setFlag` on a device is wrong, or the click is not reaching the callback, and no cause has
+been found yet. It is a defect with no cause found, and the features table says that rather than folding it into the
+harness.
+
+What is still proved, and is not withdrawn: `SheetUiTest` and `SheetPixelsTest` for the control and its pixels on the
+JVM, `CoreDeviceTest.pinningAChatIsKeptByTheServer` and `theNoteToSelfChatCanBePinnedToo` for the flag and the server on
+a device. The gap is one link: the control to the model, on a phone. The next run that touches this should probe whether
+the callback runs at all (a counter incremented inside the `onValueChange` lambda, reported through a failing assertion),
+because that single reading separates "the click never fires" from "the write never lands".
  That is a tap bug with a narrow search space rather than a
 broken harness with a broad one, and it puts the pin cell back in the same family as the JVM half - where the tap was also
 the fault and the app was not. The next attempts belong there: the switch's reported bounds against the window on a
