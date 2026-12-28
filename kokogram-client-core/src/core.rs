@@ -25,7 +25,8 @@ const DEAD_AFTER: Duration = Duration::from_secs(60);
 /// how many threads ordinary use actually held. Written to `<data dir>/blocking-high-water` whenever it rises.
 static IN_FLIGHT: AtomicUsize = AtomicUsize::new(0);
 static HIGH_WATER: AtomicUsize = AtomicUsize::new(0);
-static HIGH_WATER_FILE: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+// The path belongs to the core, not to the process: a test (or a phone that opens a second core) must not take the
+// first core's file away and leave it reading a zero while the calls are counted elsewhere.
 
 /// Writes the mark where a device can read it. Its own function so a test can prove the write without depending on a
 /// process-wide counter that other tests in the same binary also move.
@@ -168,6 +169,8 @@ struct Inner {
     conn: Mutex<Option<tokio::task::JoinHandle<()>>>,
     /// Serializes outbox flushes and key setup so two tasks never seal the same message twice.
     flush: tokio::sync::Mutex<()>,
+    /// Where this core writes its blocking high-water mark, when it was given a directory.
+    high_water_path: Mutex<Option<std::path::PathBuf>>,
     keys: tokio::sync::Mutex<()>,
     /// Bounds the calls that may be waiting for a blocking thread, so that a call which cannot get one fails instead
     /// of waiting forever. See `blocking`.
@@ -449,13 +452,16 @@ impl Inner {
             Ok(Err(_)) => return Err(CoreError::Internal("the client's call pool is closed".into())),
             Err(_) => return Err(CoreError::Busy),
         };
+        // Cloned before the spawn: the closure must be 'static, and the path belongs to this core rather than to the
+        // process, so a second core cannot take the first one's file away.
+        let hw_path = lock(&self.high_water_path).clone();
         self.handle
             .spawn_blocking(move || {
                 let _counted = InFlight;
                 let now = IN_FLIGHT.fetch_add(1, Ordering::SeqCst) + 1;
                 if HIGH_WATER.fetch_max(now, Ordering::SeqCst) < now {
                     // Only when it rises, so the file is written a handful of times in a session rather than per call.
-                    if let Some(path) = lock(&HIGH_WATER_FILE).as_ref() {
+                    if let Some(path) = hw_path.as_ref() {
                         write_high_water(path, now);
                     }
                 }
@@ -1197,10 +1203,7 @@ impl Core {
             None => ":memory:".to_string(),
         };
         // Where the blocking high-water mark is kept, so a device can be asked how many threads its own use holds.
-        *lock(&HIGH_WATER_FILE) = data_dir.map(|d| std::path::PathBuf::from(format!("{d}/blocking-high-water")));
-        if let Some(p) = lock(&HIGH_WATER_FILE).as_ref() {
-            write_high_water(p, HIGH_WATER.load(Ordering::SeqCst));
-        }
+
         let key = storage_key(data_dir)?;
         let cache = Cache::open(&path).map_err(|e| CoreError::Internal(e.to_string()))?;
         let (events, _) = broadcast::channel(256);
@@ -1228,6 +1231,7 @@ impl Core {
             wake: Notify::new(),
             conn: Mutex::new(None),
             flush: tokio::sync::Mutex::new(()),
+            high_water_path: Mutex::new(None),
             keys: tokio::sync::Mutex::new(()),
             busy: std::sync::Arc::new(tokio::sync::Semaphore::new(BLOCKING_CAP)),
             counter: AtomicU64::new(0),
@@ -1235,6 +1239,11 @@ impl Core {
             privacy: Mutex::new((true, true, true)),
             last_typing: Mutex::new(None),
         });
+        // The high-water file lives in the core's own directory, written when the mark rises.
+        *lock(&inner.high_water_path) = data_dir.map(|d| std::path::PathBuf::from(format!("{d}/blocking-high-water")));
+        if let Some(p) = lock(&inner.high_water_path).as_ref() {
+            write_high_water(p, HIGH_WATER.load(Ordering::SeqCst));
+        }
         inner.load_identity();
         let worker = inner.clone();
         rt.handle().spawn(async move { worker.inbox_worker(inbox_rx).await });
