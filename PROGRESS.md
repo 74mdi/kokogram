@@ -40,7 +40,9 @@ called the core's `setChatFlags` outside a coroutine and the Kotlin compiler ref
 failed at `compileDebugAndroidTestKotlin`, and its own guard step then reported that no test report was produced, so
 nothing ran. The cause is that no job on a push compiled the instrumented sources: the JVM tests build the debug variant
 and androidTest is not part of it, so a broken test file could sit on main until the nightly emulator run reached it.
-The call is inside a coroutine now, and `ci.yml` compiles the device tests on every push - a minute, no emulator needed.
+The call is inside a coroutine now, and `ci.yml` compiles the device tests on every push - a minute, no emulator needed -
+and that step fails loudly if it finds no instrumented sources or produces no classes, so it cannot go green having built
+nothing.
 The run for the fix is what says whether the pin test itself passes.
 
 One thing 0.12.2's APK does that it should not: it advertises x86_64 while carrying no x86_64 core, because the ABI

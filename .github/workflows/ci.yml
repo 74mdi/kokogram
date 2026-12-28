@@ -148,9 +148,20 @@ jobs:
       # The instrumented sources compiled on every push, because nothing else does: the JVM tests above build the
       # debug variant but not androidTest, so a broken test file used to sit on main until the nightly emulator run
       # reached it. This compiles the same sources that run there, needs no emulator, and takes about a minute.
+      # It fails on its own if it finds no sources or produces no classes, so a moved directory cannot turn it into a
+      # green step that compiled nothing.
       - name: the device tests compile
         working-directory: android
-        run: ./gradlew compileDebugAndroidTestKotlin --no-daemon
+        run: |
+          src=app/src/androidTest/java/app/kokogram
+          sources=$(find "$src" -name '*.kt' | wc -l)
+          test "$sources" -gt 0 || { echo "::error::no instrumented test sources at $src, so this step would compile nothing"; exit 1; }
+          ./gradlew compileDebugAndroidTestKotlin --no-daemon
+          dir=$(find app/build -type d -path '*kotlin-classes/debugAndroidTest' | head -1)
+          test -n "$dir" || { echo "::error::the compile wrote no debugAndroidTest classes, so the device tests were not built"; exit 1; }
+          classes=$(find "$dir" -name '*.class' | wc -l)
+          test "$classes" -gt 0 || { echo "::error::$dir holds no classes, so the device tests were not built"; exit 1; }
+          echo "$sources instrumented source files compiled into $classes classes in $dir"
       # The chat row drawn to PNG by ChatRenderTest: a render, not a capture from a device.
       - uses: actions/upload-artifact@v4
         if: always()

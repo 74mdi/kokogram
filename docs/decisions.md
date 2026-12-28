@@ -475,12 +475,20 @@ proven in the test beside it, in the same run.
 ## The device test sources compile on every push
 
 `ci.yml`'s android job ran `testDebugUnitTest`, which builds the debug variant and the JVM test sources. It never compiled
-`androidTest`, so nothing on a push looked at the instrumented tests at all - and a pin test that called the core's suspend
-`setChatFlags` outside a coroutine sat on main until the nightly emulator run reached it and failed at
-`compileDebugAndroidTestKotlin`. A red main is the rule that keeps getting broken, and this was a new way to break it: not a
-wrong assertion but a file that does not build, in the only source set no push compiled.
+`androidTest`, so nothing on a push looked at the instrumented tests at all. A pin test that called the core's suspend
+`setChatFlags` outside a coroutine therefore sat on main until the nightly emulator run reached it, where the build failed at
+`compileDebugAndroidTestKotlin` and the job's own guard reported, correctly, that no test report existed and nothing had run.
+
+The reason the step exists, rather than a note that it was added: a test file that cannot compile sitting on main until the
+nightly is a worse failure than the push that exposed it. The push is one red run that names the file and the line; the
+nightly is up to a day of main claiming a suite it cannot build, and the next person to touch that source set inherits it.
+So the compile belongs on every push, and the rule it enforces is that main's instrumented tests build even when nothing runs
+them.
 
 The job now runs `./gradlew compileDebugAndroidTestKotlin` after the JVM tests. It needs no emulator and no device library,
-takes about a minute, and it compiles exactly the sources the emulator job runs. The rule that follows from it: a suspend
-call on the core is read off the generated bindings in `uniffi/kokogram_ffi/kokogram_ffi.kt` before the test is written,
-because a test that does not compile costs a full emulator run to find out.
+takes about a minute, and compiles exactly the sources the emulator job runs. The step is not allowed to pass by finding
+nothing: it counts the source files under `app/src/androidTest` before compiling and the classes the compile produced
+afterwards, and fails loudly on either being empty, so a moved directory cannot turn it into a green step that built
+nothing - the same failure shape the emulator job's "the tests actually ran" step exists to catch. The rule that follows for
+writing them: a core call's `suspend` marker is read off the generated bindings in `uniffi/kokogram_ffi/kokogram_ffi.kt`
+before the test is written, because a test that does not compile costs a full emulator run to discover.
