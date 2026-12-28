@@ -4,6 +4,13 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.7] - 2026-12-28
+
+- The dot in a chat header no longer says the other person is online when it only knows that this phone is connected. It
+  drew this device's own connection beside their name, so a direct message with someone whose app was closed read
+  "online". It now asks the core for that person's presence, says "you are offline" in words that name whose state it is
+  when this phone has no connection, and draws nothing when nothing is known.
+
 ## [0.12.6] - 2026-12-28
 
 - The release publishes even when the iOS build cannot be started. `continue-on-error` on that job did not help: GitHub
