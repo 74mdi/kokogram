@@ -21,6 +21,11 @@ jobs:
   ipa:
     if: github.event_name != 'pull_request' && github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.package)
     runs-on: macos-15
+    # Pending-allowed, not required. A macOS runner is a lottery - GitHub cancels these jobs with "was not acquired by
+    # Runner of type hosted" when arm64 capacity runs out - and an artifact that needs a coin toss cannot be the thing
+    # that decides whether a release publishes. The release says in its notes when the IPA is missing, and a later run
+    # attaches it to the same tag. A failure here still shows on the workflow, so nothing is hidden.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ios-core

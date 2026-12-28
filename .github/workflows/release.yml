@@ -113,7 +113,9 @@ jobs:
         with: { name: linux, path: dist }
       - uses: actions/download-artifact@v4
         with: { name: android, path: dist }
+      # Optional: the IPA needs a macOS runner, and a release does not wait for one to be handed out.
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with: { name: kokogram-ipa-unsigned, path: dist }
       - name: nothing but release files
         run: |
@@ -125,6 +127,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=${VERSION#v}
-          mv dist/kokogram-unsigned.ipa "dist/kokogram-$v-ios12-unsigned.ipa"
+          if [ -f dist/kokogram-unsigned.ipa ]; then
+            mv dist/kokogram-unsigned.ipa "dist/kokogram-$v-ios12-unsigned.ipa"
+          fi
           (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
-          gh release create "$VERSION" dist/* --title "Kokogram $VERSION" --notes-file docs/release-notes.md
+          # The notes say what is actually on the release, derived from the files that are here rather than written by
+          # hand, so the page and the assets cannot disagree. No date: the IPA is attached to this tag when a macOS
+          # runner appears, and a promised day that passes would be worse than no day at all.
+          notes=$(mktemp)
+          cat docs/release-notes.md > "$notes"
+          if ! ls dist/*.ipa >/dev/null 2>&1; then
+            printf '\nThe iOS build is not attached to this release yet: the macOS runner that builds it was not available. It is attached to this tag when one is.\n' >> "$notes"
+          fi
+          # If the release already exists, this run is attaching what it has to it - which is how an IPA that missed its
+          # tag gets onto the same release later without moving the tag or cutting a new version.
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release upload "$VERSION" dist/* --clobber
+          else
+            gh release create "$VERSION" dist/* --title "Kokogram $VERSION" --notes-file "$notes"
+          fi
