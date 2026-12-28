@@ -1,15 +1,19 @@
 package app.kokogram
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.kokogram.design.KokogramTheme
 import app.kokogram.design.ShapeName
 import app.kokogram.design.ThemeName
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,5 +63,28 @@ class SheetUiTest {
         }
         rule.onNodeWithContentDescription("close").assertIsDisplayed().performClick()
         assertEquals(1, closed)
+    }
+
+    /**
+     * The chat options sheet's switches. The pin switch is the one that could not be made to work on a device, and
+     * this says whether the switch itself is the problem or whether it is the device run: a tap here has to reach the
+     * callback and the switch has to read the value it took.
+     */
+    @Test fun aSwitchInsideASheetReportsTheFlipWhenTapped() {
+        var taps = 0
+        val pinned = mutableStateOf(false)
+        rule.setContent {
+            KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
+                Sheet("chat", "shield", {}) {
+                    Toggle("pinned", pinned.value) { pinned.value = it; taps++ }
+                    Toggle("muted", false) { }
+                    Toggle("archived", false) { }
+                }
+            }
+        }
+        rule.onNodeWithContentDescription("pinned").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals("the switch reported the tap", 1, taps)
+        assertTrue("the switch took the value the tap gave it", pinned.value)
+        rule.onNodeWithContentDescription("pinned").assertIsSelected()
     }
 }
