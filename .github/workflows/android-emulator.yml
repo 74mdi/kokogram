@@ -66,7 +66,9 @@ jobs:
       # under its own tag and this reads it whether the run passed or failed.
       - name: what the device probes wrote
         if: always()
-        run: adb logcat -d -s KOKOGRAM_PROBE || echo "(no probe output)"
+        # Bounded: a bare `logcat -d` hung on this emulator and would have taken the job to its timeout. The tail is
+        # enough for a probe and `timeout` means a stuck adb cannot turn a green run red.
+        run: timeout 60 adb logcat -d -t 5000 -s KOKOGRAM_PROBE || echo "(no probe output)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
