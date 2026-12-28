@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,7 +44,11 @@ fun Sheet(title: String, icon: String, onClose: () -> Unit, content: @Composable
     Box(Modifier.fillMaxSize().background(c.scrim).clickable(onClick = onClose), contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.92f).dp).clip(RoundedCornerShape(Kokogram.shape.lg.dp, Kokogram.shape.lg.dp, 0.dp, 0.dp))
-                .background(c.surface).clickable(enabled = false) {},
+                // A tap on the sheet must not reach the scrim behind it. This used to be `clickable(enabled = false) {}`,
+                // which keeps taps in but also declares a click action on the sheet's own node - a control that does
+                // nothing, in the tree, for anything that resolves a node and invokes its action. A gesture detector
+                // swallows the same taps and leaves no semantics behind, so nothing can mistake it for a control.
+                .background(c.surface).pointerInput(Unit) { detectTapGestures { } },
         ) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 KIcon(icon, null)
