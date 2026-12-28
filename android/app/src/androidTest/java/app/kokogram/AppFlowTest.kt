@@ -8,6 +8,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -90,7 +92,17 @@ class AppFlowTest {
         val edited = "hello again from the screen"
         rule.onNodeWithText(text, substring = true).performTouchInput { longClick() }
         rule.onNodeWithText("edit").performClick()
+        // The composer takes the message being edited from an effect that runs after the click; typing before it
+        // lands means it overwrites what was typed. Wait until the field holds the message, then replace it.
+        rule.waitUntil(20_000) {
+            rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
+                .any { it.config.getOrNull(SemanticsProperties.EditableText)?.text?.contains(text) == true }
+        }
         rule.onNode(hasSetTextAction()).performTextReplacement(edited)
+        rule.waitUntil(20_000) {
+            rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
+                .any { it.config.getOrNull(SemanticsProperties.EditableText)?.text == edited }
+        }
         rule.onNodeWithContentDescription("save").performClick()
         waitForText(edited, 20_000)
 
