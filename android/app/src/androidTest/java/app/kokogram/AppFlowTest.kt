@@ -129,6 +129,13 @@ class AppFlowTest {
         rule.onNodeWithContentDescription("close").performClick()
     }
 
+    /** Every piece of text on the screen, for a failure message that says what the app was actually showing. */
+    private fun screenText(): String =
+        rule.onAllNodes(SemanticsMatcher("anything") { true }).fetchSemanticsNodes()
+            .flatMap { node -> node.config.getOrNull(SemanticsProperties.Text)?.map { it.text }.orEmpty() }
+            .joinToString(" | ")
+            .take(400)
+
     /** Signs up through the app's own sign-in screen and gets past the recovery gate. */
     private fun signUp(model: Model, server: String, name: String) {
         waitForText("kokogram", 20_000)
@@ -136,7 +143,11 @@ class AppFlowTest {
         rule.onNodeWithContentDescription("username").performTextReplacement(name)
         rule.onNodeWithContentDescription("password").performTextReplacement("password123")
         rule.onNodeWithText("register").performClick()
-        waitForText("save your recovery phrase")
+        try {
+            waitForText("save your recovery phrase", 30_000)
+        } catch (e: Throwable) {
+            fail("signing up as $name did not reach the recovery gate; the screen said: ${screenText()}")
+        }
         rule.onNodeWithContentDescription("I saved my recovery phrase").performClick()
         rule.onNodeWithText("continue").performClick()
     }
