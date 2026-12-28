@@ -3,9 +3,13 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-12-28 (the web client now alerts from a background tab, driven end to end by
-`web/e2e/notify.mjs`; the Android emulator job now proves a message from another account arriving on a
-device; 0.12.1 is still the newest release).
+Last updated: 2026-12-28 (0.12.2 published; the web client alerts from a background tab, driven end to end by
+`web/e2e/notify.mjs`; the Android emulator job proves a message from another account arriving on a device).
+
+0.12.2 is published: https://github.com/74mdi/kokogram/releases/tag/v0.12.2 - seven assets, the arm64 APK's manifest
+says v0.12.2 and its sha256 matches the line in the published SHA256SUMS. Its release run finished green on the first
+try, so the AppImage runtime fetch that stopped 0.12.0 has stayed fixed. It carries the browser alert for a message in
+a tab you are not looking at, and the Android device test for the first message from another account.
 
 Android could send to itself on a device and nothing more: a note to self makes no session, fetches no bundle and
 opens nothing, so the first message from someone else - the path that has been failing occasionally on the web - had
