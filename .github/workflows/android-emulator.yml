@@ -72,6 +72,8 @@ jobs:
           # there would exist on the device and read as missing here.
           adb exec-out run-as app.kokogram cat files/pin-sheet.png > "${{ runner.temp }}/screens/pin-sheet.png" || echo "no picture was taken"
           test -s "${{ runner.temp }}/screens/pin-sheet.png" || rm -f "${{ runner.temp }}/screens/pin-sheet.png"
+          adb exec-out run-as app.kokogram cat files/pin-sheet-error.txt > "${{ runner.temp }}/screens/pin-sheet-error.txt" 2>/dev/null || true
+          test -s "${{ runner.temp }}/screens/pin-sheet-error.txt" && cat "${{ runner.temp }}/screens/pin-sheet-error.txt" || rm -f "${{ runner.temp }}/screens/pin-sheet-error.txt"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

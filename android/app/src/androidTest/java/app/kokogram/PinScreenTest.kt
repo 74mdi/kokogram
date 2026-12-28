@@ -116,17 +116,19 @@ class PinScreenTest {
         // A picture of the thing working, written where the workflow can pull it: an update that says a switch works on a
         // phone should show the switch. The sheet is its own window, so the last root is the one to take, and a capture
         // that fails must not turn a green test red.
+        // The app's own files directory, not the external one: on Android 11+ adb cannot read /sdcard/Android/data, so a
+        // picture written there exists and cannot be pulled, which reads as "no picture was taken". A capture that fails
+        // writes why, because a swallowed exception here reads exactly like a missing file.
+        val shotDir = InstrumentationRegistry.getInstrumentation().targetContext.filesDir
+        val shotError = File(shotDir, "pin-sheet-error.txt")
         runCatching {
             val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes()
-            if (roots.isNotEmpty()) {
-                val image = rule.onAllNodes(androidx.compose.ui.test.isRoot())[roots.size - 1]
-                    .captureToImage().asAndroidBitmap()
-                // The app's own files directory, not the external one: on Android 11+ adb cannot read /sdcard/Android/data,
-                // so a picture written there exists and cannot be pulled, which reads as "no picture was taken".
-                val dir = InstrumentationRegistry.getInstrumentation().targetContext.filesDir
-                File(dir, "pin-sheet.png").outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-            }
-        }
+            check(roots.isNotEmpty()) { "no compose root was found to capture" }
+            val image = rule.onAllNodes(androidx.compose.ui.test.isRoot())[roots.size - 1]
+                .captureToImage().asAndroidBitmap()
+            File(shotDir, "pin-sheet.png").outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            shotError.delete()
+        }.onFailure { shotError.writeText("$it\n\n${it.stackTraceToString().take(2000)}") }
 
         peerCore.close()
     }
