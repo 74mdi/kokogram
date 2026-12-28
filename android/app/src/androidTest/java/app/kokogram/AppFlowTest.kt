@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -134,5 +135,16 @@ class AppFlowTest {
         if (!held) fail("the delete item did not reach the hold: no undo strip appeared")
         // Five seconds of wall clock, then the core deletes and the row becomes the tombstone.
         waitForText("message deleted", 30_000)
+
+        // The chat options are behind the shield in the header. Pinning goes to the core and comes back in the
+        // state, so the list row carries the pin marker afterwards - that round trip is the point of the check.
+        rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
+        rule.onNodeWithContentDescription("pinned").performClick()
+        rule.onNodeWithContentDescription("pinned").assertIsSelected()
+        rule.onNodeWithContentDescription("dismiss").performClick()
+        rule.onNodeWithContentDescription("back to chats").performClick()
+        rule.waitUntil(20_000) {
+            rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }
