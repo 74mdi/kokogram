@@ -308,8 +308,19 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
 
     fun removeMember(chat: Long, name: String) = act { core.removeGroupMember(chat, name) }
 
-    fun setFlag(chat: Long, pinned: Boolean? = null, muted: Boolean? = null, archived: Boolean? = null) =
-        act { core.setChatFlags(chat, pinned, muted, archived) }
+    // PROBE ONLY, on this branch: three markers, so one device run can say whether the click reached the model, whether
+    // the coroutine body started, and whether the suspend call came back. Read by PinProbeTest and printed in its
+    // failing assertion, because a device test's stdout never reaches the report and logcat hangs on this emulator.
+    val trace = java.util.Collections.synchronizedList(mutableListOf<String>())
+
+    fun setFlag(chat: Long, pinned: Boolean? = null, muted: Boolean? = null, archived: Boolean? = null) = run {
+        trace.add("entered setFlag(chat=$chat pinned=$pinned)")
+        act {
+            trace.add("act body started")
+            core.setChatFlags(chat, pinned, muted, archived)
+            trace.add("setChatFlags returned")
+        }
+    }
 
     fun setBlocked(name: String, on: Boolean) = act {
         if (on) core.block(name) else core.unblock(name)

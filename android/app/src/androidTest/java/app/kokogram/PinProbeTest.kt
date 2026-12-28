@@ -119,7 +119,7 @@ class PinProbeTest {
                 "mutedLanded=$mutedLanded coreMuted=$coreMuted " +
                 "pinnedClickedLanded=$clicked corePinnedAfterClick=$coreAfterClick " +
                 "directLanded=$direct corePinnedAfterDirect=$coreAfterDirect toggleAfter=$nodeAfter " +
-                "error=${model.error} chat=$chat",
+                "error=${model.error} chat=$chat trace=${model.trace}",
         )
     }
 }
