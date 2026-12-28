@@ -941,3 +941,36 @@ tests) and the FFI crate compiles.
 What this does not do is claim to be the cause of the pin switch hang. The probe in flight asks that question directly -
 whether a message from the other side still arrives while the flags call is hanging - and until it answers, this is a
 hazard removed rather than a defect explained.
+
+### The probe lied in three fields, and the app was right in two of them
+
+A device probe is a measuring instrument, and this one reported absence where it had measured nothing. Worth writing down
+because each shape will be tempting again:
+
+- It clicked `onNodeWithContentDescription("block $peer")`. The control is a `TextAction`, which renders a Text label and
+  sets no content description, so the selector matched nothing, `performClick` threw, and the throw was swallowed by
+  `runCatching` and recorded as "the block did not land". The block row was never touched. A `runCatching` around a click
+  and a wait turns "I could not find it" into "it did not work", and those are opposite findings.
+- It read `directLanded` and `toggleAfter` after an earlier step had closed the sheet, so the only node left with that
+  description was the chat list's pin icon, which has no toggle state to read. Ordering matters in a probe that opens and
+  closes things: a reading taken after a close is a reading of a different screen.
+- It tested the switch with `onAllNodesWithContentDescription("pinned").any { toggleState == On }`. That description stops
+  meaning one node as soon as the chat is pinned, because the chat list then draws its own "pinned" icon. `any` over a
+  mixed set reports what the wrong node says.
+
+The rule: a probe field must be able to fail for the reason it claims to test. Name the node, print what it says, and let
+the click throw.
+
+### The pool was the cause of the stall - measured once, being measured again
+
+Run 52324281969, on main plus the pool change plus the same markers: all three settings calls returned (`setChatFlags
+returned` after every "act body started"), the server logged `POST /api/chats/12/settings 200` three times where the
+earlier run logged no request at all, and a message from the other account arrived (`messageArrived=true`, previously
+false). That is the stall closed, measured three ways in one run.
+
+One run is an anecdote, so the identical probe is being run again before this is treated as settled. What stays
+unexplained is the mechanism: the old pool had four blocking threads and one worker, and three calls should not have
+exhausted four threads. The fix works; why it works is not yet known, and the honest entry says so.
+
+The core alone never had this defect: `settings_calls` runs three settings calls in a row and three at once from three
+threads against a real server, and delivery keeps working in both. The stall needed the Android process around the core.
