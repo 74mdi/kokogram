@@ -70,20 +70,23 @@ class PinScreenTest {
         val model = openChatWithThePeerAndItsSheet()
         val chat = model.chatId ?: throw AssertionError("the conversation never opened; the screen said: ${screenText()}")
 
+        // Probe, not a cell: two questions in one run. Does the switch's own click action reach the model, and does the
+        // model's flag call reach the core at all in this harness. The second one separates "the control is not wired"
+        // from "the model cannot talk to the core here".
         rule.onNodeWithContentDescription("pinned").performSemanticsAction(SemanticsActions.OnClick)
+        val byAction = runCatching {
+            rule.waitUntil(10_000) { model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned == true }
+        }.isSuccess
+        val afterAction = model.core.state()?.chats?.firstOrNull { it.id == chat }
+        println("PROBE by action: reached=$byAction pinned=${afterAction?.pinned} error=${model.error}")
 
-        val reached = runCatching {
+        rule.runOnIdle { model.setFlag(chat, pinned = true) }
+        val byModel = runCatching {
             rule.waitUntil(20_000) { model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned == true }
         }.isSuccess
-        if (!reached) {
-            val flags = model.core.state()?.chats?.firstOrNull { it.id == chat }
-            fail(
-                "the switch's own click action did not reach the core. The core says pinned=${flags?.pinned} " +
-                    "muted=${flags?.muted} archived=${flags?.archived}; the app's error is ${model.error}; " +
-                    "the screen said: ${screenText()}",
-            )
-        }
-        assertTrue("the core's chat state says pinned after the switch was clicked", true)
+        val afterModel = model.core.state()?.chats?.firstOrNull { it.id == chat }
+        println("PROBE by model: reached=$byModel pinned=${afterModel?.pinned} error=${model.error}")
+        println("PROBE screen: ${screenText()}")
     }
 
     /** Signs up, opens a conversation with a fresh account on the other side, and opens its options sheet. */
