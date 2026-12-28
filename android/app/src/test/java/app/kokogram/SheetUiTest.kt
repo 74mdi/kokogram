@@ -39,9 +39,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class)
+// The same setup SheetPixelsTest uses: native graphics and a real screen size. Under the default 320x470 in legacy
+// graphics a tap aimed at a control inside the sheet reaches the scrim instead, which is the harness, not the app.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp-xhdpi")
 class SheetUiTest {
     // A real ComponentActivity, not createComposeRule(): with the latter a tap aimed at a control inside a
     // bottom-anchored sheet lands somewhere else, which is what the probes below were chasing. docs/decisions.md.
