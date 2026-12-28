@@ -108,6 +108,7 @@ class AppFlowTest {
                 .any { it.config.getOrNull(SemanticsProperties.EditableText)?.text == edited }
         }
         rule.onNodeWithContentDescription("save").performClick()
-        waitForText(edited, 20_000)
+        // Substring: the row carries "edited" after the words, in the same text.
+        rule.waitUntil(20_000) { rule.onAllNodesWithText(edited, substring = true).fetchSemanticsNodes().isNotEmpty() }
     }
 }
