@@ -710,6 +710,19 @@ JVM, `CoreDeviceTest.pinningAChatIsKeptByTheServer` and `theNoteToSelfChatCanBeP
 a device. The gap is one link: the control to the model, on a phone. The next run that touches this should probe whether
 the callback runs at all (a counter incremented inside the `onValueChange` lambda, reported through a failing assertion),
 because that single reading separates "the click never fires" from "the write never lands".
+
+### The probe's own failure line answered the hit-testing question
+
+The first probe run (52292391446 on branch `probe/pin-tap-rule`, artifact 18047584792) failed, and its failure message
+carries the screen as it was after the click: the header, the peer, "online", then the sheet's whole body - "safety
+numbers", the line about comparing in person, "no devices known yet", "pinned", "muted", "archived", "block ...". A click
+that landed on the scrim would have closed the sheet and left the chat behind it. So the click hit the row, the row was
+there, the sheet stayed open, and nothing changed: `core pinned=false error=null`.
+
+It did that under `createComposeRule()` too, which is the rule shape `AppFlowTest` drives every working tap through. So
+the rule shape is ruled out by the probe itself and not only by `MentionImeTest`, and hit testing is ruled out with it.
+What is left is the click action and the write behind it, and the second probe (`hasOnClick`, the toggle state before and
+after, whether the sheet is still open, and a second dispatch through `SemanticsActions.OnClick`) is built to name which.
  That is a tap bug with a narrow search space rather than a
 broken harness with a broad one, and it puts the pin cell back in the same family as the JVM half - where the tap was also
 the fault and the app was not. The next attempts belong there: the switch's reported bounds against the window on a
