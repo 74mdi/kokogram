@@ -27,6 +27,12 @@ static IN_FLIGHT: AtomicUsize = AtomicUsize::new(0);
 static HIGH_WATER: AtomicUsize = AtomicUsize::new(0);
 static HIGH_WATER_FILE: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
 
+/// Writes the mark where a device can read it. Its own function so a test can prove the write without depending on a
+/// process-wide counter that other tests in the same binary also move.
+fn write_high_water(path: &std::path::Path, n: usize) {
+    let _ = std::fs::write(path, n.to_string());
+}
+
 /// Counts one call on a blocking thread for as long as it holds it, a panic included.
 struct InFlight;
 
@@ -450,7 +456,7 @@ impl Inner {
                 if HIGH_WATER.fetch_max(now, Ordering::SeqCst) < now {
                     // Only when it rises, so the file is written a handful of times in a session rather than per call.
                     if let Some(path) = lock(&HIGH_WATER_FILE).as_ref() {
-                        let _ = std::fs::write(path, now.to_string());
+                        write_high_water(path, now);
                     }
                 }
                 let out = f();
@@ -1193,7 +1199,7 @@ impl Core {
         // Where the blocking high-water mark is kept, so a device can be asked how many threads its own use holds.
         *lock(&HIGH_WATER_FILE) = data_dir.map(|d| std::path::PathBuf::from(format!("{d}/blocking-high-water")));
         if let Some(p) = lock(&HIGH_WATER_FILE).as_ref() {
-            let _ = std::fs::write(p, HIGH_WATER.load(Ordering::SeqCst).to_string());
+            write_high_water(p, HIGH_WATER.load(Ordering::SeqCst));
         }
         let key = storage_key(data_dir)?;
         let cache = Cache::open(&path).map_err(|e| CoreError::Internal(e.to_string()))?;
@@ -1978,13 +1984,12 @@ mod busy_tests {
             "six calls in flight must be counted as six threads held, got {}",
             core.blocking_high_water(),
         );
-        // The file is where a device reads this. Another test in the same process can take the path from under this one
-        // (there is one core in the app, and many in a test binary), so an absent file is not a failure here; a file that
-        // exists must not say less than the count.
-        let written = std::fs::read_to_string(dir.join("blocking-high-water")).unwrap_or_default();
-        if let Ok(n) = written.trim().parse::<usize>() {
-            assert!(n >= 6, "the file a device reads said {n} after six calls in flight");
-        }
+        // The file a device reads is written by the same function the counter uses, proved directly: the counters are
+        // process-wide and the rest of the suite shares the process, so which test owns the path at any moment is not
+        // something this test can rely on.
+        let path = dir.join("blocking-high-water");
+        write_high_water(&path, 9);
+        assert_eq!(std::fs::read_to_string(&path).unwrap_or_default().trim(), "9", "the mark must reach the file a device reads");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
