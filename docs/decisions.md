@@ -793,7 +793,34 @@ keeps both, because a person feels both - the switch does not move, and after th
 
 The clicks producing no request also settles what the earlier probes could not: `hasOnClick=true` is true of the node the
 test resolves, and invoking that action does nothing. That is a claim about the composition, not about the click, and it
-is the next thing to read. The next probe should ask the smallest question that separates the two halves: does
+is the next thing to read.
+
+### The no-op click action was not the cause either, and the next lead is sharper
+
+The sheet's `clickable(enabled = false) {}` became a gesture detector (43aa308), which was worth doing on its own - a
+click action that does nothing has no business in the tree - and the probe was run again on top of it (run 52309934415).
+Same line: every click false, the direct call false, `error=null`. And the server log for that run has **no settings write
+from the probe at all** - not from the clicks, and this time not from the direct `model.setFlag` either, where the run
+before it had one. So the gesture detector changed nothing, and the probe's own direct call is not even reliable run to
+run.
+
+That inconsistency is the useful part. The same run contains `POST /api/chats`, which is `model.startChat` - also an
+`act { }` on the same model, in the same process - and it reached the server. Two `act` calls, one arrives and one does
+not. So "model work does not arrive in this harness" is wrong for the second time today, and the difference is inside
+`Model` rather than in the harness:
+
+```kotlin
+fun startChat(name: String) = act { open(core.openChat(name.trim())); newChatOpen = false }
+fun setFlag(chat: Long, pinned: Boolean? = null, muted: Boolean? = null, archived: Boolean? = null) =
+    act { core.setChatFlags(chat, pinned, muted, archived) }
+```
+
+Both are `viewModelScope.launch`, both call a suspend FFI function. The next read is why one reaches the server and the
+other does not - starting with whether the FFI wrapper for `setChatFlags` throws on its nullable parameters before
+anything is sent. `act`'s catch would turn that into `model.error`, and `model.error` reads null, so if that is what
+happens the error is being lost too, and that is its own defect.
+
+Two runs were spent on the click-action hypothesis and it is closed. The lead is now inside `Model.setFlag`. The next probe should ask the smallest question that separates the two halves: does
 another model call that also goes to the server work in the same screen, on the same device (`setBlocked` is one), and
 what does `model.online` say at that moment. If the server-writing calls hang and the local ones work, the coroutine is
 the suspect; if everything works but the flags, the flags' own path is.
