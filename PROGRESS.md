@@ -903,6 +903,12 @@ devices known yet" when there are none, no warning while the key is unchanged, t
 calls back when it has changed, and a block action that offers the action rather than the state and reports the value
 the tap asked for. Four tests, run here: 4 tests, 0 failures.
 
+The same pattern took the appearance controls off `compile`: `ThemeChips`, `AccentPicker` and `ShapeChips` in
+`Appearance.kt`, a value and a callback each, with `SettingsSheet` calling them and losing its copy of the colour field's
+state. `AppearanceTest` proves six things about them on the JVM, including the one that matters for a text field: a
+half-typed colour says "use six hex digits" and saves nothing, while a full six digits is reported in the form the app
+stores. The rule held again - drawing out, state in, and no parameter list threaded through a layer.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

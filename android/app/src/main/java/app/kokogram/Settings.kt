@@ -102,7 +102,6 @@ fun AppearanceSheet(m: Model) {
     val c = Kokogram.colors
     val ctx = LocalContext.current
     val close = { m.settingsOpen = false }
-    var hex by remember { mutableStateOf(m.accent) }
     // The OS can switch notifications off behind our back, so read it each time the sheet opens.
     val osAllowed = remember { NotificationManagerCompat.from(ctx).areNotificationsEnabled() }
 
@@ -135,36 +134,9 @@ fun AppearanceSheet(m: Model) {
         }
         Note("Your chats get it, and your other devices. The middle square of the picture is used, at 128 pixels.")
         Group("Appearance")
-        Field("Theme") {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (t in listOf("system", "light", "dark", "amoled", "contrast")) Chip(t, m.theme == t) { m.setAppearance(t = t) }
-            }
-        }
-        Field("Accent color") {
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                val auto = Kokogram.colors.accent.takeIf { m.accent.isEmpty() } ?: paletteOf(ThemeName.Dark).accent
-                Swatch(auto, "theme default", m.accent.isEmpty()) { hex = ""; m.setAppearance(ac = "") }
-                for ((n, col) in KokogramTokens.ACCENTS) Swatch(col, n, m.accent.equals(accentHex(col), true)) { hex = accentHex(col); m.setAppearance(ac = accentHex(col)) }
-            }
-            val bad = hex.isNotEmpty() && parseAccent(hex) == null
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BasicTextField(
-                    hex, { v -> hex = v; parseAccent(v)?.let { m.setAppearance(ac = accentHex(it)) } },
-                    Modifier.width(120.dp).heightIn(min = COMPACT).clip(RoundedCornerShape(Kokogram.shape.md.dp)).background(c.surface2)
-                        .then(if (bad) Modifier.border(2.dp, c.danger, RoundedCornerShape(Kokogram.shape.md.dp)) else Modifier)
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
-                    textStyle = KokogramType.sm.copy(color = c.ink), cursorBrush = SolidColor(c.accent), singleLine = true,
-                    decorationBox = { inner -> Box { if (hex.isEmpty()) Label("#rrggbb", KokogramType.sm, c.ink3); inner() } },
-                )
-                Spacer(Modifier.width(8.dp))
-                Label(if (bad) "use six hex digits" else "custom color", KokogramType.xs, if (bad) c.danger else c.ink3)
-            }
-        }
-        Field("Button and panel shape") {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (s in listOf("rounded", "sharp", "pill")) Chip(s, m.shape == s) { m.setAppearance(sh = s) }
-            }
-        }
+        Field("Theme") { ThemeChips(m.theme) { m.setAppearance(t = it) } }
+        Field("Accent color") { AccentPicker(m.accent) { m.setAppearance(ac = it) } }
+        Field("Button and panel shape") { ShapeChips(m.shape) { m.setAppearance(sh = it) } }
         Label("Theme, accent and shape are saved on your account so your other devices follow, never messages.", KokogramType.xs, c.ink3, Modifier.padding(bottom = 4.dp))
 
         Group("Notifications")
