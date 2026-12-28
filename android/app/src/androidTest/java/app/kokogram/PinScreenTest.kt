@@ -52,16 +52,12 @@ class PinScreenTest {
     }
 
     /**
-     * Writes a line to a file the emulator job dumps after the run. A device's stdout does not reach the report, so a
-     * probe on a device has to leave its numbers somewhere the job can read without the test failing.
+     * Puts a line in logcat, which is the only channel a device probe has. A test's stdout never reaches the JUnit
+     * report, the report XML carries no system-out, and the app's own files are wiped between tests by clearPackageData -
+     * so the emulator job greps logcat for this tag after the run, whether it passed or failed.
      */
     private fun probe(line: String) {
-        // The test app's own files directory, not the app's: the orchestrator clears the app's data between tests, so a
-        // line written by an earlier test is gone before the job reads it. The test package is not cleared.
-        val f = File(InstrumentationRegistry.getInstrumentation().context.filesDir, "probe.txt")
-        // The test package's files directory does not exist until something creates it.
-        f.parentFile?.mkdirs()
-        f.appendText("PROBE $line\n")
+        android.util.Log.i("KOKOGRAM_PROBE", line)
     }
 
     /** Every piece of text on the screen, for a failure message that says what the app was actually showing. */

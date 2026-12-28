@@ -62,11 +62,11 @@ jobs:
       - name: the tests actually ran
         if: always()
         run: bash android/ci/emulator-report.sh android/app/build/outputs/androidTest-results
-      # A probe on a device cannot print to the report, so the tests write what they found to files/probe.txt and this
-      # reads it whether the run passed or failed.
+      # A device test's stdout never reaches the report and its files are wiped between tests, so a probe logs to logcat
+      # under its own tag and this reads it whether the run passed or failed.
       - name: what the device probes wrote
         if: always()
-        run: adb shell run-as app.kokogram.test cat files/probe.txt || echo "(no probe file)"
+        run: adb logcat -d -s KOKOGRAM_PROBE || echo "(no probe output)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
