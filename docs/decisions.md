@@ -820,7 +820,23 @@ other does not - starting with whether the FFI wrapper for `setChatFlags` throws
 anything is sent. `act`'s catch would turn that into `model.error`, and `model.error` reads null, so if that is what
 happens the error is being lost too, and that is its own defect.
 
-Two runs were spent on the click-action hypothesis and it is closed. The lead is now inside `Model.setFlag`. The next probe should ask the smallest question that separates the two halves: does
+Two runs were spent on the click-action hypothesis and it is closed. The lead is now inside `Model.setFlag`.
+
+### Why `model.error` was null, and what that cost
+
+It was not that no error happened. `Model.act` stored a failure as `clean(e)`, and `clean` was
+`e.message?.removePrefix("reason=")` - a nullable chain over a property that is null for any exception thrown without a
+message. So a call could fail, write nothing, and leave `error` reading `null`, which is exactly what a success looks
+like. Every probe in this arc printed `error=null` and was read as "nothing failed", which is how an afternoon went into
+looking for a missing request when the honest answer was "a call failed and the app could not say so".
+
+It is now `describeFailure(e: Throwable)`: the message if there is one, the class name and "with no message" if there is
+not, never blank and never null. `act` also catches `Throwable` rather than `Exception`, rethrows `CancellationException`
+so a closing screen does not raise an error banner, and logs the exception with its stack. `FailureMessageTest` pins the
+four cases, including the one that mattered: an exception with no message must still describe itself.
+
+A failure that cannot be told apart from a success is worse than a failure with a bad message, and it is worth fixing
+before the defect that produced it, because every diagnosis made in that silence is a guess. The next probe should ask the smallest question that separates the two halves: does
 another model call that also goes to the server work in the same screen, on the same device (`setBlocked` is one), and
 what does `model.online` say at that moment. If the server-writing calls hang and the local ones work, the coroutine is
 the suspect; if everything works but the flags, the flags' own path is.

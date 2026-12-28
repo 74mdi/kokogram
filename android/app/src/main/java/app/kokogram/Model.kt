@@ -152,7 +152,7 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
     }
 
     /** The generated errors print as "reason=...", show only the reason. */
-    private fun clean(e: Exception): String? = e.message?.removePrefix("reason=")
+    private fun clean(e: Exception): String = describeFailure(e)
 
     private fun refresh() { state = core.state(); online = core.isOnline(); unreadTick++ }
 
@@ -266,7 +266,18 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
 
     /** Runs a server call, shows its error in the notice bar, and refreshes state after. */
     fun act(done: () -> Unit = {}, call: suspend () -> Unit) = viewModelScope.launch {
-        try { call(); refresh(); done() } catch (e: Exception) { error = clean(e) }
+        try {
+            call(); refresh(); done()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // Cancelling is not failing: a screen going away must not raise an error banner.
+            throw e
+        } catch (e: Throwable) {
+            // Everything else is reported, and reported so that it cannot read as success. A failure used to be stored as
+            // `e.message`, which is null for an exception thrown without one - so a call could fail, write nothing, and
+            // leave `error` reading null, which is exactly what a success looks like. That cost a day.
+            error = describeFailure(e)
+            android.util.Log.e("kokogram", "a model call failed: ${describeFailure(e)}", e)
+        }
     }
 
     fun searchMessages(q: String): List<FfiMessage> {
@@ -373,4 +384,17 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
         heldJob = null
         heldDelete = null
     }
+}
+
+/**
+ * What to show a person when something fails.
+ *
+ * Never empty and never null: an exception with no message is described by its class, because "no message" and "no
+ * failure" have to be different things. The `reason=` prefix comes from the server's error strings and is noise here.
+ */
+internal fun describeFailure(e: Throwable): String {
+    val message = e.message?.removePrefix("reason=")?.trim()
+    if (!message.isNullOrEmpty()) return message
+    val name = e::class.java.simpleName.ifEmpty { e::class.java.name }
+    return "$name with no message"
 }
