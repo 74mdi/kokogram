@@ -1072,3 +1072,21 @@ The same day taught the second half: GitHub abandons a macOS job with "was not a
 arm64 capacity runs out, and reports it as abandoned rather than cancelled - so a check keyed on "cancelled" misses the
 case it was written for. An artifact that depends on a lottery is pending-allowed: required means the release refuses and
 names what is missing, pending means it ships and the notes say so from the asset list itself.
+
+### Presence, audited at every place it is drawn
+
+The chat header drew this phone's own connection beside the other person's name. That was one call site, so the whole
+family was checked the same day - whose state is it, and where did it come from:
+
+| Where | Draws | Source | Verdict |
+| --- | --- | --- | --- |
+| Android chat header | dot + "online" | was `m.online` (this phone) | **was wrong**, now the core's peer presence, and nothing when unknown |
+| Android chat list row (`PresenceDot`) | dot | `m.userOnline(peer)` | correct |
+| Android chat options sheet | "online" / "offline" | `m.userOnline(peer)` | correct |
+| Android account row | dot + "online" / "offline" | `m.online` | correct: it sits under your own name, so it is your state |
+| Web chat row and profile | dot, "online now" / "offline" | `store.isOnline(name)`, which asks the engine for anyone but you | correct |
+| iOS account header | "online" / "offline" | `core.isOnline()` | correct: your own header |
+
+The rule the family comes down to: a screen may draw a fact about another person only from the core's peer presence, and
+when that is unknown it draws nothing. A dot that means "I am connected" is a fact about this device and may only appear
+where it is obviously about this device.
