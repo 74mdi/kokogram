@@ -82,42 +82,33 @@ class PinProbeTest {
         val disabled = node.config.getOrNull(SemanticsProperties.Disabled) != null
         val hasOnClick = node.config.getOrNull(SemanticsActions.OnClick) != null
         val before = node.config.getOrNull(SemanticsProperties.ToggleableState)
-        val sheetOpenBefore = model.chatSheetOpen
 
         rule.onNodeWithContentDescription("pinned").performClick()
-        rule.waitForIdle()
-        val rightAfter = rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
+        val clicked = runCatching {
+            rule.waitUntil(10_000) {
+                rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
+                    .any { it.config.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.On }
+            }
+        }.isSuccess
+        val coreAfterClick = model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned
+
+        // The second question, asked without the control in the way: does the app's own call reach the core here at all?
+        rule.runOnIdle { model.setFlag(chat, pinned = true) }
+        val direct = runCatching {
+            rule.waitUntil(15_000) {
+                rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
+                    .any { it.config.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.On }
+            }
+        }.isSuccess
+        val coreAfterDirect = model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned
+        val nodeAfter = rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
             .firstOrNull()?.config?.getOrNull(SemanticsProperties.ToggleableState)
-        val sheetOpenAfter = model.chatSheetOpen
-
-        val flipped = runCatching {
-            rule.waitUntil(10_000) {
-                rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
-                    .any { it.config.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.On }
-            }
-        }.isSuccess
-        val flags = model.core.state()?.chats?.firstOrNull { it.id == chat }
-
-        // A second dispatch, this time through the semantics action directly rather than performClick, which is the same
-        // thing performClick does - but if this one lands and the first did not, the first was not a click at all.
-        if (!flipped) {
-            rule.onNodeWithContentDescription("pinned").performSemanticsAction(SemanticsActions.OnClick)
-            rule.waitForIdle()
-        }
-        val secondLanded = runCatching {
-            rule.waitUntil(10_000) {
-                rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
-                    .any { it.config.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.On }
-            }
-        }.isSuccess
-        val flagsAfterSecond = model.core.state()?.chats?.firstOrNull { it.id == chat }
 
         throw AssertionError(
-            "PROBE RESULT: disabled=$disabled hasOnClick=$hasOnClick before=$before afterClick=$rightAfter " +
-                "sheetOpenBefore=$sheetOpenBefore sheetOpenAfter=$sheetOpenAfter " +
-                "flippedAfterWait=$flipped coreAfterFirst=${flags?.pinned} error=${model.error} " +
-                "secondLanded=$secondLanded coreAfterSecond=${flagsAfterSecond?.pinned} " +
-                "chat=$chat screen=${screenText()}",
+            "PROBE RESULT: disabled=$disabled hasOnClick=$hasOnClick before=$before " +
+                "clickedLanded=$clicked coreAfterClick=$coreAfterClick " +
+                "directLanded=$direct coreAfterDirect=$coreAfterDirect toggleAfter=$nodeAfter " +
+                "error=${model.error} chat=$chat",
         )
     }
 }
