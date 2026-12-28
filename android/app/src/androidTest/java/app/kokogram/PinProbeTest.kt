@@ -81,7 +81,17 @@ class PinProbeTest {
         val node = rule.onNodeWithContentDescription("pinned").performScrollTo().fetchSemanticsNode()
         val disabled = node.config.getOrNull(SemanticsProperties.Disabled) != null
         val hasOnClick = node.config.getOrNull(SemanticsActions.OnClick) != null
-        val before = node.config.getOrNull(SemanticsProperties.ToggleableState)
+
+        // The row beside it, built by the same Toggle with the same wiring: if this one lands, the fault is pin's own
+        // and not the sheet's, which decides whether the fix is one cell or three.
+        rule.onNodeWithContentDescription("muted").performScrollTo().performClick()
+        val mutedLanded = runCatching {
+            rule.waitUntil(10_000) {
+                rule.onAllNodesWithContentDescription("muted").fetchSemanticsNodes()
+                    .any { it.config.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.On }
+            }
+        }.isSuccess
+        val coreMuted = model.core.state()?.chats?.firstOrNull { it.id == chat }?.muted
 
         rule.onNodeWithContentDescription("pinned").performClick()
         val clicked = runCatching {
@@ -92,7 +102,7 @@ class PinProbeTest {
         }.isSuccess
         val coreAfterClick = model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned
 
-        // The second question, asked without the control in the way: does the app's own call reach the core here at all?
+        // And the model's own call, with the control out of the way.
         rule.runOnIdle { model.setFlag(chat, pinned = true) }
         val direct = runCatching {
             rule.waitUntil(15_000) {
@@ -105,9 +115,10 @@ class PinProbeTest {
             .firstOrNull()?.config?.getOrNull(SemanticsProperties.ToggleableState)
 
         throw AssertionError(
-            "PROBE RESULT: disabled=$disabled hasOnClick=$hasOnClick before=$before " +
-                "clickedLanded=$clicked coreAfterClick=$coreAfterClick " +
-                "directLanded=$direct coreAfterDirect=$coreAfterDirect toggleAfter=$nodeAfter " +
+            "PROBE RESULT: disabled=$disabled hasOnClick=$hasOnClick " +
+                "mutedLanded=$mutedLanded coreMuted=$coreMuted " +
+                "pinnedClickedLanded=$clicked corePinnedAfterClick=$coreAfterClick " +
+                "directLanded=$direct corePinnedAfterDirect=$coreAfterDirect toggleAfter=$nodeAfter " +
                 "error=${model.error} chat=$chat",
         )
     }
