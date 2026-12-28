@@ -119,12 +119,9 @@ private fun GroupMembers(m: Model, chat: FfiChat) {
     val isOwner = chat.owner == me
     var add by remember { mutableStateOf("") }
     Label("members", KokogramType.mdMedium, c.ink)
-    for (u in chat.members) Row(Modifier.fillMaxWidth().heightIn(min = COMPACT), verticalAlignment = Alignment.CenterVertically) {
-        Label(if (u == chat.owner) "$u (owner)" else u, KokogramType.base, userColor(c, u), Modifier.weight(1f))
-        if (u != chat.owner && (isOwner || u == me)) TextAction(if (u == me) "leave" else "remove", {
-            if (u == me) m.chatSheetOpen = false
-            m.removeMember(chat.id, u)
-        }, danger = true)
+    for (u in chat.members) GroupMemberRow(u, chat.owner, me) { gone ->
+        if (gone == me) m.chatSheetOpen = false
+        m.removeMember(chat.id, gone)
     }
     if (isOwner) {
         TextBox(add, { add = it }, "add a member", Modifier.fillMaxWidth().padding(vertical = 8.dp))

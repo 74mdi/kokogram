@@ -1,12 +1,17 @@
 package app.kokogram
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import app.kokogram.design.Kokogram
 import app.kokogram.design.KokogramType
+import app.kokogram.design.userColor
 import uniffi.kokogram_ffi.FfiSafetyNumber
 
 /**
@@ -51,4 +56,22 @@ fun SafetyNumbers(peer: String, numbers: List<FfiSafetyNumber>, keyChanged: Bool
 @Composable
 fun BlockAction(peer: String, blocked: Boolean, onSet: (Boolean) -> Unit) {
     TextAction(if (blocked) "unblock $peer" else "block $peer", { onSet(!blocked) }, danger = !blocked)
+}
+
+/**
+ * One row of a group's member list, and the only control on it.
+ *
+ * The rule the row carries is the one worth having a test for: the owner cannot be removed by anybody, a person can
+ * always leave, and a member can be removed by the owner. Getting that wrong does not look wrong on a screen - it looks
+ * like a control that does nothing when the server refuses it.
+ */
+@Composable
+fun GroupMemberRow(name: String, owner: String, me: String?, onRemove: (String) -> Unit) {
+    val c = Kokogram.colors
+    val isOwner = name == owner
+    val canRemove = !isOwner && (me == owner || name == me)
+    Row(Modifier.fillMaxWidth().heightIn(min = COMPACT), verticalAlignment = Alignment.CenterVertically) {
+        Label(if (isOwner) "$name (owner)" else name, KokogramType.base, userColor(c, name), Modifier.weight(1f))
+        if (canRemove) TextAction(if (name == me) "leave" else "remove", { onRemove(name) }, danger = true)
+    }
 }

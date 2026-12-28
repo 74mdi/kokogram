@@ -913,6 +913,12 @@ Display name followed (`ProfileFields.kt`, `DisplayNameField`), and it turned up
 than proving: the field refused any change longer than 32 characters, so pasting a long name lost the whole paste while
 the note under it promised "up to 32 characters". It now cuts to 32, and `ProfileFieldsTest` holds that.
 
+The group member row followed (`GroupMemberRow` in `SheetBody.kt`). Its rule is the one a screen can get wrong without
+looking wrong: the owner cannot be removed by anybody, a person can always leave, and only the owner can remove someone
+else - and a control the server refuses looks exactly like a control that does nothing. Four tests, and the first
+version of one of them failed for a good reason: it drew the owner's row beside a plain member's row and then asserted
+no `leave` anywhere on the screen, which was the other row's leave. The test was wrong, not the row.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

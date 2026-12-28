@@ -121,4 +121,55 @@ class SheetBodyTest {
         rule.onNodeWithText("unblock alice").performScrollTo().assertIsDisplayed().performClick()
         assertEquals("a tap on unblock asks for not blocked", listOf(true, false), seen)
     }
+
+    @Test
+    fun theOwnerOfAGroupCannotBeRemovedByAnyone() {
+        var removed = mutableListOf<String>()
+        draw("group") {
+            GroupMemberRow("alice", owner = "alice", me = "alice") { removed += it }
+        }
+        // The owner's own row carries no control at all: not leave, not remove. Only that row is drawn here, because a
+        // second row belonging to someone else would put its own leave control on the same screen.
+        rule.onNodeWithText("alice (owner)").assertIsDisplayed()
+        assertTrue("no leave control on the owner's own row", rule.onAllNodesWithText("leave").fetchSemanticsNodes().isEmpty())
+        assertTrue("no remove control on the owner's row", rule.onAllNodesWithText("remove").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun aMemberCanLeaveAndTheRowSaysLeaveRatherThanRemove() {
+        var removed = mutableListOf<String>()
+        draw("group") {
+            GroupMemberRow("alice", owner = "alice", me = "bob") { removed += it }
+            GroupMemberRow("bob", owner = "alice", me = "bob") { removed += it }
+        }
+        // bob is not the owner, so the only control he has is the one that takes himself out, and it says so.
+        rule.onNodeWithText("leave").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals("leaving reports the person who left", listOf("bob"), removed)
+        assertTrue("and a plain member gets no remove control for anyone else", rule.onAllNodesWithText("remove").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun theOwnerCanRemoveAMemberAndTheRowNamesThem() {
+        var removed = mutableListOf<String>()
+        draw("group") {
+            GroupMemberRow("alice", owner = "alice", me = "alice") { removed += it }
+            GroupMemberRow("bob", owner = "alice", me = "alice") { removed += it }
+        }
+        rule.onNodeWithText("remove").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals("removing reports the member it was aimed at", listOf("bob"), removed)
+        assertTrue("the owner is not offered leave on their own row", rule.onAllNodesWithText("leave").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun aMemberWithNoSayOverAnyoneElseSeesNoControl() {
+        var removed = mutableListOf<String>()
+        draw("group") {
+            GroupMemberRow("alice", owner = "alice", me = "carol") { removed += it }
+            GroupMemberRow("bob", owner = "alice", me = "carol") { removed += it }
+        }
+        rule.onNodeWithText("alice (owner)").assertIsDisplayed()
+        rule.onNodeWithText("bob").assertIsDisplayed()
+        assertTrue("a member who owns nothing and is not in these rows gets no controls", rule.onAllNodesWithText("remove").fetchSemanticsNodes().isEmpty())
+        assertTrue("and no leave either, because carol is not on the list", rule.onAllNodesWithText("leave").fetchSemanticsNodes().isEmpty())
+    }
 }
