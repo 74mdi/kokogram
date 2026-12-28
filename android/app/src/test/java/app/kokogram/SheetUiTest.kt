@@ -102,9 +102,13 @@ class SheetUiTest {
         println("PROBE pinned node bounds=" + node.boundsInRoot + " size=" + node.size)
         rule.onNodeWithContentDescription("pinned").performScrollTo().assertIsDisplayed().performClick()
         println("PROBE by description: taps=$taps pinned=${pinned.value} closed=$closed")
+        assertEquals("a tap on the switch reaches its callback", 1, taps)
+        assertEquals("and the sheet did not close instead", 0, closed)
+        assertTrue("the switch took the value the tap gave it", pinned.value)
+        rule.onNodeWithContentDescription("pinned").assertIsOn()
+        // The switch beside it is the same control and answers the same way: mute and archive are these switches.
         rule.onNodeWithText("muted").performClick()
-        println("PROBE muted by text: mutedTaps=$mutedTaps closed=$closed")
-        // Prints only while the cause is being found; the assertions go back on with the fix.
+        assertEquals("the switch beside it reaches its callback too", 1, mutedTaps)
     }
 
     /** The same switch with nothing around it: is the control itself able to take a tap? */

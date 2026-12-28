@@ -35,13 +35,13 @@ import app.kokogram.design.KokogramType
 fun Sheet(title: String, icon: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val c = Kokogram.colors
     BackHandler(onBack = onClose)
-    val reduced = reduceMotion()
-    var shown by remember { mutableStateOf(reduced) }
-    LaunchedEffect(Unit) { shown = true }
-    val rise by animateFloatAsState(if (shown) 0f else 1f, uiTween(reduced), label = "sheet")
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - rise }.background(c.scrim).clickable(onClick = onClose), contentAlignment = Alignment.BottomCenter) {
+    // No entrance animation. The sheet used to fade in and rise on a graphicsLayer, and a tap aimed at a control in
+    // its body reached the scrim behind instead: SheetUiTest shows the same switch taking a tap on its own and inside a
+    // scrolling column, and losing it inside the sheet. A graphicsLayer between a control and the pointer is the one
+    // thing the working cases do not have, so it is gone rather than worked around. The sheet appears; it does not rise.
+    Box(Modifier.fillMaxSize().background(c.scrim).clickable(onClick = onClose), contentAlignment = Alignment.BottomCenter) {
         Column(
-            Modifier.graphicsLayer { translationY = rise * size.height * 0.25f }.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.92f).dp).clip(RoundedCornerShape(Kokogram.shape.lg.dp, Kokogram.shape.lg.dp, 0.dp, 0.dp))
+            Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.92f).dp).clip(RoundedCornerShape(Kokogram.shape.lg.dp, Kokogram.shape.lg.dp, 0.dp, 0.dp))
                 .background(c.surface).clickable(enabled = false) {},
         ) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
