@@ -7,7 +7,16 @@ Last updated: 2026-12-28 (0.12.2 published; the Android screens are now driven o
 `web/e2e/notify.mjs`; the Android emulator job proves a message from another account arriving on a device).
 
 The Android app's own screens are driven on the emulator now: `AppFlowTest` signs up, passes the recovery gate, opens
-the note to self, types a message, sends it and finds it on the screen. The run for 51db6e6 executed six
+the note to self, types a message, sends it, finds it on the screen, then long presses it, edits it through the same
+message menu a person uses and finds the new words (the row carries `edited` after them, which is why the assertion
+matches on the words rather than the whole row). The run for 37f8a1f executed six tests with none failing.
+
+Two things that test taught, both now written beside it rather than discovered again: the composer takes the message
+being edited from an effect that runs after the menu click, so a rewrite typed straight away is overwritten and the
+save writes the old words back - the test waits for the field to hold the message first; and a delete chosen from the
+same menu never produced a tombstone in twenty seconds while edit beside it worked, so the delete step is out until
+that is understood. The hold itself is built (`Model.delete` cancels the previous job and waits five seconds), so the
+open question is whether the menu item reaches it. The run for 51db6e6 executed six
 instrumentation tests with none failing. It hosts the app's own `Root` over the app's own model and core rather than
 launching `MainActivity`, because the activity stayed STARTED behind the notification permission dialog with no
 composition the test could see - twice, in two rule shapes - and `docs/decisions.md` records both the finding and what

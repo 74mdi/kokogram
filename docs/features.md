@@ -19,8 +19,8 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | --- | --- | --- | --- | --- |
 | Text messages, send and receive | run | run | run on emulator, nightly (the screens are driven by `AppFlowTest`: sign up on the app's own sign-in screen, the recovery gate, the note to self, type a message, send it, and the message is on the screen afterwards; the same job's `CoreDeviceTest` drives the core on a device: `CoreDeviceTest` drives the core: `theCoreSignsUpAndAMessageRoundTrips` sends into the note-to-self chat, and `twoAccountsExchangeAMessageOnTheDevice` has a second account open the conversation and send first, which is the prekey path a note to self never touches. The run for 51db6e6 executed six tests with none failing. The screen test hosts the app's own `Root` in the test's composition rather than launching `MainActivity`, because the activity stayed STARTED behind the notification permission dialog with no composition the test could see - `docs/decisions.md` says so) | compile |
 | Reply to a message | run | run | compile | compile |
-| Edit your message | run | run | compile | compile |
-| Delete your message | run, undo holds it five seconds | run, undo holds it five seconds | compile | compile |
+| Edit your message | run | run | run on emulator, nightly (`AppFlowTest` long presses the message, chooses edit, rewrites it and finds the new words in the row, which now carries `edited`; the run for 37f8a1f executed six tests with none failing) | compile |
+| Delete your message | run, undo holds it five seconds | run, undo holds it five seconds | compile (the hold is built - `Model.delete` waits five seconds before calling the core - but a test step that chose delete from the message menu never saw the tombstone in twenty seconds while edit from the same menu worked, so the cell waits until that is understood) | compile |
 | Pictures in a message | run | run | compile | harness |
 | Profile pictures | run | run | compile | harness |
 | Small groups | run | run | compile | compile |
@@ -87,8 +87,9 @@ are offline it goes when the connection is back. Nothing in the client restores 
 there is no confirm step, so on the clients without an undo a mistap is final. The web client holds the
 delete for five seconds with an undo beside it, and the e2e drives both the undo and the delete that
 follows it; the desktop does the same in its composer strip, driven here under Xvfb: the bar appears,
-undo keeps the message, and letting the hold run out leaves the tombstone. Android and iOS delete on
-the tap until the same hold is built there. The server keeps the encrypted envelope it already
+undo keeps the message, and letting the hold run out leaves the tombstone. Android has the same five
+second hold in `Model.delete`; it is not driven yet (see the delete row). iOS deletes on the tap until the hold is
+built there. The server keeps the encrypted envelope it already
 stored: deleted means the clients no longer show it, not that every stored copy is gone. The peer side
 of that is read from the code, not watched on a second screen.
  Not every row in the table was driven that way, which is why the other cells say compile.
