@@ -128,7 +128,13 @@ class PinScreenTest {
                 .captureToImage().asAndroidBitmap()
             File(shotDir, "pin-sheet.png").outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
             shotError.delete()
-        }.onFailure { shotError.writeText("$it\n\n${it.stackTraceToString().take(2000)}") }
+            android.util.Log.i("kokogram-shot", "wrote pin-sheet.png, ${File(shotDir, "pin-sheet.png").length()} bytes, roots=${roots.size}")
+        }.onFailure {
+            shotError.writeText("$it\n\n${it.stackTraceToString().take(2000)}")
+            // Logcat too: the device test runner uploads a per-test logcat file with the results, so this survives even
+            // when nothing can be pulled off the device.
+            android.util.Log.e("kokogram-shot", "the sheet picture failed: $it", it)
+        }
 
         peerCore.close()
     }

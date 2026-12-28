@@ -1025,3 +1025,15 @@ carries three facts instead of timing out.
 
 Applied to a measurement, that means: before believing a zero, an empty list or a missing file, ask what the instrument
 would have said if it had worked and the answer was the same. If the two are identical, the instrument is not one.
+
+### The channel that does exist: the device runner uploads a logcat per test
+
+Three attempts at a picture off the emulator failed, and the third one taught something worth more than the picture: the
+device test runner writes a logcat file **per test** into the results artifact - `logcat-app.kokogram.PinScreenTest-<test
+name>.txt`, beside the JUnit XML. So a device test can log a number and the number reaches the artifact, which is the
+opposite of what this project believed for weeks (`logcat -d` hangs on this emulator, and a test's stdout does not reach
+the report, so both were written off).
+
+What that replaces: `adb pull` cannot read `/sdcard/Android/data` on Android 11+, and `adb exec-out run-as <pkg> cat
+<file>` returned nothing at all in the last run - not the picture and not the error file the capture writes beside it, so
+the pull path is the suspect rather than the capture. The next instrument logs to logcat and needs no pull at all.
