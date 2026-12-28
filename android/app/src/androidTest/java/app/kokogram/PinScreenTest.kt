@@ -88,6 +88,8 @@ class PinScreenTest {
             "device probe: byAction=$byAction (pinned=${afterAction?.pinned}) byModel=$byModel " +
                 "(pinned=${afterModel?.pinned}) error=${model.error} focus=${rule.activity.window.decorView.hasWindowFocus()}",
         )
+    }
+
     /** Signs up, opens a conversation with a fresh account on the other side, and opens its options sheet. */
     private fun openChatWithThePeerAndItsSheet(): Model {
         val instr = InstrumentationRegistry.getInstrumentation()
