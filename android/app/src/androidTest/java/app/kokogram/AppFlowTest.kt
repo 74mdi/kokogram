@@ -43,9 +43,8 @@ import org.junit.runner.RunWith
  * What it does not prove: that a phone's keyboard behaves (that is MentionImeTest), how anything looks, or that a
  * message from another person arrives on the screen (that one is CoreDeviceTest's second case).
  *
- * Delete is not driven here yet. A step that long pressed the edited message and chose "delete" from the same menu
- * never saw the tombstone within twenty seconds, while the edit beside it worked, so either the tap does not reach
- * the item or the five second hold does not land; that is worth understanding before the test claims it.
+ * Delete goes through the five second hold the app has: the item is chosen, the strip with "undo" has to appear - which
+ * is what says the choice reached the hold at all - and then the row has to become the tombstone.
  */
 @RunWith(AndroidJUnit4::class)
 class AppFlowTest {
@@ -110,5 +109,16 @@ class AppFlowTest {
         rule.onNodeWithContentDescription("save").performClick()
         // Substring: the row carries "edited" after the words, in the same text.
         rule.waitUntil(20_000) { rule.onAllNodesWithText(edited, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+        // Deleting holds for five seconds with an undo beside it. The strip is the proof the choice reached the hold;
+        // without it the tombstone wait below would say nothing about where the delete stopped.
+        rule.onNodeWithText(edited, substring = true).performTouchInput { longClick() }
+        rule.onNodeWithText("delete").performClick()
+        val held = runCatching {
+            rule.waitUntil(5_000) { rule.onAllNodesWithText("undo").fetchSemanticsNodes().isNotEmpty() }
+        }.isSuccess
+        if (!held) fail("the delete item did not reach the hold: no undo strip appeared")
+        // Five seconds of wall clock, then the core deletes and the row becomes the tombstone.
+        waitForText("message deleted", 30_000)
     }
 }
