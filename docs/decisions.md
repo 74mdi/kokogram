@@ -555,3 +555,18 @@ a control is reported displayed, takes a tap and nothing happens, capture the pi
 The same round answered the morning's open question, and not the way it was framed: the note to self is pinnable.
 `CoreDeviceTest.theNoteToSelfChatCanBePinnedToo` sets the flag on the self chat through the core and reads it back in the
 state on a device. The screen failure was never about which chat it was.
+
+## App screens stay on the emulator, and the reason is the keystore
+
+The sheet controls can be driven on the JVM (`SheetUiTest`, `SheetPixelsTest`), so the obvious next step was to drive the
+screens that need a `Model` the same way and stop paying for emulator runs. That door is shut, and it is worth writing
+down why so nobody tries it twice. `Model` needs the app's `App`, and `App.onCreate` builds `Store`, which is an
+`EncryptedSharedPreferences` over a `MasterKey` - the AndroidKeyStore. Robolectric does not provide it, so `App` throws
+`KeyStoreException` / `NoSuchAlgorithmException` before anything is composed. `AppearanceUiTest` is that attempt, kept as
+an `@Ignore` with the message.
+
+The tempting fix is a fallback to plain preferences when the keystore is unavailable. It would make the test pass and it
+would also write a session token unencrypted on any device whose keystore fails, which is the opposite of what `Store`
+exists for. A test convenience is not a reason to weaken that, so the screens that need a `Model` - appearance, display
+name, block, and everything that needs a chat with another person - stay on the emulator, and the JVM route is for the
+composables that take their state as parameters.
