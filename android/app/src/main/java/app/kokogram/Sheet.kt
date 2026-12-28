@@ -44,12 +44,8 @@ fun Sheet(title: String, icon: String, onClose: () -> Unit, content: @Composable
             Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.92f).dp).clip(RoundedCornerShape(Kokogram.shape.lg.dp, Kokogram.shape.lg.dp, 0.dp, 0.dp))
                 .background(c.surface).clickable(enabled = false) {},
         ) {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                KIcon(icon, null)
-                Spacer(Modifier.width(8.dp))
-                Label(title, KokogramType.mdMedium, c.ink, Modifier.weight(1f))
-                IconBtn("close", "close", onClose)
-            }
+            // TEMPORARY BISECT: header removed to see whether it is what eats the tap. Reverted next commit.
+            Box(Modifier.fillMaxWidth().height(44.dp)) { IconBtn("close", "close", onClose) }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 8.dp).navigationBarsPadding(), content = content)
         }
     }
