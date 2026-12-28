@@ -6,6 +6,11 @@ run, it is marked **untested** or **compile-only**.
 Last updated: 2026-12-28 (0.12.2 published; the web client alerts from a background tab, driven end to end by
 `web/e2e/notify.mjs`; the Android emulator job proves a message from another account arriving on a device).
 
+One thing 0.12.2's APK does that it should not: it advertises x86_64 while carrying no x86_64 core, because the ABI
+filter for the emulator sat in `defaultConfig` and so reached the release. It lives in the debug build type now
+(9e92c9d), and the emulator run for that commit executed five tests with none failing, which is the proof that the
+debug build still has x86_64 - both core tests load it. The next release's APK carries arm64 only.
+
 0.12.2 is published: https://github.com/74mdi/kokogram/releases/tag/v0.12.2 - seven assets, the arm64 APK's manifest
 says v0.12.2 and its sha256 matches the line in the published SHA256SUMS. Its release run finished green on the first
 try, so the AppImage runtime fetch that stopped 0.12.0 has stayed fixed. It carries the browser alert for a message in
