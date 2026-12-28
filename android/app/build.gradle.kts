@@ -15,6 +15,10 @@ android {
         versionCode = (System.getenv("KOKOGRAM_VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("KOKOGRAM_VERSION_NAME") ?: "0.12.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // With the orchestrator below, each test gets a clean app as well as a clean process. Without this a test that
+        // signs up leaves its session stored, and the next test's Model resumes it instead of showing the sign-in
+        // screen it means to drive.
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
         // The phone build is arm64 only. The debug build also carries x86_64 so the emulator job can run the
         // instrumentation tests against the same code. The extra ABI belongs to the debug build type and not here:
         // declared here it reached the release too, and the published 0.12.2 APK advertises x86_64 while carrying

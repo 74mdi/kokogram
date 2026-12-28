@@ -1,0 +1,113 @@
+package app.kokogram
+
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import uniffi.kokogram_ffi.KokogramCore
+import java.io.File
+import kotlinx.coroutines.runBlocking
+
+/**
+ * The pin switch on the app's own options sheet, driven as a person drives it.
+ *
+ * This is the cell that could not be proved on the screen before. Opening the sheet worked, but the switch never came
+ * back selected, and the two probes that would have said why both failed: hosting `KokogramApp` a second time in one
+ * process gives no composition at all. The emulator now runs one process per test (AndroidX Test Orchestrator), so this
+ * class gets a composition of its own, and the question can be answered on the screen rather than through the core.
+ *
+ * It keeps `CoreDeviceTest.pinningAChatIsKeptByTheServer` beside it on purpose: that one proves the flag and that the
+ * server keeps it, this one proves the control. A chat with another person is used rather than the note to self,
+ * because whether the note to self can be pinned at all is a separate question and this test should not depend on it.
+ */
+@RunWith(AndroidJUnit4::class)
+class PinScreenTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private fun waitForText(text: String, timeout: Long = 30_000) {
+        rule.waitUntil(timeout) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Every piece of text on the screen, for a failure message that says what the app was actually showing. */
+    private fun screenText(): String =
+        rule.onAllNodes(SemanticsMatcher("anything") { true }).fetchSemanticsNodes()
+            .flatMap { node -> node.config.getOrNull(SemanticsProperties.Text)?.map { it.text }.orEmpty() }
+            .joinToString(" | ")
+            .take(400)
+
+    @Test
+    fun pinningAChatFromTheOptionsSheet() {
+        val instr = InstrumentationRegistry.getInstrumentation()
+        val app = instr.targetContext.applicationContext as App
+        val server = InstrumentationRegistry.getArguments().getString("serverUrl") ?: "http://10.0.2.2:18090"
+        val stamp = System.currentTimeMillis().toString().takeLast(7)
+        val me = "pin$stamp"
+        val peer = "pinp$stamp"
+
+        // The person on the other side, made with the core: a conversation with someone else is what a person pins,
+        // and the note to self would answer a different question.
+        val dir = File(instr.targetContext.filesDir, "pin-screen-peer").apply { deleteRecursively(); mkdirs() }
+        val peerCore = KokogramCore.open(dir.path, false)
+        runBlocking { peerCore.signIn(server, peer, "password123", true, "emulator-peer") }
+
+        val model = Model(app)
+        rule.setContent { KokogramApp(model) }
+
+        waitForText("kokogram", 20_000)
+        rule.onNodeWithContentDescription("server").performTextReplacement(server)
+        rule.onNodeWithContentDescription("username").performTextReplacement(me)
+        rule.onNodeWithContentDescription("password").performTextReplacement("password123")
+        rule.onNodeWithText("register").performClick()
+        waitForText("save your recovery phrase", 30_000)
+        rule.onNodeWithContentDescription("I saved my recovery phrase").performClick()
+        rule.onNodeWithText("continue").performClick()
+        waitForText("notes to self", 30_000)
+
+        // The conversation is opened the way the app opens one: the new-chat sheet's row calls exactly this. The search
+        // sheet is a cell of its own; this test is about the switch.
+        rule.runOnIdle { model.startChat(peer) }
+        rule.waitUntil(30_000) {
+            rule.onAllNodesWithContentDescription("safety numbers and chat options").fetchSemanticsNodes().isNotEmpty()
+        }
+        val chat = model.chatId ?: throw AssertionError("the conversation with $peer never opened; the screen said: ${screenText()}")
+
+        // The switch itself, from the header's shield.
+        rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
+        rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("pinned").performClick()
+
+        // The tap has to reach the core, not only move a switch: wait for the chat's own state to say pinned.
+        val reached = runCatching {
+            rule.waitUntil(20_000) { model.state?.chats?.firstOrNull { it.id == chat }?.pinned == true }
+        }.isSuccess
+        if (!reached) {
+            fail("the pinned switch was tapped but the chat never came back pinned in the state; the screen said: ${screenText()}")
+        }
+
+        // And the switch reads what the state says - the part no run could see before this.
+        rule.onNodeWithContentDescription("pinned").assertIsSelected()
+
+        // Reopening the sheet draws it again from the state, so the selection is the state's and not a leftover of the tap.
+        rule.onNodeWithContentDescription("close").performClick()
+        rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
+        rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("pinned").assertIsSelected()
+
+        peerCore.close()
+    }
+}

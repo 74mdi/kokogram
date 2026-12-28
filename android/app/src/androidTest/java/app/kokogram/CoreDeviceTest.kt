@@ -84,6 +84,37 @@ class CoreDeviceTest {
     }
 
     /**
+     * Whether the note to self can be pinned at all. The first screen test that tried to pin it could not see the
+     * switch come back selected, which left two answers: the composition, or the note to self being unpinnable. The
+     * composition is fixed (one process per test), so this is the other half, said on a device: the flag is set on the
+     * self chat and comes back in the state. Nothing in the server treats the self chat specially - the flag is an
+     * upsert keyed by user and chat - and this is the run that says so.
+     */
+    @Test
+    fun theNoteToSelfChatCanBePinnedToo() {
+        val args = InstrumentationRegistry.getArguments()
+        val server = args.getString("serverUrl") ?: "http://10.0.2.2:18090"
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val dir = File(ctx.filesDir, "self-pin-test").apply { deleteRecursively(); mkdirs() }
+        val core = KokogramCore.open(dir.path, false)
+        try {
+            val name = "selfpin" + System.currentTimeMillis().toString().takeLast(7)
+            runBlocking { core.signIn(server, name, "password123", true, "emulator") }
+            val self = core.state()?.chats?.firstOrNull { it.kind == "self" }
+                ?: throw AssertionError("a new account has a note-to-self chat")
+            runBlocking { core.setChatFlags(self.id, pinned = true, muted = null, archived = null) }
+            var pinned = false
+            for (i in 0 until 40) {
+                if (core.state()?.chats?.firstOrNull { it.id == self.id }?.pinned == true) { pinned = true; break }
+                Thread.sleep(250)
+            }
+            assertTrue("the note to self came back pinned in the state", pinned)
+        } finally {
+            core.close()
+        }
+    }
+
+    /**
      * Pinning, through the core rather than the screen. The screen control is there and a test could not be made to
      * drive it (the sheet's toggle never came back selected, and the hosted composition does not come up a second time
      * in one process - see docs/decisions.md), so this proves the half that matters for the data: the flag is set,
