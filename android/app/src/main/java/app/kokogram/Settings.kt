@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -70,9 +71,14 @@ internal fun Swatch(color: Color, desc: String, on: Boolean, onClick: () -> Unit
 @Composable
 internal fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val c = Kokogram.colors
+    // toggleable rather than clickable with hand-written state: clickable with a `selected` semantics beside it did not
+    // report a tap at all (SheetUiTest.aSwitchInsideASheetReportsTheFlipWhenTapped failed on the JVM and the pin switch
+    // did nothing on a device), and toggleable is the API for this control: it carries the tap, the switch role and the
+    // on/off state a screen reader reads.
     Row(
         Modifier.fillMaxWidth().heightIn(min = COMPACT)
-            .clickable(role = Role.Switch) { onChange(!on) }.semantics { contentDescription = label; selected = on },
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .semantics { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Label(label, KokogramType.base, c.ink, Modifier.weight(1f))

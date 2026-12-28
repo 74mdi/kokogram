@@ -1,7 +1,7 @@
 package app.kokogram
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -98,7 +98,7 @@ class PinScreenTest {
         val flipped = runCatching {
             rule.waitUntil(20_000) {
                 rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
-                    .any { it.config.getOrNull(SemanticsProperties.Selected) == true }
+                    .any { it.config.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.On }
             }
         }.isSuccess
         if (!flipped) {
@@ -121,7 +121,7 @@ class PinScreenTest {
         rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isEmpty() }
         rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
         rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithContentDescription("pinned").assertIsSelected()
+        rule.onNodeWithContentDescription("pinned").assertIsOn()
 
         peerCore.close()
     }

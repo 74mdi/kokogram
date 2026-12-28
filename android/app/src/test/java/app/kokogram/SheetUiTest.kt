@@ -3,7 +3,7 @@ package app.kokogram
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -85,6 +85,6 @@ class SheetUiTest {
         rule.onNodeWithContentDescription("pinned").performScrollTo().assertIsDisplayed().performClick()
         assertEquals("the switch reported the tap", 1, taps)
         assertTrue("the switch took the value the tap gave it", pinned.value)
-        rule.onNodeWithContentDescription("pinned").assertIsSelected()
+        rule.onNodeWithContentDescription("pinned").assertIsOn()
     }
 }
