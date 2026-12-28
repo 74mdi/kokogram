@@ -1,5 +1,6 @@
 package app.kokogram
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -7,12 +8,14 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
@@ -85,21 +88,33 @@ class PinScreenTest {
         }
         val chat = model.chatId ?: throw AssertionError("the conversation with $peer never opened; the screen said: ${screenText()}")
 
-        // The switch itself, from the header's shield.
+        // The switch itself, from the header's shield. Scrolled into view first: the sheet's body scrolls, and a tap
+        // aimed at a row that is out of view lands nowhere.
         rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
         rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithContentDescription("pinned").performClick()
+        rule.onNodeWithContentDescription("pinned").performScrollTo().assertIsDisplayed().performClick()
 
-        // The tap has to reach the core, not only move a switch: wait for the chat's own state to say pinned.
-        val reached = runCatching {
-            rule.waitUntil(20_000) { model.state?.chats?.firstOrNull { it.id == chat }?.pinned == true }
+        // The switch has to read selected, which is the thing no run could see before this one.
+        val flipped = runCatching {
+            rule.waitUntil(20_000) {
+                rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
+                    .any { it.config.getOrNull(SemanticsProperties.Selected) == true }
+            }
         }.isSuccess
-        if (!reached) {
-            fail("the pinned switch was tapped but the chat never came back pinned in the state; the screen said: ${screenText()}")
+        if (!flipped) {
+            val flags = model.core.state()?.chats?.firstOrNull { it.id == chat }
+            fail(
+                "the pinned switch was tapped and never read selected. The core says pinned=${flags?.pinned} " +
+                    "muted=${flags?.muted} archived=${flags?.archived}; the app's error is ${model.error}; " +
+                    "the screen said: ${screenText()}",
+            )
         }
 
-        // And the switch reads what the state says - the part no run could see before this.
-        rule.onNodeWithContentDescription("pinned").assertIsSelected()
+        // And the core agrees, which is the half the switch cannot fake on its own.
+        assertTrue(
+            "the core's chat state says pinned after the switch was tapped",
+            model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned == true,
+        )
 
         // Reopening the sheet draws it again from the state, so the selection is the state's and not a leftover of the tap.
         rule.onNodeWithContentDescription("close").performClick()
