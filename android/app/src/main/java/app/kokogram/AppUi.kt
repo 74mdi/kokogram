@@ -29,7 +29,6 @@ import app.kokogram.design.Kokogram
 import app.kokogram.design.KokogramTheme
 import app.kokogram.design.ShapeName
 import app.kokogram.design.ThemeName
-import app.kokogram.design.parseAccent
 
 /**
  * Everything the app puts on screen: the theme, the root screen, the sheets and the toast.
