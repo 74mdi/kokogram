@@ -978,9 +978,15 @@ So pinning a chat works on a device, and the cause was the core's blocking pool.
 was the same defect seen through a ten second wait rather than a second defect - which is the argument for sampling one
 instant instead of comparing two.
 
-What stays unexplained is the mechanism: the old pool had four blocking threads and one worker, and three calls should
-not have exhausted four threads. The fix works and is measured; why the old one starved is still not known, and this
-entry says so rather than inventing a story for it.
+The mechanism, measured rather than argued: a device run of a session that signed in, sent, received and pinned
+(`HighWaterProbeTest`, run 52334904581) reported a blocking high-water mark of **3**. So ordinary use held three threads
+of the old pool's four, leaving one, while the settings path needs two at a time - the POST and the state refresh that
+follows it. A pool of four therefore had one thread of headroom, and a single thread held anywhere else was enough to
+queue a call behind a task that would never start.
+
+That last step is inference from the number, not a second measurement: the mark was taken with the pool at 24, where the
+same background work holds the same three threads. What is measured is the three; what is inferred is that three of four
+is close enough to starve. Both are written here so the next person knows which is which.
 
 The core alone never had this defect: `settings_calls` runs three settings calls in a row and three at once from three
 threads against a real server, and delivery keeps working in both. The stall needed the Android process around the core.
