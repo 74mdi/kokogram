@@ -596,7 +596,8 @@ at a control inside the sheet doing nothing on a device while the same touch wor
 One run, one line: `byAction=false (pinned=false) byModel=false (pinned=false) error=null focus=false`. Two answers in
 it. The test's window has **no window focus** on this emulator, which is why Espresso's keyboard call waited ten seconds
 and threw. And a direct `model.setFlag(chat, pinned = true)` from the test thread, with no control involved at all, never
-reaches the core either.
+reaches the core either. **The second reading was withdrawn - the probe behind it was unsound. See "The byModel reading
+is withdrawn" below before using it.**
 
 So the device half is the same shape as the JVM half: the harness, not the app. A tap that does not land and a model call
 that does not arrive are both symptoms of a test process that is not properly attached to a focused window. The pin
@@ -656,6 +657,21 @@ the person asked for rather than the one on screen. Four tests, and the whole su
 The condition held: the shell stayed thin, `ChatSheet` lost lines rather than gaining a parameter list, and nothing was
 threaded through a layer. Where the same trick would need more than a handful of parameters it should not be used - the
 next candidate is the members list, which needs the owner, the caller and a callback, and that is the edge of it.
+
+### The byModel reading is withdrawn, and the search is narrower without it
+
+The probe that produced `byModel=false` called `model.setFlag` from `runOnIdle` and read the state straight after it,
+without waiting for the coroutine it launches. `act` is `viewModelScope.launch { ... }`, so the work begins after that
+block returns, and the read could easily have happened before it. A measurement that cannot outlast the thing it measures
+is not evidence, and this one is withdrawn rather than carried: nothing in this file should treat "the model's own work
+does not arrive" as a finding, because the passing tests say it does.
+
+What stands, and it is sharper than what the probe suggested: **the tap on that switch does not land, on a window that has
+focus, in a harness where model work demonstrably arrives.** That is a tap bug with a narrow search space rather than a
+broken harness with a broad one, and it puts the pin cell back in the same family as the JVM half - where the tap was also
+the fault and the app was not. The next attempts belong there: the switch's reported bounds against the window on a
+device, whether the sheet's own `verticalScroll` is still settling when the tap is injected, and a tap aimed by
+coordinates rather than by node. None of them is worth a run until the shared build host is back.
 
 Two tries were the budget and this was one. The second is not worth spending blind: the next thing to try is to pump the
 main clock after the interaction (`rule.mainClock.autoAdvance = true` and a `waitForIdle`) and to check whether the app's

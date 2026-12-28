@@ -62,11 +62,13 @@ class PinScreenTest {
     // real screen and native graphics, and the pill is drawn inside its reported bounds - but on a device the tap still
     // changes nothing, with the keyboard closed and a real ComponentActivity hosting it. docs/decisions.md records what
     // is ruled out. Named so it cannot be read as a pass; docs/features.md keeps the cell open.
-    // Harness-blocked, and the reason is measured rather than guessed: with the window's focus taken and waited for, a
-    // tap on this switch still reaches nothing, and a direct model.setFlag from the test thread does not reach the core
-    // either (probe line: byAction=false byModel=false). So the model's own work is not arriving in this harness, which
-    // is one step upstream of the control. docs/decisions.md has the whole arc. Not a pass; docs/features.md says so.
-    @org.junit.Ignore("harness-blocked: the model's own call never reaches the core in this harness - docs/decisions.md")
+    // Harness-blocked, and the reason is measured rather than guessed: the window's focus is taken and waited for, the
+    // switch is scrolled into view and reports itself displayed, the tap is injected, and no flag reaches the core. The
+    // model is not the suspect - AppFlowTest drives the same Model on this emulator and is green, and this test's own
+    // startChat below works, so model work arrives here; the probe line that once read byModel=false was taken without
+    // waiting for the coroutine and is withdrawn in docs/decisions.md. What is left is the tap. Not a pass;
+    // docs/features.md says so.
+    @org.junit.Ignore("harness-blocked: the tap on the switch does not land on a device - docs/decisions.md")
     @Test
     fun pinningAChatFromTheOptionsSheet() {
         val instr = InstrumentationRegistry.getInstrumentation()
@@ -85,8 +87,8 @@ class PinScreenTest {
         val model = Model(app)
         rule.setContent { KokogramApp(model) }
         // The window has to have focus before anything is driven. On this emulator it did not, and with no focus an
-        // injected touch does not land and even a direct model call from the test thread never reaches the core - the
-        // probe line that found it read byAction=false byModel=false focus=false.
+        // injected touch does not land at all (probe line: byAction=false byModel=false focus=false). Taking it was not
+        // enough on its own - the tap still does not land - but it removes focus as a cause.
         rule.runOnUiThread { rule.activity.window.decorView.requestFocus() }
         rule.waitUntil(15_000) { rule.activity.window.decorView.hasWindowFocus() }
 
