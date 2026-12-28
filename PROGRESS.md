@@ -31,6 +31,13 @@ filter for the emulator sat in `defaultConfig` and so reached the release. It li
 (9e92c9d), and the emulator run for that commit executed five tests with none failing, which is the proof that the
 debug build still has x86_64 - both core tests load it. The next release's APK carries arm64 only.
 
+0.12.3 is published: https://github.com/74mdi/kokogram/releases/tag/v0.12.3 - seven assets, the arm64 APK's manifest says
+v0.12.3, its sha256 matches the published SHA256SUMS, and its only `lib/` directory is `lib/arm64-v8a`, which is what the
+release exists for: 0.12.2's APK carried two x86_64 dependency libraries and so told a device of that kind it could
+install while carrying no x86_64 core. The release run was green on the first try, and the iOS build job ran the Swift tests
+inside it as it does on every release: twelve executed, none failing. The separate `ios / tests` check reads "skipped" on a
+tag because that job is the pull-request path; the tests themselves ran in the job that built the ipa.
+
 0.12.2 is published: https://github.com/74mdi/kokogram/releases/tag/v0.12.2 - seven assets, the arm64 APK's manifest
 says v0.12.2 and its sha256 matches the line in the published SHA256SUMS. Its release run finished green on the first
 try, so the AppImage runtime fetch that stopped 0.12.0 has stayed fixed. It carries the browser alert for a message in
