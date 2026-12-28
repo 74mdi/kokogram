@@ -8,6 +8,7 @@
   import { store } from './store.svelte';
   import type { DeviceInfo } from './api';
   import { pushSupported, pushEnabled, enablePush, disablePush } from './webpush';
+  import { noteSupported } from './notify';
 
   import Phrase from './Phrase.svelte';
   let phrase = $state('');
@@ -45,6 +46,24 @@
       pushErr = e instanceof Error ? e.message : 'Could not change notifications.';
     }
   }
+  let noteErr = $state('');
+  async function toggleLocal() {
+    noteErr = '';
+    try {
+      if (!store.notifyPrefs.on) {
+        // Asked from this click, which is the gesture a browser wants before it will allow an alert.
+        const p = await Notification.requestPermission();
+        if (p !== 'granted') {
+          noteErr = 'This browser is not allowing notifications for this site, so nothing can be shown. Allow them in the address bar, then try again.';
+          return;
+        }
+      }
+      store.setNotify({ ...store.notifyPrefs, on: !store.notifyPrefs.on });
+    } catch {
+      noteErr = 'Could not change notifications.';
+    }
+  }
+
   let nameDraft = $state(store.names[store.me] ?? '');
   let nameErr = $state('');
   async function saveName() {
@@ -171,15 +190,36 @@
       <p class="note">Cropped to a small square and sent sealed to the people you chat with. The server never sees it.</p>
     </div>
 
-    {#if pushSupported()}
+    {#if noteSupported() || pushSupported()}
       <h3 class="group">Notifications</h3>
-      <div class="field">
-        <div class="seg" role="group" aria-label="Notifications">
-          <button aria-pressed={push} onclick={togglePush}>{push ? 'On, tap to turn off' : 'Turn on'}</button>
+      {#if noteSupported()}
+        <div class="field">
+          <span class="fname" id="s-local">While this tab is in the background</span>
+          <div class="seg" role="group" aria-labelledby="s-local">
+            <button aria-pressed={store.notifyPrefs.on} onclick={toggleLocal}>{store.notifyPrefs.on ? 'On, tap to turn off' : 'Turn on'}</button>
+          </div>
+          {#if noteErr}<p class="note" role="alert">{noteErr}</p>{/if}
+          <p class="note">Drawn by this browser from what this device already holds, so nothing extra is sent anywhere. Tap it to open the chat.</p>
         </div>
-        {#if pushErr}<p class="note" role="alert">{pushErr}</p>{/if}
-        <p class="note">A generic "New message" alert when the app is closed. It never carries a name or text.</p>
-      </div>
+        <div class="field">
+          <span class="fname" id="s-what">What the alert says</span>
+          <div class="seg" role="group" aria-labelledby="s-what">
+            <button aria-pressed={!store.notifyPrefs.hide} onclick={() => store.setNotify({ ...store.notifyPrefs, hide: false })}>Who and what</button>
+            <button aria-pressed={store.notifyPrefs.hide} onclick={() => store.setNotify({ ...store.notifyPrefs, hide: true })}>New message only</button>
+          </div>
+          <p class="note">{store.notifyPrefs.hide ? 'The alert says "New message" and nothing else.' : 'The alert shows who wrote and what they said.'}</p>
+        </div>
+      {/if}
+      {#if pushSupported()}
+        <div class="field">
+          <span class="fname" id="s-push">When the app is closed</span>
+          <div class="seg" role="group" aria-labelledby="s-push">
+            <button aria-pressed={push} onclick={togglePush}>{push ? 'On, tap to turn off' : 'Turn on'}</button>
+          </div>
+          {#if pushErr}<p class="note" role="alert">{pushErr}</p>{/if}
+          <p class="note">A generic "New message" alert when the app is closed. It never carries a name or text.</p>
+        </div>
+      {/if}
     {/if}
 
     <h3 class="group">Recovery phrase</h3>

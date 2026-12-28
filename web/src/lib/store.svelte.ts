@@ -6,7 +6,9 @@ import type { LinkState } from './connection';
 import { Engine, type EngineEvent } from './engine';
 import { initCrypto, type Img } from './e2e';
 import { openStore, type Msg, type OutRow } from './idb';
+import { NOTIFY_KEY, loadNotify, noteSupported, noteWanted, notifyText, saveNotify, showNote, type NotifyPrefs } from './notify';
 import type { ChatInfo } from './protocol';
+import { IMAGE_TEXT } from './rules';
 
 /** How long a delete waits so it can be taken back. */
 const DELETE_HOLD_MS = 5000;
@@ -53,6 +55,8 @@ class Store {
   keyChanged = $state<string | null>(null);
   /** People you have blocked. The server refuses their messages either way; this is the UI's copy. */
   blocked = $state<string[]>([]);
+  /** Alerts from a background tab: on or off, and whether they carry the sender and the message. */
+  notifyPrefs = $state<NotifyPrefs>(loadNotify(typeof localStorage === 'undefined' ? null : localStorage.getItem(NOTIFY_KEY)));
   /** A new account has not yet said it saved its recovery phrase, so the app shows it first. */
   recoveryPending = $state(false);
   error = $state('');
@@ -266,6 +270,7 @@ class Store {
         this.error = e.reason === 'Signed out' ? '' : e.reason;
         break;
       case 'notify':
+        this.alert(e.chat, e.message, e.direct);
         break;
     }
   }
@@ -277,6 +282,26 @@ class Store {
 
   private async refreshPending(): Promise<void> {
     this.pending = this.chatId === null ? [] : await this.engine!.pending(this.chatId);
+  }
+
+  /** The name a chat goes by in the list, the header and an alert. */
+  private chatName(c: ChatInfo): string {
+    return c.kind === 'self' ? 'Note to self' : (this.names[c.peer] ?? c.peer);
+  }
+
+  /** One alert for a message in a chat that is not open, when this browser may notify and the tab is behind. */
+  private alert(chat: number, m: Msg, direct: boolean): void {
+    const c = this.chats.find((x) => x.id === chat);
+    const permission = noteSupported() ? Notification.permission : 'denied';
+    if (!c || !noteWanted(this.notifyPrefs, { direct, muted: c.muted, permission, visibility: document.visibilityState })) return;
+    const text = m.image && m.content === IMAGE_TEXT ? 'Picture' : m.content;
+    const { title, body } = notifyText(this.chatName(c), text, this.notifyPrefs.hide);
+    showNote({ title, body, tag: `kokogram-chat-${chat}`, onclick: () => void this.select(chat) });
+  }
+
+  setNotify(p: NotifyPrefs): void {
+    this.notifyPrefs = p;
+    saveNotify(p);
   }
 
   async select(chat: number): Promise<void> {

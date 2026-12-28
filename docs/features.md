@@ -32,7 +32,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Search in a chat | run | run | harness | harness |
 | Block a person | run | run | compile | compile |
 | Safety numbers | run | run | compile | compile |
-| Notifications | compile | run, look unverified | compile | compile |
+| Notifications | run, look unverified (`web/e2e/notify.mjs`: a message in a chat that is not open raises one alert titled with the sender and carrying the text; the settings hide the text and turn it off; the click it installs opens the chat. The harness replaces the browser's `Notification` and reports the tab hidden, so the bubble itself was not seen) | run, look unverified | compile | compile |
 | Theme, shape and accent | compile | run | compile | compile |
 | Recovery phrase | run | run | compile | compile |
 | Password recovery | run | run | compile | compile |
@@ -45,6 +45,19 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 the chat screen) and `CoreDeviceTest.kt` (the core on a real device: sign up against the real server, send into the
 note-to-self chat, and wait for the message to come back stored). A green run means both executed: the job fails if
 the emulator does not finish booting, if no report is produced, if the report shows zero tests, or if any test fails.
+
+## Notifications on the web
+
+Two different things, and the table's one cell covers both. Web Push (the "When the app is closed" switch) sends a
+content-free nudge through a push service and the service worker draws a generic "New message"; `server/test/webpush.test.ts`
+proves the encryption of that nudge and nothing here drives a real push service. The alert a background tab draws for
+a message in a chat that is not open is the other one: this browser shows it from state the device already holds, so it
+carries the sender and the message, and `web/e2e/notify.mjs` drives it - the title, the body, the tag, the click that
+opens the conversation, the "New message only" setting, the silence while the tab is in front of the person, and the
+silence when the switch is off. The harness stands in for two things: headless Chromium has no notifier to draw a
+bubble, and no way to send a page behind another window, so it replaces `Notification` with one that records the
+request and reports `document.visibilityState` as hidden. The bubble itself was not looked at, which is why the cell
+says run with the look unverified.
 
 ## What "run" means for the web
 

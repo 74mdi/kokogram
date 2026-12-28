@@ -6,7 +6,11 @@ uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Nothing unreleased.
+- The web client alerts you from a tab you are not looking at: a message in another conversation raises one alert
+  with the sender and the message, drawn by the browser from what the device already holds, and tapping it opens
+  that conversation. Settings offers "New message only" for anyone who would rather it said nothing, and it stays
+  quiet while you are looking at the tab, for muted chats and for the note to self. Driven by `web/e2e/notify.mjs`
+  in CI.
 
 ## [0.11.0] - 2026-12-18
 

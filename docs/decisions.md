@@ -413,3 +413,20 @@ itself - so it needs a signed-in session against a running server, and a group w
 mention can be typed at all. That is the same shape as the web end-to-end suite, on a simulator, and it is a project
 rather than a test added to the existing job. Until it exists the cell says compile and names what it would take,
 which is more useful to the next person than a run that means something else.
+
+## An alert from a tab is not the same thing as a push
+
+Web Push carries nothing: the server tells a push service that something happened, and the service worker draws a
+generic "New message", because anything more would hand the name and the text to Google or Mozilla. That is the right
+shape for an app that is closed, and it is the only shape available then.
+
+A tab that is open already holds the keys, the session and the message on the device. It can say who wrote and what
+they said without sending the words anywhere else, so it does, the way the desktop notifier does - and the settings
+offer "New message only" for anyone who would rather it did not. Three rules keep it out of the way: nothing while
+the person is looking at the tab (the row, the preview and the count in the title already say it), nothing for a
+muted chat, and nothing for the note to self.
+
+The harness replaces the browser's `Notification` with one that records what the client asked for, and reports the
+tab as hidden, because headless Chromium has no notifier to draw a bubble and no way to put a page behind a window.
+So the cell says run with the look unverified: what the client decided, what it asked for and what its click does are
+proved; how a real window manager shows it is not.

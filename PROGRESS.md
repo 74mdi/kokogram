@@ -3,8 +3,23 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-12-18 (0.12.1 released; mentions can now be produced on the desktop, the web, Android and
-iOS, with the rules unit-tested on every client and the web path driven end to end).
+Last updated: 2026-12-28 (the web client now alerts from a background tab, driven end to end by
+`web/e2e/notify.mjs`; 0.12.1 is still the newest release).
+
+A tab that is open but behind another window used to say nothing: the only notification the browser had was Web Push,
+which is content-free by design and needs the app to be closed. The client now draws an alert itself when a message
+arrives for a chat that is not open, carrying the sender and the message - state the device already holds, so nothing
+extra goes anywhere - with a "New message only" setting beside it, silence while the tab is in front of the person,
+silence for a muted chat and for the note to self, and a click that opens the conversation. `web/e2e/notify.mjs`
+drives all of it against a real server with three accounts and twelve assertions, and runs in its own CI step on its
+own server, because registration allows five accounts per address and the suites above it fill that up. What it cannot
+show is the bubble: headless Chromium has no notifier, so the harness replaces `Notification` with one that records the
+request and reports the tab hidden. The cell says run, look unverified, and `docs/decisions.md` says why the two kinds
+of notification are not the same thing.
+
+Mentions, client by client (from 0.12.1): the desktop picker is driven end to end, the web picker is driven by
+`web/e2e/chat.mjs`, Android is driven on an emulator by the nightly `android-emulator.yml` running `MentionImeTest.kt`,
+and iOS is compile with its rules proved by `MentionTests.swift` in the iOS tests job.
 
 Mentions, client by client: the desktop picker is driven end to end (typing @, Tab completing, the name arriving
 highlighted on the other account's own client); the web picker is driven by `web/e2e/chat.mjs`, which asserts the
