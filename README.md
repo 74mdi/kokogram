@@ -37,3 +37,7 @@ failed sync.
 Built by 7amdi. Licensed under [Apache-2.0](LICENSE), matching the
 [vodozemac](https://github.com/matrix-org/vodozemac) crypto library
 (see docs/decisions.md).
+
+## Pushing
+
+The hooks live in `.githooks/`. Run `git config core.hooksPath .githooks` once per clone; the pre-push hook refuses a push that would put anything but `main` on `main`.

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Refuse to push anything but main to main.
+#
+# Twice in one day a push with HEAD:main was run while a probe branch was checked out, and the second time four probe
+# commits landed on main. "I will check the branch first" is a promise to remember something; this asks git instead.
+while read -r local_ref local_sha remote_ref remote_sha; do
+    if [ "$remote_ref" = "refs/heads/main" ] && [ "$local_ref" != "refs/heads/main" ]; then
+        echo "refusing to push $local_ref to main" >&2
+        echo "check out main first, or push the branch by name" >&2
+        exit 1
+    fi
+done
+exit 0

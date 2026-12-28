@@ -587,6 +587,15 @@ mod tests {
         assert!(matches!(FfiError::from(core::CoreError::Auth("x".into())), FfiError::Auth { .. }));
         assert!(matches!(FfiError::from(core::CoreError::NotSignedIn), FfiError::NotSignedIn));
         assert!(matches!(FfiError::from(core::CoreError::Network("x".into())), FfiError::Network { .. }));
+        // A busy client has to say so in words a person can act on. The variant is not what anyone reads; the sentence
+        // is, and it is the one new error path the client gained today.
+        match FfiError::from(core::CoreError::Busy) {
+            FfiError::Network { reason } => {
+                assert!(reason.contains("busy"), "the message must name the condition: {reason}");
+                assert!(reason.contains("try again"), "and say what to do about it: {reason}");
+            }
+            other => panic!("a busy client must map to the retryable network error, got {other:?}"),
+        }
     }
 
     #[test]
