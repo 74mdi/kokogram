@@ -539,3 +539,19 @@ that does nothing in a shipped app.
 Also answered here, and it was the open question from the morning: the note to self is pinnable.
 `CoreDeviceTest.theNoteToSelfChatCanBePinnedToo` sets the flag on the self chat through the core and reads it back in the
 state on a device. The screen problem was never that.
+
+### The bisect, and what is left
+
+`SheetUiTest` now renders the same switch in five shapes and prints whether a tap reached it. A switch alone takes the
+tap. A switch in a scrolling column takes it. A switch under a clickable scrim with a click-blocking column in front of
+it takes it. A copy of Sheet's own layout - the same width cap, max height, clip, header row, weighted scrolling body -
+takes it. The real `Sheet` does not: the tap reaches the scrim behind and closes the sheet.
+
+The entrance animation was removed while chasing this (it was a graphicsLayer between the control and the pointer, and
+it is the one thing the working shapes lacked) and the switch still takes no tap without it, so the animation was not
+the cause. What is left in `Sheet` and not in the copy: `BackHandler`, the real header contents, the body's
+`padding` and `navigationBarsPadding`, and the theme's corner radius. That is where the next run starts, and it can
+bisect the same way - one piece removed at a time, printed, read from the log.
+
+`PinScreenTest.pinningAChatFromTheOptionsSheet` is an `@Ignore`d expected failure until this is fixed, named so it
+cannot be mistaken for a pass, and the features table keeps the cell as a defect.
