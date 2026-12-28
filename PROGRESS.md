@@ -844,6 +844,16 @@ shape, so nothing regressed while the harness changed. That run's report is kept
 reports is now itself checked on four cases on every push - a green, a failure hidden in a second file, a report with no
 tests, and no report at all.
 
+The options sheet's switches are not broken, and that cost a day to establish. A tap on the pin switch reached the scrim
+on the JVM and nothing at all on a device, which read as a control that does nothing. The bisect got as far as a copy of
+`Sheet` containing every piece of it taking the tap while the real sheet did not, at the same bounds - the point where the
+difference has to be outside the composable. It was: `SheetPixelsTest` draws the real sheet with Robolectric's native
+graphics, finds the switch's pill drawn at (711, 1704)-(788, 1747) inside bounds of (32, 1686)-(790, 1766), in the same
+view, and the tap flips the switch. The JVM harness had been mis-delivering taps under its default legacy graphics at
+320x470dp. On the emulator the same tap still does not arrive, so `PinScreenTest` stays a named expected failure and the
+features table says harness-blocked rather than proved; the flag itself is proved through the core on a device, for a
+conversation and for the note to self.
+
 ## Next: 0.11.0
 
 Version bumped and released-ready on main (0ca358b, CI green on a4128ac). Not tagged yet: the iOS Swift in it - the
