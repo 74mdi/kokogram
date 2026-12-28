@@ -51,6 +51,15 @@ class PinScreenTest {
         rule.waitUntil(timeout) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    /**
+     * Writes a line to a file the emulator job dumps after the run. A device's stdout does not reach the report, so a
+     * probe on a device has to leave its numbers somewhere the job can read without the test failing.
+     */
+    private fun probe(line: String) {
+        val f = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "probe.txt")
+        f.appendText("PROBE $line\n")
+    }
+
     /** Every piece of text on the screen, for a failure message that says what the app was actually showing. */
     private fun screenText(): String =
         rule.onAllNodes(SemanticsMatcher("anything") { true }).fetchSemanticsNodes()
@@ -78,15 +87,15 @@ class PinScreenTest {
             rule.waitUntil(10_000) { model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned == true }
         }.isSuccess
         val afterAction = model.core.state()?.chats?.firstOrNull { it.id == chat }
-        println("PROBE by action: reached=$byAction pinned=${afterAction?.pinned} error=${model.error}")
+        probe("by action: reached=$byAction pinned=${afterAction?.pinned} error=${model.error}")
 
         rule.runOnIdle { model.setFlag(chat, pinned = true) }
         val byModel = runCatching {
             rule.waitUntil(20_000) { model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned == true }
         }.isSuccess
         val afterModel = model.core.state()?.chats?.firstOrNull { it.id == chat }
-        println("PROBE by model: reached=$byModel pinned=${afterModel?.pinned} error=${model.error}")
-        println("PROBE screen: ${screenText()}")
+        probe("by model: reached=$byModel pinned=${afterModel?.pinned} error=${model.error}")
+        probe("screen: ${screenText()}")
     }
 
     /** Signs up, opens a conversation with a fresh account on the other side, and opens its options sheet. */
