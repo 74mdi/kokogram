@@ -114,16 +114,7 @@ fun AppearanceSheet(m: Model) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
         Group("Display name", first = true)
         var name by remember { mutableStateOf(m.myDisplayName ?: "") }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BasicTextField(
-                name, { v -> if (v.length <= 32) name = v },
-                Modifier.weight(1f).heightIn(min = COMPACT).clip(RoundedCornerShape(Kokogram.shape.md.dp)).background(c.surface2).padding(horizontal = 10.dp, vertical = 10.dp),
-                textStyle = KokogramType.sm.copy(color = c.ink), cursorBrush = SolidColor(c.accent), singleLine = true,
-                decorationBox = { inner -> Box { if (name.isEmpty()) Label("your name", KokogramType.sm, c.ink3); inner() } },
-            )
-            Spacer(Modifier.width(8.dp))
-            Chip("save", false) { m.setDisplayName(name) }
-        }
+        DisplayNameField(name, { name = it }) { m.setDisplayName(name) }
         Note("Shown to the people you chat with, and your other devices. Up to 32 characters. Leave it empty and they see your username.")
         Group("Profile picture")
         val pickAvatar = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri -> if (uri != null) m.setAvatar(uri) }

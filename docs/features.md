@@ -36,7 +36,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 | Theme, shape and accent | compile | run | harness (`AppearanceTest` draws the settings screen's three appearance controls on the JVM - `ThemeChips`, `AccentPicker` and `ShapeChips`, hoisted out of `SettingsSheet` into `Appearance.kt` because that sheet needs a `Model` - and reads the screen: every theme and shape the app offers is there and the current one is the one marked, a tap reports the value it was given, the accent row marks the theme's own colour when none is saved and a saved accent marks its own swatch, a full six-digit colour typed by hand is reported in the form the app stores, and a half-typed one says "use six hex digits" and saves nothing. Six tests. What it does not prove: that `Model.setAppearance` reaches the core and the server, or that the chosen theme then applies across the app - that needs a phone) | compile |
 | Recovery phrase | run | run | compile | compile |
 | Password recovery | run | run | compile | compile |
-| Display name | run | run | compile | compile |
+| Display name | run | run | harness (`ProfileFieldsTest` drives `DisplayNameField` on the JVM - the field hoisted out of `SettingsSheet` into `ProfileFields.kt` because that sheet needs a `Model` - and reads the screen: the hint while it is empty, exactly what was typed handed back, a paste longer than 32 characters cut to 32 rather than refused, and the save control calling back. Four tests. What it does not prove: that `Model.setDisplayName` reaches the core and the other devices, or that the name shows where the note says - those need a phone) | compile |
 
 ## What the emulator job proves
 
@@ -100,7 +100,7 @@ of that is read from the code, not watched on a second screen.
   core, not in any client. Built since: the core carries it to every chat the way the profile picture
   travels, and all four clients have the field in settings and the name in the chat list and the chat
   header, with the username kept visible beside it as the identity. Web and desktop were driven against a
-  real server with two accounts; Android and iOS are compile and unit-test only, so their cells say compile.
+  real server with two accounts; Android is harness now - `ProfileFieldsTest` drives the field and its save control on the JVM - and iOS is compile and unit-test only.
 - **Search in a chat on the web**: said compile and the web chat has no search control at all. The
   search the web does have is the user search when starting a chat, which is a different thing. The
   desktop, Android and iOS all have a search button in the chat.

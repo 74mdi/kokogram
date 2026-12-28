@@ -909,6 +909,10 @@ state. `AppearanceTest` proves six things about them on the JVM, including the o
 half-typed colour says "use six hex digits" and saves nothing, while a full six digits is reported in the form the app
 stores. The rule held again - drawing out, state in, and no parameter list threaded through a layer.
 
+Display name followed (`ProfileFields.kt`, `DisplayNameField`), and it turned up one small thing worth changing rather
+than proving: the field refused any change longer than 32 characters, so pasting a long name lost the whole paste while
+the note under it promised "up to 32 characters". It now cuts to 32, and `ProfileFieldsTest` holds that.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
