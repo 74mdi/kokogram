@@ -68,7 +68,10 @@ jobs:
         if: always()
         run: |
           mkdir -p "${{ runner.temp }}/screens"
-          adb pull /sdcard/Android/data/app.kokogram/files/pin-sheet.png "${{ runner.temp }}/screens/pin-sheet.png" || echo "no picture was taken"
+          # run-as, not adb pull: on Android 11+ adb cannot read the app's external files directory, so a picture written
+          # there would exist on the device and read as missing here.
+          adb exec-out run-as app.kokogram cat files/pin-sheet.png > "${{ runner.temp }}/screens/pin-sheet.png" || echo "no picture was taken"
+          test -s "${{ runner.temp }}/screens/pin-sheet.png" || rm -f "${{ runner.temp }}/screens/pin-sheet.png"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

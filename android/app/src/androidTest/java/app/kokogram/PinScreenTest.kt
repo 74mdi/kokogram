@@ -121,7 +121,9 @@ class PinScreenTest {
             if (roots.isNotEmpty()) {
                 val image = rule.onAllNodes(androidx.compose.ui.test.isRoot())[roots.size - 1]
                     .captureToImage().asAndroidBitmap()
-                val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)
+                // The app's own files directory, not the external one: on Android 11+ adb cannot read /sdcard/Android/data,
+                // so a picture written there exists and cannot be pulled, which reads as "no picture was taken".
+                val dir = InstrumentationRegistry.getInstrumentation().targetContext.filesDir
                 File(dir, "pin-sheet.png").outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
             }
         }
