@@ -984,3 +984,15 @@ entry says so rather than inventing a story for it.
 
 The core alone never had this defect: `settings_calls` runs three settings calls in a row and three at once from three
 threads against a real server, and delivery keeps working in both. The stall needed the Android process around the core.
+
+### A fourth probe trap: a wait that could never end
+
+`PinScreenTest.pinningAChatFromTheOptionsSheet` was ignored for a day, and when the cause was fixed the test still had a
+flaw of its own that nobody could see, because it never got past its first assertion: it closed the sheet and waited for
+every node described "pinned" to disappear. The chat list draws its own "pinned" icon the moment a chat is pinned, so that
+wait could never end and the test would have failed on its own harness rather than on the app. The switch is picked out by
+its role now, which the list icon does not have.
+
+The rule this adds to the three above: when a control's description can also describe something else on the screen, select
+it by what it is (its role), not by its words. And un-ignore a test only after reading what it does when it gets past the
+assertion that was failing.

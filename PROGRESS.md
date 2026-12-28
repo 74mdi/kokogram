@@ -3,7 +3,7 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-12-28 (0.12.3 published; the pin switch has an answer for both halves - the JVM harness was the fault, the device tap still does not land - and the block action and safety numbers are proved on the JVM; the Android screens are now driven on the emulator, not only the core; the web client alerts from a background tab, driven end to end by
+Last updated: 2026-12-28 (0.12.3 published; pinning a chat is proved on a phone by a named test - the cause of the day-long defect was the core's blocking pool, not the switch - and the block action and safety numbers are proved on the JVM; the Android screens are now driven on the emulator, not only the core; the web client alerts from a background tab, driven end to end by
 `web/e2e/notify.mjs`; the Android emulator job proves a message from another account arriving on a device).
 
 The Android app's own screens are driven on the emulator now: `AppFlowTest` signs up, passes the recovery gate, opens
@@ -918,6 +918,27 @@ looking wrong: the owner cannot be removed by anybody, a person can always leave
 else - and a control the server refuses looks exactly like a control that does nothing. Four tests, and the first
 version of one of them failed for a good reason: it drew the owner's row beside a plain member's row and then asserted
 no `leave` anywhere on the screen, which was the other row's leave. The test was wrong, not the row.
+
+## The pin switch: what it was
+
+Three switches in a chat's options sheet did nothing on a phone, and the app stopped talking to the server afterwards.
+Both halves are now explained and one is proved.
+
+The stall was the core's blocking pool. With four blocking threads and one worker, every network call queued behind a
+task that never started: `spawn_blocking` does not fail when the pool is full, it queues, and the caller waits with no
+error and no timeout. The fix is a pool of `BLOCKING_CAP` = 24 with two workers, and a call that cannot get a slot
+returns `CoreError::Busy` after five seconds instead of waiting forever. `docs/decisions.md` records the three device
+runs that measured it, and the honest gap: why a pool of four starved on three calls is still not explained, which is
+why the core now keeps a high-water mark of the blocking threads a session actually holds, written to
+`<data dir>/blocking-high-water`.
+
+Pinning is proved on a phone by `PinScreenTest.pinningAChatFromTheOptionsSheet`: tap the sheet's switch, it reads On, the
+core agrees, and reopening the sheet draws it On from the state. Run 52332121213 executed ten device tests with none
+failing and none skipped. Mute and archive are the same control and the same call, but no device test drives them by
+name yet.
+
+The switch, the sheet and the model were right the whole time. What made the defect hard was that every harness test
+passed: the JVM cannot see a call that never returns from the platform underneath it.
 
 ## Standing constraints
 
