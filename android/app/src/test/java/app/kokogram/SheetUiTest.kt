@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import app.kokogram.design.Kokogram
 import app.kokogram.design.KokogramTheme
 import app.kokogram.design.ShapeName
 import app.kokogram.design.ThemeName
