@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -51,6 +52,12 @@ class PinScreenTest {
         rule.waitUntil(timeout) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    /** The sheet's pin switch: the description it carries, and the role the chat list's pin icon does not have. */
+    private val theSheetSwitch = SemanticsMatcher("the sheet's pin switch") { node ->
+        node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "pinned" } == true &&
+            node.config.getOrNull(SemanticsProperties.Role) == Role.Switch
+    }
+
     /** Every piece of text on the screen, for a failure message that says what the app was actually showing. */
     private fun screenText(): String =
         rule.onAllNodes(SemanticsMatcher("anything") { true }).fetchSemanticsNodes()
@@ -58,17 +65,12 @@ class PinScreenTest {
             .joinToString(" | ")
             .take(400)
 
-    // Expected failure. The switch itself is fine - SheetPixelsTest and SheetUiTest both take the tap on the JVM with a
-    // real screen and native graphics, and the pill is drawn inside its reported bounds - but on a device the tap still
-    // changes nothing, with the keyboard closed and a real ComponentActivity hosting it. docs/decisions.md records what
-    // is ruled out. Named so it cannot be read as a pass; docs/features.md keeps the cell open.
-    // A defect with no cause found yet, not a harness limit, and that distinction was earned: the window's focus is
-    // taken and waited for, the switch reports a rect inside the window (theSwitchInsideTheSheetSitsInsideTheWindow
-    // measures it), and the click is a semantics action rather than an injected touch - so neither layout nor a scroll
-    // container can explain it. The model is not the suspect either: AppFlowTest drives the same Model on this emulator
-    // and is green, and this test's own startChat works. What is left is that the click reaches the switch and no flag
-    // arrives, which docs/decisions.md records as open. Not a pass; docs/features.md says so.
-    @org.junit.Ignore("defect, no cause found: the click reaches the switch on a device and no flag arrives - docs/decisions.md")
+    // This was ignored for a day as a defect with no cause. The cause was the core's blocking pool: with four blocking
+    // threads and one worker, three settings calls queued behind a task that never started, so the flags call never
+    // returned and no flag ever reached the server - while the switch, the sheet and the model were all fine. The
+    // switch tap and the model path were both correct the whole time, which is why every harness test passed while the
+    // device did nothing. Three device runs now agree: every call returns, the switch reads On within a quarter second,
+    // and the server logs the POST. docs/decisions.md records the reading.
     @Test
     fun pinningAChatFromTheOptionsSheet() {
         val (model, chat, peerCore) = openTheOptionsSheetForAPeer()
@@ -100,11 +102,14 @@ class PinScreenTest {
         )
 
         // Reopening the sheet draws it again from the state, so the selection is the state's and not a leftover of the tap.
+        // The sheet's switch is picked out by its role: once the chat is pinned the chat list draws its own "pinned"
+        // icon, so the description alone matches two nodes and waiting for that description to disappear would wait
+        // forever. The list icon has no role, which is what tells them apart.
         rule.onNodeWithContentDescription("close").performClick()
-        rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isEmpty() }
+        rule.waitUntil(20_000) { rule.onAllNodes(theSheetSwitch).fetchSemanticsNodes().isEmpty() }
         rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
-        rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithContentDescription("pinned").assertIsOn()
+        rule.waitUntil(20_000) { rule.onAllNodes(theSheetSwitch).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(theSheetSwitch).assertIsOn()
 
         peerCore.close()
     }
