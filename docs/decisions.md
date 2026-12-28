@@ -513,3 +513,29 @@ is a green job that proves nothing, and that mistake has been made here once alr
 The pin cell keeps both proofs. `CoreDeviceTest.pinningAChatIsKeptByTheServer` stays even when a screen test drives the same
 control: the core test proves the flag and the server, the screen test proves the control a person touches, and the one that
 survives a change to the harness is worth keeping.
+
+## The options sheet's switches take no tap
+
+Two emulator runs (52240089048 on ea7eff2, 52241195335 on db0be28) and a Robolectric test agree, and they say something
+worse than a harness problem. `PinScreenTest` opens a conversation, opens the options sheet from the header, scrolls the
+`pinned` switch into view, confirms it is displayed, and taps it: no flag changes on the core, no error is set, and the
+switch never reads on. A person tapping that switch would get nothing.
+
+It is not the switch's own click handling. `Toggle` was a `clickable` with a hand-written `selected` semantics, and it is
+now `Modifier.toggleable(...)` - the API for this control, which carries the tap, the switch role and the on/off state
+together - and a JVM test (`SheetUiTest.aSwitchInsideASheetReportsTheFlipWhenTapped`) failed the same way both before and
+after that change, at the assertion that the tap reached the callback. The sheet's own close button, which sits in the
+header outside the scrolling body, is clicked successfully by the test beside it.
+
+So the suspect is the sheet's body: a `Column` with `verticalScroll` inside a `Column` that carries a disabled
+`clickable`, inside a `Box` whose scrim is `clickable(onClose)`. A probe is in the tree printing the switch's bounds and
+whether a tap reached the switch or the sheet's close, which separates "the tap lands on the scrim" from "the tap
+vanishes". It is a probe, not a cell, and it goes back to an assertion with the fix.
+
+The cell is not a cell while this is open. `docs/features.md` says so, and the emulator job is red on it until it is
+fixed: a failing test that names a real defect is the honest state, and hiding it behind a skip would leave a switch
+that does nothing in a shipped app.
+
+Also answered here, and it was the open question from the morning: the note to self is pinnable.
+`CoreDeviceTest.theNoteToSelfChatCanBePinnedToo` sets the flag on the self chat through the core and reads it back in the
+state on a device. The screen problem was never that.
