@@ -1026,6 +1026,12 @@ carries three facts instead of timing out.
 Applied to a measurement, that means: before believing a zero, an empty list or a missing file, ask what the instrument
 would have said if it had worked and the answer was the same. If the two are identical, the instrument is not one.
 
+And a related rule about channels, earned the same day: before concluding a channel is unavailable, look at what the
+runner already uploads. This project wrote off device logging for weeks - `logcat -d` hangs on this emulator and a test's
+stdout never reaches the JUnit report - while the device test runner had been uploading a logcat file per test into
+`android-emulator-results` all along. Every number that could not be carried off that emulator, from a high-water mark to a
+set of trace markers, could have gone there.
+
 ### The channel that does exist: the device runner uploads a logcat per test
 
 Three attempts at a picture off the emulator failed, and the third one taught something worth more than the picture: the
