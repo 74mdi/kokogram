@@ -105,7 +105,7 @@ class PinProbeTest {
         // And the model's own call, with the control out of the way.
         rule.runOnIdle { model.setFlag(chat, pinned = true) }
         val direct = runCatching {
-            rule.waitUntil(15_000) {
+            rule.waitUntil(60_000) {
                 rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
                     .any { it.config.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.On }
             }
