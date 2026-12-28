@@ -263,6 +263,36 @@ class SheetUiTest {
 
     @Test fun shapeRealHeaderAndPadding() = sheetShapeWith("with both", realHeader = true, bodyPadding = true)
 
+    /** The copy with Sheet's exact numbers: the theme's corner radius and screenHeightDp * 0.92. */
+    @Test fun shapeExactValues() {
+        var taps = 0
+        var closed = 0
+        val on = mutableStateOf(false)
+        var screenH = -1
+        rule.setContent {
+            screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+            KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
+                Box(
+                    Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable { closed++ },
+                    contentAlignment = androidx.compose.ui.Alignment.BottomCenter,
+                ) {
+                    Column(
+                        Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = (screenH * 0.92f).dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(Kokogram.shape.lg.dp, Kokogram.shape.lg.dp, 0.dp, 0.dp))
+                            .background(androidx.compose.ui.graphics.Color.DarkGray).clickable(enabled = false) {},
+                    ) {
+                        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                            Toggle("pinned", on.value) { on.value = it; taps++ }
+                        }
+                    }
+                }
+            }
+        }
+        println("PROBE exact values bounds=" + rule.onNodeWithContentDescription("pinned").fetchSemanticsNode().boundsInRoot + " screenH=$screenH")
+        rule.onNodeWithContentDescription("pinned").performClick()
+        println("PROBE exact values: taps=$taps on=${on.value} closed=$closed")
+    }
+
     @Test fun shapeFull() = sheetShape("full sheet layout", clip = true, maxHeight = true, weighted = true)
 
     @Test fun shapeNoClip() = sheetShape("without the clip", clip = false, maxHeight = true, weighted = true)
