@@ -4,7 +4,16 @@ Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
 Last updated: 2026-12-28 (the web client now alerts from a background tab, driven end to end by
-`web/e2e/notify.mjs`; 0.12.1 is still the newest release).
+`web/e2e/notify.mjs`; the Android emulator job now proves a message from another account arriving on a
+device; 0.12.1 is still the newest release).
+
+Android could send to itself on a device and nothing more: a note to self makes no session, fetches no bundle and
+opens nothing, so the first message from someone else - the path that has been failing occasionally on the web - had
+never run on a phone. `CoreDeviceTest.twoAccountsExchangeAMessageOnTheDevice` now puts two cores and two fresh accounts
+on the same device: the second opens the conversation and sends first, and the first has to hold the text within
+thirty seconds. The run for 8299b14 executed five tests with none failing and its report names the new one. The
+features table's Android cell for sending and receiving says run on emulator, nightly, and says plainly that it is
+the core on a device rather than a tap on a chat row.
 
 A tab that is open but behind another window used to say nothing: the only notification the browser had was Web Push,
 which is content-free by design and needs the app to be closed. The client now draws an alert itself when a message
