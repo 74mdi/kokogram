@@ -555,3 +555,22 @@ bisect the same way - one piece removed at a time, printed, read from the log.
 
 `PinScreenTest.pinningAChatFromTheOptionsSheet` is an `@Ignore`d expected failure until this is fixed, named so it
 cannot be mistaken for a pass, and the features table keeps the cell as a defect.
+
+### The copy works and the sheet does not
+
+Every piece of `Sheet` is now in the copy that works: the width cap, the max height, the clip, the real header with its
+labelled close button, the weighted scrolling body, the body's padding, `navigationBarsPadding`, and `BackHandler`. The
+copy takes the tap every time. The real `Sheet` does not, with one switch in it or with three, and `screenHeightDp` is
+470 rather than zero, so the height cap is not it either. The entrance animation is gone and that changed nothing.
+
+So the difference is in `Sheet`'s own source and not in the shape of it. What is left, named: `KIcon(icon, null)` and
+`Label(...)` in the header (the copy uses a `Box` with `KText`), the theme's `Kokogram.shape.lg` corner radius where the
+copy uses 24dp, and `c.scrim`/`c.surface` where the copy uses black and dark grey. Of those only the corner radius and
+the header contents can plausibly move a hit rect.
+
+The next run should do one of two things, in this order. First, copy the header exactly - `KIcon` in place of the
+`Box`/`KText` - and see whether the copy starts failing; `Label` is `BasicText` and cannot be called from the test, but
+`KIcon` can. If that does not reproduce it, take the parent's suggestion and settle the question with pixels rather than
+semantics: render the real `Sheet` with Robolectric's native graphics, capture the image, and compare where the switch
+is drawn with the bounds the semantics report. A control whose bounds and pixels disagree is the defect, and the fix is
+in whatever moves one without the other.
