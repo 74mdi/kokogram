@@ -723,6 +723,32 @@ It did that under `createComposeRule()` too, which is the rule shape `AppFlowTes
 the rule shape is ruled out by the probe itself and not only by `MentionImeTest`, and hit testing is ruled out with it.
 What is left is the click action and the write behind it, and the second probe (`hasOnClick`, the toggle state before and
 after, whether the sheet is still open, and a second dispatch through `SemanticsActions.OnClick`) is built to name which.
+
+### Both toggles, and the model's own call: the write never arrives
+
+Two more probe runs (52297007614 and 52297477097 on the branch) narrowed it to one sentence:
+
+```
+disabled=false hasOnClick=true before=Off clickedLanded=false coreAfterClick=false directLanded=false coreAfterDirect=false toggleAfter=Off error=null
+disabled=false hasOnClick=true mutedLanded=false coreMuted=false pinnedClickedLanded=false corePinnedAfterClick=false directLanded=false corePinnedAfterDirect=false toggleAfter=Off error=null
+```
+
+Read together: the muted row - the same `Toggle`, the same wiring, one line up - fails exactly as pin does, so this is not
+pin's own wiring. And `model.setFlag(chat, pinned = true)` called straight from the test thread, with fifteen seconds of
+waiting, does not reach the core either, with `error = null`. Nothing about the click is left in this: the app's own call
+to the core does not take effect on that screen, on a device, for any of the three flags.
+
+What the core does with it, from the code: `set_chat_flags` is a server call and nothing else - it POSTs
+`/api/chats/{id}/settings` and `api_post` then refreshes the state. The server's handler throws `forbidden` when the chat
+is not the caller's. So a failed write should surface as a `CoreError`, which `act` catches into `model.error`, and
+`error` is null. A null error with no effect means the coroutine either never ran its body or never came back, and that
+is where the next look belongs: `act` is `viewModelScope.launch`, and `api_post` goes through the core's own `run`.
+
+This is now a defect a person would feel - pin, mute and archive all do nothing on a phone - and it is written down as
+that rather than as a test problem. The next probe should ask the smallest question that separates the two halves: does
+another model call that also goes to the server work in the same screen, on the same device (`setBlocked` is one), and
+what does `model.online` say at that moment. If the server-writing calls hang and the local ones work, the coroutine is
+the suspect; if everything works but the flags, the flags' own path is.
  That is a tap bug with a narrow search space rather than a
 broken harness with a broad one, and it puts the pin cell back in the same family as the JVM half - where the tap was also
 the fault and the app was not. The next attempts belong there: the switch's reported bounds against the window on a

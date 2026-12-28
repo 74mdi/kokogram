@@ -149,7 +149,9 @@ class PinScreenTest {
 
         // The person on the other side, made with the core: a conversation with someone else is what a person pins,
         // and the note to self would answer a different question.
-        val dir = File(instr.targetContext.filesDir, "pin-screen-peer").apply { deleteRecursively(); mkdirs() }
+        // A directory of its own per run: two tests in this class each sign up an account, and a shared directory name is
+        // one more thing that can make the second one slow for a reason nobody can see in the failure.
+        val dir = File(instr.targetContext.filesDir, "pin-screen-peer-$stamp").apply { deleteRecursively(); mkdirs() }
         val peerCore = KokogramCore.open(dir.path, false)
         runBlocking { peerCore.signIn(server, peer, "password123", true, "emulator-peer") }
 
@@ -174,8 +176,17 @@ class PinScreenTest {
         // The conversation is opened the way the app opens one: the new-chat sheet's row calls exactly this. The search
         // sheet is a cell of its own; this test is about the switch.
         rule.runOnIdle { model.startChat(peer) }
-        rule.waitUntil(30_000) {
-            rule.onAllNodesWithContentDescription("safety numbers and chat options").fetchSemanticsNodes().isNotEmpty()
+        // A bare waitUntil here fails with a ComposeTimeoutException that says nothing about the app, which is how this
+        // helper failed once and cost a run. The screen and the app's own error go in the message instead.
+        try {
+            rule.waitUntil(30_000) {
+                rule.onAllNodesWithContentDescription("safety numbers and chat options").fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (e: Throwable) {
+            fail(
+                "the conversation with $peer never opened: chatId=${model.chatId} online=${model.online} " +
+                    "error=${model.error}; the screen said: ${screenText()}",
+            )
         }
         val chat = model.chatId ?: throw AssertionError("the conversation with $peer never opened; the screen said: ${screenText()}")
 
