@@ -570,3 +570,23 @@ would also write a session token unencrypted on any device whose keystore fails,
 exists for. A test convenience is not a reason to weaken that, so the screens that need a `Model` - appearance, display
 name, block, and everything that needs a chat with another person - stay on the emulator, and the JVM route is for the
 composables that take their state as parameters.
+
+## A device probe logs to logcat, because nothing else survives
+
+Asking a device test what it saw is harder than it looks, and three runs went into learning where a probe's output can
+live. A test's `println` never reaches the JUnit report, and the report XML carries no `system-out` - checked, not
+assumed. Writing to the app's own files directory fails because the orchestrator clears the app's data between tests, so
+the file is gone before the job reads it. Writing to the test package's directory fails because the instrumentation runs
+inside the app's process and `/data/user/0/app.kokogram.test` is not writable from it - the run dies with ENOENT on the
+write.
+
+Logcat is the channel that survives all of that. A probe logs under its own tag, and `android-emulator.yml` greps
+`adb logcat -d -s KOKOGRAM_PROBE` in a step that runs whether the job passed or failed. That turns a device question from
+"fail the test to read the numbers" into one run that stays green, which is the same economics the JVM probes got from
+`showStandardStreams`.
+
+Two traps found on the way, both worth knowing before writing another device test. `Espresso.closeSoftKeyboard()` waits
+for the root view to take window focus and throws `RootViewWithoutFocusException` here, because the test's window does
+not have focus on this emulator - the same shape as the permission dialog that made `AppFlowTest` host the app's screens
+instead of launching `MainActivity`. And that missing focus is the best remaining explanation for an injected touch aimed
+at a control inside the sheet doing nothing on a device while the same touch works on the JVM.
