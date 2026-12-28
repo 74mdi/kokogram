@@ -961,16 +961,26 @@ because each shape will be tempting again:
 The rule: a probe field must be able to fail for the reason it claims to test. Name the node, print what it says, and let
 the click throw.
 
-### The pool was the cause of the stall - measured once, being measured again
+### The pool was the cause of the stall - measured three times
 
-Run 52324281969, on main plus the pool change plus the same markers: all three settings calls returned (`setChatFlags
+Run 52324281969, on main plus the pool change plus the markers: all three settings calls returned (`setChatFlags
 returned` after every "act body started"), the server logged `POST /api/chats/12/settings 200` three times where the
 earlier run logged no request at all, and a message from the other account arrived (`messageArrived=true`, previously
-false). That is the stall closed, measured three ways in one run.
+false).
 
-One run is an anecdote, so the identical probe is being run again before this is treated as settled. What stays
-unexplained is the mechanism: the old pool had four blocking threads and one worker, and three calls should not have
-exhausted four threads. The fix works; why it works is not yet known, and the honest entry says so.
+The identical probe run again (52326157530) said the same thing, and one field got better: `pinnedClickedLanded=true`,
+so the switch read On as well. A third run (52327167284) sampled the switch and the core flag together every quarter
+second instead of at two different moments, and its first sample already read `core=true nodes=[On/Switch]`: the switch
+follows within a quarter of a second. The sheet's switch, its wiring and the FFI copy were all correct the whole time;
+the flag simply never came back, because the call never returned.
+
+So pinning a chat works on a device, and the cause was the core's blocking pool. The earlier `pinnedClickedLanded=false`
+was the same defect seen through a ten second wait rather than a second defect - which is the argument for sampling one
+instant instead of comparing two.
+
+What stays unexplained is the mechanism: the old pool had four blocking threads and one worker, and three calls should
+not have exhausted four threads. The fix works and is measured; why the old one starved is still not known, and this
+entry says so rather than inventing a story for it.
 
 The core alone never had this defect: `settings_calls` runs three settings calls in a row and three at once from three
 threads against a real server, and delivery keeps working in both. The stall needed the Android process around the core.
