@@ -56,7 +56,9 @@ class PinScreenTest {
      * probe on a device has to leave its numbers somewhere the job can read without the test failing.
      */
     private fun probe(line: String) {
-        val f = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "probe.txt")
+        // The test app's own files directory, not the app's: the orchestrator clears the app's data between tests, so a
+        // line written by an earlier test is gone before the job reads it. The test package is not cleared.
+        val f = File(InstrumentationRegistry.getInstrumentation().context.filesDir, "probe.txt")
         f.appendText("PROBE $line\n")
     }
 

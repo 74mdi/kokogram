@@ -66,7 +66,7 @@ jobs:
       # reads it whether the run passed or failed.
       - name: what the device probes wrote
         if: always()
-        run: adb shell run-as app.kokogram cat files/probe.txt || echo "(no probe file)"
+        run: adb shell run-as app.kokogram.test cat files/probe.txt || echo "(no probe file)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
