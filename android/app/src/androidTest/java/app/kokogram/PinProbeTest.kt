@@ -1,5 +1,6 @@
 package app.kokogram
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -10,10 +11,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,22 +77,47 @@ class PinProbeTest {
 
         rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
         rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithContentDescription("pinned").performScrollTo().performClick()
+
+        val node = rule.onNodeWithContentDescription("pinned").performScrollTo().fetchSemanticsNode()
+        val disabled = node.config.getOrNull(SemanticsProperties.Disabled) != null
+        val hasOnClick = node.config.getOrNull(SemanticsActions.OnClick) != null
+        val before = node.config.getOrNull(SemanticsProperties.ToggleableState)
+        val sheetOpenBefore = model.chatSheetOpen
+
+        rule.onNodeWithContentDescription("pinned").performClick()
+        rule.waitForIdle()
+        val rightAfter = rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
+            .firstOrNull()?.config?.getOrNull(SemanticsProperties.ToggleableState)
+        val sheetOpenAfter = model.chatSheetOpen
 
         val flipped = runCatching {
-            rule.waitUntil(20_000) {
+            rule.waitUntil(10_000) {
                 rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
                     .any { it.config.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.On }
             }
         }.isSuccess
         val flags = model.core.state()?.chats?.firstOrNull { it.id == chat }
+
+        // A second dispatch, this time through the semantics action directly rather than performClick, which is the same
+        // thing performClick does - but if this one lands and the first did not, the first was not a click at all.
         if (!flipped) {
-            throw AssertionError(
-                "PROBE RESULT: the tap still does not land under createComposeRule. core pinned=${flags?.pinned} " +
-                    "error=${model.error}; the screen said: ${screenText()}",
-            )
+            rule.onNodeWithContentDescription("pinned").performSemanticsAction(SemanticsActions.OnClick)
+            rule.waitForIdle()
         }
-        assertTrue("PROBE RESULT: the tap lands under createComposeRule and the core agrees", flags?.pinned == true)
-        peerCore.close()
+        val secondLanded = runCatching {
+            rule.waitUntil(10_000) {
+                rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
+                    .any { it.config.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.On }
+            }
+        }.isSuccess
+        val flagsAfterSecond = model.core.state()?.chats?.firstOrNull { it.id == chat }
+
+        throw AssertionError(
+            "PROBE RESULT: disabled=$disabled hasOnClick=$hasOnClick before=$before afterClick=$rightAfter " +
+                "sheetOpenBefore=$sheetOpenBefore sheetOpenAfter=$sheetOpenAfter " +
+                "flippedAfterWait=$flipped coreAfterFirst=${flags?.pinned} error=${model.error} " +
+                "secondLanded=$secondLanded coreAfterSecond=${flagsAfterSecond?.pinned} " +
+                "chat=$chat screen=${screenText()}",
+        )
     }
 }
