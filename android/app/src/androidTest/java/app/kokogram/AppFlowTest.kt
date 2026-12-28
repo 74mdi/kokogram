@@ -80,7 +80,16 @@ class AppFlowTest {
             waitForText(text, 20_000)
         } catch (e: Throwable) {
             val crash = lastCrash()
-            fail(if (crash == null) "the app never reached the step above: ${e.message}" else "the app did not get past launch; its last crash was:\n$crash")
+            val state = runCatching { scenario.state.name }.getOrElse { "unknown" }
+            val views = runCatching {
+                var n = -1
+                scenario.onActivity { a -> n = (a.window.decorView as android.view.ViewGroup).childCount }
+                n
+            }.getOrElse { -1 }
+            fail(
+                "the app never reached the step above (activity ${state}, ${views} view(s) in its window)" +
+                    (if (crash == null) ": ${e.message}" else "; its last crash was:\n$crash")
+            )
         } finally {
             scenario.close()
         }

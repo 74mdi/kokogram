@@ -23,4 +23,14 @@ fi
 echo "emulator booted"
 
 cd "$(dirname "$0")/.."
-./gradlew connectedDebugAndroidTest --no-daemon
+# A device test that fails says why here: the app's own crash file and the log around it. Without this the only
+# evidence is one line of JUnit output, which is what "no compose hierarchies found in the app" was last time.
+if ! ./gradlew connectedDebugAndroidTest --no-daemon; then
+  echo "::group::the app's own crash log, if it wrote one"
+  adb shell run-as app.kokogram cat files/last-crash.txt 2>/dev/null || echo "(none)"
+  echo "::endgroup::"
+  echo "::group::logcat, filtered to this app and crashes"
+  adb logcat -d -v brief 2>/dev/null | grep -Ei "kokogram|AndroidRuntime|FATAL|Compose|ActivityTaskManager.*MainActivity" | tail -300 || true
+  echo "::endgroup::"
+  exit 1
+fi
