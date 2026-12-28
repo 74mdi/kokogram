@@ -43,7 +43,10 @@ and androidTest is not part of it, so a broken test file could sit on main until
 The call is inside a coroutine now, and `ci.yml` compiles the device tests on every push - a minute, no emulator needed -
 and that step fails loudly if it finds no instrumented sources or produces no classes, so it cannot go green having built
 nothing.
-The run for the fix is what says whether the pin test itself passes.
+The run for the fix, 7b82a32, is green: seven instrumentation tests executed with none failing, and the report names
+`pinningAChatIsKeptByTheServer` among them, so the flag is proved through the core on a device. The same push turned the
+new compile step on, and it reported three instrumented source files compiled into ten classes, which is the step doing
+the job the nightly was doing before.
 
 One thing 0.12.2's APK does that it should not: it advertises x86_64 while carrying no x86_64 core, because the ABI
 filter for the emulator sat in `defaultConfig` and so reached the release. It lives in the debug build type now

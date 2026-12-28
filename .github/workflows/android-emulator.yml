@@ -55,15 +55,13 @@ jobs:
           # A boot that never finishes fails the step; the script then has nothing to run and the guard below says so.
           script: bash android/ci/emulator-tests.sh
       # A green emulator job has to mean the test ran. The report is the proof, and it is uploaded either way.
+      # Every report file is read, not the first one found. Today AGP writes one XML per device run, but the guard
+      # should not depend on that: a retry, a second device, or a future split per class would leave a failure in a file
+      # the old "first XML found" version never opened. The script gives each outcome its own sentence - no report,
+      # zero testcases, a failing test, an erroring test - and its four cases were run on fixtures before this landed.
       - name: the tests actually ran
         if: always()
-        run: |
-          report=$(find android/app/build/outputs/androidTest-results -name "*.xml" | head -1)
-          test -n "$report" || { echo "::error::no instrumentation test report was produced, so no test ran"; exit 1; }
-          tests=$(grep -oE 'tests="[0-9]+"' "$report" | head -1 | grep -oE '[0-9]+')
-          echo "instrumentation tests executed: ${tests:-0}"
-          test "${tests:-0}" -gt 0 || { echo "::error::the emulator job ran zero tests"; exit 1; }
-          grep -q 'failures="0"' "$report" || { echo "::error::an instrumentation test failed"; cat "$report"; exit 1; }
+        run: bash android/ci/emulator-report.sh android/app/build/outputs/androidTest-results
       - uses: actions/upload-artifact@v4
         if: always()
         with:
