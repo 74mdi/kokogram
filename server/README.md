@@ -12,7 +12,13 @@ bun install
 KOKOGRAM_BIND=127.0.0.1:8080 KOKOGRAM_DB=kokogram.db bun src/main.ts
 ```
 
-Configuration is environment variables: `KOKOGRAM_BIND`, `KOKOGRAM_DB`, `KOKOGRAM_TRUST_PROXY`, `KOKOGRAM_CORS_ORIGIN`.
+Configuration is environment variables: `KOKOGRAM_BIND`, `KOKOGRAM_DB`, `KOKOGRAM_TRUST_PROXY`, `KOKOGRAM_CORS_ORIGIN`,
+`KOKOGRAM_REG_BURST`, and `KOKOGRAM_LOG_REQUESTS`.
+
+`KOKOGRAM_LOG_REQUESTS=1` writes one line per request to stderr - method, path, status, milliseconds - and nothing else:
+no query string, no header, no body. It is **off by default on purpose**. A request log is metadata (which chat, when,
+how often) and metadata is what end-to-end encryption is meant to leave alone, so a server that does not need it for a
+question should not keep it. The startup line says which way it went.
 
 ## Container
 

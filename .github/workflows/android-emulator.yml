@@ -26,7 +26,7 @@ jobs:
         run: |
           # The device tests make five accounts between them, and one more would meet the five-an-hour limit, so this
           # server allows twenty. The limit itself is unchanged for every real deployment.
-          KOKOGRAM_REG_BURST=20 KOKOGRAM_BIND=127.0.0.1:18090 KOKOGRAM_DB="$RUNNER_TEMP/device.db" bun server/src/main.ts > "$RUNNER_TEMP/server.log" 2>&1 &
+          KOKOGRAM_REG_BURST=20 KOKOGRAM_LOG_REQUESTS=1 KOKOGRAM_BIND=127.0.0.1:18090 KOKOGRAM_DB="$RUNNER_TEMP/device.db" bun server/src/main.ts > "$RUNNER_TEMP/server.log" 2>&1 &
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:18090/healthz > /dev/null; then echo "server up"; break; fi
             sleep 1

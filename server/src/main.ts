@@ -1,6 +1,6 @@
 // The Kokogram server: a blind ciphertext mailbox. Reads its settings from the environment, then serves.
 import { Db } from "./db.ts";
-import { serve } from "./server.ts";
+import { LOG_REQUESTS, serve } from "./server.ts";
 
 const bind = process.env.KOKOGRAM_BIND ?? "0.0.0.0:8080";
 const path = process.env.KOKOGRAM_DB ?? "kokogram.db";
@@ -31,6 +31,6 @@ try {
   console.error(`cannot bind ${bind}:`, e);
   process.exit(1);
 }
-console.error(`server listening on ${bind}, database ${path}`);
+console.error(`server listening on ${bind}, database ${path}, request log ${LOG_REQUESTS ? "on" : "off"}`);
 process.on("SIGINT", () => process.exit(0));
 process.on("SIGTERM", () => process.exit(0));

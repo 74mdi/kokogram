@@ -37,9 +37,16 @@ export function serve(db: Db, opts: AppOptions & { hostname?: string; port: numb
   return { server, app };
 }
 
-/** Set `KOKOGRAM_QUIET=1` to turn the one-line-per-request log off. */
+/**
+ * Whether each request is logged. Off unless `KOKOGRAM_LOG_REQUESTS=1`, and that default is deliberate: this is an
+ * end-to-end encrypted messenger, and a request log is metadata - which chat, when, how often - which is exactly the
+ * category the encryption is meant to leave alone. A dev or test server turns it on to answer a question; a shipped
+ * server leaves no trail. `main.ts` reports which way it went in its startup line.
+ */
+export const LOG_REQUESTS = process.env.KOKOGRAM_LOG_REQUESTS === "1";
+
 function logRequest(method: string, path: string, status: number, ms: number) {
-  if (process.env.KOKOGRAM_QUIET === "1") return;
+  if (!LOG_REQUESTS) return;
   console.error(`${method} ${path} ${status} ${ms.toFixed(1)}ms`);
 }
 
