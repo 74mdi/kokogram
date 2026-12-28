@@ -514,82 +514,38 @@ The pin cell keeps both proofs. `CoreDeviceTest.pinningAChatIsKeptByTheServer` s
 control: the core test proves the flag and the server, the screen test proves the control a person touches, and the one that
 survives a change to the harness is worth keeping.
 
-## The options sheet's switches take no tap
+## The options sheet's switches were never broken
 
-Two emulator runs (52240089048 on ea7eff2, 52241195335 on db0be28) and a Robolectric test agree, and they say something
-worse than a harness problem. `PinScreenTest` opens a conversation, opens the options sheet from the header, scrolls the
-`pinned` switch into view, confirms it is displayed, and taps it: no flag changes on the core, no error is set, and the
-switch never reads on. A person tapping that switch would get nothing.
+Two emulator runs and a JVM test agreed that a tap on the `pinned` switch in the options sheet did nothing: no flag
+reached the core, no error was set, and the switch never read on. That looked like a shipped defect in a control a person
+touches, and it was written up as one for a day. It was not. The app was right and the test harness was wrong.
 
-It is not the switch's own click handling. `Toggle` was a `clickable` with a hand-written `selected` semantics, and it is
-now `Modifier.toggleable(...)` - the API for this control, which carries the tap, the switch role and the on/off state
-together - and a JVM test (`SheetUiTest.aSwitchInsideASheetReportsTheFlipWhenTapped`) failed the same way both before and
-after that change, at the assertion that the tap reached the callback. The sheet's own close button, which sits in the
-header outside the scrolling body, is clicked successfully by the test beside it.
+The bisect went further than it needed to, and that is how the answer came out. Every piece of `Sheet` was reproduced in a
+copy inside the test - the width cap, the max height, the clip, the real header with `KIcon` and `Label`, the weighted
+scrolling body, the body's padding, `navigationBarsPadding`, `BackHandler` - and the copy took the tap while the real sheet
+did not, at the same bounds, `Rect(16, 422, 304, 462)`. Stubbing the header out of the real sheet changed nothing; the
+theme's corner radius and the `screenHeightDp` cap changed nothing. A copy containing every piece of the sheet and the
+real sheet reporting the same rectangle and behaving differently is the point at which the difference has to be outside
+the composable.
 
-So the suspect is the sheet's body: a `Column` with `verticalScroll` inside a `Column` that carries a disabled
-`clickable`, inside a `Box` whose scrim is `clickable(onClose)`. A probe is in the tree printing the switch's bounds and
-whether a tap reached the switch or the sheet's close, which separates "the tap lands on the scrim" from "the tap
-vanishes". It is a probe, not a cell, and it goes back to an assertion with the fix.
+It was. `SheetPixelsTest` draws the real sheet with Robolectric's native graphics, finds the accent-coloured pill of a
+switch that is on, and compares it with the bounds the semantics report: the pill is drawn at `(711, 1704)-(788, 1747)`
+inside bounds of `(32, 1686)-(790, 1766)`, in the same view, and the tap flips the switch. The same real sheet, hosted the
+same way in `SheetUiTest` with native graphics and a real screen size, takes the tap too. Under Robolectric's default
+legacy graphics at 320x470dp, the tap lands on the scrim and closes the sheet instead.
 
-The cell is not a cell while this is open. `docs/features.md` says so, and the emulator job is red on it until it is
-fixed: a failing test that names a real defect is the honest state, and hiding it behind a skip would leave a switch
-that does nothing in a shipped app.
+So the harness was mis-delivering the tap: the coordinates the semantics report and the coordinates the injected touch
+reaches do not agree for a control inside a bottom-anchored sheet under the default Robolectric setup. On a device the
+same mistake had a different symptom - the tap landed on the chat behind the sheet, so nothing happened and the sheet
+stayed open - which is why the two looked like one defect.
 
-Also answered here, and it was the open question from the morning: the note to self is pinnable.
+The rules that come out of it. `SheetUiTest` and `SheetPixelsTest` both run with `@GraphicsMode(NATIVE)` and an explicit
+screen qualifier, because a test that aims at a control by its bounds is only meaningful when the harness delivers the
+tap to those bounds. `PinScreenTest` hosts a real `ComponentActivity` rather than using `createComposeRule()`. And the
+lesson that cost the most: when a control reports a rect, is reported displayed, takes a tap and nothing happens, the
+first thing to check is not the control and not its parents - it is whether the tap arrived at all, which a pixel
+capture answers in one run and a structural bisect answers in fifteen.
+
+The same round answered the morning's open question, and not the way it was framed: the note to self is pinnable.
 `CoreDeviceTest.theNoteToSelfChatCanBePinnedToo` sets the flag on the self chat through the core and reads it back in the
-state on a device. The screen problem was never that.
-
-### The bisect, and what is left
-
-`SheetUiTest` now renders the same switch in five shapes and prints whether a tap reached it. A switch alone takes the
-tap. A switch in a scrolling column takes it. A switch under a clickable scrim with a click-blocking column in front of
-it takes it. A copy of Sheet's own layout - the same width cap, max height, clip, header row, weighted scrolling body -
-takes it. The real `Sheet` does not: the tap reaches the scrim behind and closes the sheet.
-
-The entrance animation was removed while chasing this (it was a graphicsLayer between the control and the pointer, and
-it is the one thing the working shapes lacked) and the switch still takes no tap without it, so the animation was not
-the cause. What is left in `Sheet` and not in the copy: `BackHandler`, the real header contents, the body's
-`padding` and `navigationBarsPadding`, and the theme's corner radius. That is where the next run starts, and it can
-bisect the same way - one piece removed at a time, printed, read from the log.
-
-`PinScreenTest.pinningAChatFromTheOptionsSheet` is an `@Ignore`d expected failure until this is fixed, named so it
-cannot be mistaken for a pass, and the features table keeps the cell as a defect.
-
-### The copy works and the sheet does not
-
-Every piece of `Sheet` is now in the copy that works: the width cap, the max height, the clip, the real header with its
-labelled close button, the weighted scrolling body, the body's padding, `navigationBarsPadding`, and `BackHandler`. The
-copy takes the tap every time. The real `Sheet` does not, with one switch in it or with three, and `screenHeightDp` is
-470 rather than zero, so the height cap is not it either. The entrance animation is gone and that changed nothing.
-
-So the difference is in `Sheet`'s own source and not in the shape of it. What is left, named: `KIcon(icon, null)` and
-`Label(...)` in the header (the copy uses a `Box` with `KText`), the theme's `Kokogram.shape.lg` corner radius where the
-copy uses 24dp, and `c.scrim`/`c.surface` where the copy uses black and dark grey. Of those only the corner radius and
-the header contents can plausibly move a hit rect.
-
-The next run should do one of two things, in this order. First, copy the header exactly - `KIcon` in place of the
-`Box`/`KText` - and see whether the copy starts failing; `Label` is `BasicText` and cannot be called from the test, but
-`KIcon` can. If that does not reproduce it, take the parent's suggestion and settle the question with pixels rather than
-semantics: render the real `Sheet` with Robolectric's native graphics, capture the image, and compare where the switch
-is drawn with the bounds the semantics report. A control whose bounds and pixels disagree is the defect, and the fix is
-in whatever moves one without the other.
-
-### Same bounds, different outcome
-
-The bisect has run out of structural answers, and the results are worth writing down because they say what the defect is
-not. A copy of `Sheet` that now contains every piece of it - width cap, max height, clip, the real header with `KIcon`
-and `Label`, the weighted scrolling body, the body's padding, `navigationBarsPadding`, `BackHandler` - reports the
-switch at exactly the same bounds as the real sheet, `Rect(16, 422, 304, 462)`, and takes the tap. The real `Sheet`, in
-the same run, reports the same bounds and the tap reaches the scrim behind it instead. The header is not it either:
-stubbing the header out of the real `Sheet` left the tap going to the scrim. The corner radius and the `screenHeightDp`
-cap are not it: a copy using the theme's radius and `screenHeightDp * 0.92` takes the tap.
-
-So the control, its bounds, its row, the header, the body's modifiers, the sheet's modifiers and the scrim are all
-exonerated one at a time, and the only thing left that distinguishes the failing case is that the composable being driven
-is the app's own `Sheet` rather than a copy of it. That is not a satisfying answer and it is not a fix, so the next step
-is the one the parent suggested: stop comparing semantics and look at the pixels. Render the real `Sheet` with
-Robolectric's native graphics, capture the image, and see whether the switch is drawn where its bounds say. If it is
-drawn somewhere else, the defect is a draw/layout mismatch and the fix is in whatever moves one without the other. If
-it is drawn exactly where its bounds say, then something above it is eating the pointer, and the search moves to the
-theme and the activity rather than the sheet.
+state on a device. The screen failure was never about which chat it was.

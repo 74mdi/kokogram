@@ -92,6 +92,12 @@ class PinScreenTest {
         }
         val chat = model.chatId ?: throw AssertionError("the conversation with $peer never opened; the screen said: ${screenText()}")
 
+        // The keyboard goes away before the sheet opens. Opening a chat focuses the composer, and a sheet drawn under
+        // a raised keyboard has its lower rows behind the keyboard window: the row reports itself displayed, the tap
+        // goes to the keyboard, and nothing happens - which is exactly what two runs showed on this emulator.
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        rule.waitForIdle()
+
         // The switch itself, from the header's shield. Scrolled into view first: the sheet's body scrolls, and a tap
         // aimed at a row that is out of view lands nowhere.
         rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
