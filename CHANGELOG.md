@@ -4,6 +4,17 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.5] - 2026-12-28
+
+- A message the server refuses is kept and says so. It used to disappear: the chat is written before the server has it, so
+  a refusal deleted the row after the composer had already cleared, and a banner that goes away was the only sign. The
+  phone now shows "sending" while a message is on its way and "not sent - tap to try again" when it was refused, with the
+  words still on the screen, and a tap tries again. This is the change 0.12.4 carried; see below.
+- 0.12.4's tag did not publish. Its release run could not get a macOS runner for the iOS build ("not acquired by Runner
+  of type hosted"), and the publish step waited on it. The tag stays where it is. From this release the iOS build is
+  pending-allowed: the release publishes without it and the notes say so from the files that are actually attached, and a
+  later run attaches the iOS build to the same tag.
+
 ## [0.12.4] - 2026-12-28
 
 - A message the server refuses no longer disappears. The chat is written before the server has it, so a refusal used to

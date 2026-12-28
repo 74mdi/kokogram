@@ -1,32 +1,24 @@
-Kokogram 0.12.3 is a small fix to the Android package, and it says more about what has been run on a phone.
+Kokogram 0.12.5 keeps a message the server refuses, and says so instead of losing it.
 
 What is new:
 
-- The Android APK now carries the arm64 core only. The phone build was always arm64, but the filter that adds the
-  emulator's x86_64 build was declared for every build type, so the 0.12.2 APK told an x86_64 device it could install
-  while carrying no x86_64 core to load. If you installed 0.12.2 on an x86_64 device, this is the release to take.
-- The Android device tests cover the app's own screens now, not only the core: sign up, the recovery gate, the note to
-  self, send, edit through the message menu, and delete through the five second hold with its undo strip. That runs in
-  the emulator job, which executes six instrumentation tests.
+- A refused message no longer disappears. The phone writes a message before the server has it, so when the server refused
+  one, the row used to be deleted while the composer had already cleared: the words were gone and a banner that goes away
+  was the only sign anything had happened. The chat now shows "sending" while a message is on its way, and "not sent -
+  tap to try again" when the server refused it, with the words still on the screen. A tap tries again, and a message is
+  never retried on its own, because a refusal that will not change is not something a retry fixes.
+- This release also carries the change 0.12.4 was cut for. 0.12.4's tag did not publish: its release run could not get a
+  macOS runner for the iOS build, and the publish step waited on it. The tag stays where it is.
 
 What was and was not run, per client:
 
-- Web: the background-tab notification from 0.12.2 is driven by `web/e2e/notify.mjs` against a real server with three
-  accounts. What it cannot show is the bubble itself: headless Chromium has no notifier, so the harness replaces
-  `Notification` with one that records the request. The bubble was not looked at.
-- Desktop: unchanged. The group send, the mention picker, the failed-send path and the received mention were driven
-  against a real server on two accounts.
-- Android: the emulator job's six instrumentation tests, none failing - the app's screens, the core on a device with a
-  first message from another account, and the composer's mention rules through a real text input. The screens test
-  hosts the app's own composables rather than launching the activity, because the activity stayed behind the
-  notification permission dialog where the test could not see it; `docs/decisions.md` says so.
-- iOS: built and tested on a simulator in CI. Not run on a phone.
+- Android: the refused-message path is proved twice - against a real server (`a_refused_message_is_kept_and_says_it_failed`:
+  blocked, sent, refused, kept, marked, unblocked, retried, delivered; and a retry that is refused again keeps the words
+  and the flag), and on the JVM for what the screen draws (`PendingMessageTest`, four tests: "sending", "not sent", the
+  words still there, and only the refused row is a control). No device run was spent on it, because the claim is about
+  what the screen draws from the model's own state.
+- iOS: not proven for this release. The iOS tests had never run at all - the workflow was wired to pull requests and to a
+  release, and this project pushes straight to main - so they now run nightly, and the first real result comes with that
+  run rather than with this release. The iOS build is attached to this release when a macOS runner is available.
+- Web and desktop: unchanged in this release.
 
-One thing worth knowing when you sign in somewhere new: a device only sees what was sent after it existed. Every
-device has its own keys and a message is sealed to the devices that were there when it was sent, so a second device
-starts with empty conversations. That is the encryption working, not a failed sync.
-
-Upgrade note: signed with the same production Android key as 0.12.2, so it updates in place.
-
-The release workflow publishes Linux .deb, .rpm, AppImage and Flatpak packages, an arm64 Android APK, an unsigned
-iOS app, and a SHA256SUMS over exactly those files.
