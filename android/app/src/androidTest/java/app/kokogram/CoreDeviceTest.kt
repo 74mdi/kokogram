@@ -107,8 +107,12 @@ class CoreDeviceTest {
                 alice.signIn(server, "pinA$stamp", "password123", true, "emulator-a")
                 bob.signIn(server, "pinB$stamp", "password123", true, "emulator-b")
             }
-            val chat = runBlocking { bob.openChat("pinA$stamp") }
-            bob.setChatFlags(chat, pinned = true, muted = null, archived = null)
+            // openChat and setChatFlags both go over the network, so both are suspend calls on the core.
+            val chat = runBlocking {
+                val opened = bob.openChat("pinA$stamp")
+                bob.setChatFlags(opened, pinned = true, muted = null, archived = null)
+                opened
+            }
             var pinned = false
             for (i in 0 until 40) {
                 val c = bob.state()?.chats?.firstOrNull { it.id == chat }

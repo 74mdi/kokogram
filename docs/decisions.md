@@ -471,3 +471,16 @@ composition plumbing costs every cell after it, and the composable refactor that
 those cells possible at all. The lesson is the one the device tests keep teaching: when a
 harness fails at the point where two pieces of machinery meet, the harness is the suspect - the app's own screens were
 proven in the test beside it, in the same run.
+
+## The device test sources compile on every push
+
+`ci.yml`'s android job ran `testDebugUnitTest`, which builds the debug variant and the JVM test sources. It never compiled
+`androidTest`, so nothing on a push looked at the instrumented tests at all - and a pin test that called the core's suspend
+`setChatFlags` outside a coroutine sat on main until the nightly emulator run reached it and failed at
+`compileDebugAndroidTestKotlin`. A red main is the rule that keeps getting broken, and this was a new way to break it: not a
+wrong assertion but a file that does not build, in the only source set no push compiled.
+
+The job now runs `./gradlew compileDebugAndroidTestKotlin` after the JVM tests. It needs no emulator and no device library,
+takes about a minute, and it compiles exactly the sources the emulator job runs. The rule that follows from it: a suspend
+call on the core is read off the generated bindings in `uniffi/kokogram_ffi/kokogram_ffi.kt` before the test is written,
+because a test that does not compile costs a full emulator run to find out.

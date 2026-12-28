@@ -145,6 +145,12 @@ jobs:
       - name: JVM tests, including the Robolectric Compose tests
         working-directory: android
         run: ./gradlew testDebugUnitTest --no-daemon -Dkokogram.native.dir=${{ github.workspace }}/target/debug
+      # The instrumented sources compiled on every push, because nothing else does: the JVM tests above build the
+      # debug variant but not androidTest, so a broken test file used to sit on main until the nightly emulator run
+      # reached it. This compiles the same sources that run there, needs no emulator, and takes about a minute.
+      - name: the device tests compile
+        working-directory: android
+        run: ./gradlew compileDebugAndroidTestKotlin --no-daemon
       # The chat row drawn to PNG by ChatRenderTest: a render, not a capture from a device.
       - uses: actions/upload-artifact@v4
         if: always()

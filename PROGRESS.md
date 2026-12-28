@@ -26,6 +26,23 @@ composition the test could see - twice, in two rule shapes - and `docs/decisions
 the hosted form gives up. The same run taught the job to dump the app's crash file and the log when a device test
 fails, which is what turned one unhelpful line into that answer.
 
+Pin is the one Android cell that is not driven on the screen, and the features table says so. The sheet's toggle opens
+and is there, but a driven test never saw it come back selected, and the two probes that would have isolated it both
+failed: hosting `KokogramApp` a second time in one process gives no composition at all, whether it is over the app's own
+core or over one of its own. Rather than spend the morning on composition plumbing, the flag is proved where it matters
+for the data: `CoreDeviceTest.pinningAChatIsKeptByTheServer` sets it through the core, reads it back in the chat state,
+then signs a second core in as the same person and reads it there - which is what shows the server keeps it rather than
+one client holding it in memory. That proves the flag and the server, not the control, and mute and archive share the
+control and are not proved at all.
+
+The commit that added that test went to main with a red build, which is the rule broken in a new place. The pin test
+called the core's `setChatFlags` outside a coroutine and the Kotlin compiler refused it: the emulator run for 14e8646
+failed at `compileDebugAndroidTestKotlin`, and its own guard step then reported that no test report was produced, so
+nothing ran. The cause is that no job on a push compiled the instrumented sources: the JVM tests build the debug variant
+and androidTest is not part of it, so a broken test file could sit on main until the nightly emulator run reached it.
+The call is inside a coroutine now, and `ci.yml` compiles the device tests on every push - a minute, no emulator needed.
+The run for the fix is what says whether the pin test itself passes.
+
 One thing 0.12.2's APK does that it should not: it advertises x86_64 while carrying no x86_64 core, because the ABI
 filter for the emulator sat in `defaultConfig` and so reached the release. It lives in the debug build type now
 (9e92c9d), and the emulator run for that commit executed five tests with none failing, which is the proof that the
