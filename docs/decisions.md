@@ -492,3 +492,24 @@ afterwards, and fails loudly on either being empty, so a moved directory cannot 
 nothing - the same failure shape the emulator job's "the tests actually ran" step exists to catch. The rule that follows for
 writing them: a core call's `suspend` marker is read off the generated bindings in `uniffi/kokogram_ffi/kokogram_ffi.kt`
 before the test is written, because a test that does not compile costs a full emulator run to discover.
+
+## One process per test, and a guard proved on fixtures
+
+Hosting `KokogramApp` a second time in one instrumentation process gives no composition, which is what blocked every
+Android screen cell after `AppFlowTest` and pushed the pin cell onto the core alone. The answer is not more plumbing around
+composition: it is AndroidX Test Orchestrator, which restarts the app process for each test, so each class gets a process of
+its own. `android/app/build.gradle.kts` sets `execution = "ANDROIDX_TEST_ORCHESTRATOR"` and takes
+`androidTestUtil("androidx.test:orchestrator:1.6.1")`, and it applies to the device run only.
+
+The cost was checked before it was trusted, in the order the risk sits. The version was read off Google's Maven index rather
+than remembered. `ci`'s compile step, which resolves `androidTestUtil`, went green on the push. The emulator run for
+abeb480 then executed the same seven tests with none failing, in the same single report file the run had before - so the
+report shape did not change, and the guard that had just been made report-shape independent still reads it correctly. That
+run's own XML is now `android/ci/fixtures/orchestrator-run-green.xml`, and `android/ci/emulator-report-selftest.sh` runs the
+guard against it and against three synthetic cases (a failure in a second file, a report with no testcases, a directory that
+does not exist), asserting both the exit code and the sentence. It runs on every push in `ci`, because a guard that is wrong
+is a green job that proves nothing, and that mistake has been made here once already.
+
+The pin cell keeps both proofs. `CoreDeviceTest.pinningAChatIsKeptByTheServer` stays even when a screen test drives the same
+control: the core test proves the flag and the server, the screen test proves the control a person touches, and the one that
+survives a change to the harness is worth keeping.

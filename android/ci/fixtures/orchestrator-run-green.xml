@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="app.kokogram.AppFlowTest" tests="7" failures="0" errors="0" skipped="0" time="43.951" timestamp="2026-12-28T06:24:39" hostname="localhost">
+  <properties>
+    <property name="device" value="emulator-5554 - 14" />
+    <property name="flavor" value="" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="signingUpAndSendingAMessageOnTheScreen" classname="app.kokogram.AppFlowTest" time="18.16" />
+  <testcase name="twoAccountsExchangeAMessageOnTheDevice" classname="app.kokogram.CoreDeviceTest" time="3.999" />
+  <testcase name="theCoreSignsUpAndAMessageRoundTrips" classname="app.kokogram.CoreDeviceTest" time="0.63" />
+  <testcase name="pinningAChatIsKeptByTheServer" classname="app.kokogram.CoreDeviceTest" time="3.344" />
+  <testcase name="tappingANameWritesItAndASpaceAndTheFieldKeepsTyping" classname="app.kokogram.MentionImeTest" time="2.642" />
+  <testcase name="theRowGoesAwayOnceTheWordIsFinished" classname="app.kokogram.MentionImeTest" time="2.294" />
+  <testcase name="typingAnAtSignKeepsTheTextAndOffersTheMembers" classname="app.kokogram.MentionImeTest" time="2.461" />
+</testsuite>

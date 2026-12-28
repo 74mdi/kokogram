@@ -138,6 +138,10 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
+      # The emulator job's report guard, on fixtures rather than on a run: a mistake in it is a green job that proves
+      # nothing. bash and python3 only, so it costs seconds.
+      - name: the emulator report guard says what it means
+        run: bash android/ci/emulator-report-selftest.sh
       # A host build of the core, so the JVM tests can load it through JNA: the chat row asks it for
       # text direction and parses markdown, and the render test draws those pixels.
       - name: host build of the core

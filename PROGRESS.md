@@ -837,6 +837,13 @@ Released, with the iOS job running the Swift tests as part of the release - whic
 to harness. The iOS picture button and its `PictureSend` XCTest are in after the tag, so they are proven only when a
 run next touches them: the dispatch for that commit was cancelled behind the macOS queue.
 
+The emulator now runs one process per instrumentation test. Hosting the app's screens a second time in one process gives
+no composition, which had blocked every Android screen cell after the first and left pin proved through the core alone. With
+AndroidX Test Orchestrator in place the run for abeb480 executed the same seven tests with none failing, in the same report
+shape, so nothing regressed while the harness changed. That run's report is kept as a fixture and the guard that reads
+reports is now itself checked on four cases on every push - a green, a failure hidden in a second file, a report with no
+tests, and no report at all.
+
 ## Next: 0.11.0
 
 Version bumped and released-ready on main (0ca358b, CI green on a4128ac). Not tagged yet: the iOS Swift in it - the
