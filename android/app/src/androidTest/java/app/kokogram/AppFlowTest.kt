@@ -26,6 +26,7 @@ import app.kokogram.design.Kokogram
 import app.kokogram.design.KokogramTheme
 import app.kokogram.design.ShapeName
 import app.kokogram.design.ThemeName
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
