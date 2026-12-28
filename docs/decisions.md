@@ -899,3 +899,25 @@ The fix is not to raise the number and move on. Four blocking threads for a clie
 is too few by construction, and a long-lived connection has no business occupying a blocking thread at all. Both need
 looking at, and the test that fails before the fix is a core test that makes more concurrent calls than there are threads
 and asserts they all come back.
+
+### What the runtime can and cannot be blamed for, after looking
+
+Three candidate mechanisms were checked against the code, and two are ruled out:
+
+- **A guard held across an `.await` stalling the single worker.** Scanned every `let x = lock(&...)` in the core for an
+  `.await` before the guard drops: five candidates, and all five are guards inside a block that ends before the await.
+  Where the future is spawned the compiler enforces this anyway, because a `MutexGuard` across an await is not `Send`.
+  Not evidenced.
+- **A blocking REST call made directly inside an async task.** Every `rest::` call in the core is wrapped in
+  `self.blocking(...)` / `inner.blocking(...)`, which is `spawn_blocking`. None runs on the worker.
+- **The pool simply being busy.** `rest` sets a fifteen second timeout on its agent, so a blocked request cannot hold a
+  thread forever, and the probe's own window ran about eighty-five seconds after the flags call with no request arriving
+  at the server in that time. A pool that was merely busy would have drained inside that window.
+
+What is left is that the single worker thread is not running the spawned task at all - the request never reaches
+`spawn_blocking`, so nothing ever queues for a thread. That is a claim about the runtime's driver rather than about the
+pool, and it needs instrumentation the app does not have: a watchdog that says whether the runtime's worker is alive at
+the moment a call hangs. Adding that to a probe is the next step, and it is a smaller question than another theory.
+
+The negative results are worth keeping: two mechanisms that would each have been a satisfying story are not what happened,
+and the next person should not spend the same afternoon on them.
