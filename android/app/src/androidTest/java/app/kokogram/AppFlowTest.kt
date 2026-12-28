@@ -82,9 +82,22 @@ class AppFlowTest {
         val edited = "hello again from the screen"
         // The composer holds the sent text until it clears, and while it does, the text matches two nodes and the press
         // cannot be aimed. Wait for the field to let go first.
-        rule.waitUntil(20_000) {
-            rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes()
-                .none { it.config.getOrNull(SemanticsProperties.EditableText) != null }
+        // Three facts on failure, not a bare timeout: whether the sent row exists, whether the field still holds the
+        // text, and what the model's error says. The send handler is `m.send(t); set("")` with no path between them, so a
+        // throw leaves the text in the field and looks exactly like a stall from the field alone - and a person holding
+        // their text with no explanation on screen is its own defect.
+        try {
+            rule.waitUntil(20_000) {
+                rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes()
+                    .none { it.config.getOrNull(SemanticsProperties.EditableText) != null }
+            }
+        } catch (e: Throwable) {
+            val rows = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes()
+            val inField = rows.any { it.config.getOrNull(SemanticsProperties.EditableText) != null }
+            fail(
+                "the composer kept the sent text for twenty seconds: rowPresent=${rows.isNotEmpty()} fieldHoldsIt=$inField " +
+                    "error=${model.error} online=${model.online} chatId=${model.chatId}",
+            )
         }
         rule.onNodeWithText(text, substring = true).performTouchInput { longClick() }
         rule.onNodeWithText("edit").performClick()
