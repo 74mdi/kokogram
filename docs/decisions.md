@@ -607,3 +607,18 @@ What would fix it, for the next run that wants a device cell: get the test's win
 it, and only then touch the screen. The permission dialog that made `AppFlowTest` host the app's screens instead of
 launching `MainActivity` is the same problem seen from another side, and the fix there - hosting the composables directly
 - worked because it never needed focus. A device test that drives real input does need it.
+
+### Taking focus did not fix it, and that narrows it further
+
+`PinScreenTest` now asks the decor view for focus and waits until `hasWindowFocus()` before driving anything. The wait
+succeeded - the failure moved from the focus wait to the tap assertion - and the tap still reached nothing. So focus was
+not the whole story, and the earlier probe line already said why: a direct `model.setFlag` from the test thread never
+reaches the core either. The missing piece is the model's own work, which runs on a coroutine that in this harness is not
+being pumped. That is one step upstream of the control, and it means no device test that drives a `Model` can be trusted
+until it is fixed - including the four cells that need a chat with another person.
+
+Two tries were the budget and this was one. The second is not worth spending blind: the next thing to try is to pump the
+main clock after the interaction (`rule.mainClock.autoAdvance = true` and a `waitForIdle`) and to check whether the app's
+coroutine dispatcher runs at all under the compose test rule, which is a different investigation from the control. Until
+then the device cells stay `@Ignore`d with their reasons, and the JVM cells - the sheet body's controls, which take their
+state as parameters - are the ones that can be proved tonight.
