@@ -102,6 +102,21 @@ class PinProbeTest {
         }.isSuccess
         val coreAfterClick = model.core.state()?.chats?.firstOrNull { it.id == chat }?.pinned
 
+        // A different model call that also goes over the network, from the same sheet and the same click path: if this
+        // one returns and the flags one does not, the hang is inside set_chat_flags. If both hang, it is how the app
+        // drives the FFI from a click.
+        val blockLanded = runCatching {
+            rule.onNodeWithContentDescription("block $peer").performScrollTo().performClick()
+            rule.waitUntil(15_000) { model.blocked.contains(peer) }
+        }.isSuccess
+
+        // Is the app still alive while the flags call is hanging? Closing the sheet needs the UI thread, so this says
+        // whether a thread is blocked or a coroutine is waiting for a completion that never arrives.
+        val uiAlive = runCatching {
+            rule.onNodeWithContentDescription("close").performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isEmpty() }
+        }.isSuccess
+
         // And the model's own call, with the control out of the way.
         rule.runOnIdle { model.setFlag(chat, pinned = true) }
         val direct = runCatching {
@@ -119,7 +134,7 @@ class PinProbeTest {
                 "mutedLanded=$mutedLanded coreMuted=$coreMuted " +
                 "pinnedClickedLanded=$clicked corePinnedAfterClick=$coreAfterClick " +
                 "directLanded=$direct corePinnedAfterDirect=$coreAfterDirect toggleAfter=$nodeAfter " +
-                "error=${model.error} chat=$chat trace=${model.trace}",
+                "error=${model.error} chat=$chat blockLanded=$blockLanded uiAlive=$uiAlive blocked=${model.blocked} trace=${model.trace}",
         )
     }
 }

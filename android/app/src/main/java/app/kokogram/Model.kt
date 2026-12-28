@@ -322,9 +322,15 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
         }
     }
 
-    fun setBlocked(name: String, on: Boolean) = act {
-        if (on) core.block(name) else core.unblock(name)
-        blocked = core.blocked()
+    fun setBlocked(name: String, on: Boolean) = run {
+        trace.add("entered setBlocked($name on=$on)")
+        act {
+            trace.add("setBlocked body started")
+            if (on) core.block(name) else core.unblock(name)
+            trace.add("block returned")
+            blocked = core.blocked()
+            trace.add("blocked list read")
+        }
     }
 
     suspend fun loadBlocked() { blocked = core.blocked() }
