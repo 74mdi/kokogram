@@ -574,3 +574,22 @@ The next run should do one of two things, in this order. First, copy the header 
 semantics: render the real `Sheet` with Robolectric's native graphics, capture the image, and compare where the switch
 is drawn with the bounds the semantics report. A control whose bounds and pixels disagree is the defect, and the fix is
 in whatever moves one without the other.
+
+### Same bounds, different outcome
+
+The bisect has run out of structural answers, and the results are worth writing down because they say what the defect is
+not. A copy of `Sheet` that now contains every piece of it - width cap, max height, clip, the real header with `KIcon`
+and `Label`, the weighted scrolling body, the body's padding, `navigationBarsPadding`, `BackHandler` - reports the
+switch at exactly the same bounds as the real sheet, `Rect(16, 422, 304, 462)`, and takes the tap. The real `Sheet`, in
+the same run, reports the same bounds and the tap reaches the scrim behind it instead. The header is not it either:
+stubbing the header out of the real `Sheet` left the tap going to the scrim. The corner radius and the `screenHeightDp`
+cap are not it: a copy using the theme's radius and `screenHeightDp * 0.92` takes the tap.
+
+So the control, its bounds, its row, the header, the body's modifiers, the sheet's modifiers and the scrim are all
+exonerated one at a time, and the only thing left that distinguishes the failing case is that the composable being driven
+is the app's own `Sheet` rather than a copy of it. That is not a satisfying answer and it is not a fix, so the next step
+is the one the parent suggested: stop comparing semantics and look at the pixels. Render the real `Sheet` with
+Robolectric's native graphics, capture the image, and see whether the switch is drawn where its bounds say. If it is
+drawn somewhere else, the defect is a draw/layout mismatch and the fix is in whatever moves one without the other. If
+it is drawn exactly where its bounds say, then something above it is eating the pointer, and the search moves to the
+theme and the activity rather than the sheet.
