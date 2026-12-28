@@ -614,8 +614,48 @@ launching `MainActivity` is the same problem seen from another side, and the fix
 succeeded - the failure moved from the focus wait to the tap assertion - and the tap still reached nothing. So focus was
 not the whole story, and the earlier probe line already said why: a direct `model.setFlag` from the test thread never
 reaches the core either. The missing piece is the model's own work, which runs on a coroutine that in this harness is not
-being pumped. That is one step upstream of the control, and it means no device test that drives a `Model` can be trusted
-until it is fixed - including the four cells that need a chat with another person.
+being pumped. That is one step upstream of the control, and at the time it looked as if no device test that drives a
+`Model` could be trusted until it was fixed - including the four cells that need a chat with another person.
+
+### The audit: that last sentence was too broad, and the evidence was already on main
+
+Before re-opening every device cell, the cells were listed and each was checked against what its test actually does. The
+answer is the opposite of the one above, and it matters more than the pin defect:
+
+- Every cell that cites a device test - send, reply, edit, delete, and the emulator job's summary - cites
+  `AppFlowTest`, and `AppFlowTest` builds `Model(app)` and drives the app's own screens through it. It is green, in every
+  run since it landed. Its assertions are on state only the model's own coroutines can produce: the recovery gate appears
+  after `register` is tapped, the message appears after `send` is tapped, the undo strip appears after the delete choice,
+  and the tombstone appears five seconds later from a `viewModelScope` job. If model work did not arrive under the rule,
+  that test could not pass. It does.
+- `PinScreenTest` itself contradicts the same sentence: its `rule.runOnIdle { model.startChat(peer) }` is model work, and
+  it succeeds - the chat opens, the header appears, `model.chatId` is set. Only the flag write appeared not to arrive,
+  and that probe read the state right after `runOnIdle` without waiting for the launched coroutine, which is the one
+  measurement in this arc that could have been taken too early.
+
+So the honest reading is narrower: model work does arrive under the compose rule on this emulator, and what is broken in
+`PinScreenTest` is the tap on that switch - the same shape as the JVM half, where the tap was the fault and the app was
+not. No feature cell needed re-opening, and none was re-opened. What the audit did produce is a correction to this file,
+which is worth more than the four `@Ignore`s: an inference that a whole class of tests is untrustworthy has to be checked
+against the tests in that class that are passing, and here one of them was passing on main the whole time.
+
+### The sheet body as a piece that can be proved without the app
+
+The two cells that could only say `compile` on Android - block a person, safety numbers - were stuck for a reason that
+had nothing to do with them: they live inside `ChatSheet`, `ChatSheet` takes a `Model`, and `App` cannot come up under
+Robolectric because its preferences are encrypted with an `AndroidKeyStore` key that Robolectric does not have. Adding a
+plain-preferences fallback to make a test pass would store a session token in the clear, so that door stays shut.
+
+The way through was to move the drawing out rather than the state in: `SafetyNumbers(peer, numbers, keyChanged,
+onAccept)` and `BlockAction(peer, blocked, onSet)` in `SheetBody.kt` take four and three parameters, none of them a
+`Model`, and `ChatSheet` calls them with what it already had. `SheetBodyTest` draws them inside the real `Sheet` and
+reads the screen: the numbers one line per device in groups of five, the line that says who to compare with, no warning
+when the key has not changed, the warning and the accept action when it has, and the block action reporting the value
+the person asked for rather than the one on screen. Four tests, and the whole suite runs in seconds.
+
+The condition held: the shell stayed thin, `ChatSheet` lost lines rather than gaining a parameter list, and nothing was
+threaded through a layer. Where the same trick would need more than a handful of parameters it should not be used - the
+next candidate is the members list, which needs the owner, the caller and a callback, and that is the edge of it.
 
 Two tries were the budget and this was one. The second is not worth spending blind: the next thing to try is to pump the
 main clock after the interaction (`rule.mainClock.autoAdvance = true` and a `waitForIdle`) and to check whether the app's

@@ -3,7 +3,7 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-12-28 (0.12.2 published; the Android screens are now driven on the emulator, not only the core; the web client alerts from a background tab, driven end to end by
+Last updated: 2026-12-28 (0.12.3 published; the pin switch has an answer for both halves - the JVM harness was the fault, the device tap still does not land - and the block action and safety numbers are proved on the JVM; the Android screens are now driven on the emulator, not only the core; the web client alerts from a background tab, driven end to end by
 `web/e2e/notify.mjs`; the Android emulator job proves a message from another account arriving on a device).
 
 The Android app's own screens are driven on the emulator now: `AppFlowTest` signs up, passes the recovery gate, opens
@@ -863,6 +863,45 @@ before saying published.
 
 The iOS workflow now also runs on a pull request, and a hand dispatch runs the tests alone unless "package" is
 ticked. Both test steps fail if the run executes no tests.
+
+## The pin switch: two halves, two different faults (2026-12-28)
+
+The pin switch is the one Android cell that was never proved on a screen. It now has an answer for each half, and the
+two answers are not the same fault.
+
+On the JVM the app was right and the harness was lying. `SheetUiTest.aSwitchInsideASheetReportsTheFlipWhenTapped` taps
+the switch inside the real `Sheet` and the callback fires, the switch reads on, the sheet stays open; `SheetPixelsTest`
+draws the real sheet with Robolectric's native graphics and finds the pill at (711, 1704)-(788, 1747) inside the bounds
+the switch reports, (32, 1686)-(790, 1766). Under the default legacy graphics at 320x470dp the same tap landed on the
+scrim and invented a defect that did not exist.
+
+On the emulator it is still not proved. `PinScreenTest` opens the sheet, scrolls the switch into view, asserts it is
+displayed, taps it, and no flag reaches the core. Three things were ruled out with a probe rather than guessed at: the
+window had no focus (so an injected touch could not land), taking focus and waiting for it changed nothing, and the
+sheet's animation was removed because a `graphicsLayer` between a control and the pointer is the one thing the working
+cases do not have. The test is an `@Ignore` whose message carries the reason, and the features table says
+harness-blocked rather than proved.
+
+The lesson that was worth more than the fix: when a control reports a rect, is displayed, takes a tap and nothing
+happens, find out whether the tap arrived before touching the code. A harness that can invent a failure sends you to
+change working code, which is worse than a check that cannot fail. `docs/decisions.md` has the whole arc, including the
+audit that corrected an over-broad reading of it: an earlier note said the model's own work never arrives in that
+harness, and `AppFlowTest` - which drives the same `Model` on the same emulator and is green - says otherwise.
+
+## Two cells that were only compile, now proved without the app
+
+Block a person and safety numbers were stuck at `compile` on Android for a reason that had nothing to do with either of
+them: they live inside `ChatSheet`, `ChatSheet` needs a `Model`, and `App` cannot come up under Robolectric because its
+preferences are encrypted with an `AndroidKeyStore` key Robolectric does not have. A plain-preferences fallback would
+store a session token in the clear, so that door stays shut.
+
+The way through was to move the drawing out, not the state in. `SheetBody.kt` now holds `SafetyNumbers(peer, numbers,
+keyChanged, onAccept)` and `BlockAction(peer, blocked, onSet)` - four and three parameters, no `Model` - and `ChatSheet`
+calls them with what it already had, losing lines rather than gaining a parameter list. `SheetBodyTest` draws both inside
+the real sheet and reads the screen: one line per device in groups of five with the line naming who to compare with, "no
+devices known yet" when there are none, no warning while the key is unchanged, the warning and an accept action that
+calls back when it has changed, and a block action that offers the action rather than the state and reports the value
+the tap asked for. Four tests, run here: 4 tests, 0 failures.
 
 ## Standing constraints
 
