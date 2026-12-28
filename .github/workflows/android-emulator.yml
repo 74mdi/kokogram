@@ -68,3 +68,12 @@ jobs:
           name: android-emulator-results
           path: android/app/build/outputs/androidTest-results
           if-no-files-found: warn
+      # The server's own log, which says what the app asked it and what it answered. Without it a failed device test can
+      # only say "nothing happened": one run was spent on a flag write that never arrived with no way to see whether the
+      # request was made, refused or accepted.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: server-log
+          path: ${{ runner.temp }}/server.log
+          if-no-files-found: warn
