@@ -13,11 +13,15 @@ export interface AppOptions {
   trustProxy?: boolean;
   corsOrigin?: string;
   fetcher?: typeof fetch;
+  /** How many accounts one address may make in a row. Five by default; a test server that signs up several accounts sets it higher. */
+  regBurst?: number;
 }
 
 export class App {
   readonly hub = new Hub();
   readonly limiter = new Limiter();
+  /** Accounts one address may make before the bucket runs dry, and how fast it fills: five an hour unless a test server says otherwise. */
+  readonly regBurst: number;
   readonly cors: Cors;
   readonly trustProxy: boolean;
   readonly fetcher: typeof fetch | undefined;
@@ -26,6 +30,7 @@ export class App {
     this.trustProxy = opts.trustProxy ?? false;
     this.cors = new Cors(opts.corsOrigin ?? "");
     this.fetcher = opts.fetcher;
+    this.regBurst = opts.regBurst ?? 5;
   }
 
   notify(users: number[]): void {
@@ -96,7 +101,7 @@ route("POST", "/api/register", async ({ app, req, server }) => {
   const b = await jsonBody(req);
   const username = reqStr(b, "username"), password = reqStr(b, "password");
   const device = optStr(b, "device");
-  if (!app.limiter.allow(`reg:${app.ip(req, server)}`, 5, 5 / 3600)) throw limited();
+  if (!app.limiter.allow(`reg:${app.ip(req, server)}`, app.regBurst, app.regBurst / 3600)) throw limited();
   await app.db.register(username, password, optStr(b, "recovery") ?? undefined);
   return { token: app.db.newSession(username, device ?? undefined), username: username.toLowerCase() };
 });

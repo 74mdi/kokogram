@@ -6,6 +6,8 @@ const bind = process.env.KOKOGRAM_BIND ?? "0.0.0.0:8080";
 const path = process.env.KOKOGRAM_DB ?? "kokogram.db";
 const trustProxy = process.env.KOKOGRAM_TRUST_PROXY === "1";
 const corsOrigin = process.env.KOKOGRAM_CORS_ORIGIN ?? "";
+// A device-test server signs up several accounts in a row from one address. The default stays five an hour.
+const regBurst = Number(process.env.KOKOGRAM_REG_BURST ?? "5");
 
 const i = bind.lastIndexOf(":");
 const hostname = bind.slice(0, i).replace(/^\[|\]$/g, "") || "0.0.0.0";
@@ -24,7 +26,7 @@ try {
 }
 
 try {
-  serve(db, { hostname, port, trustProxy, corsOrigin });
+  serve(db, { hostname, port, trustProxy, corsOrigin, regBurst });
 } catch (e) {
   console.error(`cannot bind ${bind}:`, e);
   process.exit(1);

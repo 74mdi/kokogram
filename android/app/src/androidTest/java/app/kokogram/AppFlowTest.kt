@@ -1,7 +1,8 @@
 package app.kokogram
 
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,6 +18,9 @@ import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import uniffi.kokogram_ffi.KokogramCore
+import java.io.File
+import kotlinx.coroutines.runBlocking
 
 /**
  * The app's own screens, on a device, against the real server this job starts: sign up, get past the recovery gate,
@@ -121,5 +125,70 @@ class AppFlowTest {
         rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
         rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("dismiss").performClick()
+    }
+
+    /** Signs up through the app's own sign-in screen and gets past the recovery gate. */
+    private fun signUp(model: Model, server: String, name: String) {
+        waitForText("kokogram", 20_000)
+        rule.onNodeWithContentDescription("server").performTextReplacement(server)
+        rule.onNodeWithContentDescription("username").performTextReplacement(name)
+        rule.onNodeWithContentDescription("password").performTextReplacement("password123")
+        rule.onNodeWithText("register").performClick()
+        waitForText("save your recovery phrase")
+        rule.onNodeWithContentDescription("I saved my recovery phrase").performClick()
+        rule.onNodeWithText("continue").performClick()
+    }
+
+    /**
+     * A chat with another person, which is what the cells for safety numbers, pinning and everything else that needs a
+     * peer have been waiting for. The other person is a real account on the same server, made by a core of its own -
+     * the app has no way to invent one, and the point is that the shield has something to say about them.
+     */
+    @Test
+    fun aChatWithAnotherPersonPinsAndShowsItsSafetyNumber() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as App
+        val server = InstrumentationRegistry.getArguments().getString("serverUrl") ?: "http://10.0.2.2:18090"
+        val stamp = System.currentTimeMillis().toString().takeLast(7)
+        val me = "ui$stamp"
+        val peer = "up$stamp"
+        val dir = File(app.cacheDir, "app-flow-peer").apply { deleteRecursively(); mkdirs() }
+        val peerCore = KokogramCore.open(dir.path, false)
+        try {
+            runBlocking { peerCore.signIn(server, peer, "password123", true, "emulator-peer") }
+            val model = Model(app)
+            rule.setContent { KokogramApp(model) }
+            signUp(model, server, me)
+
+            // The new chat sheet searches the server for them and opens the chat when their row is chosen.
+            rule.onNodeWithContentDescription("new chat").performClick()
+            rule.onNodeWithContentDescription("find a username").performTextReplacement(peer)
+            rule.waitUntil(20_000) { rule.onAllNodesWithText(peer).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText(peer).performClick()
+
+            // The shield in the header opens the chat's own options, which carry the safety numbers for a direct chat.
+            rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
+            waitForText("safety numbers", 20_000)
+            rule.waitUntil(20_000) {
+                rule.onAllNodesWithText("Compare these with $peer", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            // A device's number is sixty hex digits in groups of five; at least one of them has to be on the screen.
+            val grouped = SemanticsMatcher("a number in groups of five") { node ->
+                val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
+                Regex("^[0-9a-f]{5}( [0-9a-f]{5})+$").matches(text)
+            }
+            rule.waitUntil(20_000) { rule.onAllNodes(grouped).fetchSemanticsNodes().isNotEmpty() }
+
+            // Pinning, on a chat with a person rather than the note to self.
+            rule.onNodeWithContentDescription("pinned").performClick()
+            rule.waitUntil(20_000) {
+                rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
+                    .any { it.config.getOrNull(SemanticsProperties.Selected) == true }
+            }
+            rule.onNodeWithContentDescription("dismiss").performClick()
+            rule.onNodeWithContentDescription("back to chats").performClick()
+            rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isNotEmpty() }
+        } finally {
+            peerCore.close()
+        }
     }
 }
