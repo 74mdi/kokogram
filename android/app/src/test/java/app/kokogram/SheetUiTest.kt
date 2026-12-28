@@ -108,6 +108,9 @@ class SheetUiTest {
         rule.waitForIdle()
         val node = rule.onNodeWithContentDescription("pinned").fetchSemanticsNode()
         println("PROBE pinned node bounds=" + node.boundsInRoot + " size=" + node.size)
+        println("PROBE configuration screenHeightDp=" + rule.activity.resources.configuration.screenHeightDp +
+            " screenWidthDp=" + rule.activity.resources.configuration.screenWidthDp +
+            " densityDpi=" + rule.activity.resources.configuration.densityDpi)
         rule.onNodeWithContentDescription("pinned").performScrollTo().assertIsDisplayed().performClick()
         println("PROBE by description: taps=$taps pinned=${pinned.value} closed=$closed")
         // Open defect, so these print instead of asserting: a switch inside Sheet takes no tap while the same switch
