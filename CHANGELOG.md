@@ -4,6 +4,12 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.3] - 2026-12-28
+
+- The Android APK carries the arm64 core only, which is what the phone build has always been. The x86_64 filter for
+  the emulator's debug build was declared for every build type, so the published 0.12.2 APK advertised x86_64 while
+  carrying no x86_64 core: a device of that kind would have installed it and found nothing to load.
+
 ## [0.12.2] - 2026-12-28
 
 - The web client alerts you from a tab you are not looking at: a message in another conversation raises one alert

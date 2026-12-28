@@ -13,7 +13,7 @@ android {
         targetSdk = 34
         // CI passes the run number and the tag, so every release installs over the last one. Local builds stay at 1.
         versionCode = (System.getenv("KOKOGRAM_VERSION_CODE") ?: "1").toInt()
-        versionName = System.getenv("KOKOGRAM_VERSION_NAME") ?: "0.12.2"
+        versionName = System.getenv("KOKOGRAM_VERSION_NAME") ?: "0.12.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The phone build is arm64 only. The debug build also carries x86_64 so the emulator job can run the
         // instrumentation tests against the same code. The extra ABI belongs to the debug build type and not here:
