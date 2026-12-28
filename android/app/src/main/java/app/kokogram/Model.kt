@@ -16,9 +16,10 @@ private val themes = setOf("system", "light", "dark", "amoled", "contrast")
 private const val PICK_MAX = 32 * 1024 * 1024
 private val shapes = setOf("rounded", "sharp", "pill")
 
-class Model(private val app: App) : ViewModel() {
+class Model(private val app: App, core: KokogramCore? = null) : ViewModel() {
     private val store = app.store
-    val core: KokogramCore = app.core
+    /** The app's one core, unless a test hands its own so two tests do not share a session. */
+    val core: KokogramCore = core ?: app.core
     private val listener: (FfiEvent) -> Unit = { onEvent(it) }
 
     var state by mutableStateOf<FfiState?>(null)

@@ -126,7 +126,7 @@ class AppFlowTest {
         // unpinnable or the flag never coming back in the state is not yet known.
         rule.onNodeWithContentDescription("safety numbers and chat options").performClick()
         rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithContentDescription("dismiss").performClick()
+        rule.onNodeWithContentDescription("close").performClick()
     }
 
     /** Signs up through the app's own sign-in screen and gets past the recovery gate. */
@@ -153,11 +153,13 @@ class AppFlowTest {
         val stamp = System.currentTimeMillis().toString().takeLast(7)
         val me = "ui$stamp"
         val peer = "up$stamp"
-        val dir = File(app.cacheDir, "app-flow-peer").apply { deleteRecursively(); mkdirs() }
-        val peerCore = KokogramCore.open(dir.path, false)
+        val peerCore = KokogramCore.open(File(app.cacheDir, "app-flow-peer").apply { deleteRecursively(); mkdirs() }.path, false)
+        // A core of its own for this test: the app's core still holds the first test's session, and signing a second
+        // account up on it is not what a person does.
+        val mine = KokogramCore.open(File(app.cacheDir, "app-flow-mine").apply { deleteRecursively(); mkdirs() }.path, false)
         try {
             runBlocking { peerCore.signIn(server, peer, "password123", true, "emulator-peer") }
-            val model = Model(app)
+            val model = Model(app, mine)
             rule.setContent { KokogramApp(model) }
             signUp(model, server, me)
 
@@ -186,11 +188,12 @@ class AppFlowTest {
                 rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes()
                     .any { it.config.getOrNull(SemanticsProperties.Selected) == true }
             }
-            rule.onNodeWithContentDescription("dismiss").performClick()
+            rule.onNodeWithContentDescription("close").performClick()
             rule.onNodeWithContentDescription("back to chats").performClick()
             rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("pinned").fetchSemanticsNodes().isNotEmpty() }
         } finally {
             peerCore.close()
+            mine.close()
         }
     }
 }
