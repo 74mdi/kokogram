@@ -745,7 +745,31 @@ is not the caller's. So a failed write should surface as a `CoreError`, which `a
 is where the next look belongs: `act` is `viewModelScope.launch`, and `api_post` goes through the core's own `run`.
 
 This is now a defect a person would feel - pin, mute and archive all do nothing on a phone - and it is written down as
-that rather than as a test problem. The next probe should ask the smallest question that separates the two halves: does
+that rather than as a test problem.
+
+### The server took the write. The screen never showed it.
+
+The server had no request log, so a device run could say nothing about what the app actually sent. It has one now
+(`KOKOGRAM_LOG_REQUESTS=1`, off by default because a request log is metadata and this is an end-to-end encrypted
+messenger), the emulator job uploads it, and the first run with it (52301196094) answered the question in one line:
+
+```
+POST /api/chats/12/settings 200 8.8ms
+```
+
+No 4xx or 5xx anywhere in the run's 136 request lines. So the app did send the flag write, the chat was the account's,
+the path and method were right, and the server accepted it. What is left is the refresh: the app's own `core.state()`
+still said `pinned=false` fifteen seconds later, and the switch stayed off.
+
+That changes the shape of the defect and it is worse in one way than what was written above: pin, mute and archive are
+**saved** and **not shown**. A person taps pin, the switch does not move, and the chat is pinned on the server - so it
+turns up pinned after the next launch, with nothing on screen having said so. A switch that does nothing is confusing; a
+switch that does something and says it did nothing is worse, because the next launch contradicts what the screen showed.
+
+The refresh is the suspect, and the log says where to look: `api_post` posts and then calls `refresh_state`, which is a
+`GET /api/state` - and there is no `GET /api/state` line after that POST. So either `refresh_state` returned before it
+made the request (it starts with `let Some(s) = self.session() else { return }`), or the future was dropped between the
+two. That is a question for the core, and it can be answered by reading rather than by another device run. The next probe should ask the smallest question that separates the two halves: does
 another model call that also goes to the server work in the same screen, on the same device (`setBlocked` is one), and
 what does `model.online` say at that moment. If the server-writing calls hang and the local ones work, the coroutine is
 the suspect; if everything works but the flags, the flags' own path is.
