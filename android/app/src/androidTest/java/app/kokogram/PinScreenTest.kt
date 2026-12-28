@@ -62,7 +62,6 @@ class PinScreenTest {
     // real screen and native graphics, and the pill is drawn inside its reported bounds - but on a device the tap still
     // changes nothing, with the keyboard closed and a real ComponentActivity hosting it. docs/decisions.md records what
     // is ruled out. Named so it cannot be read as a pass; docs/features.md keeps the cell open.
-    @org.junit.Ignore("harness-blocked: on this emulator the test's window has no focus and even a direct model.setFlag never reaches the core - docs/decisions.md")
     @Test
     fun pinningAChatFromTheOptionsSheet() {
         val instr = InstrumentationRegistry.getInstrumentation()
@@ -80,6 +79,11 @@ class PinScreenTest {
 
         val model = Model(app)
         rule.setContent { KokogramApp(model) }
+        // The window has to have focus before anything is driven. On this emulator it did not, and with no focus an
+        // injected touch does not land and even a direct model call from the test thread never reaches the core - the
+        // probe line that found it read byAction=false byModel=false focus=false.
+        rule.runOnUiThread { rule.activity.window.decorView.requestFocus() }
+        rule.waitUntil(15_000) { rule.activity.window.decorView.hasWindowFocus() }
 
         waitForText("kokogram", 20_000)
         rule.onNodeWithContentDescription("server").performTextReplacement(server)
