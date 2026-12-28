@@ -111,9 +111,22 @@ class AppFlowTest {
         // Substring: the row carries "edited" after the words, in the same text.
         rule.waitUntil(20_000) { rule.onAllNodesWithText(edited, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
+        // Replying from the same menu: the answer carries a quote of the message it answers, so the words of the
+        // original appear twice - in its own row and inside the reply.
+        val before = rule.onAllNodesWithText(edited, substring = true).fetchSemanticsNodes().size
+        val reply = "answering my own message"
+        rule.onNodeWithText(edited, substring = true).performTouchInput { longClick() }
+        rule.onNodeWithText("reply").performClick()
+        rule.onNode(hasSetTextAction()).performTextInput(reply)
+        rule.onNodeWithContentDescription("send").performClick()
+        waitForText(reply, 20_000)
+        rule.waitUntil(20_000) {
+            rule.onAllNodesWithText(edited, substring = true).fetchSemanticsNodes().size > before
+        }
+
         // Deleting holds for five seconds with an undo beside it. The strip is the proof the choice reached the hold;
         // without it the tombstone wait below would say nothing about where the delete stopped.
-        rule.onNodeWithText(edited, substring = true).performTouchInput { longClick() }
+        rule.onNodeWithText(reply, substring = true).performTouchInput { longClick() }
         rule.onNodeWithText("delete").performClick()
         val held = runCatching {
             rule.waitUntil(5_000) { rule.onAllNodesWithText("undo").fetchSemanticsNodes().isNotEmpty() }
