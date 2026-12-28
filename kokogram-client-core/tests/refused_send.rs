@@ -120,3 +120,40 @@ fn a_refused_message_is_kept_and_says_it_failed() {
     }
     assert!(bob.outbox(Some(a_chat)).iter().all(|o| o.client_id != client_id), "a delivered message leaves the outbox");
 }
+
+/// The tap is the same path that lost the message the first time, so a retry that fails again has to leave it exactly
+/// where it was: still on the screen, still marked. A failed retry that cleared the row would move the defect rather than
+/// remove it, and a person would lose a paragraph by tapping the thing offered to save it.
+#[test]
+fn a_retry_that_is_refused_again_keeps_the_message_and_the_flag() {
+    let srv = start_server("refusedtwice");
+    let alice = client(&srv, "alicey", "phone");
+    let bob = client(&srv, "boby", "phone");
+    let a_chat = alice.block_on(alice.open_chat("boby")).unwrap();
+    bob.block_on(bob.open_chat("alicey")).unwrap();
+    alice.block_on(alice.block("boby")).unwrap();
+
+    let mut events = bob.subscribe();
+    let client_id = bob.send(a_chat, "refused twice", None).unwrap();
+    let wait_failed = |events: &mut tokio::sync::broadcast::Receiver<Event>| {
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(20) {
+            match events.try_recv() {
+                Ok(Event::SendFailed { client_id: id, .. }) if id == client_id => return true,
+                Ok(_) => {}
+                Err(_) => std::thread::sleep(Duration::from_millis(50)),
+            }
+        }
+        false
+    };
+    assert!(wait_failed(&mut events), "the first refusal must be reported");
+
+    // Tap while alice still has bob blocked.
+    assert!(bob.retry_send(&client_id), "a refused message must be retryable");
+    assert!(wait_failed(&mut events), "the second refusal must be reported too");
+
+    let out = bob.outbox(Some(a_chat));
+    let kept = out.iter().find(|o| o.client_id == client_id).expect("a retry that fails again must not take the message with it");
+    assert!(kept.failed, "it has to be marked again, or the screen would show it as still on its way");
+    assert_eq!(kept.content, "refused twice", "the words survive the second refusal");
+}

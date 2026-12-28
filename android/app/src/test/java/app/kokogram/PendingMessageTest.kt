@@ -46,6 +46,35 @@ class PendingMessageTest {
         rule.waitForIdle()
     }
 
+    /** Draws the row to a PNG for the update, the same way ChatRenderTest draws the chat row. */
+    private fun frame(name: String, content: String, failed: Boolean) {
+        draw(content, failed)
+        val view = rule.activity.window.decorView
+        if (view.width == 0 || view.height == 0) {
+            val w = android.view.View.MeasureSpec.makeMeasureSpec(822, android.view.View.MeasureSpec.EXACTLY)
+            // Height unconstrained so the frame is the row and not a screen of black around it.
+            val h = android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED)
+            view.measure(w, h)
+            view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+        }
+        val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+        view.draw(android.graphics.Canvas(bitmap))
+        val dir = java.io.File(System.getProperty("kokogram.render.dir") ?: "build/renders").apply { mkdirs() }
+        java.io.File(dir, "$name.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    // One frame per test: the rule hosts one composition, so a second setContent in the same test is an error rather
+    // than a second picture.
+    @Test
+    fun aMessageOnItsWayIsDrawnForTheUpdate() {
+        frame("message-sending", "the paragraph I wrote", failed = false)
+    }
+
+    @Test
+    fun aRefusedMessageIsDrawnForTheUpdate() {
+        frame("message-not-sent", "the paragraph I wrote", failed = true)
+    }
+
     @Test
     fun aMessageStillOnItsWaySaysSendingAndIsNotAControl() {
         var retried = 0

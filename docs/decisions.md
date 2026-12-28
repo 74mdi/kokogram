@@ -1043,3 +1043,20 @@ the report, so both were written off).
 What that replaces: `adb pull` cannot read `/sdcard/Android/data` on Android 11+, and `adb exec-out run-as <pkg> cat
 <file>` returned nothing at all in the last run - not the picture and not the error file the capture writes beside it, so
 the pull path is the suspect rather than the capture. The next instrument logs to logcat and needs no pull at all.
+
+### Two silent mechanisms in one statement
+
+`INSERT OR IGNORE INTO outbox VALUES(?,?,?,?,?,?,NULL,strftime('%s','now'))` had been one column away from doing nothing
+for months. Adding a column to that table shifted every value by one position - the client id would land in the chat id -
+and because the insert is positional the database had no way to complain, while `OR IGNORE` swallowed whatever it did say.
+It surfaced only because the outbox suddenly returned nothing.
+
+Two rules, both cheap:
+
+- Name the columns in every insert into a table this project migrates. Positional binding makes a schema change a silent
+  corruption rather than an error.
+- Treat `OR IGNORE` as a decision that needs its reason beside it. Where it is there for a duplicate that is expected, say
+  so; where it is there to keep a write from failing, it is a failure with the failure removed.
+
+The general shape is the one this file keeps meeting: a write that fails by doing nothing is read as success, and the
+absence it leaves behind looks exactly like an empty table that is working.
