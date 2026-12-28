@@ -769,7 +769,31 @@ switch that does something and says it did nothing is worse, because the next la
 The refresh is the suspect, and the log says where to look: `api_post` posts and then calls `refresh_state`, which is a
 `GET /api/state` - and there is no `GET /api/state` line after that POST. So either `refresh_state` returned before it
 made the request (it starts with `let Some(s) = self.session() else { return }`), or the future was dropped between the
-two. That is a question for the core, and it can be answered by reading rather than by another device run. The next probe should ask the smallest question that separates the two halves: does
+two. That is a question for the core, and it can be answered by reading rather than by another device run.
+
+### What the 136 lines actually say
+
+The whole log was read line by line, and it separates two things that were being treated as one:
+
+- **The refresh works in general.** Forty `GET /api/state` lines. After each of the two flag writes made by a core call -
+  `POST /api/chats/5/settings` from `CoreDeviceTest.theNoteToSelfChatCanBePinnedToo` and `POST /api/chats/9/settings` from
+  `pinningAChatIsKeptByTheServer` - a `GET /api/state` follows immediately, twice over. So `api_post`'s refresh is not
+  broken; it ran for those.
+- **The clicks sent nothing at all.** In the probe's own process (register at line 98, `POST /api/chats` at 107,
+  `GET /api/blocks` at 113 as the sheet opened), the muted click and the pinned click produced **no request of any kind**.
+  Not a failed one - none. So on a device the `OnClick` semantics action on that toggle runs nothing, while the same
+  action on the same control runs the callback on the JVM.
+- **The model's own call posted and did not refresh.** The probe's direct `model.setFlag` is the `POST
+  /api/chats/12/settings 200` at line 114, and no `GET /api/state` follows it in that process, where the same write from a
+  core call is followed by two.
+
+So there are two defects, and only the second one is about state: a click on that toggle does nothing at all on a device,
+and a flag write made through `Model` does not refresh where the same write made through the core does. The features cell
+keeps both, because a person feels both - the switch does not move, and after the next launch the chat is pinned.
+
+The clicks producing no request also settles what the earlier probes could not: `hasOnClick=true` is true of the node the
+test resolves, and invoking that action does nothing. That is a claim about the composition, not about the click, and it
+is the next thing to read. The next probe should ask the smallest question that separates the two halves: does
 another model call that also goes to the server work in the same screen, on the same device (`setBlocked` is one), and
 what does `model.online` say at that moment. If the server-writing calls hang and the local ones work, the coroutine is
 the suspect; if everything works but the flags, the flags' own path is.
