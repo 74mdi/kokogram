@@ -3,8 +3,16 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-12-28 (0.12.2 published; the web client alerts from a background tab, driven end to end by
+Last updated: 2026-12-28 (0.12.2 published; the Android screens are now driven on the emulator, not only the core; the web client alerts from a background tab, driven end to end by
 `web/e2e/notify.mjs`; the Android emulator job proves a message from another account arriving on a device).
+
+The Android app's own screens are driven on the emulator now: `AppFlowTest` signs up, passes the recovery gate, opens
+the note to self, types a message, sends it and finds it on the screen. The run for 51db6e6 executed six
+instrumentation tests with none failing. It hosts the app's own `Root` over the app's own model and core rather than
+launching `MainActivity`, because the activity stayed STARTED behind the notification permission dialog with no
+composition the test could see - twice, in two rule shapes - and `docs/decisions.md` records both the finding and what
+the hosted form gives up. The same run taught the job to dump the app's crash file and the log when a device test
+fails, which is what turned one unhelpful line into that answer.
 
 One thing 0.12.2's APK does that it should not: it advertises x86_64 while carrying no x86_64 core, because the ABI
 filter for the emulator sat in `defaultConfig` and so reached the release. It lives in the debug build type now

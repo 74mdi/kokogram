@@ -430,3 +430,18 @@ The harness replaces the browser's `Notification` with one that records what the
 tab as hidden, because headless Chromium has no notifier to draw a bubble and no way to put a page behind a window.
 So the cell says run with the look unverified: what the client decided, what it asked for and what its click does are
 proved; how a real window manager shows it is not.
+
+## The Android screen test hosts the app's screens instead of launching its activity
+
+The device test that signs up and sends a message was written the obvious way first: launch `MainActivity` and drive what
+it put on screen. It failed twice, with two different rule shapes, on the same line: "no compose hierarchies found in the
+app". The failure message named four possible causes and chose none of them, so the test learned to say more - the
+activity's state, how many views its window held, the app's own crash file and the log around it - and the answer was
+that the activity was STARTED, with three views in its window, behind the notification permission dialog the app asks for
+in `onCreate`, and no composition the compose rule could see.
+
+Hosting the app's own `Root` in the test's composition over the app's own `Model` and core drives the same screens with
+the same state, and it is what the cell is about: whether a person can sign up, get past the recovery gate, open a chat,
+type and send. What it gives up is the activity's own plumbing - the window, the permission dialog, the intent extras - so
+a bug in `MainActivity` itself would not be caught here. That is written beside the test rather than left to be assumed,
+and the next thing worth trying is a rule that grants the notification permission before the activity is launched.

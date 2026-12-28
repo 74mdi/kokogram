@@ -17,7 +17,7 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 
 | Feature | Web | Desktop | Android | iOS |
 | --- | --- | --- | --- | --- |
-| Text messages, send and receive | run | run | run on emulator, nightly (`CoreDeviceTest` drives the core on a device: `theCoreSignsUpAndAMessageRoundTrips` sends into the note-to-self chat, and `twoAccountsExchangeAMessageOnTheDevice` has a second account open the conversation and send first, which is the prekey path a note to self never touches; alice's core has to hold the text within thirty seconds. The run for 8299b14 executed five tests with none failing. It is the core on a device, not a tap on a chat row - the screen is still undriven) | compile |
+| Text messages, send and receive | run | run | run on emulator, nightly (the screens are driven by `AppFlowTest`: sign up on the app's own sign-in screen, the recovery gate, the note to self, type a message, send it, and the message is on the screen afterwards; the same job's `CoreDeviceTest` drives the core on a device: `CoreDeviceTest` drives the core: `theCoreSignsUpAndAMessageRoundTrips` sends into the note-to-self chat, and `twoAccountsExchangeAMessageOnTheDevice` has a second account open the conversation and send first, which is the prekey path a note to self never touches. The run for 51db6e6 executed six tests with none failing. The screen test hosts the app's own `Root` in the test's composition rather than launching `MainActivity`, because the activity stayed STARTED behind the notification permission dialog with no composition the test could see - `docs/decisions.md` says so) | compile |
 | Reply to a message | run | run | compile | compile |
 | Edit your message | run | run | compile | compile |
 | Delete your message | run, undo holds it five seconds | run, undo holds it five seconds | compile | compile |
@@ -42,12 +42,15 @@ unflattering: a cell says how the feature was verified, not that it probably wor
 
 `android-emulator.yml` runs nightly and by hand. It builds the x86_64 core, starts a real server, and runs
 `MentionImeTest.kt` (the composer's mention rules through a device's real text input, on a plain field rather than
-the chat screen) and `CoreDeviceTest.kt` (the core on a real device, twice over: sign up against the real server, send
+the chat screen), `CoreDeviceTest.kt` (the core on a real device, twice over: sign up against the real server, send
 into the note-to-self chat and wait for the message to come back stored; and two accounts with a core each, where the
 second one opens the conversation and sends first, so the first has to fetch a bundle, open a prekey session and
-decrypt what arrives). A green run means they executed: the job fails if the emulator does not finish booting, if no
-report is produced, if the report shows zero tests, or if any test fails. The run for 8299b14 executed five tests
-with none failing, and its report names `twoAccountsExchangeAMessageOnTheDevice` as one of them.
+decrypt what arrives) and `AppFlowTest.kt` (the app's own screens: sign up, the recovery gate, the note to self, type,
+send, and the message on the screen). A green run means they executed: the job fails if the emulator does not finish
+booting, if no report is produced, if the report shows zero tests, or if any test fails. A failure also dumps the
+app's own crash file and the log around it, because "no compose hierarchies found in the app" cost two runs before
+the failure message said the activity was STARTED behind a permission dialog. The run for 51db6e6 executed six tests
+with none failing, and its report names `signingUpAndSendingAMessageOnTheScreen` as one of them.
 
 ## Notifications on the web
 
