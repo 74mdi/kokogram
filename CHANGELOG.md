@@ -4,13 +4,34 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.12.2] - 2026-12-28
 
 - The web client alerts you from a tab you are not looking at: a message in another conversation raises one alert
   with the sender and the message, drawn by the browser from what the device already holds, and tapping it opens
   that conversation. Settings offers "New message only" for anyone who would rather it said nothing, and it stays
   quiet while you are looking at the tab, for muted chats and for the note to self. Driven by `web/e2e/notify.mjs`
   in CI.
+
+## [0.12.1] - 2026-12-18
+
+- The same code as 0.12.0 with the Linux AppImage packaging fixed: the tool that builds it downloads its runtime
+  once, and that fetch was refused, so 0.12.0's release run published nothing. The runtime is now fetched with
+  retries and handed to the tool. The v0.12.0 tag stays where it is; tags are not moved or deleted.
+
+## [0.12.0] - 2026-12-18
+
+- A group message is sent in as many frames as the server allows. One message is one encrypted copy per member
+  device and a frame carries at most twenty, so a group with more devices than that used to be refused whole. The
+  server now says the number, the client splits the message to fit, and the message counts as sent only when every
+  part is acknowledged. A retried part is not stored twice.
+- A send that fails says why and puts your words back in the composer. A message still waiting for the server says
+  "sending" beside it, so it cannot pass for one that went.
+- Typing notifications no longer spend the connection's frame budget: a busy typist could have the message that
+  followed refused because of them.
+- The desktop can mention someone in a group: type `@`, and Tab or Enter completes the name. The person mentioned
+  sees it highlighted in their own client.
+- The iPhone app has a picture button with the system picker and a profile picture screen, and its tests run in CI.
+- The server logs every inbound frame with a request id, and the client says where a send stopped.
 
 ## [0.11.0] - 2026-12-18
 
