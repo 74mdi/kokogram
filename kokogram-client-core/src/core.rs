@@ -7,7 +7,7 @@ use kokogram_crypto::{DeviceIdentity, WireMessage, ONE_TIME_KEY_BATCH};
 use kokogram_protocol::{decode, encode, ChatKind, ClientMsg, DeviceInfo, InEnvelope, OutEnvelope, ServerMsg, State, PROTOCOL_VERSION};
 use std::fmt;
 use std::future::Future;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tokio::runtime::{Builder, Handle, Runtime};
@@ -16,6 +16,25 @@ use tokio_tungstenite::tungstenite::Message as T;
 
 const PING_EVERY: Duration = Duration::from_secs(25);
 const DEAD_AFTER: Duration = Duration::from_secs(60);
+
+/// Calls holding a blocking thread right now, and the most that have ever held one at once.
+///
+/// The pool's size is a number somebody chose. This is the number that says whether the choice was enough, and it is
+/// kept where a device can be asked rather than only where a debugger can see it: the phone once stalled with three
+/// settings calls in flight and a pool of four, which should not have been possible, and nothing in the app could say
+/// how many threads ordinary use actually held. Written to `<data dir>/blocking-high-water` whenever it rises.
+static IN_FLIGHT: AtomicUsize = AtomicUsize::new(0);
+static HIGH_WATER: AtomicUsize = AtomicUsize::new(0);
+static HIGH_WATER_FILE: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+
+/// Counts one call on a blocking thread for as long as it holds it, a panic included.
+struct InFlight;
+
+impl Drop for InFlight {
+    fn drop(&mut self) {
+        IN_FLIGHT.fetch_sub(1, Ordering::SeqCst);
+    }
+}
 
 /// How many calls may be in flight on the blocking pool at once, and how long a call waits for a slot before it is
 /// told the client is busy. The number is sized from what the client does: the seventeen blocking call sites, the state
@@ -426,6 +445,14 @@ impl Inner {
         };
         self.handle
             .spawn_blocking(move || {
+                let _counted = InFlight;
+                let now = IN_FLIGHT.fetch_add(1, Ordering::SeqCst) + 1;
+                if HIGH_WATER.fetch_max(now, Ordering::SeqCst) < now {
+                    // Only when it rises, so the file is written a handful of times in a session rather than per call.
+                    if let Some(path) = lock(&HIGH_WATER_FILE).as_ref() {
+                        let _ = std::fs::write(path, now.to_string());
+                    }
+                }
                 let out = f();
                 drop(permit);
                 out
@@ -1163,6 +1190,11 @@ impl Core {
             }
             None => ":memory:".to_string(),
         };
+        // Where the blocking high-water mark is kept, so a device can be asked how many threads its own use holds.
+        *lock(&HIGH_WATER_FILE) = data_dir.map(|d| std::path::PathBuf::from(format!("{d}/blocking-high-water")));
+        if let Some(p) = lock(&HIGH_WATER_FILE).as_ref() {
+            let _ = std::fs::write(p, HIGH_WATER.load(Ordering::SeqCst).to_string());
+        }
         let key = storage_key(data_dir)?;
         let cache = Cache::open(&path).map_err(|e| CoreError::Internal(e.to_string()))?;
         let (events, _) = broadcast::channel(256);
@@ -1222,6 +1254,11 @@ impl Core {
 
     pub fn events(&self) -> EventStream {
         EventStream(self.subscribe())
+    }
+
+    /// The most calls that have ever held a blocking thread at once, in this process.
+    pub fn blocking_high_water(&self) -> usize {
+        HIGH_WATER.load(Ordering::SeqCst)
     }
 
     pub fn is_online(&self) -> bool {
@@ -1910,5 +1947,44 @@ mod busy_tests {
                 Err(_) => panic!("a call with a free slot must work again"),
             }
         });
+    }
+
+    /// How many blocking threads this process actually held at once, which is the number that says whether the pool's
+    /// size was enough. Kept as a test because the phone stalled with three calls in flight against a pool of four and
+    /// nothing could say what ordinary use held; the count and the file it is written to have to keep working.
+    #[test]
+    fn the_high_water_mark_says_how_many_threads_were_held_at_once() {
+        let dir = std::env::temp_dir().join(format!("kokogram-high-water-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let core = Core::open(dir.to_str(), false).unwrap();
+        // The counters are per process, and the rest of the suite shares it, so this test does not assume it starts at
+        // zero: it asks what the count is after six of its own calls and that is the claim.
+
+        // Six calls at once, each holding its thread long enough for the others to arrive.
+        core.block_on(async {
+            let mut all = Vec::new();
+            for _ in 0..6 {
+                all.push(core.inner.blocking(|| {
+                    std::thread::sleep(Duration::from_millis(150));
+                    Ok::<i32, CoreError>(1)
+                }));
+            }
+            let done = futures_util::future::join_all(all).await;
+            assert!(done.iter().all(|r| r.is_ok()), "every call must finish: {done:?}");
+        });
+
+        assert!(
+            core.blocking_high_water() >= 6,
+            "six calls in flight must be counted as six threads held, got {}",
+            core.blocking_high_water(),
+        );
+        // The file is where a device reads this. Another test in the same process can take the path from under this one
+        // (there is one core in the app, and many in a test binary), so an absent file is not a failure here; a file that
+        // exists must not say less than the count.
+        let written = std::fs::read_to_string(dir.join("blocking-high-water")).unwrap_or_default();
+        if let Ok(n) = written.trim().parse::<usize>() {
+            assert!(n >= 6, "the file a device reads said {n} after six calls in flight");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
