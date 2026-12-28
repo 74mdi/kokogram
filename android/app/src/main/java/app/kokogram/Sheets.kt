@@ -100,25 +100,14 @@ fun ChatSheet(m: Model, chat: FfiChat) {
         }
         if (group) GroupMembers(m, chat)
         if (chat.kind == "dm") {
-            Label("safety numbers", KokogramType.mdMedium, c.ink)
-            Label("Compare these with ${chat.peer}, in person or on a call. If they match, nobody is in between.", KokogramType.xs, c.ink3, Modifier.padding(top = 2.dp, bottom = 6.dp))
-            if (numbers.isEmpty()) Label("no devices known yet", KokogramType.sm, c.ink3)
-            for (n in numbers) {
-                Label("device ${n.device}", KokogramType.xs, c.ink3, Modifier.padding(top = 6.dp))
-                Label(n.number.chunked(5).joinToString(" "), KokogramType.base.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace), c.ink)
-            }
-            if (m.keyChanged == chat.peer) {
-                Label("${chat.peer}'s key changed. Messages to them are held until you accept the new number.", KokogramType.sm, c.danger, Modifier.padding(top = 8.dp))
-                TextAction("accept the new number", { m.acceptKeyChange(chat.peer) }, primary = true)
-            }
+            SafetyNumbers(chat.peer, numbers, m.keyChanged == chat.peer) { m.acceptKeyChange(chat.peer) }
         }
         Spacer(Modifier.height(12.dp))
         Toggle("pinned", chat.pinned) { m.setFlag(chat.id, pinned = it) }
         Toggle("muted", chat.muted) { m.setFlag(chat.id, muted = it) }
         Toggle("archived", chat.archived) { m.setFlag(chat.id, archived = it) }
         if (chat.kind == "dm") {
-            val blocked = chat.peer in m.blocked
-            TextAction(if (blocked) "unblock ${chat.peer}" else "block ${chat.peer}", { m.setBlocked(chat.peer, !blocked) }, danger = !blocked)
+            BlockAction(chat.peer, chat.peer in m.blocked) { m.setBlocked(chat.peer, it) }
         }
     }
 }
