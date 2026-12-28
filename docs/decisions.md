@@ -667,7 +667,89 @@ is not evidence, and this one is withdrawn rather than carried: nothing in this 
 does not arrive" as a finding, because the passing tests say it does.
 
 What stands, and it is sharper than what the probe suggested: **the tap on that switch does not land, on a window that has
-focus, in a harness where model work demonstrably arrives.** That is a tap bug with a narrow search space rather than a
+focus, in a harness where model work demonstrably arrives.**
+
+### The bounds are inside the window, so that is not it either
+
+`theSwitchInsideTheSheetSitsInsideTheWindow` ran in the nightly of 6064277 (run 52281111391, ten tests, none failing, one
+skipped). It passed, which is the answer this measurement was built to give: the pin switch reports a `boundsInWindow`
+the decor view contains, with the window focused, on the screen the ignored tap test drives. A rect behind the navigation
+bar or below the bottom of the window would have failed it with the numbers attached; there was nothing to read.
+
+So the switch is on screen where it says it is, and the tap aimed at it still does nothing. What is left is narrower than
+it has ever been: the touch itself, and the one thing that differs between the device tests that work and the one that
+does not - the rule shape. `AppFlowTest` drives sign-up, send, edit, reply and delete through `createComposeRule()` and
+every one of those taps lands; `PinScreenTest` uses `createAndroidComposeRule<ComponentActivity>()`. That is one
+question, asked once, on a branch so the nightly keeps meaning what it means.
+
+### Then it is not the harness, and the label has to change
+
+Three ways a semantics click reaches a control and the state still does not change were checked by reading the files,
+because they cost nothing and the label depends on them:
+
+1. **The assertion runs before the write lands.** No: the test waits up to twenty seconds with `waitUntil` for the toggle
+   to read on. That is the trap the `byModel` probe fell into, in a different place, and it is not this one.
+2. **The node carrying the click is a wrapper.** No: `Toggle` puts `toggleable` and the `contentDescription` on the same
+   `Row`, so the node `onNodeWithContentDescription("pinned")` resolves to is the control itself, with its own `OnClick`
+   action. There is no second node with that description either - the label inside is text, not a description.
+3. **The callback writes to a different model.** No: `ChatSheet(model, chat)` is built from `model.state` and the toggle
+   calls `m.setFlag(chat.id, ...)` on that same instance, so the write goes to the model the screen renders.
+
+And the input method is not it either: both `PinScreenTest` and the device tests that work use `performClick()`, which
+dispatches the `OnClick` semantics action directly. There is no `performTouchInput` in the device tests at all, so a
+scroll container cannot be eating a touch stream that was never injected.
+
+That leaves the honest sentence, and it is not "harness-blocked": **a semantics click reaches the pin switch on a device
+and the flag does not arrive, where the same click on the same control works on the JVM.** Something in the app's path
+from that control to `Model.setFlag` on a device is wrong, or the click is not reaching the callback, and no cause has
+been found yet. It is a defect with no cause found, and the features table says that rather than folding it into the
+harness.
+
+What is still proved, and is not withdrawn: `SheetUiTest` and `SheetPixelsTest` for the control and its pixels on the
+JVM, `CoreDeviceTest.pinningAChatIsKeptByTheServer` and `theNoteToSelfChatCanBePinnedToo` for the flag and the server on
+a device. The gap is one link: the control to the model, on a phone. The next run that touches this should probe whether
+the callback runs at all (a counter incremented inside the `onValueChange` lambda, reported through a failing assertion),
+because that single reading separates "the click never fires" from "the write never lands".
+
+### The probe's own failure line answered the hit-testing question
+
+The first probe run (52292391446 on branch `probe/pin-tap-rule`, artifact 18047584792) failed, and its failure message
+carries the screen as it was after the click: the header, the peer, "online", then the sheet's whole body - "safety
+numbers", the line about comparing in person, "no devices known yet", "pinned", "muted", "archived", "block ...". A click
+that landed on the scrim would have closed the sheet and left the chat behind it. So the click hit the row, the row was
+there, the sheet stayed open, and nothing changed: `core pinned=false error=null`.
+
+It did that under `createComposeRule()` too, which is the rule shape `AppFlowTest` drives every working tap through. So
+the rule shape is ruled out by the probe itself and not only by `MentionImeTest`, and hit testing is ruled out with it.
+What is left is the click action and the write behind it, and the second probe (`hasOnClick`, the toggle state before and
+after, whether the sheet is still open, and a second dispatch through `SemanticsActions.OnClick`) is built to name which.
+
+### Both toggles, and the model's own call: the write never arrives
+
+Two more probe runs (52297007614 and 52297477097 on the branch) narrowed it to one sentence:
+
+```
+disabled=false hasOnClick=true before=Off clickedLanded=false coreAfterClick=false directLanded=false coreAfterDirect=false toggleAfter=Off error=null
+disabled=false hasOnClick=true mutedLanded=false coreMuted=false pinnedClickedLanded=false corePinnedAfterClick=false directLanded=false corePinnedAfterDirect=false toggleAfter=Off error=null
+```
+
+Read together: the muted row - the same `Toggle`, the same wiring, one line up - fails exactly as pin does, so this is not
+pin's own wiring. And `model.setFlag(chat, pinned = true)` called straight from the test thread, with fifteen seconds of
+waiting, does not reach the core either, with `error = null`. Nothing about the click is left in this: the app's own call
+to the core does not take effect on that screen, on a device, for any of the three flags.
+
+What the core does with it, from the code: `set_chat_flags` is a server call and nothing else - it POSTs
+`/api/chats/{id}/settings` and `api_post` then refreshes the state. The server's handler throws `forbidden` when the chat
+is not the caller's. So a failed write should surface as a `CoreError`, which `act` catches into `model.error`, and
+`error` is null. A null error with no effect means the coroutine either never ran its body or never came back, and that
+is where the next look belongs: `act` is `viewModelScope.launch`, and `api_post` goes through the core's own `run`.
+
+This is now a defect a person would feel - pin, mute and archive all do nothing on a phone - and it is written down as
+that rather than as a test problem. The next probe should ask the smallest question that separates the two halves: does
+another model call that also goes to the server work in the same screen, on the same device (`setBlocked` is one), and
+what does `model.online` say at that moment. If the server-writing calls hang and the local ones work, the coroutine is
+the suspect; if everything works but the flags, the flags' own path is.
+ That is a tap bug with a narrow search space rather than a
 broken harness with a broad one, and it puts the pin cell back in the same family as the JVM half - where the tap was also
 the fault and the app was not. The next attempts belong there: the switch's reported bounds against the window on a
 device, whether the sheet's own `verticalScroll` is still settling when the tap is injected, and a tap aimed by

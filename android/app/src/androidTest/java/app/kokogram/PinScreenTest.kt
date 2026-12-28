@@ -62,13 +62,13 @@ class PinScreenTest {
     // real screen and native graphics, and the pill is drawn inside its reported bounds - but on a device the tap still
     // changes nothing, with the keyboard closed and a real ComponentActivity hosting it. docs/decisions.md records what
     // is ruled out. Named so it cannot be read as a pass; docs/features.md keeps the cell open.
-    // Harness-blocked, and the reason is measured rather than guessed: the window's focus is taken and waited for, the
-    // switch is scrolled into view and reports itself displayed, the tap is injected, and no flag reaches the core. The
-    // model is not the suspect - AppFlowTest drives the same Model on this emulator and is green, and this test's own
-    // startChat below works, so model work arrives here; the probe line that once read byModel=false was taken without
-    // waiting for the coroutine and is withdrawn in docs/decisions.md. What is left is the tap. Not a pass;
-    // docs/features.md says so.
-    @org.junit.Ignore("harness-blocked: the tap on the switch does not land on a device - docs/decisions.md")
+    // A defect with no cause found yet, not a harness limit, and that distinction was earned: the window's focus is
+    // taken and waited for, the switch reports a rect inside the window (theSwitchInsideTheSheetSitsInsideTheWindow
+    // measures it), and the click is a semantics action rather than an injected touch - so neither layout nor a scroll
+    // container can explain it. The model is not the suspect either: AppFlowTest drives the same Model on this emulator
+    // and is green, and this test's own startChat works. What is left is that the click reaches the switch and no flag
+    // arrives, which docs/decisions.md records as open. Not a pass; docs/features.md says so.
+    @org.junit.Ignore("defect, no cause found: the click reaches the switch on a device and no flag arrives - docs/decisions.md")
     @Test
     fun pinningAChatFromTheOptionsSheet() {
         val (model, chat, peerCore) = openTheOptionsSheetForAPeer()
@@ -149,7 +149,9 @@ class PinScreenTest {
 
         // The person on the other side, made with the core: a conversation with someone else is what a person pins,
         // and the note to self would answer a different question.
-        val dir = File(instr.targetContext.filesDir, "pin-screen-peer").apply { deleteRecursively(); mkdirs() }
+        // A directory of its own per run: two tests in this class each sign up an account, and a shared directory name is
+        // one more thing that can make the second one slow for a reason nobody can see in the failure.
+        val dir = File(instr.targetContext.filesDir, "pin-screen-peer-$stamp").apply { deleteRecursively(); mkdirs() }
         val peerCore = KokogramCore.open(dir.path, false)
         runBlocking { peerCore.signIn(server, peer, "password123", true, "emulator-peer") }
 
@@ -174,8 +176,17 @@ class PinScreenTest {
         // The conversation is opened the way the app opens one: the new-chat sheet's row calls exactly this. The search
         // sheet is a cell of its own; this test is about the switch.
         rule.runOnIdle { model.startChat(peer) }
-        rule.waitUntil(30_000) {
-            rule.onAllNodesWithContentDescription("safety numbers and chat options").fetchSemanticsNodes().isNotEmpty()
+        // A bare waitUntil here fails with a ComposeTimeoutException that says nothing about the app, which is how this
+        // helper failed once and cost a run. The screen and the app's own error go in the message instead.
+        try {
+            rule.waitUntil(30_000) {
+                rule.onAllNodesWithContentDescription("safety numbers and chat options").fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (e: Throwable) {
+            fail(
+                "the conversation with $peer never opened: chatId=${model.chatId} online=${model.online} " +
+                    "error=${model.error}; the screen said: ${screenText()}",
+            )
         }
         val chat = model.chatId ?: throw AssertionError("the conversation with $peer never opened; the screen said: ${screenText()}")
 
