@@ -1180,6 +1180,11 @@ Proved: `UpdaterTest` reads the apk's name and hash out of a release-shaped SHA2
 nothing in it, which is the defect stated as a test), and classifies failures into what to say and whether retry can help.
 `SheetBodyTest` asserts the new line. The whole Android JVM suite is 100 tests, 0 failures.
 
+Then the same rule was run against the real thing, not a fixture: from v0.12.10's published SHA256SUMS it picks
+`kokogram-0.12.10-android-arm64.apk`, the hash it reads is `8dc9837e...`, the file at the URL the app builds
+(`releases/download/v0.12.10/<that name>`) is 7531705 bytes, and its own sha256 is `8dc9837e...` - the same digest. So the
+app now finds the file a release ships, and the checksum it compares against is the checksum of those bytes.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
