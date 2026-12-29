@@ -7,7 +7,7 @@ on:
       tag:
         description: "the release tag whose AppImage to photograph"
         type: string
-        default: "v0.12.15"
+        default: "v0.12.17"
 jobs:
   shots:
     runs-on: ubuntu-latest
