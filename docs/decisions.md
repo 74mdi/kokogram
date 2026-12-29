@@ -1108,3 +1108,10 @@ foreground state, and a receipt sent there would be a claim nobody made. The cos
 delayed by a moment, which is the cheap direction to be wrong in.
 
 When a client cannot report visibility at all, the fallback is to send no receipt rather than to guess one.
+
+### Muting silences the sound, not the count
+
+A muted chat keeps its unread count, drawn quietly. The alternative - hiding the count - makes an unread chat look empty,
+and a chat list that under-reports what is waiting is worse than a badge that is too loud. The design note already said
+this; the web followed it and the three other clients did not. The count is a fact about the conversation, the sound is a
+preference about the reader, and only the second one is what a mute switch is for.

@@ -1914,8 +1914,9 @@ impl App {
             if c.muted {
                 r = r.push(icon(MUTE, 14.0, p.ink3));
             }
-            if unread > 0 && !c.muted {
-                r = r.push(container(text(unread.to_string()).size(TEXT_XS).color(p.bg)).padding([0.0, 5.0]).style(move |_| container::Style { background: flat(p.mention), border: Border { radius: 9.0.into(), ..Default::default() }, ..Default::default() }));
+            if let Some((count, quiet)) = unread_badge(unread, c.muted) {
+                let (badge_bg, badge_ink) = if quiet { (p.surface2, p.ink2) } else { (p.mention, p.bg) };
+                r = r.push(container(text(count).size(TEXT_XS).color(badge_ink)).padding([0.0, 5.0]).style(move |_| container::Style { background: flat(badge_bg), border: Border { radius: 9.0.into(), ..Default::default() }, ..Default::default() }));
             }
             rows = rows.push(button(r).on_press(Msg::Open(c.id)).width(Fill).height(h).padding([0.0, SPACE_3]).style(move |_, s| {
                 let mut st = btn_style(p, false, false, r_row(), s);
@@ -2716,6 +2717,12 @@ fn msg_menu_entries(mine: bool, picture: bool, deleted: bool) -> Vec<MenuEntry> 
     rows
 }
 
+/// What a chat row draws for waiting messages: the count, and whether it is drawn quietly. Muting is about sound: a
+/// muted chat still says how many messages are waiting, so an unread chat never looks empty.
+fn unread_badge(unread: i64, muted: bool) -> Option<(String, bool)> {
+    (unread > 0).then(|| (unread.to_string(), muted))
+}
+
 /// The pixel height of a right-click menu with `rows` rows.
 fn menu_height(rows: usize) -> f32 {
     2.0 * SPACE_1 + CMENU_ROW * rows as f32
@@ -2731,6 +2738,13 @@ mod panel_tests {
         assert_eq!(image_viewer_height(480.0), 300.0);
         assert_eq!(image_viewer_height(800.0), 560.0);
         assert_eq!(image_viewer_height(120.0), 80.0);
+    }
+
+    #[test]
+    fn a_muted_chat_keeps_its_unread_count() {
+        assert_eq!(unread_badge(3, true), Some(("3".to_string(), true)));
+        assert_eq!(unread_badge(3, false), Some(("3".to_string(), false)));
+        assert_eq!(unread_badge(0, true), None, "muting is not a reason to draw a zero");
     }
 
     #[test]

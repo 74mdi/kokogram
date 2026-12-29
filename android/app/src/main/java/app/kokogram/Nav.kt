@@ -113,8 +113,11 @@ private fun ChatRow(m: Model, ch: FfiChat, on: Boolean, onClick: () -> Unit) {
         }
         if (ch.pinned) KIcon("pin", "pinned", size = 14.dp, tint = c.ink3)
         if (ch.muted) KIcon("bell-off", "muted", size = 14.dp, tint = c.ink3)
-        if (unread > 0 && !ch.muted) Box(Modifier.padding(start = 6.dp).clip(RoundedCornerShape(Kokogram.shape.md.dp)).background(c.accent).padding(horizontal = 6.dp, vertical = 1.dp)) {
-            KText(badge(unread), KokogramType.xs, c.onAccent)
+        // A muted chat keeps its count, quietly: muting is about sound, not about pretending nothing arrived.
+        unreadBadge(unread, ch.muted)?.let { b ->
+            Box(Modifier.padding(start = 6.dp).clip(RoundedCornerShape(Kokogram.shape.md.dp)).background(if (b.quiet) c.surface2 else c.accent).padding(horizontal = 6.dp, vertical = 1.dp)) {
+                KText(b.count, KokogramType.xs, if (b.quiet) c.ink2 else c.onAccent)
+            }
         }
     }
 }

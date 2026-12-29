@@ -978,6 +978,22 @@ null`) and passes with it, so the test can fail for the reason it claims to test
 bindings (`setVisible(visible:)`, the same shape as `setForeground(chatId:)`) and is first compiled by the nightly iOS
 job at 04:00 UTC. If that job is red, the cause is in that job's log, not a mystery.
 
+## A muted chat still says how many are waiting
+
+Muting is about sound. The design says it plainly - "A muted chat keeps its count and makes no sound" - and the web drew
+it that way from the start: the count, dimmed. The other three clients hid the count entirely when a chat was muted, so a
+chat with messages waiting looked empty. That is the same shape as the rest of this batch: a screen asserting something
+it does not know, here that nothing has arrived.
+
+Fixed in all three: Android (`unreadBadge` in `NavLogic.kt`, drawn with the quiet colours instead of accent), the desktop
+(`unread_badge` in `kokogram-ui/src/app.rs`, same tokens the web uses), and iOS (`ChatListViewController` builds the count
+whenever there is one). Nothing about notifications changed - a muted chat still makes no sound; only the count came back.
+
+Proved: `UnreadBadgeTest` on the JVM (4 tests - muted keeps the count and says it quietly, unmuted is not quiet, zero
+draws nothing, the 99+ cap holds) and `a_muted_chat_keeps_its_unread_count` in the desktop's own tests. The Android JVM
+suite is 92 tests green with the native library on `jna.library.path`, which is how CI runs it. The pixels were not
+captured on either client: the claim here is which count the row is given, and the colours are the existing tokens.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

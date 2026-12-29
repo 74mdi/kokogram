@@ -141,7 +141,8 @@ final class ChatListViewController: UITableViewController {
             // The picture is right there; the word for it adds nothing. A caption still shows.
             if preview == "[image]" { preview = "" }
         }
-        let badges = [preview, unread > 0 && !c.muted ? "(unread) unread" : "", c.muted ? "muted" : ""].filter { !$0.isEmpty }
+        // A muted chat keeps its count, quietly: muting is about sound, not about pretending nothing arrived.
+        let badges = [preview, unread > 0 ? "(unread) unread" : "", c.muted ? "muted" : ""].filter { !$0.isEmpty }
         cell.detailTextLabel?.text = badges.joined(separator: " · ")
         cell.backgroundColor = Theme.palette.bg
         cell.textLabel?.textColor = Theme.palette.ink

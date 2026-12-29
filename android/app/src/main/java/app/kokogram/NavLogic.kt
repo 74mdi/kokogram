@@ -22,3 +22,13 @@ fun chatTitle(c: FfiChat, name: (String) -> String?): String =
 fun visibleChats(list: List<FfiChat>): List<FfiChat> = list.filter { !it.archived }.sortedByDescending { it.pinned }
 
 fun badge(n: Long): String = if (n > 99) "99+" else n.toString()
+
+/** What a chat row draws for waiting messages, and whether it draws it quietly. */
+data class UnreadBadge(val count: String, val quiet: Boolean)
+
+/**
+ * The unread count a chat row draws. Muting is about sound: a muted chat still says how many messages are waiting,
+ * drawn quietly. Hiding the count made an unread chat look empty, which is the one thing a chat list must never do.
+ */
+fun unreadBadge(unread: Long, muted: Boolean): UnreadBadge? =
+    if (unread <= 0) null else UnreadBadge(badge(unread), quiet = muted)
