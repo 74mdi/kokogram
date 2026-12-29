@@ -13,7 +13,17 @@ What was and was not run:
 - The rule is `foreground_for` with `a_window_in_the_background_is_not_looking_at_a_chat`, which fails when the focus is
   ignored. The other two clients already did this - Android sets and clears it in `onStart`/`onStop`, the web has
   `setVisible` with a test - so this is a desktop bug, not a gap in the design.
-- Driven with a second account against a real server: with nothing open, a message raised a notification and was not marked
-  read; with the window in the background and the chat open, a message raised a notification and was not marked read. The
-  "chat open and focused, so nothing is raised and it is marked read" half was NOT driven: the click that should have opened
-  the chat did not land, so it stays unproven by driving and is covered by the rule's test alone. docs/claims.md says so.
+- Driven with two accounts on the released binaries, one message in each of three states. The second account is a core with
+  no window that sends and then reports whether the desktop marked its message read; the notifier is a script that records
+  what it was asked to show, because a runner has no notification daemon. Same harness, same clicks, both releases:
+
+  | state | 0.12.18 | 0.12.19 |
+  | --- | --- | --- |
+  | nothing open, window focused | notified, not marked read | notified, not marked read |
+  | chat open, window focused | no notification, marked read | no notification, marked read |
+  | chat open, window in the background | **no notification, marked read** | notified, not marked read |
+
+  The third row is the bug and the fix. The click that opens the chat is asserted on the pixels - the header has to stop
+  saying the note-to-self name - so a click that missed fails loudly instead of producing a run that looks fine.
+  `desktop-0.12.19-background.png` is the fixed case; the second window in the frame is the second instance that took the
+  focus, which is how the background state was made.
