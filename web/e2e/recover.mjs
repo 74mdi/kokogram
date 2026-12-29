@@ -26,6 +26,12 @@ async function wait(selector, opts = {}) {
   }
 }
 
+// Signing out asks first now, and the click that means it is the second one: the first opens a panel that names the loss.
+async function signOut() {
+  await p.click('text=Sign out ' + who);
+  await p.click('text=Sign out and forget');
+}
+
 try {
   await p.goto(SITE + '/app/');
   await p.click('text=Create an account');
@@ -43,7 +49,7 @@ try {
   await p.check('input[type=checkbox]');
   await p.click('button.primary');
   await wait('.shell');
-  await p.click('text=Sign out');
+  await signOut();
   await wait('button:has-text("Forgot your password?")');
 
   // A wrong phrase is refused, with a sentence that says what is wrong and nothing about the account.
@@ -63,7 +69,7 @@ try {
   assert.match(await p.locator('text=Sign out').first().innerText(), new RegExp('Sign out ' + who), 'signed in as the recovered account');
 
   // And the new password is the one that works from now on.
-  await p.click('text=Sign out');
+  await signOut();
   await wait('button:has-text("Forgot your password?")');
   await p.fill('input[name=username]', who);
   await p.fill('input[name=password]', 'newpassword456');
