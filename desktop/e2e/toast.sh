@@ -88,12 +88,32 @@ say "alice has blocked bob"
 rm -rf /tmp/home-toast; mkdir -p /tmp/home-toast
 HOME=/tmp/home-toast "$BIN" >"$SHOT/app.log" 2>&1 &
 APP=$!
-sleep 6
-W=$(xdotool search --onlyvisible --name '[Kk]okogram' | tail -1)
+# The window and its form are waited for, not slept at: a released AppImage on a CI runner with software rendering takes
+# several seconds longer to draw than on the machine it was written on, and a fixed pause turned that into "the form could
+# not be read", which reads like a broken build.
+W=""
+for _ in $(seq 1 40); do
+  W=$(xdotool search --onlyvisible --name '[Kk]okogram' 2>/dev/null | tail -1)
+  [ -n "$W" ] && break
+  sleep 1
+done
+if [ -z "$W" ]; then
+  say "no window appeared, so the app did not start: $(tail -3 "$SHOT/app.log" | tr '\n' ' ')"
+  kill $APP $SRV $XVFB 2>/dev/null; exit 1
+fi
 xdotool windowmove "$W" 0 0
 xdotool windowfocus "$W" 2>/dev/null || true
-scrot -o "$SHOT/$LABEL-0-form.png"
-targets=$(python3 "$HERE/signin.py" targets "$SHOT/$LABEL-0-form.png") || { say "the sign-in form could not be read off the screen"; kill $APP $SRV $XVFB 2>/dev/null; exit 1; }
+targets=""
+for _ in $(seq 1 40); do
+  scrot -o "$SHOT/$LABEL-0-form.png"
+  targets=$(python3 "$HERE/signin.py" targets "$SHOT/$LABEL-0-form.png" 2>/dev/null) && break
+  targets=""
+  sleep 1
+done
+if [ -z "$targets" ]; then
+  say "the window is up but its sign-in form never appeared, so nothing below would be testing the toast"
+  kill $APP $SRV $XVFB 2>/dev/null; exit 1
+fi
 { read -r fx1 fy1; read -r fx2 fy2; read -r fx3 fy3; read -r bx by; } <<<"$targets"
 click "$fx1" "$fy1"; xdotool key ctrl+a; type "http://127.0.0.1:$PORT"
 click "$fx2" "$fy2"; xdotool key ctrl+a; type 'bob'
