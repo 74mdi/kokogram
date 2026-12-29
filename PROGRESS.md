@@ -1521,3 +1521,8 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
   from a headless device, and the frame shows the login screen. What it says there is "invalid or revoked token", which
   is the server's own words and names no cause; the server does not distinguish a session killed by a recovery from any
   other dead token, so saying why is a server change, not a client one.
+- Open question, deliberately not closed: ci on 45330d4 failed in the `web` job at `chat.mjs`'s final console assertion with
+  one unexpected error, a 429 from the server, and the next commit with identical web code passed. One failing and one
+  passing run is intermittency, not a diagnosis. The harness now records every 429 with its method, URL and the server's own
+  words and prints them when the assertion fails, so the next failure names the request and the limiter instead of the status
+  alone. Do not call it a flake and do not tighten or loosen a limiter before that evidence exists.
