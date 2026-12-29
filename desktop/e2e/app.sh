@@ -84,12 +84,20 @@ provenance() {
 # it. The frame's bytes are then unique to the run, and the text in it names the run's own clock.
 mark_frame() {
   local out=$1 y=${2:-692}
+  local before=/tmp/mark-before.png
   local mark="proof $(date +%H:%M:%S) $MARK_TAG"
+  scrot -o "$before"
   xdotool mousemove 500 "$y" click 1
   sleep 1
   xdotool type --delay 60 "$mark"
   sleep 2
   scrot -o "$out"
+  # A marker frame is only worth anything if the marker is in it. With no chat open the click lands on nothing and the
+  # typing goes nowhere, and a frame identical to the one before it would otherwise be passed off as this run's proof.
+  if cmp -s "$before" "$out"; then
+    echo "MARK FAILED: nothing changed on screen - no chat open to type into?"
+    return 1
+  fi
   echo "MARK=$mark"
   sha256sum "$out"
 }
