@@ -1394,6 +1394,15 @@ says this machine is offline, and a dot is drawn for a person only when the core
 function with a test (`a_dropped_socket_says_you_are_offline_rather_than_calling_everyone_offline`); the drawing itself was
 not looked at, and no desktop run of it exists.
 
+## A title with no number is not a promise that nothing is waiting
+
+The web's title and app badge were the sum of the visible chats' unread counts. Archived chats' counts were never even read,
+so a person could have messages waiting in the archive and the title said "Kokogram" with no number - the app asserting
+that nothing was waiting when it had not looked. No other client has a total-unread number (the phone and the iOS app show
+counts per row only), so there was no rule to follow, and the archive is counted now: `countedChats` in `unread.ts` puts
+the archived chats into the sum, once each, and the archive rows carry their own counts so a number the title includes is
+never hidden from the person reading the list.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

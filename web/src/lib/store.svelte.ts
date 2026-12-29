@@ -8,6 +8,7 @@ import { initCrypto, type Img } from './e2e';
 import { openStore, type Msg, type OutRow } from './idb';
 import { NOTIFY_KEY, loadNotify, noteSupported, noteWanted, notifyText, saveNotify, showNote, type NotifyPrefs } from './notify';
 import { decryptNotice } from './notice';
+import { countedChats, totalUnread } from './unread';
 import type { ChatInfo } from './protocol';
 import { IMAGE_TEXT, chatOrder } from './rules';
 
@@ -79,7 +80,7 @@ class Store {
   }
 
   unreadTotal(): number {
-    return Object.values(this.unread).reduce((a, b) => a + b, 0);
+    return totalUnread(this.unread);
   }
 
   async init(): Promise<void> {
@@ -195,7 +196,8 @@ class Store {
     const next: Record<number, number> = {};
     const prev: Record<number, string> = {};
     const pics: Record<number, string> = {};
-    for (const c of this.chats) {
+    // Archived chats are counted too: the title is the sum, and out of the way is not a promise that nothing arrived.
+    for (const c of countedChats(this.chats, this.archived)) {
       next[c.id] = await this.engine!.unread(c.id);
       const last = (await this.engine!.history(c.id, null, 1))[0];
       if (last && !last.deleted) {

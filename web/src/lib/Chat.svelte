@@ -220,7 +220,8 @@
       <button class="chan" aria-expanded={showArchived} onclick={() => (showArchived = !showArchived)}><span>Archived ({store.archived.length})</span></button>
       {#if showArchived}
         {#each store.archived as c (c.id)}
-          <div class="chan arch"><span>{title(c)}</span><button class="mini" onclick={() => void store.setChat(c.id, { archived: false })}>Restore</button></div>
+          {@const na = store.unread[c.id] ?? 0}
+          <div class="chan arch"><span>{title(c)}</span>{#if na > 0}<b class="badge" class:quiet={c.muted} aria-label="{na} unread">{na}</b>{/if}<button class="mini" onclick={() => void store.setChat(c.id, { archived: false })}>Restore</button></div>
         {/each}
       {/if}
     {/if}
