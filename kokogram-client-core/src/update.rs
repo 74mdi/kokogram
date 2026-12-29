@@ -46,17 +46,22 @@ pub fn newer(cur: &str, latest: &str) -> bool {
     b > a
 }
 
-/// The release asset that replaces this install, and the file it replaces. `None` when something else owns the install.
+/// The release asset that replaces this install, as a suffix of its name, and the file it replaces. `None` when
+/// something else owns the install.
+///
+/// A suffix rather than a whole name: the assets a release ships carry the version (`kokogram-0.12.10-x86_64.AppImage`),
+/// and the first version of this looked for the unversioned name, which no release has ever contained - so the desktop
+/// could not update itself and silently fell back to a link.
 fn target() -> Option<(&'static str, PathBuf)> {
     #[cfg(windows)]
     {
-        let name = if cfg!(target_vendor = "win7") { "kokogram-client-windows7.exe" } else { "kokogram-client-windows.exe" };
-        return std::env::current_exe().ok().map(|p| (name, p));
+        let suffix = if cfg!(target_vendor = "win7") { "-windows7.exe" } else { "-windows.exe" };
+        return std::env::current_exe().ok().map(|p| (suffix, p));
     }
     #[cfg(target_os = "linux")]
     {
         let p = std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.is_file())?;
-        return Some(("kokogram-x86_64.AppImage", p));
+        return Some(("-x86_64.AppImage", p));
     }
     #[allow(unreachable_code)]
     None
@@ -86,9 +91,18 @@ pub fn offer(json: &serde_json::Value, cur: &str, target_name: Option<&str>) -> 
         return None;
     }
     let page = json["html_url"].as_str().filter(|u| u.starts_with("https://github.com/")).unwrap_or("https://github.com/74mdi/kokogram/releases/latest").to_string();
-    let asset = |n: &str| json["assets"].as_array()?.iter().find(|a| a["name"] == n).and_then(|a| a["browser_download_url"].as_str()).filter(|u| u.starts_with("https://github.com/")).map(String::from);
+    let assets = json["assets"].as_array()?;
+    let asset = |n: &str| assets.iter().find(|a| a["name"] == n).and_then(|a| a["browser_download_url"].as_str()).filter(|u| u.starts_with("https://github.com/")).map(String::from);
     let sums_url = asset("SHA256SUMS");
-    let file = target_name.and_then(|n| asset(n).map(|url| File { name: n.to_string(), url }));
+    // The file that replaces this install is found by suffix, because its name carries the version.
+    let file = target_name.and_then(|suffix| {
+        assets
+            .iter()
+            .filter_map(|a| Some((a["name"].as_str()?, a["browser_download_url"].as_str()?)))
+            .find(|(n, _)| n.starts_with("kokogram") && n.ends_with(suffix))
+            .filter(|(_, u)| u.starts_with("https://github.com/"))
+            .map(|(n, u)| File { name: n.to_string(), url: u.to_string() })
+    });
     // Self-update needs the hash list. Without it, fall back to a link.
     let file = file.filter(|_| sums_url.is_some());
     Some(Found { version, page, file, sums_url })
@@ -278,18 +292,27 @@ mod tests {
         assert_eq!(sum_for("short  kokogram-x86_64.AppImage", "kokogram-x86_64.AppImage"), None);
     }
 
+    /// A release shaped like the real ones: every asset name carries the version.
     fn release(tag: &str) -> serde_json::Value {
+        let v = tag.trim_start_matches('v');
         json!({"tag_name": tag, "html_url": "https://github.com/74mdi/kokogram/releases/tag/x", "assets": [
-            {"name": "kokogram-client-windows.exe", "browser_download_url": "https://github.com/74mdi/kokogram/releases/download/x/kokogram-client-windows.exe"},
+            {"name": format!("kokogram-{v}-x86_64.AppImage"), "browser_download_url": format!("https://github.com/74mdi/kokogram/releases/download/x/kokogram-{v}-x86_64.AppImage")},
+            {"name": format!("kokogram-{v}-android-arm64.apk"), "browser_download_url": format!("https://github.com/74mdi/kokogram/releases/download/x/kokogram-{v}-android-arm64.apk")},
             {"name": "SHA256SUMS", "browser_download_url": "https://github.com/74mdi/kokogram/releases/download/x/SHA256SUMS"}]})
     }
 
     #[test]
     fn a_newer_release_offers_the_file_for_this_install() {
-        let f = offer(&release("v4.3.0"), "4.2.5", Some("kokogram-client-windows.exe")).unwrap();
+        // The defect this covers: the unversioned name below is what the first version looked for, and no release has
+        // ever shipped it - so a desktop install could never update itself and fell back to a link without saying why.
+        let f = offer(&release("v4.3.0"), "4.2.5", Some("-x86_64.AppImage")).unwrap();
         assert_eq!(f.version, "4.3.0");
-        assert_eq!(f.file.unwrap().name, "kokogram-client-windows.exe");
+        assert_eq!(f.file.as_ref().unwrap().name, "kokogram-4.3.0-x86_64.AppImage", "the file offered is the one the release actually ships");
         assert!(f.sums_url.is_some());
+        assert!(
+            !release("v4.3.0")["assets"].as_array().unwrap().iter().any(|a| a["name"] == "kokogram-x86_64.AppImage"),
+            "and the name it used to look for is in no release",
+        );
     }
 
     #[test]

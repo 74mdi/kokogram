@@ -1187,3 +1187,10 @@ The Android updater asked for `app-release.apk` and every release ships `kokogra
 check failed for every user and the app could never update itself. A published release describes its own contents in
 SHA256SUMS; the app now finds its asset there, and uses that name for the download too. Any name a build has to know
 should come from the artifact that lists it.
+
+### Asset names carry the version, so match them by suffix
+
+Every release ships `kokogram-<version>-<platform>`, and both updaters originally looked for an unversioned name that no
+release has ever contained: Android asked for `app-release.apk` and errored on every check, the desktop asked for
+`kokogram-x86_64.AppImage` and silently degraded to a link. Both find their file by suffix now, and the checksum is looked
+up under the name that was actually found. When a name has to be known in advance, match the part that does not change.

@@ -1185,6 +1185,20 @@ Then the same rule was run against the real thing, not a fixture: from v0.12.10'
 (`releases/download/v0.12.10/<that name>`) is 7531705 bytes, and its own sha256 is `8dc9837e...` - the same digest. So the
 app now finds the file a release ships, and the checksum it compares against is the checksum of those bytes.
 
+## The desktop looked for its own file by the wrong name too
+
+The same audit on the desktop's updater found the same shape: `target()` named the asset `kokogram-x86_64.AppImage` and
+`offer()` matched it exactly, while every release ships `kokogram-<version>-x86_64.AppImage`. So a desktop install never
+found the file that replaces it and quietly fell back to a link - no error, no explanation, and self-update that has never
+once happened.
+
+The match is a suffix now (`-x86_64.AppImage`, `-windows.exe`), the asset's own name is what goes into the checksum lookup,
+and the test's fixture is release-shaped: it asserts the file offered is `kokogram-4.3.0-x86_64.AppImage` and that the
+unversioned name the code used to look for appears in no release. All ten update tests pass.
+
+Checked against the real v0.12.10 file list: the rule picks `kokogram-0.12.10-x86_64.AppImage`, and that name is in the
+release's SHA256SUMS, so the hash lookup has a line to find.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
