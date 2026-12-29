@@ -41,6 +41,30 @@ async function otherDevices(token) {
   if (!r.ok) throw new Error(`the device list answered ${r.status}`);
   return (await r.json()).filter((d) => d.name !== PROBE);
 }
+// The dot itself, read from the frame. Presence is pushed over the socket and the server exposes no way to read it, so the
+// pixel is the only evidence there is; the three values below were read off the 0.12.22 frames (green 143,208,160; amber
+// 230,194,116; gone is the list background 26,26,25). The at-rest value is asserted before any poll, so a window whose
+// layout has moved fails by name instead of watching a pixel that never had the dot in it.
+const DOT = { x: 208, y: 201 };
+const GREEN = '143,208,160';
+const AMBER = '230,194,116';
+const NONE = '26,26,25';
+const dotNow = (file) =>
+  sh(`python3 -c "from PIL import Image;im=Image.open('${OUT}/${file}.png').convert('RGB');print('%d,%d,%d'%im.getpixel((${DOT.x},${DOT.y})))"`).trim();
+async function untilDot(want, ms, what) {
+  const end = Date.now() + ms;
+  for (;;) {
+    shot('dot-probe');
+    const got = dotNow('dot-probe');
+    if (got === want) return true;
+    if (Date.now() > end) {
+      check(false, `${what}: the pixel at ${DOT.x},${DOT.y} read ${got} and not ${want}, ${ms}ms after the state changed`);
+      return false;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+
 // Wait for a state to become true, not for a clock to run out: the caller says what it is waiting for, and how long it is
 // willing to wait. A timeout here is a failure with a sentence, not a frame that happens to look right.
 async function until(what, ms, probe) {
@@ -148,19 +172,18 @@ const signedIn = await until('the desktop to appear as a device of this account'
 });
 check(signedIn !== null, 'the desktop signed in: the account holds one more device than before the click', `before=${before}`);
 shot('desktop-1-here');
+check(dotNow('desktop-1-here') === GREEN, `the dot at ${DOT.x},${DOT.y} is green while the peer is here`, dotNow('desktop-1-here'));
 console.log('took desktop-1-here.png');
 
 await stopServer();
-await new Promise((r) => setTimeout(r, 4000));
+await untilDot(AMBER, 7000, 'the dot to turn amber once the server is stopped');
 shot('desktop-2-you-offline');
 console.log('took desktop-2-you-offline.png');
 
 await startServer();
-await new Promise((r) => setTimeout(r, 10000));
+await untilDot(GREEN, 15000, 'the dot to come back green once the server returns');
 await B.ctx.close();
-// The server tells the desktop when someone goes; the desktop redraws on that event. Four seconds was not enough for the
-// frame to change in the first run, so this waits long enough for a slow runner to have heard it.
-await new Promise((r) => setTimeout(r, 25000));
+await untilDot(NONE, 20000, 'the dot to go once the peer is gone');
 shot('desktop-3-unknown');
 console.log('took desktop-3-unknown.png');
 
