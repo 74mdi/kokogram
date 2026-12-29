@@ -1577,3 +1577,11 @@ The desktop drives were repaired the same afternoon, for the same reason: the 0.
 35px, and both drives clicked a fixed coordinate. They now find the fields and the button in a screenshot
 (`desktop/e2e/signin.py`), assert that the login screen is gone before going on, and the presence drive reads the dot's pixel
 with a bound that names the pixel and both values when it times out. Each was watched failing before it was trusted.
+
+0.12.24 in progress. The card that holds a refusal now covers the group cards too. `create_group` closed the new-group card
+before the server answered, so a refusal landed on the wrong card: the drive against the published 0.12.23 AppImage makes a
+group with a blocked member, and what is left on screen afterwards is the *new-chat* card holding the group's name and "you
+cannot message this person" - the member list gone, and the card now asking for a username. `Msg::GroupCreated` keeps the
+group card up, puts the reason under the fields with the name and members still in them, and the same field
+(`dialog_error`) now carries add-member and remove-member failures instead of a toast that expires. All three cards that can
+hold a refusal - new chat, new group, members - are also the ones a click beside or Esc does not close.

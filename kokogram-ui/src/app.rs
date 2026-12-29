@@ -283,7 +283,7 @@ struct App {
     /// Why the chat asked for in the new-chat card was not made. It lives in the card, under the name, because the card
     /// is what stays on screen: a toast is gone in a few seconds, and it left the composer armed in whatever chat was
     /// open before, so the next message a person wrote went there instead of to the person they meant.
-    new_chat_error: Option<String>,
+    dialog_error: Option<String>,
     /// The message just handed to the core, so a send that fails puts its words back in the composer.
     last_sent: Option<(String, String)>,
     /// Account data loaded while settings are open.
@@ -390,6 +390,7 @@ enum Msg {
     DialogOutside,
     Done(Result<(), CoreError>),
     Chat(Result<i64, CoreError>),
+    GroupCreated(Result<i64, CoreError>),
     GroupMembers(String),
     GroupRemove(String),
     GroupDone(Result<(), CoreError>),
@@ -665,7 +666,7 @@ impl App {
             results: vec![],
             notice: None,
             notice_since: None,
-            new_chat_error: None,
+            dialog_error: None,
             last_sent: None,
             devices: vec![],
             device_notice: None,
@@ -761,7 +762,8 @@ impl App {
 
     /// Whether the card on screen is holding a refusal, which is the one case a click beside it does not close.
     fn refusal_holds_card(&self) -> bool {
-        self.dialog == Some(Dialog::NewChat) && self.new_chat_error.is_some()
+        matches!(self.dialog, Some(Dialog::NewChat) | Some(Dialog::NewGroup) | Some(Dialog::Members))
+            && self.dialog_error.is_some()
     }
 
     fn save_panels(&self) {
@@ -1302,7 +1304,7 @@ impl App {
             }
             Msg::OpenDialog(d) => {
                 self.dialog_text.clear();
-                self.new_chat_error = None;
+                self.dialog_error = None;
                 self.attach_note = None;
                 self.pw_next.clear();
                 self.group_members.clear();
@@ -1333,7 +1335,7 @@ impl App {
                 let ask = self.dialog == Some(Dialog::NewChat) && !v.trim().trim_start_matches('@').is_empty();
                 self.dialog_text = v.clone();
                 // The name changed, so the last refusal is about a different name. It goes with the old one.
-                self.new_chat_error = None;
+                self.dialog_error = None;
                 if ask {
                     let core = self.core.clone();
                     return Task::perform(async move { let h = core.search_users(&v).await; (v, h) }, |(q, h)| Msg::DmHits(q, h));
@@ -1341,7 +1343,10 @@ impl App {
                 self.dm_hits.clear();
             }
             Msg::PwNext(v) => self.pw_next = v,
-            Msg::GroupMembers(v) => self.group_members = v,
+            Msg::GroupMembers(v) => {
+                self.group_members = v;
+                self.dialog_error = None;
+            }
             Msg::GroupRemove(name) => {
                 if let Some(ch) = self.current {
                     let core = self.core.clone();
@@ -1350,8 +1355,10 @@ impl App {
             }
             Msg::GroupDone(r) => {
                 self.state = self.core.state();
+                // A member who could not be added, or a group that could not be changed, says so in the card that asked.
+                // A toast expired and left the card looking as if the change had gone through.
                 if let Err(e) = r {
-                    self.notice = Some(err(e));
+                    self.dialog_error = Some(err(e));
                 }
                 if self.current.is_some_and(|c| self.chat(c).is_none()) {
                     self.current = None;
@@ -1364,20 +1371,20 @@ impl App {
                 }
             }
             Msg::PickChat(name) => {
-                self.new_chat_error = None;
+                self.dialog_error = None;
                 let core = self.core.clone();
                 return Task::perform(async move { core.open_chat(&name).await }, Msg::Chat);
             }
             Msg::DialogCancel => {
                 self.dialog = None;
-                self.new_chat_error = None;
+                self.dialog_error = None;
             }
             // A card holding a refusal is not closed by a click beside it: the refusal has nowhere else to live, and the
             // card's own close control is one click away for a person who is done with it.
             Msg::DialogOutside => {
                 if !self.refusal_holds_card() {
                     self.dialog = None;
-                    self.new_chat_error = None;
+                    self.dialog_error = None;
                 }
             }
             Msg::BubbleMenu(m) => {
@@ -1402,7 +1409,7 @@ impl App {
                 } else if self.dialog.is_some() {
                     if !self.refusal_holds_card() {
                         self.dialog = None;
-                        self.new_chat_error = None;
+                        self.dialog_error = None;
                     }
                 } else if self.copied.is_some() {
                     self.copied = None;
@@ -1453,8 +1460,9 @@ impl App {
                         if v.is_empty() || members.is_empty() {
                             return Task::none();
                         }
-                        self.dialog = None;
-                        return Task::perform(async move { core.create_group(&v, &members).await }, Msg::Chat);
+                        // The card stays up while the server answers, for the same reason the new-chat card does.
+                        self.dialog_error = None;
+                        return Task::perform(async move { core.create_group(&v, &members).await }, Msg::GroupCreated);
                     }
                     Some(Dialog::Members) => {
                         let Some(ch) = self.current else { return Task::none() };
@@ -1472,7 +1480,7 @@ impl App {
                         let name = v.trim_start_matches('@').to_string();
                         // The card stays up while the server answers. Closing it first meant a refusal had nowhere to
                         // show itself, and the person was left typing into the chat they were already in.
-                        self.new_chat_error = None;
+                        self.dialog_error = None;
                         return Task::perform(async move { core.open_chat(&name).await }, Msg::Chat);
                     }
                     _ => {}
@@ -1487,7 +1495,7 @@ impl App {
                 Ok(ch) => {
                     self.dialog = None;
                     self.dialog_text.clear();
-                    self.new_chat_error = None;
+                    self.dialog_error = None;
                     self.state = self.core.state();
                     return self.open(ch);
                 }
@@ -1495,8 +1503,23 @@ impl App {
                 // It comes back with the name still in it and the reason under it, and nothing behind it is reachable
                 // while it is up: the composer belongs to a chat the person did not choose.
                 Err(e) => {
-                    self.new_chat_error = Some(err(e));
+                    self.dialog_error = Some(err(e));
                     self.dialog = Some(Dialog::NewChat);
+                }
+            },
+            // A group that was refused comes back into the group card, with the name and the members still in it.
+            Msg::GroupCreated(r) => match r {
+                Ok(ch) => {
+                    self.dialog = None;
+                    self.dialog_text.clear();
+                    self.group_members.clear();
+                    self.dialog_error = None;
+                    self.state = self.core.state();
+                    return self.open(ch);
+                }
+                Err(e) => {
+                    self.dialog_error = Some(err(e));
+                    self.dialog = Some(Dialog::NewGroup);
                 }
             },
             Msg::Block(name) => {
@@ -2736,7 +2759,7 @@ impl App {
             Dialog::NewChat => {
                 card = card.push(row![icon(AT, SIZE_ICON, p.ink2), text("new chat").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
                 card = card.push(text_input("username", &self.dialog_text).id("dialog-input").on_input(Msg::DialogIn).on_submit(Msg::DialogOk).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
-                if let Some(why) = &self.new_chat_error {
+                if let Some(why) = &self.dialog_error {
                     card = card.push(text(why.clone()).size(TEXT_SM).color(p.danger));
                 }
                 if !self.dm_hits.is_empty() {
@@ -2754,6 +2777,9 @@ impl App {
                 card = card.push(row![icon(MEMBERS, SIZE_ICON, p.ink2), text("new group").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
                 card = card.push(text_input("group name", &self.dialog_text).id("dialog-input").on_input(Msg::DialogIn).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
                 card = card.push(text_input("members, separated by commas (up to 7)", &self.group_members).on_input(Msg::GroupMembers).on_submit(Msg::DialogOk).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
+                if let Some(why) = &self.dialog_error {
+                    card = card.push(text(why.clone()).size(TEXT_SM).color(p.danger));
+                }
                 card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel)), self.pbtn(CHECK, "make group", Some(Msg::DialogOk))].spacing(SPACE_2).align_y(iced::Center));
             }
             Dialog::Members => {
@@ -2774,6 +2800,9 @@ impl App {
                 card = card.push(list);
                 if is_owner {
                     card = card.push(text_input("add a member", &self.dialog_text).id("dialog-input").on_input(Msg::DialogIn).on_submit(Msg::DialogOk).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
+                }
+                if let Some(why) = &self.dialog_error {
+                    card = card.push(text(why.clone()).size(TEXT_SM).color(p.danger));
                 }
                 card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel))].align_y(iced::Center));
             }
