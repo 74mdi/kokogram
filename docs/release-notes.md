@@ -1,29 +1,21 @@
-Kokogram 0.12.19 stops the desktop from treating the chat you opened once as the chat you are always looking at.
+Kokogram 0.12.20 tells a blocked sender something they can act on, and the claims list grows.
 
 What is new:
 
-- The desktop tells the core which chat is on screen, because that decides two things: a message arriving in the chat you
-  are looking at is marked read on your behalf, and every other chat raises a notification. It told the core when a chat was
-  opened and never again, so the first chat opened stayed "being looked at" for the life of the process: messages arriving
-  in it were marked read while the window sat in the background, a receipt went to the sender, and no notification was
-  raised. The foreground now follows the window's focus, and signing out clears it so the next account does not inherit it.
+- A blocked person's message is refused with "you cannot message this person" instead of the word "forbidden". The refusal
+  itself is unchanged and is the server's; what changed is that the person reading it learns something. The server does not
+  say who blocked whom, because it cannot honestly tell whether you blocked them or they blocked you, so the message does not
+  claim to know.
+- `docs/claims.md` gained the sentences nobody had written down: what the server actually stores for the look, the desktop's
+  "start with the computer" switch (not checked), and the phone's connection words (covered on the JVM, never driven on a
+  phone). Every row now says whether something ran and what it was.
 
 What was and was not run:
 
-- The rule is `foreground_for` with `a_window_in_the_background_is_not_looking_at_a_chat`, which fails when the focus is
-  ignored. The other two clients already did this - Android sets and clears it in `onStart`/`onStop`, the web has
-  `setVisible` with a test - so this is a desktop bug, not a gap in the design.
-- Driven with two accounts on the released binaries, one message in each of three states. The second account is a core with
-  no window that sends and then reports whether the desktop marked its message read; the notifier is a script that records
-  what it was asked to show, because a runner has no notification daemon. Same harness, same clicks, both releases:
-
-  | state | 0.12.18 | 0.12.19 |
-  | --- | --- | --- |
-  | nothing open, window focused | notified, not marked read | notified, not marked read |
-  | chat open, window focused | no notification, marked read | no notification, marked read |
-  | chat open, window in the background | **no notification, marked read** | notified, not marked read |
-
-  The third row is the bug and the fix. The click that opens the chat is asserted on the pixels - the header has to stop
-  saying the note-to-self name - so a click that missed fails loudly instead of producing a run that looks fine.
-  `desktop-0.12.19-background.png` is the fixed case; the second window in the frame is the second instance that took the
-  focus, which is how the background state was made.
+- `a refusal says something` in the server's unit tests: a block becomes a 403 with those words, another forbidden case keeps
+  its own words, and a forbidden with no message still says "forbidden".
+- Driven end to end: with a block in place, the second account's client now reports
+  `Server("you cannot message this person")` where it used to report `Server("forbidden")`, and the same send goes through
+  after an unblock.
+- The recovery half of "it restores access, not lost message history" is asserted in the end-to-end test but has never been
+  watched failing; `docs/claims.md` says so on that row rather than leaving it implied.

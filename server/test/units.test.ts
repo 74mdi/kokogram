@@ -7,6 +7,7 @@ import { Cors } from "../src/cors.ts";
 import { afterEnvelopes } from "../src/push.ts";
 import { mailboxDays } from "../src/server.ts";
 import { Db, DbError } from "../src/db.ts";
+import { toApiError } from "../src/http.ts";
 
 const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
 const unhex = (s: string) => new Uint8Array(Buffer.from(s, "hex"));
@@ -147,6 +148,19 @@ describe("limiter", () => {
     expect(l.allow("a", 1, 0)).toBe(true);
     expect(l.allow("a", 1, 0)).toBe(false);
     expect(l.allow("b", 1, 0)).toBe(true);
+  });
+});
+
+describe("a refusal says something", () => {
+  test("a block is answered in words the sender can act on, without saying who blocked whom", () => {
+    const e = toApiError(new DbError("forbidden", "blocked"));
+    expect(e.status).toBe(403);
+    expect(e.message).toBe("you cannot message this person");
+  });
+
+  test("another forbidden case keeps its own words", () => {
+    expect(toApiError(new DbError("forbidden", "only the group owner can do that")).message).toBe("only the group owner can do that");
+    expect(toApiError(new DbError("forbidden")).message).toBe("forbidden");
   });
 });
 

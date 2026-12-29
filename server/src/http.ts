@@ -14,7 +14,10 @@ export function toApiError(e: unknown): ApiError {
       case "invalid": return new ApiError(400, e.message);
       case "conflict": return new ApiError(409, e.message);
       case "not_found": return new ApiError(404, "not found");
-      case "forbidden": return new ApiError(403, "forbidden");
+      // A block is the one forbidden case with something to say. The server does not tell the sender who blocked whom -
+      // it cannot honestly tell whether they blocked the other person or the other person blocked them - so it says what
+      // is true from where the sender stands: this person cannot be messaged.
+      case "forbidden": return new ApiError(403, e.message === "blocked" ? "you cannot message this person" : e.message || "forbidden");
       case "auth": return new ApiError(401, "invalid username or password");
       default: console.error("internal error:", e.message); return new ApiError(500, "internal error");
     }

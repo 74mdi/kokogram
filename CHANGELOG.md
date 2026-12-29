@@ -4,6 +4,13 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.20] - 2026-12-29
+
+- A blocked sender is told "you cannot message this person" instead of "forbidden". The server does not distinguish who
+  blocked whom, and the message does not pretend to.
+- `docs/claims.md` covers the sentences that had none: what is stored for the look, the desktop's start-with-the-computer
+  switch, and the phone's connection words, each with what would show it false and whether that has been run.
+
 ## [0.12.19] - 2026-12-29
 
 - The desktop's foreground chat follows the window's focus. It used to tell the core which chat was open once and never
