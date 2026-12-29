@@ -523,6 +523,12 @@ impl Inner {
         }
     }
 
+    /// Whether this chat is muted. A chat the client does not know about is not muted: silence is the thing that needs a
+    /// reason, so the default is to make the sound.
+    fn chat_muted(&self, chat_id: i64) -> bool {
+        lock(&self.state).as_ref().and_then(|s| s.chats.iter().find(|c| c.id == chat_id)).map(|c| c.muted).unwrap_or(false)
+    }
+
     /// The chat's last activity moved: keep the newest the client knows and tell the screens, so the list reorders from
     /// the message that moved it rather than a round trip later. The server's copy is the recovery path - a cold start
     /// and a second device read it - and the two are merged by taking the newer timestamp, because the message is the
@@ -1055,8 +1061,12 @@ impl Inner {
                     self.mark_read(chat);
                 } else {
                     self.emit(Event::StateChanged);
-                    let direct = self.chat_info(chat).map(|(k, _)| k != ChatKind::SelfChat).unwrap_or(true);
-                    self.emit(Event::Notify { chat_id: chat, message_id: local, mention: mentions(&text, &me), direct, author: e.sender.clone(), content: text });
+                    // A muted chat keeps its count and makes no sound: the notification is the sound. Deciding it here
+                    // rather than in each client is what keeps a muted chat quiet on every phone and desktop at once.
+                    if !self.chat_muted(chat) {
+                        let direct = self.chat_info(chat).map(|(k, _)| k != ChatKind::SelfChat).unwrap_or(true);
+                        self.emit(Event::Notify { chat_id: chat, message_id: local, mention: mentions(&text, &me), direct, author: e.sender.clone(), content: text });
+                    }
                 }
             }
             Payload::Avatar { image, ts } => {
@@ -1875,6 +1885,48 @@ mod tests {
         assert!(c.avatar("bob").is_some() && c.avatar("alice").is_none());
         c.inner.apply(&env, Payload::Avatar { image: None, ts: 11 });
         assert!(c.avatar("bob").is_none());
+    }
+
+    #[test]
+    fn a_muted_chat_makes_no_sound() {
+        // The notification is the sound. Android and the desktop both showed one for a muted chat, because neither asked
+        // the core whether the chat was muted - so the switch silenced nothing. The core decides it once now.
+        let c = Core::open(None, false).unwrap();
+        c.restore_session("http://127.0.0.1:1".into(), "alice".into(), "t".into());
+        let chat = |muted: bool| kokogram_protocol::ChatInfo {
+            id: 1,
+            kind: ChatKind::Dm,
+            peer: "bob".into(),
+            pinned: false,
+            muted,
+            archived: false,
+            owner: None,
+            members: vec![],
+            last_activity: 0,
+        };
+        let env = InEnvelope { id: 1, chat_id: 1, sender: "bob".into(), sender_device: 2, client_id: String::new(), prekey: false, body: String::new() };
+
+        *lock(&c.inner.state) = Some(State { username: "alice".into(), chats: vec![chat(true)] });
+        let mut events = c.events();
+        c.inner.apply(&env, Payload::Msg { id: "m1".into(), text: "hi".into(), reply: None, ts: 1_700_000_000, image: None });
+        let mut saw_notify = false;
+        while let Ok(e) = events.0.try_recv() {
+            if matches!(e, Event::Notify { .. }) {
+                saw_notify = true;
+            }
+        }
+        assert!(!saw_notify, "a muted chat must not raise a notification");
+
+        *lock(&c.inner.state) = Some(State { username: "alice".into(), chats: vec![chat(false)] });
+        let mut events = c.events();
+        c.inner.apply(&env, Payload::Msg { id: "m2".into(), text: "again".into(), reply: None, ts: 1_700_000_100, image: None });
+        let mut saw_notify = false;
+        while let Ok(e) = events.0.try_recv() {
+            if matches!(e, Event::Notify { .. }) {
+                saw_notify = true;
+            }
+        }
+        assert!(saw_notify, "an unmuted chat still makes its sound");
     }
 
     #[test]

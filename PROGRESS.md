@@ -1290,6 +1290,18 @@ Checked and left alone because they are true and dated: `docs/memory.md` (a meas
 person), the changelog entries for 0.12.2 to 0.12.10 (each describes what that release did), and `README.md`'s group size
 (`MAX_GROUP_MEMBERS = 8` in the server).
 
+## Muting silenced nothing
+
+The design says a muted chat "keeps its count and makes no sound". The count came back earlier tonight. The sound did not:
+the core raised a `Notify` for every message in a chat that was not on screen, without asking whether the chat was muted,
+and neither Android nor the desktop checked either - so the mute switch changed an icon and nothing else. The web happened
+to filter muted chats itself, which is how the gap survived: one client was right by accident.
+
+The core decides it now (`chat_muted`, next to the `Notify` it guards), so a muted chat is silent on every client at once,
+and a chat the client does not know about is not treated as muted - silence is the thing that needs a reason.
+`a_muted_chat_makes_no_sound` applies a message to a muted chat and asserts no `Notify` comes out, then to an unmuted one
+and asserts it does; with the guard removed the first assertion fails.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
