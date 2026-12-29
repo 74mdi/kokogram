@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Drives the desktop's error toast through the two ways it leaves that nobody had watched: its own expiry, and the close
-# button on it.
+# Drives the desktop's error toast through every way it leaves: its own expiry, the close button on it, and Esc.
 #
 # The sentence this checks, from the desktop's toast: "A toast leaves when its time is up, when the person dismisses it, or
 # on Esc." The claim's row said the expiry path had never been watched firing and the dismiss button had never been clicked
@@ -145,9 +144,32 @@ if [ "$dismissed" = 1 ]; then say "the toast left when its close button was clic
   say "the toast was still drawn three seconds after its close button was clicked"; fail=1
 fi
 
+# 3. Esc: raised once more, and closed from the keyboard. Same short bound as the click, so the key is the only thing that
+#    could have closed it.
+send_to_alice
+scrot -o "$SHOT/$LABEL-6-raised-again.png"
+third=$(toast_pixels "$SHOT/$LABEL-6-raised-again.png")
+say "toast up a third time: $third danger pixels"
+if [ "$third" -le 300 ]; then say "the toast did not come back, so Esc could not be tried"; fail=1; fi
+xdotool key --clearmodifiers Escape
+escaped=0
+after_esc=0
+for _ in $(seq 1 6); do
+  sleep 0.5
+  after_esc=$((after_esc + 1))
+  scrot -o "$SHOT/probe.png"
+  now=$(toast_pixels "$SHOT/probe.png")
+  if [ "$now" -le 50 ]; then escaped=1; break; fi
+done
+scrot -o "$SHOT/$LABEL-7-escaped.png"
+say "after Esc the toast was gone within ${after_esc} half-seconds"
+if [ "$escaped" = 1 ]; then say "the toast left when Esc was pressed, inside three seconds"; else
+  say "the toast was still drawn three seconds after Esc"; fail=1
+fi
+
 kill $APP $SRV $XVFB 2>/dev/null
 wait 2>/dev/null
 rm -rf /tmp/home-toast /tmp/toast.db
 echo "frames in $SHOT"
-[ "$fail" = 0 ] && echo "toast: both ways out match the claim" || echo "toast: something did not match"
+[ "$fail" = 0 ] && echo "toast: all three ways out match the claim" || echo "toast: something did not match"
 exit "$fail"
