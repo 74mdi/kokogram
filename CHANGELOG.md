@@ -4,6 +4,18 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.10] - 2026-12-29
+
+- Updating from inside the app works at all now. It looked for a file called `app-release.apk` and every release ships
+  `kokogram-<version>-android-arm64.apk`, so the check failed every time and the app could never install a new version
+  itself. The name comes from the release's own file list now.
+- The update bar no longer sits over your conversations: it is in Settings, beside the switch that turns update checks on.
+- A failed update says something you can act on, and offers "retry" only when trying again can change the answer.
+- iOS: the connection line under your name follows the socket instead of keeping whatever it said when the screen was
+  built, the app returns to the sign-in screen when the session ends instead of showing a chat list with nothing behind
+  it, and a changed safety number or a message that could not be decrypted is now announced from the chat list rather than
+  only inside the one chat that happened to be open.
+
 ## [0.12.9] - 2026-12-29
 
 - The chat list is ordered by activity: the note to yourself first, then pinned chats, then the chat that moved most
