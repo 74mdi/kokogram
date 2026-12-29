@@ -323,6 +323,12 @@ fn a_recovery_phrase_gets_back_into_an_account_and_signs_the_old_device_out() {
     assert_ne!(fresh, phrase);
     assert_eq!(second.recovery_phrase().as_deref(), Some(fresh.as_str()));
 
+    // The sentence on the login screen: recovery restores access, not lost message history. Something written on the old
+    // device before the recovery is on that device only, so the recovered one has nothing to show for it.
+    let note = first.block_on(first.open_chat("carol")).expect("note to self");
+    first.send(note, "written before the recovery", None).expect("send");
+    wait_for("the note is stored on the old device", || first.cached(note, None, 10).iter().any(|m| m.content == "written before the recovery"));
+
     // The first phrase no longer works, the new one does, and a typo is refused before it leaves the device.
     let lost = Core::open(None, false).unwrap();
     let url = srv.url.clone();
@@ -335,6 +341,13 @@ fn a_recovery_phrase_gets_back_into_an_account_and_signs_the_old_device_out() {
     assert!(lost.recovery_phrase().is_some());
     assert!(!lost.recovery_unconfirmed());
     wait_for("the old devices are signed out", || first.session_info().is_none() && second.session_info().is_none());
+
+    // Access, not history: the recovered device has the account and none of what the old device held.
+    let recovered_messages: usize = lost
+        .state()
+        .map(|s| s.chats.iter().map(|c| lost.cached(c.id, None, 100).len()).sum())
+        .unwrap_or(0);
+    assert_eq!(recovered_messages, 0, "recovery brought the old device's messages across, and it must not");
 
     // The old password is gone and the new one works.
     let again = Core::open(None, false).unwrap();
