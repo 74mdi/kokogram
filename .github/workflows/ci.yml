@@ -189,6 +189,10 @@ jobs:
       # nothing. bash and python3 only, so it costs seconds.
       - name: the emulator report guard says what it means
         run: bash android/ci/emulator-report-selftest.sh
+      # A composable nothing calls is a screen nobody sees: the new-device notice was set on the model and drawn only
+      # inside a chat until this was noticed, and a definition that is never called is the same defect one step earlier.
+      - name: every composable is drawn by something
+        run: bash android/ci/no-dead-drawing.sh
       # A host build of the core, so the JVM tests can load it through JNA: the chat row asks it for
       # text direction and parses markdown, and the render test draws those pixels.
       - name: host build of the core
