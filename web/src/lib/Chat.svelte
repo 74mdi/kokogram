@@ -203,6 +203,12 @@
 <div class="shell" style:--who="{who}ch">
   <nav class="chans" class:open={drawer} aria-label="Chats">
     <h2>Chats</h2>
+    {#if store.notice}
+      <div class="announce" role="status">
+        <p>{store.notice}</p>
+        {#if store.noticeChat !== null}<button class="mini" onclick={() => void store.select(store.noticeChat!)}>Open</button>{/if}
+      </div>
+    {/if}
     {#each store.chats as c (c.id)}
       {@const n = store.unread[c.id] ?? 0}
       <button class="chan" aria-current={c.id === store.chatId} onclick={() => { drawer = false; void store.select(c.id); }}>
@@ -262,7 +268,6 @@
     {#if chat?.kind === 'dm' && store.isBlocked(title(chat))}
       <p class="err" role="status">You blocked {title(chat)}. Their messages are refused. <button type="button" class="linkish" onclick={() => store.setBlocked(title(chat), false)}>unblock</button></p>
     {/if}
-    {#if store.notice}<p class="err" role="status">{store.notice}</p>{/if}
     {#if store.error}<p class="err" role="alert">{store.error}</p>{/if}
     {#if replying}
       <div class="replying"><span>Replying to <b class={'c' + slot(replying.author).color}>{replying.author}</b> <span class="snip">{replying.content}</span></span><button type="button" class="ic" aria-label="Cancel reply" title="Cancel reply" onclick={() => (replyTo = null)}><Icon name="close" /></button></div>

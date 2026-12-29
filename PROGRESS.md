@@ -1359,6 +1359,19 @@ queue from a stuck one. The engine counts its own queued messages now (`queued()
 outbox or the link changes, and the words come from `link.ts`: offline alone when nothing is waiting, "offline, sending
 later" only when something is. `link.test.ts` fails on the old wording - it asserts the empty case says "offline".
 
+## A notice that followed the person into every conversation
+
+The line for a message that could not be decrypted was a single string in the store, set on the event and cleared by
+nothing. So it appeared in whichever chat happened to be open - naming the sender, not the chat - and then stayed for the
+rest of the session, still claiming a message was unreadable long after the person had asked for it again. That is the
+`docs/decisions.md` rule read the other way round: the announcement belongs on the chat list, which is always there, and it
+has to stop once it has done its job.
+
+It is announced on the chat list now, carries the chat it came from (`notice.ts`, which also says what to do when that chat
+is not in the list yet), offers to open it, and is dropped when that chat is opened. `notice.test.ts` covers the two cases
+the store depends on. The changed-key announcement already cleared itself when the sheet closed, so it did not have this
+defect and was left alone.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

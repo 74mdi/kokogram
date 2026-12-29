@@ -7,6 +7,7 @@ import { Engine, type EngineEvent } from './engine';
 import { initCrypto, type Img } from './e2e';
 import { openStore, type Msg, type OutRow } from './idb';
 import { NOTIFY_KEY, loadNotify, noteSupported, noteWanted, notifyText, saveNotify, showNote, type NotifyPrefs } from './notify';
+import { decryptNotice } from './notice';
 import type { ChatInfo } from './protocol';
 import { IMAGE_TEXT, chatOrder } from './rules';
 
@@ -63,6 +64,8 @@ class Store {
   recoveryPending = $state(false);
   error = $state('');
   notice = $state('');
+  /** The chat a decryption notice belongs to, so it can be shown once and dropped when that chat is opened. */
+  noticeChat = $state<number | null>(null);
   private engine: Engine | null = null;
   private shown: Record<number, number> = {};
 
@@ -260,9 +263,12 @@ class Store {
       case 'key-changed':
         this.keyChanged = e.user;
         break;
-      case 'decrypt-failed':
-        this.notice = `A message from ${e.user} could not be decrypted. Ask them to send it again.`;
+      case 'decrypt-failed': {
+        const n = decryptNotice(e.user, this.chats);
+        this.notice = n.text;
+        this.noticeChat = n.chat;
         break;
+      }
       case 'send-failed':
         this.error = e.message;
         break;
@@ -319,6 +325,11 @@ class Store {
   async select(chat: number): Promise<void> {
     this.chatId = chat;
     this.error = '';
+    // They are looking at the chat the notice was about: it has done its job.
+    if (this.noticeChat === chat) {
+      this.notice = '';
+      this.noticeChat = null;
+    }
     await this.load(chat);
     await this.refreshPending();
     await this.refreshPeerRead(chat);

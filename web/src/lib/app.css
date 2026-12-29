@@ -170,6 +170,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .chan.arch{cursor:default}
 .mini{border:1px solid var(--line, var(--surface2));background:none;color:var(--ink2);font:inherit;font-size:.8em;padding:2px var(--s2);border-radius:var(--r-row);cursor:pointer}
 .mini:hover,.mini[aria-pressed=true]{background:var(--surface2);color:var(--ink)}
+/* A message that could not be read: said on the list, which is always there, and dropped once that chat is opened. */
+.announce{margin:0 var(--s2) var(--s2);padding:var(--s2) var(--s3);border:1px solid var(--danger);border-radius:var(--r-row);background:var(--surface2);display:flex;flex-direction:column;gap:var(--s2)}
+.announce p{margin:0;color:var(--danger);font-size:var(--t-sm);line-height:1.35}
+.announce button{align-self:flex-start}
 
 .pic-open{display:block;border:0;background:none;padding:0;cursor:zoom-in;text-align:left}
 .pic{display:block;max-width:min(100%,520px);max-height:520px;width:auto;height:auto;margin:2px 0;border-radius:var(--r-row);object-fit:contain;}
