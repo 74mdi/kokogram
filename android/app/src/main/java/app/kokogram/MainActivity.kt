@@ -54,9 +54,10 @@ class MainActivity : ComponentActivity() {
         viewModelFactory { initializer { Model(applicationContext as App) } }
     }
 
-    override fun onStart() { super.onStart(); Foreground.visible = true; model.core.setForeground(model.chatId) }
+    override fun onStart() { super.onStart(); Foreground.visible = true; model.core.setVisible(true); model.core.setForeground(model.chatId) }
     // Leaving the screen must clear the core's foreground chat, or its messages never notify.
-    override fun onStop() { Foreground.visible = false; model.core.setForeground(null); super.onStop() }
+    // setVisible(false) first: nothing may be marked read, and so no receipt sent, once the app is off screen.
+    override fun onStop() { Foreground.visible = false; model.core.setVisible(false); model.core.setForeground(null); super.onStop() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -375,6 +375,11 @@ impl KokogramCore {
         self.core.network_changed()
     }
 
+    /// Called by the host when the app comes on screen and when it leaves it: nothing is marked read while it is away.
+    pub fn set_visible(&self, visible: bool) {
+        self.core.set_visible(visible)
+    }
+
     pub fn set_foreground(&self, chat_id: Option<i64>) {
         self.core.set_foreground(chat_id)
     }

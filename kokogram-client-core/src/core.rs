@@ -165,6 +165,9 @@ struct Inner {
     online: AtomicBool,
     present: Mutex<std::collections::HashSet<String>>,
     foreground: Mutex<Option<i64>>,
+    /// Whether the app is on screen. A read marker is only honest while it is: with the app in the background a message
+    /// can arrive in the chat that is open, and telling the other person it was read is a claim nobody can back.
+    visible: AtomicBool,
     wake: Notify,
     conn: Mutex<Option<tokio::task::JoinHandle<()>>>,
     /// Serializes outbox flushes and key setup so two tasks never seal the same message twice.
@@ -312,6 +315,11 @@ impl Inner {
     }
 
     fn mark_read(self: &Arc<Self>, chat_id: i64) {
+        // Nothing is read while the app is off screen: the message may have arrived in the chat that was open, and a
+        // receipt for it would be a claim about the reader that the reader never made.
+        if !self.visible.load(Ordering::SeqCst) {
+            return;
+        }
         let newest = self.cache.newest_id(chat_id);
         let had = self.cache.unread(chat_id, &self.me()) > 0;
         if newest > 0 && self.cache.set_read_upto(chat_id, newest) {
@@ -1235,6 +1243,7 @@ impl Core {
             online: AtomicBool::new(false),
             present: Mutex::new(Default::default()),
             foreground: Mutex::new(None),
+            visible: AtomicBool::new(true),
             wake: Notify::new(),
             conn: Mutex::new(None),
             flush: tokio::sync::Mutex::new(()),
@@ -1436,6 +1445,12 @@ impl Core {
     }
 
     /// The chat the user is looking at. Messages there are marked read instead of notified.
+    /// Called by the host when the app comes on screen and when it leaves it. Defaults to visible, so a client that
+    /// never calls it behaves as it always did.
+    pub fn set_visible(&self, visible: bool) {
+        self.inner.visible.store(visible, Ordering::SeqCst);
+    }
+
     pub fn set_foreground(&self, chat: Option<i64>) {
         *lock(&self.inner.foreground) = chat;
         if let Some(ch) = chat {

@@ -861,6 +861,8 @@ internal open class UniffiVTableCallbackInterfaceEventListener(
 
 
 
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -971,6 +973,8 @@ fun uniffi_kokogram_ffi_checksum_method_kokogramcore_set_chat_flags(
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_set_display_name(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_set_foreground(
+): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_set_visible(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_settings_get(
 ): Short
@@ -1147,6 +1151,8 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_chat_flags(`ptr`: Pointer,`ch
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_display_name(`ptr`: Pointer,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_foreground(`ptr`: Pointer,`chatId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_visible(`ptr`: Pointer,`visible`: Byte,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_settings_get(`ptr`: Pointer,
 ): Long
@@ -1440,6 +1446,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_set_foreground() != 13513.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_set_visible() != 15377.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_settings_get() != 2542.toShort()) {
@@ -2377,6 +2386,11 @@ public interface KokogramCoreInterface {
     fun `setForeground`(`chatId`: kotlin.Long?)
     
     /**
+     * Called by the host when the app comes on screen and when it leaves it: nothing is marked read while it is away.
+     */
+    fun `setVisible`(`visible`: kotlin.Boolean)
+    
+    /**
      * The privacy settings: presence, read receipts, typing. Defaults to all on when offline.
      */
     suspend fun `settingsGet`(): FfiPrivacy
@@ -3264,6 +3278,20 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_set_foreground(
         it, FfiConverterOptionalLong.lower(`chatId`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Called by the host when the app comes on screen and when it leaves it: nothing is marked read while it is away.
+     */override fun `setVisible`(`visible`: kotlin.Boolean)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_set_visible(
+        it, FfiConverterBoolean.lower(`visible`),_status)
 }
     }
     
