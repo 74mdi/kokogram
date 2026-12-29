@@ -16,12 +16,20 @@ middle of a field a field row: its text takes pixels out of the run without taki
 import sys
 from PIL import Image
 
-FIELD = (36, 36, 35)        # the field and list-row fill
+FIELD = (36, 36, 35)        # the field and list-row fill, on the machine this was written on
 FIELD_TOL = 6
 
 
 def near(p, c, tol=FIELD_TOL):
     return all(abs(p[i] - c[i]) <= tol for i in range(3))
+
+
+def field_like(p):
+    # A dark, almost neutral fill: 30..50 on every channel and no more than 4 apart. The exact value was right on one
+    # machine and found nothing on a CI runner, where the same window drew the fields a shade differently. What makes a
+    # field a field is that it is a wide, dark, neutral band, not one particular value of dark.
+    r, g, b = p
+    return 30 <= r <= 50 and abs(r - g) <= 4 and abs(r - b) <= 4 and abs(g - b) <= 4
 
 
 def accent_like(p):
@@ -48,7 +56,7 @@ def bands(im, same, mincount):
 
 def read(path):
     im = Image.open(path).convert('RGB')
-    fields = bands(im, lambda p: near(p, FIELD), 200)
+    fields = bands(im, field_like, 200)
     button = bands(im, accent_like, 250)
     return fields, button
 

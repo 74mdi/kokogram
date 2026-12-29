@@ -53,9 +53,26 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4175/app/ >/dev/null && break; sleep 1; done
           export KOKOGRAM_APPIMAGE="$(ls /tmp/dl/*.AppImage)"
           KOKOGRAM_E2E_SERVER=http://127.0.0.1:8080 KOKOGRAM_E2E_SITE=http://127.0.0.1:4175 KOKOGRAM_DB=/tmp/deskdevice.db node e2e/desktop-device.mjs
+      # The error toast's three ways out, on the same downloaded AppImage: no browser, no web build, and the only drive in
+      # this job that asserts on a bound as well as a picture. Its logs go into the artifact too, because the first attempt
+      # at this step failed with "the window is up but its sign-in form never appeared" and there was nothing to read.
+      - name: the toast's ways out
+        env:
+          BIN: /tmp/appimg/AppRun
+          LABEL: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          chmod +x /tmp/dl/*.AppImage
+          rm -rf /tmp/appimg squashfs-root
+          /tmp/dl/*.AppImage --appimage-extract >/dev/null 2>&1
+          mv squashfs-root /tmp/appimg
+          ./desktop/e2e/toast.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: desktop-presence
-          path: web/shots/*.png
+          path: |
+            web/shots/*.png
+            /tmp/desk-toast/*.png
+            /tmp/desk-toast/*.log
           if-no-files-found: warn
