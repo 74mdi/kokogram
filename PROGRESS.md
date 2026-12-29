@@ -1501,3 +1501,7 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
   `desktop/e2e/autostart.sh` walks untouched, on, restarted, off, and asserts on the file each time rather than on the
   switch's colour - except the restart step, where the switch's colour is the only place the reading shows, so the script
   first proves the sampled pixel moves between the two states and fails if it does not.
+- The recovery claim's second half ("restores access, not lost message history") was a zero that proved nothing: the
+  old device is signed out before the count, so the recovered device and the old one both read zero. The count is now
+  anchored on the device that holds the note before the recovery, and on the recovered device after one message is sent
+  to it, and the assertion was watched failing (1 against 0) by moving it to after that send.

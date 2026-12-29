@@ -328,6 +328,11 @@ fn a_recovery_phrase_gets_back_into_an_account_and_signs_the_old_device_out() {
     let note = first.block_on(first.open_chat("carol")).expect("note to self");
     first.send(note, "written before the recovery", None).expect("send");
     wait_for("the note is stored on the old device", || first.cached(note, None, 10).iter().any(|m| m.content == "written before the recovery"));
+    let count = |c: &Core| -> usize {
+        c.state().map(|s| s.chats.iter().map(|ch| c.cached(ch.id, None, 100).len()).sum()).unwrap_or(0)
+    };
+    let old_device_messages = count(&first);
+    assert!(old_device_messages >= 1, "the count reads nothing on the device that holds the note, so its zero elsewhere would prove nothing");
 
     // The first phrase no longer works, the new one does, and a typo is refused before it leaves the device.
     let lost = Core::open(None, false).unwrap();
@@ -343,11 +348,17 @@ fn a_recovery_phrase_gets_back_into_an_account_and_signs_the_old_device_out() {
     wait_for("the old devices are signed out", || first.session_info().is_none() && second.session_info().is_none());
 
     // Access, not history: the recovered device has the account and none of what the old device held.
-    let recovered_messages: usize = lost
-        .state()
-        .map(|s| s.chats.iter().map(|c| lost.cached(c.id, None, 100).len()).sum())
-        .unwrap_or(0);
-    assert_eq!(recovered_messages, 0, "recovery brought the old device's messages across, and it must not");
+    //
+    // A zero on its own proves nothing - a counter that reads nothing anywhere satisfies it - so the number is checked
+    // against a device that really holds the note, before the recovery, and against this device once something is sent
+    // to it after the recovery.
+    let recovered_messages = count(&lost);
+    assert_eq!(recovered_messages, 0, "recovery brought the old device's messages across, and it must not (the old device held {old_device_messages} before the recovery)");
+
+    // The counter reads this device too: send it one message and the number moves off zero.
+    let after = lost.block_on(lost.open_chat("carol")).expect("note to self on the recovered device");
+    lost.send(after, "written after the recovery", None).expect("send after the recovery");
+    wait_for("the recovered device can send and count", || count(&lost) >= 1);
 
     // The old password is gone and the new one works.
     let again = Core::open(None, false).unwrap();
