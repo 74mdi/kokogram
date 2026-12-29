@@ -1,0 +1,18 @@
+name: probe-macos
+# Temporary: which macOS runner labels this account can actually get, since the release's iOS jobs have sat queued on
+# macos-13 for an hour. Three jobs, one per label, each printing the OS it landed on. Delete with the branch.
+on:
+  workflow_dispatch:
+jobs:
+  thirteen:
+    runs-on: macos-13
+    steps:
+      - run: sw_vers
+  fourteen:
+    runs-on: macos-14
+    steps:
+      - run: sw_vers
+  latest:
+    runs-on: macos-latest
+    steps:
+      - run: sw_vers
