@@ -2889,6 +2889,28 @@ fn menu_height(rows: usize) -> f32 {
 mod panel_tests {
     use super::*;
 
+    /// The event stream is keyed by the core's identity. Keying it by anything that changes
+    /// between two views rebuilds the stream, and every rebuild re-announces a connection that
+    /// never dropped: 1012 of them in a 35 second drive, and a toast that could not survive a frame.
+    #[test]
+    fn the_event_stream_key_is_the_core_and_not_where_its_handle_sits() {
+        use std::collections::hash_map::DefaultHasher;
+        let dir = std::env::temp_dir().join(format!("kokogram-corekey-{}", std::process::id()));
+        let path = dir.to_str().expect("a temp path");
+        let core = Core::open(Some(path), false).expect("a core");
+        let other = Core::open(Some(path), false).expect("a second core");
+        let hash = |k: &CoreKey| {
+            let mut h = DefaultHasher::new();
+            k.hash(&mut h);
+            h.finish()
+        };
+        let mut identity = DefaultHasher::new();
+        core.id().hash(&mut identity);
+        assert_eq!(hash(&CoreKey(core.clone())), identity.finish(), "the key is the core's identity, not the address of the value built beside it");
+        assert_eq!(hash(&CoreKey(core.clone())), hash(&CoreKey(core.clone())), "two handles on one core are one subscription");
+        assert_ne!(hash(&CoreKey(core)), hash(&CoreKey(other)), "two cores are two subscriptions");
+    }
+
     #[test]
     fn image_viewer_keeps_the_controls_inside_short_windows() {
         assert_eq!(image_viewer_height(604.0), 424.0);
