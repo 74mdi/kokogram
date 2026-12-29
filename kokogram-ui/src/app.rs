@@ -2600,9 +2600,6 @@ impl App {
             above = true;
             let _ = id;
         }
-        let radius = if above { iced::border::Radius { top_left: 0.0, top_right: 0.0, bottom_left: r_md(), bottom_right: r_md() } } else { r_md().into() };
-        let send: Element<'_, Msg> = if self.editing.is_some() { self.ibtn_at(CHECK, "save", Some(Msg::Send), tooltip::Position::Top) } else if self.input.trim().is_empty() { space().into() } else { self.ibtn_at(SEND, "send", Some(Msg::Send), tooltip::Position::Top) };
-        let attach: Element<'_, Msg> = if self.editing.is_some() { space().into() } else { self.ibtn_at(IMAGE, "send a picture, or drop one here", Some(Msg::Attach), tooltip::Position::Top) };
         if !self.mention_hits.is_empty() {
             // The people you can call out, right where you are typing their name.
             let mut picks = Row::new().spacing(SPACE_2).align_y(iced::Center);
@@ -2617,6 +2614,9 @@ impl App {
             col = col.push(container(picks).padding([SPACE_1, SPACE_3]));
             above = true;
         }
+        let radius = if above { iced::border::Radius { top_left: 0.0, top_right: 0.0, bottom_left: r_md(), bottom_right: r_md() } } else { r_md().into() };
+        let send: Element<'_, Msg> = if self.editing.is_some() { self.ibtn_at(CHECK, "save", Some(Msg::Send), tooltip::Position::Top) } else if self.input.trim().is_empty() { space().into() } else { self.ibtn_at(SEND, "send", Some(Msg::Send), tooltip::Position::Top) };
+        let attach: Element<'_, Msg> = if self.editing.is_some() { space().into() } else { self.ibtn_at(IMAGE, "send a picture, or drop one here", Some(Msg::Attach), tooltip::Position::Top) };
         // A blocked conversation gets no field to type in. The web client disables the box in the same case, and a live
         // field that cannot send promises something the server will refuse - the same shape as a notice that never draws.
         let blocked_here = !self_chat && !group && self.blocked.iter().any(|b| b == &peer);
