@@ -642,6 +642,11 @@ export class Engine {
     this.emit({ t: 'outbox', chat: o.chat_id });
   }
 
+  /** How many of this person's own messages are waiting to go out. The status line needs it to say what it is doing. */
+  queued(): Promise<number> {
+    return this.db.outboxAll().then((all) => all.filter((o) => o.kind === 'msg').length);
+  }
+
   pending(chat: number): Promise<OutRow[]> {
     return this.db.outboxAll().then((all) => all.filter((o) => o.kind === 'msg' && o.chat_id === chat));
   }

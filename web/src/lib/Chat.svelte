@@ -16,7 +16,11 @@
   import ProfileInfo from './ProfileInfo.svelte';
   import { setBadge } from './badge';
   import { slot } from './identity';
+  import { linkText } from './link';
   import type { ChatInfo } from './protocol';
+
+  // What the dot's line says. Never "sending later" with nothing in the outbox: see link.ts.
+  let linkWords = $derived(linkText(store.link, store.queued));
 
   let draft = $state('');
   let picked = $state<Img | null>(null);
@@ -223,7 +227,7 @@
       <button class="ic tog menu-btn" aria-label="Chats" aria-expanded={drawer} onclick={() => (drawer = !drawer)}><Icon name="menu" /></button>
       {#if chat}<button class="top-person" onclick={() => chat.kind === 'dm' && (profile = true)} aria-label={chat.kind === 'dm' ? 'Open profile' : undefined}><Avatar user={title(chat)} size={28} /><h1>{title(chat)}</h1>{#if chat.kind === 'dm' && store.names[chat.peer]}<small class="uname">{chat.peer}</small>{/if}</button>{/if}
       <span class="link" data-state={store.link} title={store.link === 'online' ? 'online' : undefined} role="status" aria-live="polite">
-        <i class="dot" aria-hidden="true"></i>{#if store.link === 'connecting'}<span>connecting</span>{:else if store.link === 'offline'}<span>offline, sending later</span>{:else if store.link === 'auth'}<span>sign in again</span>{/if}
+        <i class="dot" aria-hidden="true"></i>{#if linkWords}<span>{linkWords}</span>{/if}
       </span>
       {#if chat}
         <div class="chat-actions">

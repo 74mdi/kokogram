@@ -47,6 +47,8 @@ class Store {
   /** Per chat: the newest message of yours the other person has read. */
   peerRead = $state<Record<number, number>>({});
   pending = $state<OutRow[]>([]);
+  /** Messages of the person's own that are still in the outbox. The connection line says "sending later" only for these. */
+  queued = $state(0);
   hasMore = $state<Record<number, boolean>>({});
   typing = $state<Record<number, Record<string, number>>>({});
   /** Bumped when presence changes, so `isOnline` readers re-run. */
@@ -163,6 +165,7 @@ class Store {
     this.link = e.link;
     this.syncState();
     await this.refreshUnread();
+    await this.refreshQueued();
     await this.refreshBlocked();
     setPusher((u) => void e.api.appearancePut(u).catch(() => {}));
     try {
@@ -216,6 +219,7 @@ class Store {
     switch (e.t) {
       case 'link':
         this.link = e.state;
+        await this.refreshQueued();
         if (e.state === 'online') this.error = '';
         this.presenceTick++;
         break;
@@ -239,6 +243,7 @@ class Store {
         break;
       case 'outbox':
         await this.refreshPending();
+        await this.refreshQueued();
         break;
       case 'chat-read':
         await this.refreshUnread();
@@ -281,6 +286,10 @@ class Store {
   private async refreshPeerRead(chat: number): Promise<void> {
     const id = await this.engine!.peerRead(chat);
     if (id !== null) this.peerRead[chat] = id;
+  }
+
+  private async refreshQueued(): Promise<void> {
+    this.queued = await this.engine!.queued();
   }
 
   private async refreshPending(): Promise<void> {

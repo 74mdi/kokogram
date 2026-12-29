@@ -1351,6 +1351,14 @@ whether anything was lost. `engine.e2e.test.ts` makes the state a reinstall leav
 a pin on the receiver's that is not the key in use), sends, asserts the message is not shown and the change is announced,
 then accepts and asserts the message opens.
 
+## "Sending later" with nothing to send
+
+The dot beside the app's name said "offline, sending later" whenever the socket was down, whether or not anything was in
+the outbox. With nothing queued that is the app claiming work it is not doing, and the person has no way to tell an empty
+queue from a stuck one. The engine counts its own queued messages now (`queued()`), the store refreshes that count when the
+outbox or the link changes, and the words come from `link.ts`: offline alone when nothing is waiting, "offline, sending
+later" only when something is. `link.test.ts` fails on the old wording - it asserts the empty case says "offline".
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
