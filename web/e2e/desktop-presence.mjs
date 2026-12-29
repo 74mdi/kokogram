@@ -90,7 +90,13 @@ const app = spawn('/tmp/appimg/AppRun', [], { env: { ...process.env, DISPLAY, HO
 await new Promise((r) => setTimeout(r, 6000));
 const win = sh("xdotool search --sync --onlyvisible --name '[Kk]okogram' | tail -1").trim();
 console.log('desktop window', win);
-sh(`xdotool windowactivate --sync ${win}`);
+// There is no window manager on a bare Xvfb, so `windowactivate` refuses: it asks the WM to raise the window and there is
+// none. Focus follows the pointer here, which is why the clicks below are enough to put the caret in a field.
+try {
+  sh(`xdotool windowfocus ${win}`);
+} catch {
+  console.log('no window manager to ask for focus; the pointer does it');
+}
 
 // The login screen: username, password, sign in. The server field already points at this server.
 const click = (x, y) => sh(`xdotool mousemove ${x} ${y} click 1`);
