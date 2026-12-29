@@ -1052,6 +1052,26 @@ tests; `theListOrderIsSelfThenPinnedThenTheMostRecent` and `aChatWithNoActivityK
 `the_chat_list_order_is_self_then_pinned_then_the_most_recent` over the same comparator. iOS is compile-only until the
 nightly builds it.
 
+## Unread counts, audited: derived, not counted
+
+The badge family was worth one check of its own - can a count outlive the messages it counts - and the answer is no, by
+construction rather than by care:
+
+| Client | Count comes from |
+| --- | --- |
+| Android | `core.unread(chat)` |
+| Web | `engine.unread(chat)`, which asks the core |
+| iOS | `core.unread(chatId:)` |
+| Desktop | `core.unread(chat)` |
+
+and the core's `unread` is a query, not a stored number: other people's messages in that chat, not deleted, past the
+chat's read marker. A deleted message stops counting, a cleared cache cannot leave a stale badge, and there is one rule
+rather than five. The only stored half is the read marker itself, which is what the server syncs between a person's
+devices.
+
+Nothing was changed here. It is written down so the next audit does not have to redo it, and so nobody "optimises" it into
+a counter that can drift.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

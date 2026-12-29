@@ -1144,3 +1144,10 @@ than guessing.
 
 The field is additive: a chat with no activity serializes without it, and a client that does not know the field shows what
 it showed before.
+
+### Unread is a query, never a counter
+
+The unread badge is computed from the message cache each time it is drawn: other people's messages in that chat, not
+deleted, past the read marker. A stored counter would be one write away from disagreeing with the messages it describes,
+and a badge that outlives its messages is a screen asserting something it does not know. If this ever needs to be faster,
+cache the query's result with the cache version as its key, never a number maintained by hand.
