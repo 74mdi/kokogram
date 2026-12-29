@@ -1629,3 +1629,23 @@ the retry, "unpin"; the archive refusal and, after the retry, "unarchive" with t
 archived" taking its place. All three marker frames came from `mark_frame` in `desktop/e2e/app.sh` itself - not the
 inline copy - which printed its MARK line and the frame's sha256 for each run, and whose `cmp` guard is what decides
 whether a frame counts as proof at all.
+Two process holes from the 0.12.28 cut, both closed. gitleaks was not on this box, so it came from its own release page:
+v8.30.1, the linux_x64 tarball from github.com/gitleaks/gitleaks/releases/download/v8.30.1, unpacked to
+`~/.local/bin/gitleaks`; the pre-release run scanned 655 commits and found no leaks. A later run should ask
+`gitleaks version` rather than assume the box has it.
+
+The cut now holds a lock: `.git/cut-release.lock`, an atomic `mkdir` with the pid inside. A second cut says "another cut is
+running (lock ..., pid ...); stopping rather than racing it" and exits; a lock whose pid is gone is taken over with a line
+saying so, because a cut killed outright leaves the directory behind and would otherwise block every later cut. Both
+behaviours were driven: the second attempt refused four seconds into the first, a stale lock with a dead pid was taken
+over, and the dry run then passed end to end with the lock in place and released.
+
+The hole was not theoretical. 0.12.28's cut was reported terminated by the harness while it was still running in its own
+session; it went on to commit the bump, tag and push, and the foreground attempt that followed found nothing to commit
+and stopped before tagging. The tag that shipped came from the run I had written off. The lock is the fix; the other half
+is a rule - after any "terminated" report, look at the repo first (tags, HEAD, the release assets) before retrying.
+
+Archive, settled by what the product means rather than by matching a debug build: an archived chat is reachable through
+"show archived", and the header where the person lands offers "unarchive" in place of "archive". The shipped 0.12.28
+AppImage does exactly that, seen in the archive frame from tonight's release drive. I had flagged it as an open question
+because the strip I built for that report was cropped at x=1010 and cut the button off; the crop was wrong, not the app.
