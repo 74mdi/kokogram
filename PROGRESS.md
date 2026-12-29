@@ -1240,6 +1240,23 @@ shows a stale copy of it either.
 
 Nothing was changed here. Written down so the next audit starts from the answer rather than the question.
 
+## The "read" marker, audited as a drawing problem
+
+0.12.8 was about not *sending* a receipt for something nobody saw. This is the other half: can a screen *draw* "read" for a
+message the other person has not seen?
+
+- A direct chat draws it from `peer_read(chat)`, which the core fills only from a receipt the other person's device sent,
+  and only when the receipt names a message of yours that this device actually holds. A receipt naming a message this
+  device never received moves nothing, so the marker cannot run ahead of what the peer really read.
+- The note to self has no peer, so there is nothing to draw and the core returns nothing.
+- A group draws no read marker at all: the core looks the position up under the chat's peer name, which for a group is the
+  group's name, and positions are stored per person, so the lookup never matches. That is the honest outcome - "read" under
+  your message in a group would mean "somebody read it", which is a claim the screen cannot make - and it is written down
+  here because it is currently true by construction rather than by intent. If per-member read positions are ever wanted,
+  they exist in the cache (`peer_reads` is keyed by chat and username) and the work is in the drawing, not the storage.
+
+Nothing was changed here.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
