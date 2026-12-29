@@ -101,3 +101,37 @@ mark_frame() {
   echo "MARK=$mark"
   sha256sum "$out"
 }
+
+# A stack of header strips for reading several frames at once, always at the FULL width of the frame.
+# A crop that cuts the header's control column turns a true statement into a false flag: on 0.12.28 a strip cropped at
+# x=1010 cut the archive button off, and the missing control was reported as a defect that did not exist. So the crop runs
+# from the left edge to the right edge, and a frame too narrow to hold the whole header is refused rather than cropped.
+# Usage: stack_strips OUT LABEL=FRAME [LABEL=FRAME ...]
+stack_strips() {
+  local out=$1; shift
+  python3 - "$out" "$@" <<'PY'
+import sys
+from PIL import Image, ImageDraw
+out, items = sys.argv[1], [a.split('=', 1) for a in sys.argv[2:]]
+rows = []
+for lab, fn in items:
+    im = Image.open(fn).convert('RGB')
+    if im.width < 1000:
+        sys.exit(f"STACK REFUSED: {fn} is {im.width}px wide, too narrow to hold the header's control column")
+    rows.append((lab, im.crop((0, 8, im.width, 110))))
+h = sum(c.height for _, c in rows)
+w = max(c.width for _, c in rows)
+o = Image.new('RGB', (w, h), (0, 0, 0))
+y = 0
+for lab, c in rows:
+    o.paste(c, (0, y))
+    y += c.height
+d = ImageDraw.Draw(o)
+y = 0
+for lab, c in rows:
+    d.text((4, y + 2), lab, fill=(120, 255, 120))
+    y += c.height
+o.save(out)
+print(f"{out} {o.size[0]}x{o.size[1]}")
+PY
+}

@@ -1649,3 +1649,7 @@ Archive, settled by what the product means rather than by matching a debug build
 "show archived", and the header where the person lands offers "unarchive" in place of "archive". The shipped 0.12.28
 AppImage does exactly that, seen in the archive frame from tonight's release drive. I had flagged it as an open question
 because the strip I built for that report was cropped at x=1010 and cut the button off; the crop was wrong, not the app.
+The strip that produced the false archive flag is now a helper rather than an ad-hoc crop: `stack_strips` in
+`desktop/e2e/app.sh` crops every frame from the left edge to the right edge and refuses a frame too narrow to hold the
+header's control column. Rebuilt from the same four 0.12.28 frames, the strip shows block, pin, mute and archive in every
+row and "unarchive" in the last one - the control that a narrower crop had cut off.
