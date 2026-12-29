@@ -1278,3 +1278,26 @@ check that compares against the value it typed instead of the value it read back
 The probe names itself `harness-probe` and is filtered out of the count. The rule: any harness that counts rows must exclude
 the rows the harness itself created, or the count means nothing. The same drive also had a `check()` it never called, so its
 exit code was zero whatever happened; a dead assertion is worse than a missing one because it prints a pass.
+
+## A queued macOS job on this account is abandoned after about fifteen minutes
+
+Four iOS jobs were queued on 2026-12-29 and none of them ever saw a runner:
+
+| job | queued | abandoned |
+| --- | --- | --- |
+| ios tests, run 52549281566 (hand dispatch) | 15:11:01 | 15:26:02 |
+| ios tests, run 52554329234 (hand dispatch) | 15:37:37 | 15:53:07 |
+| ios tests, run 52559253268 (push to ios-e2e-check) | 16:03:52 | 16:18:52 |
+| ios compile, run 52555647687 (push to main) | 15:44:42 | 16:01:17 |
+
+GitHub's own word for the last one is "abandoned"; the jobs API reports `cancelled`. It is not a concurrency group: the only
+`concurrency:` in the repository is in ci.yml, scoped to ci runs, and no run started within minutes of any of these kills.
+It is not the runner label either: macos-15 ran a compile and a full iOS build earlier the same day, and the label is in the
+current hosted image list.
+
+What it means in practice: a macOS job that has not started in a quarter of an hour is already dead, and waiting for it
+accumulates nothing. The way through is to have the queue empty and to catch a free slot within that window; two compile
+runs did exactly that, starting within a minute. A dispatch that sits in a queue behind other work will not survive.
+
+The guard job added the same day turns that failure into a red run rather than a green tick with nothing in it:
+`compile=abandoned tests=skipped ipa=skipped`, `jobs that ran: 0`, exit 1.
