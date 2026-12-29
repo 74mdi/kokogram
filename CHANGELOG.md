@@ -4,6 +4,18 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.11] - 2026-12-29
+
+- Muting a chat actually silences it now. The core raised a notification for every message in a chat that was not on
+  screen without asking whether the chat was muted, and Android and the desktop did not check either, so the switch
+  changed an icon and nothing else. The core decides it now, so a muted chat is silent on every client at once.
+- Updating from inside the app can find the file it needs on Android and on the desktop. Both looked for asset names no
+  release contains (`app-release.apk`, `kokogram-x86_64.AppImage`) and both read the name from the release's own file list
+  now, with the checksum taken from that same name.
+- The Android update bar moved into Settings, beside the switch that turns update checks on, instead of across the top of
+  the chat list where it could cover a conversation; a failed update says what happened and offers "retry" only when
+  retrying can change the answer.
+
 ## [0.12.10] - 2026-12-29
 
 - Updating from inside the app can find the file it needs now. It looked for a file called `app-release.apk` and every
