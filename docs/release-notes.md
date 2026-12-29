@@ -1,3 +1,18 @@
+Kokogram 0.12.24 keeps a group card when the group cannot be made, and says which member and what happened.
+
+What is new:
+
+- Making a group that the server refuses - a member who blocked you, for instance - now leaves the new-group card on
+  screen with the group name and the members still in it. Before, the card closed and the refusal came back into the
+  new-chat card, so what you saw was a username field holding your group's name and a sentence about messaging somebody,
+  with the members gone.
+- The sentence is about the thing you were doing: "alice cannot be added to this group: one of you has blocked the other".
+  Adding someone to a group is not messaging them, and the old wording said it was.
+- Adding or removing a member no longer reports through a toast that expires. The reason sits under the field in the
+  members card, and a removal that fails says so by name.
+- While the new-group or members card holds a refusal, a click beside it and Esc leave it alone. Its own close control
+  still closes it.
+
 Kokogram 0.12.23 keeps the card when a chat cannot be made, instead of letting the next message go somewhere else.
 
 What is new:

@@ -4,6 +4,22 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.24] - 2026-12-29
+
+- A group that cannot be made keeps its own card, with the member list still in it. On 0.12.23 the new-group card closed
+  before the server answered, so the refusal was handled by the new-chat card: a person who asked for a group was left
+  looking at a username field holding their group's name and a sentence about messaging somebody, with the members gone.
+  The group card now stays up until the group exists, and a refusal comes back into it with the name and the members
+  still there.
+- The sentence fits the card. A member who cannot be added is refused with their name and what was happening - "alice
+  cannot be added to this group: one of you has blocked the other" - rather than the message refusal "you cannot message
+  this person", which says the wrong thing about an add. The server still does not say which of the two blocked the other.
+- Adding or removing a member no longer reports through a toast. A toast expired and left the members card looking as if
+  the change had gone through; the reason now sits under the card's field, and a removal that fails says so by name
+  ("alice was not removed: not found") instead of leaving the server's bare words.
+- A click beside the card and Esc leave the new-group and members cards alone while they hold a refusal, as the new-chat
+  card already did. The card's own close control still closes it.
+
 ## [0.12.23] - 2026-12-29
 
 - A chat that could not be made keeps its card. On 0.12.22 the new-chat card closed before the server answered, and a
