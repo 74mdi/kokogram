@@ -499,6 +499,20 @@ impl Inner {
         match self.blocking(move || rest::state(&s.server, &s.token)).await {
             Ok(st) => {
                 self.save_state(&st);
+                let mut st = st;
+                {
+                    // The newer timestamp wins: a message this client already saw is newer than a state fetched before it.
+                    let known = lock(&self.state).clone();
+                    if let Some(old) = known {
+                        for c in st.chats.iter_mut() {
+                            if let Some(prev) = old.chats.iter().find(|p| p.id == c.id) {
+                                if prev.last_activity > c.last_activity {
+                                    c.last_activity = prev.last_activity;
+                                }
+                            }
+                        }
+                    }
+                }
                 *lock(&self.state) = Some(st);
                 self.sync_avatar();
                 self.sync_name();
@@ -506,6 +520,26 @@ impl Inner {
             }
             Err(CoreError::Auth(_)) => self.sign_out_local("Your session ended. Sign in again."),
             Err(_) => {}
+        }
+    }
+
+    /// The chat's last activity moved: keep the newest the client knows and tell the screens, so the list reorders from
+    /// the message that moved it rather than a round trip later. The server's copy is the recovery path - a cold start
+    /// and a second device read it - and the two are merged by taking the newer timestamp, because the message is the
+    /// artifact and the field is a summary of it.
+    fn touch_activity(self: &Arc<Self>, chat_id: i64, at: i64) {
+        let moved = {
+            let mut st = lock(&self.state);
+            match st.as_mut().and_then(|s| s.chats.iter_mut().find(|c| c.id == chat_id)) {
+                Some(c) if at > c.last_activity => {
+                    c.last_activity = at;
+                    true
+                }
+                _ => false,
+            }
+        };
+        if moved {
+            self.emit(Event::StateChanged);
         }
     }
 
@@ -787,6 +821,7 @@ impl Inner {
                 }
             }
             self.emit(Event::MessagesChanged { chat_id: o.chat_id });
+            self.touch_activity(o.chat_id, m.created);
             if self.cache.kv_get("avatar-resend").as_deref() == Some("1") {
                 self.cache.kv_set("avatar-resend", "0");
                 let chats = lock(&self.state).as_ref().map(|s| s.chats.iter().map(|c| c.id).collect::<Vec<_>>()).unwrap_or_default();
@@ -1012,6 +1047,7 @@ impl Inner {
                     self.cache.picture_put(local, &p);
                 }
                 self.emit(Event::MessagesChanged { chat_id: chat });
+                self.touch_activity(chat, created);
                 if e.sender == me {
                     return;
                 }
@@ -1839,6 +1875,38 @@ mod tests {
         assert!(c.avatar("bob").is_some() && c.avatar("alice").is_none());
         c.inner.apply(&env, Payload::Avatar { image: None, ts: 11 });
         assert!(c.avatar("bob").is_none());
+    }
+
+    #[test]
+    fn an_arriving_message_moves_its_chat_without_waiting_for_a_state_fetch() {
+        // The list order is by activity, and the live path is the message itself: waiting for the next state fetch would
+        // make the list right a round trip late, which is the case the ordering exists for.
+        let c = Core::open(None, false).unwrap();
+        c.restore_session("http://127.0.0.1:1".into(), "alice".into(), "t".into());
+        *lock(&c.inner.state) = Some(State {
+            username: "alice".into(),
+            chats: vec![kokogram_protocol::ChatInfo {
+                id: 1,
+                kind: ChatKind::Dm,
+                peer: "bob".into(),
+                pinned: false,
+                muted: false,
+                archived: false,
+                owner: None,
+                members: vec![],
+                last_activity: 0,
+            }],
+        });
+        let env = InEnvelope { id: 1, chat_id: 1, sender: "bob".into(), sender_device: 2, client_id: String::new(), prekey: false, body: String::new() };
+        c.inner.apply(&env, Payload::Msg { id: "m1".into(), text: "hi".into(), reply: None, ts: 1_700_000_000, image: None });
+        assert_eq!(
+            c.state().unwrap().chats[0].last_activity,
+            1_700_000_000,
+            "the message's own timestamp moves the chat, with no state fetch in between"
+        );
+        // An older message never walks the chat backwards.
+        c.inner.apply(&env, Payload::Msg { id: "m0".into(), text: "older".into(), reply: None, ts: 1_600_000_000, image: None });
+        assert_eq!(c.state().unwrap().chats[0].last_activity, 1_700_000_000);
     }
 
     #[test]

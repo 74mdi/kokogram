@@ -19,9 +19,11 @@ fun chatTitle(c: FfiChat, name: (String) -> String?): String =
     else c.peer
 
 /**
- * The list order, stated once for every client: the note to self first because it is the note to self, then pinned
- * chats, then the most recently active, and creation order inside a group when the server has no last activity for a
- * chat. The client never invents recency from whatever messages it happens to hold.
+ * The list order, stated once for every client, and it has two halves. Order: the note to self first because it is the
+ * note to self, then pinned chats, then the most recently active, and creation order inside a group when nothing is known
+ * about a chat's activity. Activity: the core moves a chat's last activity from every message it sends or receives, so the
+ * list reorders from the message that moved it; the server's value is taken on load and on reconnect, and the newer
+ * timestamp wins, because the message is the artifact and the field is a summary of it.
  */
 fun chatOrder(list: List<FfiChat>): List<FfiChat> = list.sortedWith(
     compareByDescending<FfiChat> { it.kind == "self" }

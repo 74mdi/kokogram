@@ -2718,9 +2718,11 @@ fn msg_menu_entries(mine: bool, picture: bool, deleted: bool) -> Vec<MenuEntry> 
     rows
 }
 
-/// The list order, stated once for every client: the note to self first because it is the note to self, then pinned
-/// chats, then the most recently active, and creation order inside a group when the server has no last activity for a
-/// chat. A client never invents recency from whatever messages it happens to hold.
+/// The list order, stated once for every client, and it has two halves. Order: the note to self first because it is the
+/// note to self, then pinned chats, then the most recently active, and creation order inside a group when nothing is known
+/// about a chat's activity. Activity: the core moves a chat's last activity from every message it sends or receives, so
+/// the list reorders from the message that moved it; the server's value is taken on load and on reconnect, and the newer
+/// timestamp wins, because the message is the artifact and the field is a summary of it.
 fn chat_order(a: &kokogram_client_core::ChatInfo, b: &kokogram_client_core::ChatInfo) -> std::cmp::Ordering {
     (b.kind == ChatKind::SelfChat)
         .cmp(&(a.kind == ChatKind::SelfChat))
@@ -2750,6 +2752,34 @@ mod panel_tests {
         assert_eq!(image_viewer_height(480.0), 300.0);
         assert_eq!(image_viewer_height(800.0), 560.0);
         assert_eq!(image_viewer_height(120.0), 80.0);
+    }
+
+    #[test]
+    fn the_chat_list_order_is_self_then_pinned_then_the_most_recent() {
+        let chat = |id: i64, kind: ChatKind, pinned: bool, activity: i64| kokogram_client_core::ChatInfo {
+            id,
+            kind,
+            peer: format!("p{id}"),
+            pinned,
+            muted: false,
+            archived: false,
+            owner: None,
+            members: vec![],
+            last_activity: activity,
+        };
+        let mut list = vec![
+            chat(1, ChatKind::Dm, false, 100),
+            chat(2, ChatKind::SelfChat, false, 50),
+            chat(3, ChatKind::Dm, false, 900),
+            chat(4, ChatKind::Dm, true, 10),
+            chat(5, ChatKind::Dm, false, 0),
+        ];
+        list.sort_by(|a, b| chat_order(a, b));
+        assert_eq!(
+            list.iter().map(|c| c.id).collect::<Vec<_>>(),
+            vec![2, 4, 3, 1, 5],
+            "note to self, then pinned, then the most recently active, and creation order for a chat with no activity"
+        );
     }
 
     #[test]

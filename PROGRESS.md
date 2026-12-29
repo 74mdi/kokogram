@@ -1038,11 +1038,19 @@ Every client sorts by the same rule, written once per client: the note to self f
 pinned, then the most recently active, and creation order inside a group when the server has no last activity. A client
 never invents recency from whatever messages it happens to have cached.
 
+The live path is the message, not a state fetch. The core moves a chat's last activity from every message it sends or
+receives and emits `StateChanged`, so every client reorders from the message that moved it; the server's field is the
+recovery path a cold start and a second device read, and when the two disagree the newer timestamp wins. Both halves of
+that rule are written in the same doc comment beside each client's comparator.
+
 Proved: `conformance/messages.test.ts` sends a message and asserts the chat's activity goes from absent to a real time and
 stays after both devices ack their envelopes (it fails if the write is removed); `chatOrder` in the web's rules with two
 tests; `theListOrderIsSelfThenPinnedThenTheMostRecent` and `aChatWithNoActivityKeepsItsCreationPlace` on Android's
-`NavLogicTest` (98 JVM tests green). The server suite is 99 tests green, the protocol's own tests pass, and the desktop
-compiles with the same comparator. iOS is compile-only until the nightly builds it.
+`NavLogicTest` (98 JVM tests green). The server suite is 99 tests green and the protocol's own tests pass. The core has
+`an_arriving_message_moves_its_chat_without_waiting_for_a_state_fetch` (it fails with the call removed: 0 against
+1700000000, and an older message never walks the chat backwards), and the desktop now has
+`the_chat_list_order_is_self_then_pinned_then_the_most_recent` over the same comparator. iOS is compile-only until the
+nightly builds it.
 
 ## Standing constraints
 
