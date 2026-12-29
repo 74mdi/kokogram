@@ -1072,6 +1072,28 @@ devices.
 Nothing was changed here. It is written down so the next audit does not have to redo it, and so nobody "optimises" it into
 a counter that can drift.
 
+## Connection state, audited at every place it is drawn
+
+Same audit shape as presence: whose state is it, where did the value come from, and does it follow the core when the
+socket comes or goes.
+
+| Where | Draws | Source | Verdict |
+| --- | --- | --- | --- |
+| Android chat header | "you are offline, messages send when you are back" | `m.online`, set from `Connected` / `Disconnected` | correct: this device, in words that name it |
+| Android account row | dot + "online" / "offline" | `m.online` | correct: it sits under your own name |
+| Android chat row | peer dot | `m.userOnline(peer)` | correct: the other person's presence |
+| Web footer line | "connecting" / "offline, sending later" / "sign in again" | `store.link`, fed by `connection.ts` | correct: this device |
+| Web chat row and profile | dot | `store.isOnline(name)`, which answers from the link for you and from the core for anyone else | correct |
+| iOS account header | "online" / "offline" | `core.isOnline()`, **read once when the header was built** | **was wrong** |
+| Desktop | offline marker | `online` from `Connected` / `Disconnected`, plus a check for a connection that happened before the subscription existed | correct |
+
+The iOS one was the family again: the label was built with the value of that moment and nothing redrew it, so a dropped
+socket still read "online" and a reconnect still read "offline" until some other event happened to rebuild the header. It
+is now a stored label redrawn from the core on `connected`, `disconnected` and `stateChanged`.
+
+Proved: nothing on iOS can be run here - the change is compile-only until the nightly job builds it. The audit itself is
+the evidence for the other four clients, and each of those already had a test or a guard from the presence work.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

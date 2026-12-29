@@ -1151,3 +1151,10 @@ The unread badge is computed from the message cache each time it is drawn: other
 deleted, past the read marker. A stored counter would be one write away from disagreeing with the messages it describes,
 and a badge that outlives its messages is a screen asserting something it does not know. If this ever needs to be faster,
 cache the query's result with the cache version as its key, never a number maintained by hand.
+
+### A connection word is about this device, and it follows the core
+
+Any screen that says "online" or "offline" about the connection is saying something about this device, and it must say
+whose it is. The value is read from the core when the screen draws and again every time the core reports `Connected` or
+`Disconnected` - never captured once when a view is built, because a header is not rebuilt on every event and a stale
+"online" is a claim about a socket that may be gone. Peer presence is a separate fact and comes from `user_online` alone.

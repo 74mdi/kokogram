@@ -67,6 +67,17 @@ final class ChatListViewController: UITableViewController {
         ]
     }
 
+    /// The account header's connection line. It is kept as a property because it is drawn once and has to be redrawn
+    /// when the socket comes or goes - the header is not rebuilt on every event.
+    private let statusLabel = UILabel()
+
+    /// Says whose connection this is, and says it from the core every time the core says it changed.
+    private func refreshStatus() {
+        let on = Core.shared.core?.isOnline() == true
+        statusLabel.text = on ? "online" : "offline"
+        statusLabel.textColor = on ? Theme.palette.ok : Theme.palette.ink3
+    }
+
     private func profileHeader() -> UIView {
         let p = Theme.palette
         let header = UIView(frame: CGRect(x: 0, y: 0, width: tableView.bounds.width, height: 56))
@@ -75,9 +86,8 @@ final class ChatListViewController: UITableViewController {
         name.text = Core.shared.core?.state()?.username ?? ""
         name.textColor = p.ink
         name.font = .preferredFont(forTextStyle: .headline)
-        let status = UILabel()
-        status.text = Core.shared.core?.isOnline() == true ? "online" : "offline"
-        status.textColor = Core.shared.core?.isOnline() == true ? p.ok : p.ink3
+        let status = statusLabel
+        refreshStatus()
         status.font = .preferredFont(forTextStyle: .caption1)
         let stack = UIStackView(arrangedSubviews: [name, status])
         stack.axis = .vertical
@@ -95,7 +105,13 @@ final class ChatListViewController: UITableViewController {
     @objc private func event(_ n: Notification) {
         guard let e = n.userInfo?["event"] as? FfiEvent else { return }
         switch e {
-        case .stateChanged, .chatRead, .messagesChanged: reload()
+        case .stateChanged, .chatRead, .messagesChanged:
+            refreshStatus()
+            reload()
+        // The connection line used to keep whatever it said when the header was built, so a dropped socket still read
+        // "online" and a reconnect still read "offline". The core says when it changes; the line follows it.
+        case .connected, .disconnected:
+            refreshStatus()
         default: break
         }
     }
