@@ -20,7 +20,10 @@ on:
 jobs:
   ipa:
     if: github.event_name != 'pull_request' && github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.package)
-    runs-on: macos-15
+    # macos-13 for the same reason as the tests below: the arm64 pool is what keeps being refused, and building an iPhone
+    # app from an Intel machine is the same cross-compile it always was. A release that can actually attach an IPA is
+    # worth more than the newer image.
+    runs-on: macos-13
     # Pending-allowed, not required. A macOS runner is a lottery - GitHub cancels these jobs with "was not acquired by
     # Runner of type hosted" when arm64 capacity runs out - and an artifact that needs a coin toss cannot be the thing
     # that decides whether a release publishes. The release says in its notes when the IPA is missing, and a later run
