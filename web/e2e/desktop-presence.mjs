@@ -116,9 +116,11 @@ shot('desktop-2-you-offline');
 console.log('took desktop-2-you-offline.png');
 
 await startServer();
-await new Promise((r) => setTimeout(r, 8000));
+await new Promise((r) => setTimeout(r, 10000));
 await B.ctx.close();
-await new Promise((r) => setTimeout(r, 4000));
+// The server tells the desktop when someone goes; the desktop redraws on that event. Four seconds was not enough for the
+// frame to change in the first run, so this waits long enough for a slow runner to have heard it.
+await new Promise((r) => setTimeout(r, 25000));
 shot('desktop-3-unknown');
 console.log('took desktop-3-unknown.png');
 
