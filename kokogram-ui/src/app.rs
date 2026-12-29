@@ -280,6 +280,10 @@ struct App {
     results: Vec<Message>,
     notice: Option<String>,
     notice_since: Option<Instant>,
+    /// Why the chat asked for in the new-chat card was not made. It lives in the card, under the name, because the card
+    /// is what stays on screen: a toast is gone in a few seconds, and it left the composer armed in whatever chat was
+    /// open before, so the next message a person wrote went there instead of to the person they meant.
+    new_chat_error: Option<String>,
     /// The message just handed to the core, so a send that fails puts its words back in the composer.
     last_sent: Option<(String, String)>,
     /// Account data loaded while settings are open.
@@ -658,6 +662,7 @@ impl App {
             results: vec![],
             notice: None,
             notice_since: None,
+            new_chat_error: None,
             last_sent: None,
             devices: vec![],
             device_notice: None,
@@ -1289,6 +1294,7 @@ impl App {
             }
             Msg::OpenDialog(d) => {
                 self.dialog_text.clear();
+                self.new_chat_error = None;
                 self.attach_note = None;
                 self.pw_next.clear();
                 self.group_members.clear();
@@ -1318,6 +1324,8 @@ impl App {
                 }
                 let ask = self.dialog == Some(Dialog::NewChat) && !v.trim().trim_start_matches('@').is_empty();
                 self.dialog_text = v.clone();
+                // The name changed, so the last refusal is about a different name. It goes with the old one.
+                self.new_chat_error = None;
                 if ask {
                     let core = self.core.clone();
                     return Task::perform(async move { let h = core.search_users(&v).await; (v, h) }, |(q, h)| Msg::DmHits(q, h));
@@ -1348,7 +1356,7 @@ impl App {
                 }
             }
             Msg::PickChat(name) => {
-                self.dialog = None;
+                self.new_chat_error = None;
                 let core = self.core.clone();
                 return Task::perform(async move { core.open_chat(&name).await }, Msg::Chat);
             }
@@ -1440,7 +1448,9 @@ impl App {
                             return Task::none();
                         }
                         let name = v.trim_start_matches('@').to_string();
-                        self.dialog = None;
+                        // The card stays up while the server answers. Closing it first meant a refusal had nowhere to
+                        // show itself, and the person was left typing into the chat they were already in.
+                        self.new_chat_error = None;
                         return Task::perform(async move { core.open_chat(&name).await }, Msg::Chat);
                     }
                     _ => {}
@@ -1453,10 +1463,19 @@ impl App {
             }
             Msg::Chat(r) => match r {
                 Ok(ch) => {
+                    self.dialog = None;
+                    self.dialog_text.clear();
+                    self.new_chat_error = None;
                     self.state = self.core.state();
                     return self.open(ch);
                 }
-                Err(e) => self.notice = Some(err(e)),
+                // The chat was not made, so there is no screen for this to live on except the card that asked for it.
+                // It comes back with the name still in it and the reason under it, and nothing behind it is reachable
+                // while it is up: the composer belongs to a chat the person did not choose.
+                Err(e) => {
+                    self.new_chat_error = Some(err(e));
+                    self.dialog = Some(Dialog::NewChat);
+                }
             },
             Msg::Block(name) => {
                 // No toast: the chat says "You blocked {name}. Their messages are refused." for as long as it is true,
@@ -2695,6 +2714,9 @@ impl App {
             Dialog::NewChat => {
                 card = card.push(row![icon(AT, SIZE_ICON, p.ink2), text("new chat").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
                 card = card.push(text_input("username", &self.dialog_text).id("dialog-input").on_input(Msg::DialogIn).on_submit(Msg::DialogOk).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
+                if let Some(why) = &self.new_chat_error {
+                    card = card.push(text(why.clone()).size(TEXT_SM).color(p.danger));
+                }
                 if !self.dm_hits.is_empty() {
                     let me = self.me();
                     let mut list = Column::new().spacing(2);
