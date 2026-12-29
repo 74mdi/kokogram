@@ -1127,6 +1127,21 @@ on the navigation stack rather than on the list, so it still appears when a chat
 Proved: nothing on iOS can be run here - this is compile-only until the nightly builds it, and the nightly is now the
 first compile of six iOS changes.
 
+## The nightlies had never run
+
+Checking the emulator wake's evidence turned up something bigger than the evidence: neither scheduled workflow had ever
+run on its schedule. Every run of `android-emulator` and every run of `ios` in the repository's history was started by
+hand - the iOS workflow's last run was eleven days old - while the docs have claimed a nightly since 0.12.4. A nightly
+that never fires is a green column that proves nothing, and it was the only thing that was going to compile the iOS
+changes in 0.12.9.
+
+Two things came out of it: `nightly-liveness.yml` runs after both nightlies and fails when either has no scheduled run in
+the last 26 hours, in its own workflow because a check inside ci only runs when somebody pushes; and the emulator run was
+dispatched by hand so the logcat evidence the wake wanted exists.
+
+What is not yet known: whether the schedule fires at all for this repository. Tonight is the first night both crons could
+have fired, so the liveness check's first real result is the answer.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
