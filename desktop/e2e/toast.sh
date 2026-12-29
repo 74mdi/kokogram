@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# Drives the desktop's error toast through the two ways it leaves that nobody had watched: its own expiry, and the close
+# button on it.
+#
+# The sentence this checks, from the desktop's toast: "A toast leaves when its time is up, when the person dismisses it, or
+# on Esc." The claim's row said the expiry path had never been watched firing and the dismiss button had never been clicked
+# in a drive. Both are watched here, on a released binary.
+#
+# The toast is raised the way a person raises it: bob writes to alice, who has blocked him, and the client says so above
+# the composer. The toast is then read off the screen by colour - it is the only thing drawn in the danger colour - so the
+# expiry and the dismissal are both a pixel that changes, not a sleep that ends.
+#
+# What it needs: Xvfb, xdotool, scrot, python3 with PIL, bun. The sign-in form is found in a screenshot rather than clicked
+# at fixed coordinates, because the window's size decides where its rows are (see signin.py).
+#
+# Usage: BIN=/path/to/AppRun LABEL=v0.12.22 ./toast.sh
+set -uo pipefail
+BIN=${BIN:?set BIN to the AppRun of an extracted release AppImage}
+LABEL=${LABEL:?set LABEL to the version being driven}
+SHOT=${SHOT:-/tmp/desk-toast}
+PORT=${PORT:-18099}
+# The toast's own box on a 1280x800 screen, read off the 0.12.22 frame: x 386..712, y 606..647. The close button sits at
+# the right end of it. Both are checked before they are trusted: the box must be empty at rest and full when the toast is up.
+TOAST_X1=${TOAST_X1:-386}
+TOAST_X2=${TOAST_X2:-712}
+TOAST_Y1=${TOAST_Y1:-606}
+TOAST_Y2=${TOAST_Y2:-647}
+CLOSE_X=${CLOSE_X:-700}
+CLOSE_Y=${CLOSE_Y:-627}
+HERE=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$SHOT"
+export DISPLAY=:99
+pkill -f 'Xvfb :99' 2>/dev/null
+pkill -x AppRun 2>/dev/null
+pkill -x kokogram-client 2>/dev/null
+sleep 1
+rm -f /tmp/.X99-lock
+Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
+XVFB=$!
+for _ in $(seq 1 20); do DISPLAY=:99 xdotool getdisplaygeometry >/dev/null 2>&1 && break; sleep 0.5; done
+if ! DISPLAY=:99 xdotool getdisplaygeometry >/dev/null 2>&1; then echo "no display on :99, so nothing can be driven"; exit 1; fi
+
+fail=0
+say() { echo "$1"; }
+click() { xdotool mousemove "$1" "$2" click 1; }
+type() { xdotool type --delay 40 "$1"; }
+
+toast_pixels() {
+  python3 - "$1" "$TOAST_X1" "$TOAST_Y1" "$TOAST_X2" "$TOAST_Y2" <<'PY'
+import sys
+from PIL import Image
+path, x1, y1, x2, y2 = sys.argv[1], *[int(v) for v in sys.argv[2:6]]
+im = Image.open(path).convert('RGB')
+n = 0
+for y in range(y1, y2):
+    for x in range(x1, x2):
+        r, g, b = im.getpixel((x, y))
+        if r > g + 25 and r > b + 25:
+            n += 1
+print(n)
+PY
+}
+
+cd ~/kokogram
+rm -f /tmp/toast.db
+KOKOGRAM_CORS_ORIGIN=http://127.0.0.1:4173 KOKOGRAM_BIND=127.0.0.1:$PORT KOKOGRAM_DB=/tmp/toast.db KOKOGRAM_REG_BURST=20 \
+  ~/.bun/bin/bun server/src/main.ts >"$SHOT/server.log" 2>&1 &
+SRV=$!
+for _ in $(seq 1 30); do curl -sf "http://127.0.0.1:$PORT/healthz" >/dev/null && break; sleep 1; done
+TA=$(curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"alice","password":"password123"}' "http://127.0.0.1:$PORT/api/register" | python3 -c "import json,sys;print(json.load(sys.stdin)['token'])")
+curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"bob","password":"password123"}' "http://127.0.0.1:$PORT/api/register" >/dev/null
+curl -s -o /dev/null -X POST -H "Authorization: Bearer $TA" "http://127.0.0.1:$PORT/api/users/bob/block"
+say "alice has blocked bob"
+
+rm -rf /tmp/home-toast; mkdir -p /tmp/home-toast
+HOME=/tmp/home-toast "$BIN" >"$SHOT/app.log" 2>&1 &
+APP=$!
+sleep 6
+W=$(xdotool search --onlyvisible --name '[Kk]okogram' | tail -1)
+xdotool windowmove "$W" 0 0
+xdotool windowfocus "$W" 2>/dev/null || true
+scrot -o "$SHOT/$LABEL-0-form.png"
+targets=$(python3 "$HERE/signin.py" targets "$SHOT/$LABEL-0-form.png") || { say "the sign-in form could not be read off the screen"; kill $APP $SRV $XVFB 2>/dev/null; exit 1; }
+{ read -r fx1 fy1; read -r fx2 fy2; read -r fx3 fy3; read -r bx by; } <<<"$targets"
+click "$fx1" "$fy1"; xdotool key ctrl+a; type "http://127.0.0.1:$PORT"
+click "$fx2" "$fy2"; xdotool key ctrl+a; type 'bob'
+click "$fx3" "$fy3"; xdotool key ctrl+a; type 'password123'
+click "$bx" "$by"
+sleep 12
+click 208 98
+sleep 2
+scrot -o "$SHOT/$LABEL-1-signed-in.png"
+at_rest=$(toast_pixels "$SHOT/$LABEL-1-signed-in.png")
+say "toast box at rest: $at_rest danger pixels"
+if [ "$at_rest" -gt 100 ]; then say "the toast box is not empty before anything was sent ($at_rest), so this drive cannot read it"; fail=1; fi
+
+send_to_alice() {
+  click 209 20
+  sleep 2
+  type 'alice'
+  sleep 1
+  click 707 423
+  sleep 3
+}
+
+send_to_alice
+scrot -o "$SHOT/$LABEL-2-raised.png"
+up=$(toast_pixels "$SHOT/$LABEL-2-raised.png")
+say "toast up: $up danger pixels"
+if [ "$up" -le 300 ]; then say "no toast was drawn after the send, so neither path below could be watched"; fail=1; fi
+
+gone=0
+waited=0
+for _ in $(seq 1 30); do
+  scrot -o "$SHOT/probe.png"
+  now=$(toast_pixels "$SHOT/probe.png")
+  if [ "$now" -le 50 ]; then gone=1; break; fi
+  sleep 0.5
+  waited=$((waited + 1))
+done
+say "the toast was still up after ${waited} half-seconds"
+scrot -o "$SHOT/$LABEL-3-expired.png"
+if [ "$gone" = 1 ]; then say "the toast left on its own with nothing clicked"; else
+  say "the toast was still drawn after 15 seconds with nothing clicked: the expiry path did not fire"; fail=1
+fi
+
+send_to_alice
+scrot -o "$SHOT/$LABEL-4-raised-again.png"
+again=$(toast_pixels "$SHOT/$LABEL-4-raised-again.png")
+say "toast up again: $again danger pixels"
+if [ "$again" -le 300 ]; then say "the toast did not come back, so the close button could not be tried"; fail=1; fi
+click "$CLOSE_X" "$CLOSE_Y"
+dismissed=0
+after=0
+for _ in $(seq 1 6); do
+  sleep 0.5
+  after=$((after + 1))
+  scrot -o "$SHOT/probe.png"
+  now=$(toast_pixels "$SHOT/probe.png")
+  if [ "$now" -le 50 ]; then dismissed=1; break; fi
+done
+say "after the click the toast was gone within ${after} half-seconds"
+scrot -o "$SHOT/$LABEL-5-dismissed.png"
+if [ "$dismissed" = 1 ]; then say "the toast left when its close button was clicked, inside three seconds"; else
+  say "the toast was still drawn three seconds after its close button was clicked"; fail=1
+fi
+
+kill $APP $SRV $XVFB 2>/dev/null
+wait 2>/dev/null
+rm -rf /tmp/home-toast /tmp/toast.db
+echo "frames in $SHOT"
+[ "$fail" = 0 ] && echo "toast: both ways out match the claim" || echo "toast: something did not match"
+exit "$fail"
