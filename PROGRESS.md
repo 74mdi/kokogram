@@ -1624,3 +1624,8 @@ nothing. A region diff of the two frames put the only differences in the header 
 the sidebar's offline dot; the body and composer were identical. Same drive on the fixed build: "this chat is not muted:
 the server could not be reached" with "try again" beside it, and with the server back a click on that control left the
 header reading "unmute" and the row carrying the muted mark.
+Pin and archive were then pressed the same way on the fixed build, each with its own frame: the pin refusal and, after
+the retry, "unpin"; the archive refusal and, after the retry, "unarchive" with the row leaving the list and "show
+archived" taking its place. All three marker frames came from `mark_frame` in `desktop/e2e/app.sh` itself - not the
+inline copy - which printed its MARK line and the frame's sha256 for each run, and whose `cmp` guard is what decides
+whether a frame counts as proof at all.
