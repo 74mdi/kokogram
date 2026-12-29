@@ -105,7 +105,11 @@ jobs:
   # Pull requests get the tests and nothing else: the device build and the packaged app are for a release.
   tests:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.package)
-    runs-on: macos-15
+    # macos-13, not macos-15: the arm64 macOS pool has refused this job three times in a row ("was not acquired by
+    # Runner of type hosted"), and the tests only need a simulator and an Xcode. An Intel runner compiles the same Swift
+    # and is handed out far more readily. The packaged app still builds on macos-15, where it is a release step that is
+    # allowed to be missing rather than the thing that decides whether anything compiles at all.
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ios-core
