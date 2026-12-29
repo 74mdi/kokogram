@@ -25,6 +25,7 @@ What was and was not run, per client:
   old behaviour put back. The device-level emulator run is separate from this release and reports on its own schedule.
 - Web: 70 tests green, including the new order rule and the receipts tests from 0.12.8 that run against a real server.
   The desktop compiles with the same comparator and has a test of its own (20 tests).
-- iOS: the changes are in this build and this is the first time that Swift is compiled - the nightly iOS job runs later
-  than this release. If the IPA is missing from the asset list above, the iOS build did not compile, the rest of the
-  release is unaffected, and the fix follows in 0.12.10. Nothing about iOS in this release has been run.
+- iOS: unbuilt, and not described as anything else. The macOS runner that builds the iPhone app was never handed out, so
+  not one step of that job ran and the Swift in this release has not been compiled anywhere - this is not a build that
+  failed, it is a build that never started. The nightly iOS job at 04:00 UTC is the first thing that will compile it, and
+  whatever it finds is fixed in 0.12.10. Nothing about iOS in this release has been run.
