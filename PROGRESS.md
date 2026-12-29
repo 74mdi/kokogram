@@ -1544,5 +1544,34 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
   passing run is intermittency, not a diagnosis. The harness now records every 429 with its method, URL and the server's own
   words and prints them when the assertion fails, so the next failure names the request and the limiter instead of the status
   alone. Do not call it a flake and do not tighten or loosen a limiter before that evidence exists.
-  Since then the web job has passed twice more on identical web code (de599f8, 5fbe2a1): not reproduced in two runs. Two
-  passes against one failure is still intermittency, so the question stays open and the recorder stays in.
+  Since then the web job has passed three more times on identical web code (de599f8, 5fbe2a1, 3c514d1), and the recorder
+  now prints its count on a green run instead of only when the assertion fails: the third of those printed
+  `429s recorded: 0` and then `web e2e ok`. So the question is open in the honest sense - the failure has not recurred in
+  three runs, and the runs can now say so - rather than resting on runs that would have stayed silent either way.
+
+## The iOS job was queued on a runner that no longer exists
+
+The release of 0.12.22 published its linux and android parts within minutes and left two iOS jobs queued for over an hour.
+The label was the whole reason: both asked for `macos-13`, which is not in GitHub's hosted image list any more, and a job
+asking for a label that does not exist waits indefinitely - which from the outside is indistinguishable from a busy pool. A
+probe on the account settled which labels do work that day: `macos-15` and `macos-26-intel` ran, `macos-15-intel` queued,
+`macos-14` was cancelled within a second with no steps ever run. Both jobs moved to `macos-15`.
+
+Fixing the label then found what the queue had been hiding: the iOS target had not compiled since the toolchain moved.
+`LoginViewController.swift:88` read `user.text` inside an escaping closure where Xcode 16.4 requires `self.user.text`; the
+older image's toolchain accepted it. A build that is only exercised at tag time rots silently between tags, so the app now
+compiles on every push to main (`ios.yml`'s `compile` job, simulator SDK, no tests), and the simulator run, the frames and
+the packaged app stay where they were.
+
+That change produced two more lessons, both now in the workflow. A condition that skips every job shows a green tick
+because nothing failed: the first version of the new `if:` lines skipped all three jobs and the run looked fine. A `verdict`
+job now needs the three real jobs, always runs, prints what each did, and fails when none of them ran - it has since caught
+two empty runs, once with GitHub's own word for it (`compile=abandoned tests=skipped ipa=skipped`, `jobs that ran: 0`).
+And a queued macOS job on this account is abandoned after about fifteen minutes (five jobs, five timestamps, in
+`docs/decisions.md`), so a dispatch that sits behind other work never starts; the way in is an empty queue and a free slot
+inside that window.
+
+The desktop drives were repaired the same afternoon, for the same reason: the 0.12.22 window fix moved the sign-in form up
+35px, and both drives clicked a fixed coordinate. They now find the fields and the button in a screenshot
+(`desktop/e2e/signin.py`), assert that the login screen is gone before going on, and the presence drive reads the dot's pixel
+with a bound that names the pixel and both values when it times out. Each was watched failing before it was trusted.
