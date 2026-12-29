@@ -99,7 +99,12 @@ function hello(ws: Ws, bytes: Uint8Array): void {
   if (!m || m.t !== "Hello") return fail(err("hello", "expected Hello"));
   if (m.version !== PROTOCOL_VERSION) return fail(err("update", `this client speaks protocol ${m.version}, the server speaks ${PROTOCOL_VERSION}: update needed`));
   const u = d.app.db.userForToken(m.token);
-  if (!u) return fail(err("auth", "invalid or revoked token"));
+  if (!u) {
+    // A token this server revoked keeps its row, so the refusal can name the cause instead of leaving the person to guess
+    // between "someone recovered my account" and "my session expired". A token it knows nothing about keeps the old words.
+    const why = d.app.db.revokedReason(m.token);
+    return fail(err("auth", why ?? "invalid or revoked token"));
+  }
   // Register before reading the mailbox so nothing falls between the two. Clients dedupe by id.
   const wasOnline = d.app.hub.isOnline(u.id);
   const conn = d.app.hub.register(u.id, u.device_id, { send: (f) => ws.sendBinary(f), getBufferedAmount: () => ws.getBufferedAmount(), close: () => ws.close() });

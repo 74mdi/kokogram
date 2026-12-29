@@ -84,6 +84,11 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE chats ADD COLUMN last_activity INTEGER NOT NULL DEFAULT 0;
   `,
+  // A revoked device keeps its row: the row is the only place a reason can live, and the person on that device
+  // deserves to be told which of "recovered elsewhere" and "signed out from another device" happened to them.
+  `
+  ALTER TABLE devices ADD COLUMN revoked TEXT;
+  `,
 ];
 
 /** Small groups only: each message is sealed once per member device, so size is the cost. */
@@ -197,7 +202,7 @@ export class Db {
     const name = this.cleanDeviceName(device);
     return this.tx(() => {
       this.run("UPDATE users SET pass=? WHERE id=?", hash, row.id);
-      this.run("DELETE FROM devices WHERE user_id=?", row.id);
+      this.run("UPDATE devices SET revoked='this device was signed out because the account was recovered on another device' WHERE user_id=? AND revoked IS NULL", row.id);
       return this.session(row.id, name);
     });
   }
@@ -240,34 +245,41 @@ export class Db {
   }
 
   userForToken(token: string): { id: number; username: string; device_id: number } | null {
-    const u = this.get<{ id: number; username: string; device_id: number }>("SELECT u.id,u.username,d.id AS device_id FROM devices d JOIN users u ON u.id=d.user_id WHERE d.token_hash=?", hashToken(token));
+    const u = this.get<{ id: number; username: string; device_id: number }>("SELECT u.id,u.username,d.id AS device_id FROM devices d JOIN users u ON u.id=d.user_id WHERE d.token_hash=? AND d.revoked IS NULL", hashToken(token));
     if (u) this.run("UPDATE devices SET last_active=? WHERE token_hash=?", now(), hashToken(token));
     return u;
   }
 
   deviceForToken(token: string): { id: number; user_id: number } | null {
-    return this.get("SELECT id,user_id FROM devices WHERE token_hash=?", hashToken(token));
+    return this.get("SELECT id,user_id FROM devices WHERE token_hash=? AND revoked IS NULL", hashToken(token));
   }
 
-  revoke(token: string): void {
-    this.run("DELETE FROM devices WHERE token_hash=?", hashToken(token));
+  /** Ends a session and keeps the row, so the device can be told why the next time it connects. */
+  revoke(token: string, reason: string = "signed out on this device"): void {
+    this.run("UPDATE devices SET revoked=? WHERE token_hash=? AND revoked IS NULL", reason, hashToken(token));
+  }
+
+  /** Why this token stopped working, for the refusal that names a cause. Null when there is nothing to say. */
+  revokedReason(token: string): string | null {
+    const row = this.get<{ revoked: string | null }>("SELECT revoked FROM devices WHERE token_hash=?", hashToken(token));
+    return row?.revoked ?? null;
   }
 
   devices(uid: number, currentToken: string): DeviceInfo[] {
     const cur = hashToken(currentToken);
     return this.all<{ id: number; name: string; created: number; last_active: number; token_hash: string }>(
-      "SELECT id,name,created,last_active,token_hash FROM devices WHERE user_id=? ORDER BY created,id", uid,
+      "SELECT id,name,created,last_active,token_hash FROM devices WHERE user_id=? AND revoked IS NULL ORDER BY created,id", uid,
     ).map((d) => ({ id: d.id, name: d.name, created: d.created, last_active: d.last_active, current: d.token_hash === cur }));
   }
 
   /** Revokes one of the user's devices by id. */
   revokeDevice(uid: number, id: number): void {
-    if (this.run("DELETE FROM devices WHERE id=? AND user_id=?", id, uid).changes === 0) throw new DbError("not_found");
+    if (this.run("UPDATE devices SET revoked='this device was signed out from another device' WHERE id=? AND user_id=? AND revoked IS NULL", id, uid).changes === 0) throw new DbError("not_found");
   }
 
   /** Revokes every device except the current one. Returns how many. */
   revokeOtherDevices(uid: number, currentToken: string): number {
-    return this.run("DELETE FROM devices WHERE user_id=? AND token_hash<>?", uid, hashToken(currentToken)).changes;
+    return this.run("UPDATE devices SET revoked='this device was signed out from another device' WHERE user_id=? AND token_hash<>? AND revoked IS NULL", uid, hashToken(currentToken)).changes;
   }
 
   changePassword(uid: number, current: string, next: string): Promise<void> | void {
@@ -373,7 +385,7 @@ export class Db {
     if (o !== requester && this.blockedBetween(requester, o)) throw new DbError("forbidden", "blocked");
     return this.tx(() => {
       const rows = this.all<{ device_id: number; device: string; identity_key: string; signing_key: string; spk_id: number; spk_key: string; spk_sig: string }>(
-        "SELECT d.id AS device_id, d.name AS device, b.identity_key, b.signing_key, b.spk_id, b.spk_key, b.spk_sig FROM bundles b JOIN devices d ON d.id=b.device_id WHERE d.user_id=? AND (? IS NULL OR d.id=?) ORDER BY d.id", o, onlyDevice ?? null, onlyDevice ?? null);
+        "SELECT d.id AS device_id, d.name AS device, b.identity_key, b.signing_key, b.spk_id, b.spk_key, b.spk_sig FROM bundles b JOIN devices d ON d.id=b.device_id WHERE d.user_id=? AND d.revoked IS NULL AND (? IS NULL OR d.id=?) ORDER BY d.id", o, onlyDevice ?? null, onlyDevice ?? null);
       return rows.map((r) => {
         const otk = this.get<{ row: number; key_id: number; key: string }>("SELECT id AS row, key_id, key FROM otks WHERE device_id=? ORDER BY id LIMIT 1", r.device_id);
         if (otk) this.run("DELETE FROM otks WHERE id=?", otk.row);
@@ -394,7 +406,7 @@ export class Db {
     const o = this.uidOf(name);
     if (o === null) throw new DbError("not_found");
     if (o !== requester && this.blockedBetween(requester, o)) throw new DbError("forbidden", "blocked");
-    return this.all("SELECT d.id AS device_id, d.name AS device, b.identity_key, b.signing_key FROM bundles b JOIN devices d ON d.id=b.device_id WHERE d.user_id=? ORDER BY d.id", o);
+    return this.all("SELECT d.id AS device_id, d.name AS device, b.identity_key, b.signing_key FROM bundles b JOIN devices d ON d.id=b.device_id WHERE d.user_id=? AND d.revoked IS NULL ORDER BY d.id", o);
   }
 
   block(uid: number, name: string): void {
@@ -624,7 +636,7 @@ export class Db {
     for (const e of envs) {
       if (seen.has(e.device_id)) throw new DbError("invalid", "duplicate device in one send");
       seen.add(e.device_id);
-      const owner = this.get<{ user_id: number }>("SELECT user_id FROM devices WHERE id=?", e.device_id);
+      const owner = this.get<{ user_id: number }>("SELECT user_id FROM devices WHERE id=? AND revoked IS NULL", e.device_id);
       if (!owner || !members.includes(owner.user_id)) throw new DbError("invalid", "device is not in this chat");
       targets.push({ device_id: e.device_id, uid: owner.user_id });
     }
@@ -663,7 +675,7 @@ export class Db {
   mailboxFor(deviceId: number): { id: number; chat_id: number; sender: string; sender_device: number; client_id: string; prekey: boolean; body: string }[] {
     return this.all<{ id: number; chat_id: number; sender: string; sender_device: number; client_id: string; prekey: number; body: string }>(
       `SELECT m.id,m.chat_id,u.username AS sender,m.sender_device,m.client_id,m.prekey,m.body
-       FROM mailbox m JOIN users u ON u.id=m.sender_id WHERE m.device_id=? ORDER BY m.id`, deviceId,
+       FROM mailbox m JOIN users u ON u.id=m.sender_id JOIN devices d ON d.id=m.device_id WHERE m.device_id=? AND d.revoked IS NULL ORDER BY m.id`, deviceId,
     ).map((r) => ({ id: r.id, chat_id: r.chat_id, sender: r.sender, sender_device: r.sender_device, client_id: r.client_id, prekey: r.prekey !== 0, body: r.body }));
   }
 

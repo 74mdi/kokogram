@@ -193,6 +193,38 @@ describe("db", () => {
     expect(db.userForToken(t)).toBeNull();
   });
 
+  // One revoked row, every path that reads devices. Each of these four assertions was watched failing with the filters
+  // taken out: a revoked device that still authenticates, still lists, or still gets its mail is the whole bug back with
+  // a nicer error message.
+  test("a revoked session is refused on every path that reads devices", async () => {
+    const db = new Db(":memory:");
+    await db.register("alice", "correct-horse");
+    await db.register("bob", "correct-horse");
+    const bobTok = await db.login("bob", "correct-horse");
+    const bobDev = db.deviceForToken(bobTok)!;
+    const aliceTok = await db.login("alice", "correct-horse");
+    const aliceDev = db.deviceForToken(aliceTok)!;
+    const aliceUid = db.uidOf("alice")!;
+    const cid = db.openChat(db.uidOf("bob")!, "alice")[0];
+    db.insertEnvelopes(db.uidOf("bob")!, bobDev.id, cid, "c1", [{ device_id: aliceDev.id, prekey: false, body: "x" }]);
+    expect(db.mailboxFor(aliceDev.id).length).toBe(1);
+
+    const why = "this device was signed out because the account was recovered on another device";
+    db.revoke(aliceTok, why);
+
+    expect(db.userForToken(aliceTok)).toBeNull();
+    expect(db.deviceForToken(aliceTok)).toBeNull();
+    expect(db.devices(aliceUid, bobTok).some((d) => d.id === aliceDev.id)).toBe(false);
+    expect(db.mailboxFor(aliceDev.id)).toEqual([]);
+    expect(db.revokedReason(aliceTok)).toBe(why);
+    expect(db.revokedReason("not-a-token-this-server-issued")).toBeNull();
+    // A sender must not be handed a revoked device's bundle: the message would be sealed to a device that never reads it.
+    db.putBundle(aliceDev.id, { identityKey: "i", signingKey: "s", spkId: 1, spkKey: "k", spkSig: "g", otks: [] });
+    expect(db.bundlesFor(db.uidOf("bob")!, "alice").some((b) => b.device_id === aliceDev.id)).toBe(false);
+    expect(db.deviceKeysFor(db.uidOf("bob")!, "alice").some((d) => d.device_id === aliceDev.id)).toBe(false);
+    expect(() => db.insertEnvelopes(db.uidOf("bob")!, bobDev.id, cid, "c2", [{ device_id: aliceDev.id, prekey: false, body: "y" }])).toThrow();
+  });
+
   test("a recovery verifier signs in a new password and signs every device out", async () => {
     const v = "ab".repeat(32);
     const db = new Db(":memory:");
