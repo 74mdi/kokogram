@@ -89,7 +89,10 @@ class SheetBodyTest {
     @Test
     fun aPersonWithNoKnownDevicesSaysSoRatherThanShowingNothing() {
         draw { SafetyNumbers("alice", emptyList(), keyChanged = false) {} }
-        rule.onNodeWithText("no devices known yet").assertIsDisplayed()
+        // "no devices known yet" sat under a header that said "online", which reads as the panel contradicting itself:
+        // presence is one fact and the keys to compare are another, and the line now says which is missing and when it
+        // arrives.
+        rule.onNodeWithText("nothing to compare yet: their keys arrive with the first message").assertIsDisplayed()
     }
 
     @Test

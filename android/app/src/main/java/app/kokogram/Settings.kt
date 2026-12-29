@@ -142,6 +142,7 @@ fun AppearanceSheet(m: Model) {
         )
         Group("Updates")
         Toggle("Download updates when I sign in", m.updateCheckOn) { m.changeUpdateCheck(it) }
+        UpdateBar(m)
         Note("A newer APK is downloaded and checked against its published checksum. Kokogram still asks before Android opens the installer.")
         Group("Recovery phrase")
         var shown by remember { mutableStateOf(false) }

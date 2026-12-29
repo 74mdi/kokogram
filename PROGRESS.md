@@ -1157,6 +1157,29 @@ Proved on a real PNG and its failure modes: reassembly is byte-identical (`cmp`)
 fails, and a logcat without the end marker fails. The real picture is the next emulator run's job, and it will be looked
 at before anything is claimed about it.
 
+## The updater looked for a file no release has ever contained
+
+The emulator picture showed a red "no checksum for the apk" banner over the chat list, and following it found something
+worse than a banner: the app looked for an asset called `app-release.apk`, which no release has ever shipped - the releases
+carry `kokogram-<version>-android-arm64.apk`. So the checksum lookup always failed, the download never started, and the
+in-app updater has never worked on Android for anybody. The name carries the version, so it is now read from the release's
+own SHA256SUMS (`Updater.apkIn`) instead of assumed, and that same name is what gets downloaded.
+
+Three things changed with it, all from the same reading of that frame:
+
+- The bar is no longer drawn over the app. An update check sat above the person's conversations and could cover them; it
+  now lives in Settings beside the switch that turns updates on.
+- A failure says something a person can act on, and offers "retry" only when trying again can change the answer. "no
+  checksum for the apk" was a sentence about a file; the same failure now reads "this release has no Android app to
+  install yet" with no retry, because a build that is not there will not appear on the second attempt.
+- The sheet no longer argues with itself: its header said "online" while the safety numbers said "no devices known yet".
+  Presence and the keys to compare are different facts, and the line now says which one is missing and when it arrives -
+  "nothing to compare yet: their keys arrive with the first message".
+
+Proved: `UpdaterTest` reads the apk's name and hash out of a release-shaped SHA256SUMS (and asserts the old constant finds
+nothing in it, which is the defect stated as a test), and classifies failures into what to say and whether retry can help.
+`SheetBodyTest` asserts the new line. The whole Android JVM suite is 100 tests, 0 failures.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

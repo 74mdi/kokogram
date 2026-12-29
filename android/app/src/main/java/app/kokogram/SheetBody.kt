@@ -34,7 +34,9 @@ fun SafetyNumbers(peer: String, numbers: List<FfiSafetyNumber>, keyChanged: Bool
         "Compare these with $peer, in person or on a call. If they match, nobody is in between.",
         KokogramType.xs, c.ink3, Modifier.padding(top = 2.dp, bottom = 6.dp),
     )
-    if (numbers.isEmpty()) Label("no devices known yet", KokogramType.sm, c.ink3)
+    // "no devices known yet" beside a header that says "online" reads as a contradiction: presence is one fact, and the
+    // keys to compare are another, and they arrive with the first message rather than with a connection.
+    if (numbers.isEmpty()) Label("nothing to compare yet: their keys arrive with the first message", KokogramType.sm, c.ink3)
     for (n in numbers) {
         Label("device ${n.device}", KokogramType.xs, c.ink3, Modifier.padding(top = 6.dp))
         // Grouped in fives, because the numbers are read out loud and compared by eye.

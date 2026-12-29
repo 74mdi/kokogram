@@ -17,7 +17,31 @@ import java.security.MessageDigest
  */
 object Updater {
     private const val REPO = "https://github.com/74mdi/kokogram"
-    private const val ASSET = "app-release.apk"
+    /**
+     * The Android build a release ships, read from its own SHA256SUMS. The name carries the version, so it is found
+     * rather than assumed: this used to be the constant "app-release.apk", which no release has ever contained, so the
+     * app could never update itself and said "no checksum for the apk" instead.
+     */
+    fun apkIn(sums: String): String? =
+        sums.lineSequence().map { it.trim().split(Regex("\\s+"), 2) }
+            .mapNotNull { if (it.size == 2) it[1].removePrefix("*") else null }
+            .firstOrNull { it.startsWith("kokogram-") && it.endsWith("-android-arm64.apk") }
+
+    /** A failure as a person should read it, and whether trying again can change it. */
+    data class Failure(val text: String, val retryable: Boolean)
+
+    fun failure(e: Exception): Failure {
+        val m = e.message ?: ""
+        return when {
+            m.startsWith("this release has no Android build") -> Failure("this release has no Android app to install yet", false)
+            m.startsWith("the release lists no checksum") -> Failure("this release is missing its checksum, so nothing was downloaded", false)
+            m.startsWith("checksums missing") -> Failure("this release has no checksum file, so nothing was downloaded", false)
+            m.startsWith("download failed") -> Failure("the app could not be downloaded from the release", true)
+            m.startsWith("checksum mismatch") -> Failure("the download did not match its checksum and was thrown away", true)
+            e is java.net.SocketTimeoutException || e is java.net.UnknownHostException -> Failure("could not reach the update server", true)
+            else -> Failure("the update could not be downloaded", true)
+        }
+    }
     private const val TIMEOUT_MS = 15_000
 
     /** True when `latest` ("v4.2.5") is a higher version than `current` ("4.2.4"). Non-numbers count as 0. */
@@ -61,11 +85,12 @@ object Updater {
         val sums = open("$REPO/releases/download/$tag/SHA256SUMS").run {
             try { if (responseCode != 200) throw IOException("checksums missing (${responseCode})"); inputStream.bufferedReader().readText() } finally { disconnect() }
         }
-        val want = hashFor(sums, ASSET) ?: throw IOException("no checksum for the apk")
+        val asset = apkIn(sums) ?: throw IOException("this release has no Android build")
+        val want = hashFor(sums, asset) ?: throw IOException("the release lists no checksum for $asset")
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         val part = File(dir, "kokogram.apk.part")
         val md = MessageDigest.getInstance("SHA-256")
-        val c = open("$REPO/releases/download/$tag/$ASSET")
+        val c = open("$REPO/releases/download/$tag/$asset")
         try {
             if (c.responseCode != 200) throw IOException("download failed (${c.responseCode})")
             val total = c.contentLengthLong

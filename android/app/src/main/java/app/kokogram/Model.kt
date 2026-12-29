@@ -366,12 +366,12 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
                 }
                 update = UpdateUi.Ready(tag, apk)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
-            } catch (e: Exception) { update = UpdateUi.Failed(tag, e.message ?: "download failed") }
+            } catch (e: Exception) { update = Updater.failure(e).let { UpdateUi.Failed(tag, it.text, it.retryable) } }
         }
     }
 
     fun installUpdate(u: UpdateUi.Ready) {
-        update = if (Updater.install(app, u.apk)) UpdateUi.Installing(u.tag) else UpdateUi.Failed(u.tag, "allow installs from kokogram, then tap install")
+        update = if (Updater.install(app, u.apk)) UpdateUi.Installing(u.tag) else UpdateUi.Failed(u.tag, "allow installs from kokogram, then tap install", retryable = true)
     }
 
     fun dismissUpdate() { updateJob?.cancel(); update = UpdateUi.Idle }

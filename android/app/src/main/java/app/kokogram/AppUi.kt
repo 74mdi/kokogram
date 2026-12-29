@@ -90,7 +90,6 @@ fun KokogramApp(model: Model) {
                 contentColor = Kokogram.colors.ink,
             ) {
                 Column(Modifier.fillMaxSize()) {
-                    if (model.loggedIn) UpdateBar(model)
                     Box(Modifier.weight(1f)) { Root(model) }
                 }
                 if (model.loggedIn && !model.phrasePending) {

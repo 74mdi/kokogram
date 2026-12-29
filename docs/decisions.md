@@ -1172,3 +1172,18 @@ case looks like a conversation where nobody is writing, which is the worst possi
 was thrown away. So both are announced from the screen that is always alive - the chat list - rather than from the chat
 screen that only exists while one conversation is open, and the announcement names the person and offers to open that
 chat.
+
+### The update bar lives where updates live
+
+An update check is not a conversation, so it is not drawn over the chat list: it belongs in Settings beside the switch
+that turns it on. A strip across the top of the app can cover the thing the app is for, and the person did not ask for it.
+
+A failed update says what a person can act on, and offers "retry" only when retrying can change the answer. Failures that
+cannot change - a release with no Android build, a release with no checksum file - say so plainly and offer only dismiss.
+
+### Read the file name from the release, never assume it
+
+The Android updater asked for `app-release.apk` and every release ships `kokogram-<version>-android-arm64.apk`, so the
+check failed for every user and the app could never update itself. A published release describes its own contents in
+SHA256SUMS; the app now finds its asset there, and uses that name for the download too. Any name a build has to know
+should come from the artifact that lists it.

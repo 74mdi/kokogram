@@ -15,11 +15,16 @@ sealed interface UpdateUi {
     data class Available(val tag: String) : UpdateUi
     data class Downloading(val tag: String, val progress: Float) : UpdateUi
     data class Ready(val tag: String, val apk: java.io.File) : UpdateUi
-    data class Failed(val tag: String, val reason: String) : UpdateUi
+    /** [retryable] is false when trying again cannot change the answer, so no retry is offered. */
+    data class Failed(val tag: String, val reason: String, val retryable: Boolean) : UpdateUi
     data class Installing(val tag: String) : UpdateUi
 }
 
-/** A one-line strip above the app: "update" or "dismiss", then a progress bar, retry on failure. */
+/**
+ * The update's state: what is available, how far a download is, or why it did not happen, with the action that makes
+ * sense. It lives in Settings with the switch that turns updates on - an update check has no business drawn over the
+ * person's conversations, and a strip there can cover the thing the app is for.
+ */
 @Composable
 fun UpdateBar(m: Model) {
     val c = Kokogram.colors
@@ -38,7 +43,10 @@ fun UpdateBar(m: Model) {
             Label(text, KokogramType.sm, if (u is UpdateUi.Failed) c.danger else c.ink, Modifier.weight(1f))
             when (u) {
                 is UpdateUi.Available -> { TextAction("update", { m.applyUpdate(u.tag) }, primary = true); TextAction("dismiss", { m.dismissUpdate() }) }
-                is UpdateUi.Failed -> { TextAction("retry", { m.applyUpdate(u.tag) }, primary = true); TextAction("dismiss", { m.dismissUpdate() }) }
+                is UpdateUi.Failed -> {
+                    if (u.retryable) TextAction("retry", { m.applyUpdate(u.tag) }, primary = true)
+                    TextAction("dismiss", { m.dismissUpdate() })
+                }
                 is UpdateUi.Downloading -> TextAction("cancel", { m.dismissUpdate() })
                 is UpdateUi.Ready -> { TextAction("install", { m.installUpdate(u) }, primary = true); TextAction("dismiss", { m.dismissUpdate() }) }
                 is UpdateUi.Installing -> TextAction("dismiss", { m.dismissUpdate() })
