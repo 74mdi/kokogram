@@ -1611,3 +1611,16 @@ Driven on the released 0.12.26 AppImage with the server killed at the moment of 
 before, with nothing saying the block had not happened. Same drive on the fixed build: the sentence and "try again", then,
 with the server back, a click on that control left "You blocked alice. Their messages are refused." and the composer
 closed.
+The pin, mute and archive buttons had the same shape of hole as the block, and it is closed the same way. `Msg::Flag`
+was `let _ = core.set_chat_flags(...)`, so a mute the server refused left the button reading "mute", the row unchanged
+and nothing said: someone who muted a chat to stop being interrupted would go on being interrupted, having been told
+nothing. `flag_refusal(which, on, e)` is now the one place the three sentences are written - "this chat is not muted:
+the server could not be reached", "this chat is still pinned: ..." - the outcome comes back as `Msg::FlagResult`, the
+refusal is shown in the chat under the header with the control offered again, and a successful retry clears it. Three
+unit tests pin the six sentences, and the transport detail still goes to the log rather than to the person.
+
+Driven on the released 0.12.27 AppImage with the server killed: pressing mute changed nothing on screen and said
+nothing. A region diff of the two frames put the only differences in the header badge, the mute button's hover state and
+the sidebar's offline dot; the body and composer were identical. Same drive on the fixed build: "this chat is not muted:
+the server could not be reached" with "try again" beside it, and with the server back a click on that control left the
+header reading "unmute" and the row carrying the muted mark.

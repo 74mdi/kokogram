@@ -290,6 +290,9 @@ struct App {
     /// is a safety decision, and it used to be thrown away - `let _ = core.block(...)` - so someone could believe a person
     /// was blocked while every message from them still arrived.
     block_error: Option<(String, bool, String)>,
+    /// A pin, mute or archive the server refused: the chat, which of the three, and the sentence. It used to be thrown
+    /// away with `let _ =`, so a mute that failed looked exactly like a mute that worked.
+    flag_error: Option<(i64, u8, String)>,
     /// What the members card was last asked to do, so a refusal says what did not happen and to whom. A removal is
     /// refused in the server's own words ("not found", "only the group owner can do that"), which do not say that a
     /// removal was what failed.
@@ -385,6 +388,8 @@ enum Msg {
     CommitDelete(i64),
     /// Pin, mute or archive the open chat: 0, 1, 2.
     Flag(u8),
+    /// A pin, mute or archive that was asked for: the chat, which one, whether it was turning on, and the answer.
+    FlagResult(i64, u8, bool, Result<(), CoreError>),
     UndoDelete,
     CancelCompose,
     Scrolled(f32),
@@ -591,16 +596,34 @@ fn err(e: CoreError) -> String {
 
 /// What the app says when the server refuses to block or unblock someone. The person made a safety decision and it did
 /// not happen; the sentence says that in those words, with the server's reason after it.
-fn block_refusal(who: &str, blocking: bool, e: &CoreError) -> String {
-    // The transport's own words - a URL, "Connection refused (os error 111)" - say nothing to the person who pressed
-    // block, so the kinds that carry machine detail are said in plain words here and the detail goes to the log.
-    let why = match e {
+fn plain_reason(e: &CoreError) -> String {
+    // The transport's own words - a URL, "Connection refused (os error 111)" - say nothing to the person who pressed the
+    // control, so the kinds that carry machine detail are said in plain words here and the detail goes to the log.
+    match e {
         CoreError::Network(_) => "the server could not be reached".to_string(),
         CoreError::Busy => "the client was busy".to_string(),
         CoreError::NotSignedIn => "you are not signed in".to_string(),
         CoreError::Internal(_) => "something went wrong on this device".to_string(),
         other => other.to_string(),
+    }
+}
+
+/// What the chat says when the server refuses to pin, mute or archive it. A mute that failed is the loud kind of quiet:
+/// the person believes they will not be interrupted and every message still arrives.
+fn flag_refusal(which: u8, on: bool, e: &CoreError) -> String {
+    let what = match (which, on) {
+        (0, true) => "this chat is not pinned",
+        (0, false) => "this chat is still pinned",
+        (1, true) => "this chat is not muted",
+        (1, false) => "this chat is still muted",
+        (2, true) => "this chat is not archived",
+        _ => "this chat is still archived",
     };
+    format!("{what}: {}", plain_reason(e))
+}
+
+fn block_refusal(who: &str, blocking: bool, e: &CoreError) -> String {
+    let why = plain_reason(e);
     if blocking {
         format!("{who} is not blocked: {why}")
     } else {
@@ -710,6 +733,7 @@ impl App {
             notice_since: None,
             dialog_error: None,
             block_error: None,
+            flag_error: None,
             group_verb: None,
             last_sent: None,
             devices: vec![],
@@ -1300,15 +1324,32 @@ impl App {
             Msg::Flag(which) => {
                 if let Some(ch) = self.current {
                     let (pinned, muted, archived) = self.chat(ch).map(|c| (c.pinned, c.muted, c.archived)).unwrap_or((false, false, false));
+                    let on = match which {
+                        0 => !pinned,
+                        1 => !muted,
+                        _ => !archived,
+                    };
                     let core = self.core.clone();
+                    self.flag_error = None;
                     return Task::perform(
                         async move {
-                            let _ = core
-                                .set_chat_flags(ch, (which == 0).then_some(!pinned), (which == 1).then_some(!muted), (which == 2).then_some(!archived))
+                            let r = core
+                                .set_chat_flags(ch, (which == 0).then_some(on), (which == 1).then_some(on), (which == 2).then_some(on))
                                 .await;
+                            r
                         },
-                        |_| Msg::Tick,
+                        move |r| Msg::FlagResult(ch, which, on, r),
                     );
+                }
+            }
+            Msg::FlagResult(ch, which, on, r) => {
+                self.state = self.core.state();
+                match r {
+                    Ok(()) => self.flag_error = None,
+                    Err(e) => {
+                        eprintln!("set_chat_flags({ch}, which={which}, on={on}) failed: {e}");
+                        self.flag_error = Some((ch, which, flag_refusal(which, on, &e)));
+                    }
                 }
             }
             Msg::CancelCompose => {
@@ -2484,6 +2525,24 @@ impl App {
         // did not know it had been there. Same words as the web client, so the two clients do not drift apart.
         let mut col: Column<Msg> = Column::new();
         col = col.push(head);
+        if let Some((_, which, why)) = self.flag_error.clone().filter(|(c, _, _)| *c == ch) {
+            // Said where the control is, with the same control offered again: the setting the person asked for is still
+            // theirs to make.
+            col = col.push(
+                container(
+                    row![
+                        text(why).size(TEXT_SM).color(p.danger),
+                        button(text("try again").size(TEXT_SM).color(p.accent))
+                            .on_press(Msg::Flag(which))
+                            .padding([2.0, SPACE_2])
+                            .style(move |_, st| btn_style(p, false, false, r_sm(), st)),
+                    ]
+                    .spacing(SPACE_2)
+                    .align_y(iced::Center),
+                )
+                .padding([SPACE_1, SPACE_3]),
+            );
+        }
         if let Some((_, on, why)) = self.block_error.clone().filter(|(w, _, _)| w == &peer) {
             // Said where the person did it, and with a control that tries again: the decision they made is still theirs
             // to carry out, and the sentence is useless without the way back to it.
@@ -3131,6 +3190,35 @@ fn unread_badge(unread: i64, muted: bool) -> Option<(String, bool)> {
 /// The pixel height of a right-click menu with `rows` rows.
 fn menu_height(rows: usize) -> f32 {
     2.0 * SPACE_1 + CMENU_ROW * rows as f32
+}
+
+#[cfg(test)]
+mod flag_refusal_tests {
+    use super::flag_refusal;
+    use kokogram_client_core::CoreError;
+
+    #[test]
+    fn a_mute_that_failed_says_it_is_not_muted() {
+        let e = CoreError::Network("http://127.0.0.1:18099/api/chats/4/settings: Connection refused (os error 111)".into());
+        let said = flag_refusal(1, true, &e);
+        assert_eq!(said, "this chat is not muted: the server could not be reached");
+        assert!(!said.contains("http"), "{said}");
+    }
+
+    #[test]
+    fn an_unpin_that_failed_says_it_is_still_pinned() {
+        let e = CoreError::Busy;
+        assert_eq!(flag_refusal(0, false, &e), "this chat is still pinned: the client was busy");
+    }
+
+    #[test]
+    fn each_of_the_three_has_its_own_words_both_ways() {
+        let e = CoreError::Server("nope".into());
+        assert_eq!(flag_refusal(0, true, &e), "this chat is not pinned: nope");
+        assert_eq!(flag_refusal(1, false, &e), "this chat is still muted: nope");
+        assert_eq!(flag_refusal(2, true, &e), "this chat is not archived: nope");
+        assert_eq!(flag_refusal(2, false, &e), "this chat is still archived: nope");
+    }
 }
 
 #[cfg(test)]
