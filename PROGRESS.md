@@ -1505,3 +1505,8 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
   old device is signed out before the count, so the recovered device and the old one both read zero. The count is now
   anchored on the device that holds the note before the recovery, and on the recovered device after one message is sent
   to it, and the assertion was watched failing (1 against 0) by moving it to after that send.
+- Blocking from the receiving side: the desktop never drew the block. The only sign was the "block" button vanishing
+  from the chat header, and the blocked list was fetched only when Settings opened, so a restart produced a chat that
+  looked ordinary and offered to block again. The chat now says "You blocked X. Their messages are refused." with an
+  unblock link, the list is fetched when a session comes up, and the toast that repeated the sentence over the composer
+  is gone.

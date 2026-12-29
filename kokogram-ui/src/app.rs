@@ -655,7 +655,7 @@ impl App {
             privacy: (true, true, true),
             show_archived: false,
         };
-        let mut t = Task::batch([app.first_chat(), app.sync_pull(), app.other_devices_task(), Task::done(Msg::TrayInit)]);
+        let mut t = Task::batch([app.first_chat(), app.sync_pull(), app.other_devices_task(), app.blocked_task(), Task::done(Msg::TrayInit)]);
         if update::current().is_some() && app.updates {
             match update::staged(&dir) {
                 Some(v) => app.upd = Upd::Staged(v),
@@ -710,6 +710,17 @@ impl App {
         }
         let core = self.core.clone();
         Task::perform(async move { core.devices().await }, Msg::OtherDevices)
+    }
+
+    /// The people this account has blocked, asked for once a session is up. It used to be asked only when Settings
+    /// opened, so a chat with a blocked person looked ordinary - and offered to block them again - until the person
+    /// happened to visit Settings in that session.
+    fn blocked_task(&self) -> Task<Msg> {
+        if !self.signed_in {
+            return Task::none();
+        }
+        let core = self.core.clone();
+        Task::perform(async move { core.blocked().await }, Msg::Blocked)
     }
 
     /// Reads the account's appearance. Last write wins: the server's value replaces the local one.
@@ -964,7 +975,7 @@ impl App {
                         self.phrase = self.core.recovery_phrase();
                         self.phrase_pending = self.core.recovery_unconfirmed();
                         self.state = self.core.state();
-                        return Task::batch([self.first_chat(), self.sync_pull(), self.other_devices_task()]);
+                        return Task::batch([self.first_chat(), self.sync_pull(), self.other_devices_task(), self.blocked_task()]);
                     }
                     Err(e) => self.notice = Some(err(e)),
                 }
@@ -1431,9 +1442,10 @@ impl App {
                 Err(e) => self.notice = Some(err(e)),
             },
             Msg::Block(name) => {
+                // No toast: the chat says "You blocked {name}. Their messages are refused." for as long as it is true,
+                // and a toast on top of that covered the composer to repeat a sentence already on screen.
                 let core = self.core.clone();
                 let who = name.clone();
-                self.notice = Some(format!("{name} is blocked. Their messages stop here; unblock them in settings."));
                 return Task::perform(async move { let _ = core.block(&who).await; core.blocked().await }, Msg::Blocked);
             }
             Msg::Unblock(name) => {
@@ -2305,7 +2317,28 @@ impl App {
         let scroll = scrollable(list).id(MSG_LIST).anchor_bottom().on_scroll(|v| Msg::Scrolled(v.absolute_offset().y)).height(Fill);
         let typing = self.typing.iter().any(|(c, u, _)| *c == ch && *u != self.me());
         let hint = if typing { format!("{peer} is typing") } else { String::new() };
-        let mut col = column![head, scroll, container(text(hint).size(TEXT_XS).color(p.ink2)).padding([0.0, SPACE_4]).height(18)];
+        // The block is a state that outlives the toast that announced it, so the chat says it for as long as it is true.
+        // Until now the only sign was the "block" button disappearing from the header, which says nothing to someone who
+        // did not know it had been there. Same words as the web client, so the two clients do not drift apart.
+        let mut col: Column<Msg> = Column::new();
+        col = col.push(head);
+        if self.blocked.iter().any(|b| b == &peer) {
+            let who = shown.clone();
+            let name = peer.clone();
+            col = col.push(
+                container(
+                    row![
+                        text(format!("You blocked {who}. Their messages are refused.")).size(TEXT_SM).color(p.ink2),
+                        button(text("unblock").size(TEXT_SM).color(p.accent)).on_press(Msg::Unblock(name)).padding([2.0, SPACE_2]).style(move |_, st| btn_style(p, false, false, r_sm(), st)),
+                    ]
+                    .spacing(SPACE_2)
+                    .align_y(iced::Center),
+                )
+                .padding([SPACE_1, SPACE_3]),
+            );
+        }
+        col = col.push(scroll);
+        col = col.push(container(text(hint).size(TEXT_XS).color(p.ink2)).padding([0.0, SPACE_4]).height(18));
         let strip = |glyph: &'static [u8], label: String| -> Element<'_, Msg> {
             container(row![icon(glyph, 16.0, p.ink2), text(label).size(TEXT_SM).color(p.ink2).width(Fill), self.ibtn(CLOSE, "cancel", Some(Msg::CancelCompose))].spacing(SPACE_2).align_y(iced::Center))
                 .padding(iced::Padding { top: 0.0, right: SPACE_2, bottom: 0.0, left: SPACE_3 })
