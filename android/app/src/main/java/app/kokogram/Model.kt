@@ -151,11 +151,15 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
 
     private var typingJob: kotlinx.coroutines.Job? = null
 
-    /** The server only says "typing" and never "stopped", so the line clears itself 3 seconds after the last signal. */
+    /**
+     * The server only says "typing" and never "stopped", so the line clears itself after the last signal. The window is
+     * longer than the core's three-second frame spacing (see TYPING_WINDOW_MS), or the line blinks off between frames
+     * while the person is still typing.
+     */
     private fun showTyping(who: String) {
         typing = who
         typingJob?.cancel()
-        typingJob = viewModelScope.launch { kotlinx.coroutines.delay(3000); typing = null }
+        typingJob = viewModelScope.launch { kotlinx.coroutines.delay(TYPING_WINDOW_MS); typing = null }
     }
 
     /** The generated errors print as "reason=...", show only the reason. */

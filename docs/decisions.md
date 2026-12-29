@@ -1115,3 +1115,11 @@ A muted chat keeps its unread count, drawn quietly. The alternative - hiding the
 and a chat list that under-reports what is waiting is worse than a badge that is too loud. The design note already said
 this; the web followed it and the three other clients did not. The count is a fact about the conversation, the sound is a
 preference about the reader, and only the second one is what a mute switch is for.
+
+### The typing window must outlive the frame spacing
+
+The receiver's window is not a guess about how long people type; it is a bound on the gap between frames. The core sends
+at most one typing frame every three seconds, so any window at or below three seconds will expire before the next frame
+arrives and the line will drop out while someone is still typing. Five seconds - what the web, the desktop and iOS use -
+leaves room for latency on top of the spacing. One number for every client, named where it is set, with the spacing it has
+to clear written beside it.

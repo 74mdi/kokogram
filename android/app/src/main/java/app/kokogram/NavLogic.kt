@@ -27,6 +27,17 @@ fun badge(n: Long): String = if (n > 99) "99+" else n.toString()
 data class UnreadBadge(val count: String, val quiet: Boolean)
 
 /**
+ * How long a typing line stays up after the last frame. The core sends at most one typing frame every three seconds
+ * (see `typing` in kokogram-client-core), so a window that short lets the line drop out between frames while the person
+ * is still typing: the reader is told nobody is typing when somebody is. Five seconds is the window the web, the desktop
+ * and iOS already use.
+ */
+internal const val TYPING_WINDOW_MS = 5_000L
+
+/** Whether a typing line whose last frame arrived at [lastFrameMs] is still true at [nowMs]. */
+fun typingShown(lastFrameMs: Long, nowMs: Long): Boolean = nowMs - lastFrameMs < TYPING_WINDOW_MS
+
+/**
  * The unread count a chat row draws. Muting is about sound: a muted chat still says how many messages are waiting,
  * drawn quietly. Hiding the count made an unread chat look empty, which is the one thing a chat list must never do.
  */

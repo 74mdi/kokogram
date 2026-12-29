@@ -994,6 +994,19 @@ draws nothing, the 99+ cap holds) and `a_muted_chat_keeps_its_unread_count` in t
 suite is 92 tests green with the native library on `jna.library.path`, which is how CI runs it. The pixels were not
 captured on either client: the claim here is which count the row is given, and the colours are the existing tokens.
 
+## "Typing" that blinks off while the person is still typing
+
+The server says "typing" and never "stopped", so each client clears the line itself. The core sends at most one typing
+frame every three seconds - one frame per keystroke would spend the connection's frame budget on the indicator instead of
+on the message - which means a person typing continuously produces a frame roughly every three seconds. Android cleared
+the line after exactly three seconds, so it expired just before the next frame arrived: the line dropped out, and the
+screen said nobody was typing while somebody was. The web, the desktop and iOS used five seconds all along.
+
+Android now uses five seconds, and the window has a name (`TYPING_WINDOW_MS` in `NavLogic.kt`) with the reason beside it.
+Proved by `TypingWindowTest`: a line whose last frame arrived 3.2s ago is still shown, one past the window is not, and the
+window is longer than the core's frame spacing. With the old three-second value two of those three fail, so the test can
+fail for the reason it claims.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
