@@ -55,6 +55,13 @@ export class Engine {
   private inbox: Promise<void> = Promise.resolve();
   /** Group messages that came before their key. They stay unacknowledged, so a restart gets them again from the server. */
   private keyless: InEnvelope[] = [];
+  /**
+   * Messages from someone whose encryption key changed, held until the person accepts the new key. They are not
+   * acknowledged either, so a reload before the person decides does not lose them: the server sends them again. Holding
+   * rather than dropping is what the phone and the desktop do, and dropping it here would make "a message was thrown
+   * away" the one thing the screen never says.
+   */
+  private held: InEnvelope[] = [];
   private flushing: Promise<void> | null = null;
   private flushAgain = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -688,7 +695,10 @@ export class Engine {
           continue;
         }
         if (err instanceof E2eError && err.kind === 'key-changed') {
+          // Held, not dropped: the message is still there to open once the person has compared the number and accepted.
+          if (!this.held.some((h) => h.id === e.id)) this.held.push(e);
           this.emit({ t: 'key-changed', user: err.user });
+          return;
         } else {
           // Say why, on the console only: the next failure of this kind should be diagnosable
           // without guessing. Never in the chat, where it would read as noise to the person.
@@ -898,5 +908,9 @@ export class Engine {
   /** After comparing the new number with them: forget the old pins and sessions so the next send starts clean. */
   async acceptKeyChange(user: string): Promise<void> {
     await this.db.forgetPeer(user);
+    // What was waiting for this decision opens now, in the order it arrived.
+    const waiting = this.held.filter((h) => h.sender === user);
+    this.held = this.held.filter((h) => h.sender !== user);
+    for (const e of waiting) await this.handleEnvelope(e);
   }
 }

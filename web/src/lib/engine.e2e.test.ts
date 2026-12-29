@@ -113,6 +113,34 @@ describe('encrypted conversation across devices', () => {
     await until('dave catches up', async () => (await texts(dave, chat)).includes('while you were away'));
   }, 60000);
 
+  it('holds a message from a changed key until the new number is accepted', async () => {
+    // A reinstall leaves the sender with a new identity key and the receiver holding a pin for the old one. The message
+    // arrives before anyone has compared the number: it is held rather than dropped, and opens once the change is
+    // accepted. Dropping it is what this client used to do, and nothing on screen ever said so.
+    const alice = await client('alice', false);
+    const bob = await client('bob', false);
+    const chat = await alice.openChat('bob');
+    await bob.refreshState();
+    await bob.send(chat, 'before the change');
+    await until('alice gets the first one', async () => (await texts(alice, chat)).includes('before the change'));
+
+    // What a reinstall produces on both sides: bob has no session with alice's device, and alice's pin for bob's device
+    // is not the key he is sending with now.
+    const bobOnAlice = (await bob.db.pinsOf('alice'))[0]!;
+    await bob.db.sessionDrop('alice', bobOnAlice.device);
+    const aliceOnBob = (await alice.db.pinsOf('bob'))[0]!;
+    await alice.db.keep.pinPut('bob', aliceOnBob.device, 'A'.repeat(43) + '=');
+
+    const events: EngineEvent[] = [];
+    alice.on((e) => events.push(e));
+    await bob.send(chat, 'after the change');
+    await until('alice is told the key changed', async () => events.some((e) => e.t === 'key-changed'));
+    expect(await texts(alice, chat)).not.toContain('after the change');
+
+    await alice.acceptKeyChange('bob');
+    await until('the held message opens once the change is accepted', async () => (await texts(alice, chat)).includes('after the change'));
+  }, 60000);
+
   it('sends a profile picture to the people you chat with, and takes it back', async () => {
     const hal = await client('alice', false);
     const ivy = await client('bob', false);

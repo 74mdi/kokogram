@@ -1207,3 +1207,11 @@ does not get a second opinion to get wrong. Both engines now raise no `notify` f
 the client does not know about is not muted: silence needs a reason), and both are tested by muting, sending, and checking
 the count moved while the alert did not, then unmuting and checking the alert returns. Where a client has its own engine,
 a decision made in the core is not a decision that client has made.
+
+### A message that cannot be opened is held, never acknowledged away
+
+A changed key is the moment a message is most likely to be real and least likely to be trusted. Acknowledging it and
+dropping it means the server deletes its only copy, and the person is left with a conversation that looks quiet while
+something was sent to them. So an envelope that fails on a key change stays unacknowledged and held in memory: the server
+still has it if the tab reloads first, and accepting the new number opens it at once. The same rule the phone and the
+desktop follow, for the same reason.

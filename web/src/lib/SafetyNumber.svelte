@@ -17,7 +17,7 @@
   <dialog class="settings" open aria-label="Safety number">
     <header><h2>Safety number</h2><button class="ic" aria-label="Close" onclick={onclose}><Icon name="close" /></button></header>
     {#if changed}
-      <p class="err" role="alert">{user}'s encryption key changed, so nothing new was sent. This happens when they set up a new device or reinstall. Compare the number below with theirs, in person or by a call, before you accept.</p>
+      <p class="err" role="alert">{user}'s encryption key changed, so nothing new was sent to them, and what they sent is waiting rather than shown. This happens when they set up a new device or reinstall. Compare the number below with theirs, in person or by a call, then accept the new key and the waiting message opens.</p>
     {:else}
       <p class="note">Compare these numbers with {user}, in person or by a call. If they match on both phones, nobody is in the middle.</p>
     {/if}

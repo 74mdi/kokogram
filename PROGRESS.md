@@ -1335,6 +1335,22 @@ the IPA's line appended, both are uploaded over the old ones, and the sentence s
 back out of the body. The tag never moves and no version is cut for it. Untried until a macOS runner appears - the attach
 step has never executed, which is the same limit as the iOS build itself.
 
+## The web threw away a message from a changed key
+
+`docs/decisions.md` says a message that is held or dropped has to be said out loud, and the phone, the desktop and the iOS
+app hold what arrives from a person whose key changed until the new number is accepted. The web did not: `handleEnvelope`
+emitted `key-changed`, broke out of the loop with nothing decrypted, and then marked the envelope processed and
+acknowledged it - so the message was gone, the server would never send it again, and the safety-number sheet said only
+"nothing new was sent". Nothing anywhere said a message had been thrown away, which is the one thing the decision says
+must never happen silently.
+
+The envelope is held now instead of consumed: it stays unacknowledged, so a reload before the person decides gets it again
+from the server, and `acceptKeyChange` opens what was waiting as soon as the number has been accepted. The sheet says what
+happened - what they sent is waiting rather than shown, and accepting opens it - instead of leaving the person to guess
+whether anything was lost. `engine.e2e.test.ts` makes the state a reinstall leaves behind (no session on the sender's side,
+a pin on the receiver's that is not the key in use), sends, asserts the message is not shown and the change is announced,
+then accepts and asserts the message opens.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
