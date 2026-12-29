@@ -4,6 +4,15 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.16] - 2026-12-29
+
+- A new device says once that the account has another device, and that messages sent to it are not copied here. Undelivered
+  mail is kept for a window and then swept, and nothing told a person arriving on a new device that it had ever been there.
+  The line is dismissible, remembered per account on the device, and silent when the server cannot be asked. The web,
+  Android and iOS clients carry the same rule; the desktop carries the web client.
+- The phone's chat list draws notices and errors. It had no notice line, so a notice raised at sign-in, or an error from an
+  action taken on the list, appeared only inside a chat.
+
 ## [0.12.15] - 2026-12-29
 
 - The desktop says "you are offline" instead of calling everyone offline. A grey dot beside every chat and a header chip

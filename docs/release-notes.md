@@ -1,29 +1,28 @@
-Kokogram 0.12.15 stops the desktop from calling everyone offline when it is the desktop that has no connection, and fixes
-two numbers in the browser.
+Kokogram 0.12.16 tells a device that has just signed in that the account has another one, because a message sent to a
+device that is gone is not copied anywhere else.
 
 What is new:
 
-- The desktop says what it knows. A grey dot beside every chat and a header chip reading "offline" were both drawn from a
-  presence set that the core empties whenever the socket closes, so losing the connection made every person in the list
-  look gone. It follows the phone's rule now: with no connection the dot is a warning that this machine is offline, a dot is
-  drawn only for someone the core says is here, and where nothing is known nothing is drawn at all.
-- The browser's title counts an archived chat's unread. The number was the sum of the visible chats and the archive was
-  never read, so messages waiting in an archived chat left the title with no number - which reads as nothing waiting. The
-  archive rows carry their own counts now, so a number the title includes is not hidden in the list.
-- The browser applies only the newest unread refresh. Two can be in flight when a message arrives mid-refresh, and the one
-  that finished last used to win even when it had read older counts.
+- A new device says once, plainly, that the account has another device, and what that means: messages sent to the other
+  device are not copied here, so if it is gone, some of them may never arrive. The server keeps a message for a device that
+  has not taken it yet and drops what is left after a window (`KOKOGRAM_MAILBOX_DAYS`, thirty days by default), and nothing
+  told the person on the new device that those messages had ever existed. The line is dismissible, it is remembered per
+  account on that device so it is said once, and it is not shown when the server cannot be asked.
+- The phone's chat list now shows what the app has to say. It had no notice line at all: a notice raised at sign-in, and
+  any error from an action taken from the list, was drawn only inside a chat, so it was invisible until a chat was opened.
+  The notice line is one composable shared by the chat and the list.
 
 What was and was not run:
 
-- The presence rule is the phone's (`Chat.kt`, `presenceDot`), copied rather than reinvented, and both clients now have the
-  same function with a test: the web's `presence.test.ts`, the desktop's
-  `a_dropped_socket_says_you_are_offline_rather_than_calling_everyone_offline`. On the web the three states were also
-  driven in a real browser and photographed - a green dot, a warning dot after the server was stopped, and no dot once the
-  other person closed their window - and that run is a CI check now. The desktop's drawing was not looked at: it compiles
-  and its test passes, and nobody has seen it on a screen.
-- The archived count is proved by unit test that an archived chat is counted and that a chat in both lists counts once. No
-  browser run drives a chat into the archive yet, so that half is read and type-checked only.
-- The ordering guard is proved by driving two refreshes in reverse: the older read starts first and finishes last, and the
-  test asserts the newer map is the one applied. With the guard removed that test fails with the stale value applied last.
-- iOS remains unbuilt: no macOS runner has been handed out, and nothing added to the iPhone app since 0.12.7 has been
-  compiled anywhere. This release does not change the iPhone app.
+- The rule is one small function per client, and each has the same tests: `web/src/lib/devices.test.ts` (5), Android's
+  `OtherDeviceNoticeTest` (3) and iOS's `OtherDeviceNoticeTests` (3). On Android the test was also made to fail on purpose -
+  with the "once" condition removed, the test that asserts it fails - so the pass means something.
+- The browser half was driven in a real browser against a real server, three browser contexts as three devices
+  (`web/e2e/devices.mjs`, a CI check now): the account's first device is told nothing, the second is told in exactly the
+  rule's words, dismissing it survives a reload, and a third device is told as well because it has never been told. Its
+  picture is the sidebar of the second device with the line on it.
+- The Android screen is a render, not a capture from a phone: Robolectric draws the real composable with the real words
+  to a PNG (`OtherDeviceUiTest`). The frame shows the chat list's notice slot on the list's own background, with no chats
+  in it, because the test draws the slot and not a signed-in account.
+- iOS is compile-only and unrun, as every iOS change is: the nightly build proves the Swift compiles, and nothing proves
+  the alert appears. The desktop carries the same web client, so it has the line too; nobody has photographed it there.
