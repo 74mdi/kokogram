@@ -4,6 +4,15 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.8] - 2026-12-28
+
+- A message that arrives while the app is off screen is no longer marked read. The read receipt is a claim to the other
+  person - "I have seen this" - and the app was making it for messages that arrived with the chat open in the background,
+  because the model marks the open chat read on every reload and an arriving message is a reload. The core now knows
+  whether the app is on screen and marks nothing read while it is away; Android reports it from `onStart` and `onStop`.
+  The web and iOS clients keep the old behaviour until their lifecycles are wired, which is the next step rather than a
+  silent change.
+
 ## [0.12.7] - 2026-12-28
 
 - The dot in a chat header no longer says the other person is online when it only knows that this phone is connected. It

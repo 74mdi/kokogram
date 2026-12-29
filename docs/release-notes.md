@@ -1,20 +1,19 @@
-Kokogram 0.12.7 stops the chat header claiming something it does not know.
+Kokogram 0.12.8 stops telling people you read a message you never saw.
 
 What is new:
 
-- The dot beside a chat's title was this phone's own connection, drawn next to the other person's name - so a direct
-  message with someone whose app was closed read "online". It now shows that person's presence, which the core knows; when
-  this phone has no connection the dot says "you are offline, messages send when you are back", in words that name whose
-  state it is; and when nothing is known, nothing is drawn.
+- A message that arrives while the app is off screen is no longer marked read. The read receipt says "I have seen this" to
+  the person who wrote it, and the app was sending it for messages that arrived with that chat open in the background -
+  a phone in a pocket reported its messages as read. The core knows now whether the app is on screen, and marks nothing
+  read while it is away; Android reports it when it comes on screen and when it leaves.
+- The web and iOS clients keep the previous behaviour until their own lifecycles are wired to the same signal. That is
+  stated here rather than left to be discovered.
 
 What was and was not run, per client:
 
-- Android: `PresenceDotTest` holds the four cases - connected here with the peer not there (no dot, which was the bug),
-  peer there (online), this phone offline (its own state), and a group (never a dot). It is a JVM test of the decision
-  the header makes, not a device run.
-- The encryption claim was checked rather than changed: the server's own database is asserted to contain no plaintext of
-  any message, for direct messages and for groups, in the end-to-end tests. The shield in the header opens the safety
-  numbers, and it is telling the truth.
-- iOS: unproven, as in 0.12.6. The iOS tests run nightly now; the first result is theirs, not this release's.
+- Android: `read_receipt_visibility` proves it against a real server, and fails without the guard - the first message is
+  read and the receipt arrives, the app is pocketed, a second message arrives and the model's own path marks the chat
+  read, and the other person is not told. The core's whole suite is green (59 unit tests and every integration test).
+- iOS: unproven, and unchanged by this release. The nightly iOS run is the first evidence those tests have ever produced.
 - Web and desktop: unchanged in this release.
 
