@@ -46,6 +46,12 @@ async function wait(page, selector, opts = {}) {
   }
 }
 const errors = [];
+/**
+ * Every request the server refused with 429, with its URL and the limiter's own words. A console error that says only
+ * "429 (Too Many Requests)" cannot tell a rate limit that is too tight from a client that asks too often, and a suite
+ * that trips the limiter with its own signups is a different problem from one that does not.
+ */
+const throttled = [];
 
 async function open(name) {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
@@ -53,6 +59,12 @@ async function open(name) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(name + ': ' + e));
   page.on('console', (m) => m.type() === 'error' && errors.push(name + ': ' + m.text()));
+  page.on('response', (r) => {
+    if (r.status() !== 429) return;
+    r.text()
+      .then((body) => throttled.push(`${name}: ${r.request().method()} ${r.url()} -> 429 ${body.slice(0, 200)}`))
+      .catch(() => throttled.push(`${name}: ${r.request().method()} ${r.url()} -> 429 (body unreadable)`));
+  });
   await page.goto(SITE + '/app/');
   await page.click('text=Create an account');
   await page.fill('input[name=username]', name);
@@ -234,5 +246,10 @@ assert.equal(await pa.locator('#msg').isDisabled(), false, 'the composer stayed 
 
 await pa.screenshot({ path: '/tmp/kokogram-web-alice.png' });
 await browser.close();
-assert.deepEqual(errors.filter((e) => !/favicon|manifest/.test(e)), []);
+// A refusal the run caused on purpose is not a failure; anything else is, and it says which request and why.
+const unexpected = errors.filter((e) => !/favicon|manifest/.test(e));
+if (unexpected.length > 0) {
+  console.error('requests the server refused with 429:\n' + (throttled.join('\n') || '(none recorded)'));
+}
+assert.deepEqual(unexpected, []);
 console.log('web e2e ok');
