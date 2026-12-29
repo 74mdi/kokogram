@@ -1414,6 +1414,23 @@ been overtaken by a newer one returns nothing and writes nothing.
 first - and asserts the map that gets applied is the newer one. With the guard removed it fails with the stale value
 applied last (`[{1:1},{1:2}]` instead of `[{1:1}]`), which is the defect, not a formatting difference.
 
+## A picture of the desktop, from the binary a person downloads
+
+The desktop's presence rule was proved by a unit test and by nothing else, and colours read and type-checked are not a
+picture. `desktop-shots` (a workflow run by hand) downloads the AppImage for a given tag, runs it under Xvfb with Mesa's
+software driver, signs in with xdotool, and photographs the chat list in three states: a green dot while the peer is online,
+an amber dot while the server is stopped, and no dot once the peer is gone. The peer is a real second account driven through
+the web client, because that is the only client here that can be driven without a display, and the server is the script's
+to stop and start so each state is one the harness created.
+
+Two things went wrong, and both are the same lesson as the web harness. A bare Xvfb has no window manager, so
+`xdotool windowactivate` refuses - it asks the WM to raise the window and there is none - and the first run died before
+signing in; focus follows the pointer, so the clicks are enough. And the first third frame showed a green dot: four seconds
+was not enough for the desktop to hear that the peer had gone, and the picture contradicted its own caption. The wait is
+twenty-five seconds now. A frame that does not support its caption is worse than no frame.
+
+The three frames for 0.12.15 were taken from that release's own AppImage, and the release body says so.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
