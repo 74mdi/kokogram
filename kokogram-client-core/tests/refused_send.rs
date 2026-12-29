@@ -157,3 +157,37 @@ fn a_retry_that_is_refused_again_keeps_the_message_and_the_flag() {
     assert!(kept.failed, "it has to be marked again, or the screen would show it as still on its way");
     assert_eq!(kept.content, "refused twice", "the words survive the second refusal");
 }
+
+/// The same refusal, but after the two have talked before, which is the shape the published app was in: the sender
+/// already holds a session with the other person, so nothing has to be fetched to seal the message. On v0.12.22 that
+/// send was prepared with no envelope at all, completed as if delivered, and the chat drew the words as sent.
+#[test]
+fn a_refusal_after_they_have_talked_before_still_says_it_failed() {
+    let srv = start_server("refusedafter");
+    let alice = client(&srv, "alicez", "phone");
+    let bob = client(&srv, "bobz", "phone");
+    let a_chat = alice.block_on(alice.open_chat("bobz")).unwrap();
+    bob.block_on(bob.open_chat("alicez")).unwrap();
+
+    // They talk first: bob has a session with alice and a device list for her.
+    bob.send(a_chat, "before the block", None).unwrap();
+    wait_for("the first message lands", || alice.cached(a_chat, None, 50).iter().any(|m| m.content == "before the block"));
+
+    alice.block_on(alice.block("bobz")).unwrap();
+
+    let mut events = bob.subscribe();
+    let client_id = bob.send(a_chat, "this message will be refused", None).unwrap();
+    let start = Instant::now();
+    let mut refused = None;
+    while start.elapsed() < Duration::from_secs(20) {
+        match events.try_recv() {
+            Ok(Event::SendFailed { client_id: id, message, .. }) => { refused = Some((id, message)); break; }
+            Ok(_) => {}
+            Err(_) => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
+    let (failed_id, why) = refused.expect("a refusal after an earlier conversation must still be reported to the app");
+    assert_eq!(failed_id, client_id);
+    let kept = bob.outbox(Some(a_chat)).into_iter().find(|o| o.client_id == client_id).expect("the refused message stays in the outbox");
+    assert!(kept.failed, "it must be marked, not drawn as delivered ({why})");
+}
