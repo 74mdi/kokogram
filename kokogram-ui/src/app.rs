@@ -850,6 +850,17 @@ impl App {
     }
 
     /// Row index of the open chat inside the visible list, if any.
+    /// Whether a composer is on screen, which is the only case a toast has to clear.
+    fn composer_shown(&self) -> bool {
+        if self.current.is_none() {
+            return false;
+        }
+        match self.layout() {
+            Layout::Phone => self.pane == Pane::Messages,
+            _ => true,
+        }
+    }
+
     fn hl_index(&self) -> Option<usize> {
         let cur = self.current?;
         self.visible_chats().iter().position(|c| c.id == cur)
@@ -1794,7 +1805,8 @@ impl App {
             )
             .padding([SPACE_2, SPACE_3])
             .style(move |_| container::Style { background: flat(p.danger), border: Border { radius: r_md().into(), ..Default::default() }, ..Default::default() });
-            layers.push(container(toast).width(Fill).height(Fill).align_x(iced::Center).align_y(iced::alignment::Vertical::Bottom).padding(SPACE_4).into());
+            let lift = if self.composer_shown() { COMPOSER_CLEAR } else { 0.0 };
+            layers.push(container(toast).width(Fill).height(Fill).align_x(iced::Center).align_y(iced::alignment::Vertical::Bottom).padding(iced::Padding { top: SPACE_4, right: SPACE_4, bottom: SPACE_4 + lift, left: SPACE_4 }).into());
         }
         if let Some((what, _)) = &self.copied {
             let toast = container(
