@@ -112,6 +112,12 @@ final class ChatListViewController: UITableViewController {
         // "online" and a reconnect still read "offline". The core says when it changes; the line follows it.
         case .connected, .disconnected:
             refreshStatus()
+        // A chat list with no session is a screen claiming something it cannot do. Android and the web already go back
+        // to the sign-in screen when the core says the session ended; this is the same, with the core's reason shown.
+        case .signedOut(let reason):
+            let login = LoginViewController()
+            login.notice = reason
+            navigationController?.setViewControllers([login], animated: Theme.shouldAnimate)
         default: break
         }
     }

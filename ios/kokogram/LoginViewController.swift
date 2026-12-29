@@ -10,6 +10,9 @@ final class LoginViewController: UIViewController {
     private let recovery = UIButton(type: .system)
     private let phrase = UITextField()
     private var recovering = false
+    /// Set when this screen is entered because a session ended rather than because someone opened it, so the reason the
+    /// core gave is on the screen instead of a login form with no explanation.
+    var notice: String?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -25,6 +28,7 @@ final class LoginViewController: UIViewController {
         server.keyboardType = .URL
         pass.isSecureTextEntry = true
         status.numberOfLines = 0
+        if let notice = notice { status.text = notice }
         go.setTitle("sign in", for: .normal)
         go.addTarget(self, action: #selector(submit), for: .touchUpInside)
         create.setTitle("create account", for: .normal)

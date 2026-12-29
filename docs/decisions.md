@@ -1158,3 +1158,9 @@ Any screen that says "online" or "offline" about the connection is saying someth
 whose it is. The value is read from the core when the screen draws and again every time the core reports `Connected` or
 `Disconnected` - never captured once when a view is built, because a header is not rebuilt on every event and a stale
 "online" is a claim about a socket that may be gone. Peer presence is a separate fact and comes from `user_online` alone.
+
+### A screen without a session is a screen that has to go
+
+When the core reports `SignedOut`, every client returns to the sign-in screen and shows the reason the core gave. A chat
+list with no session behind it draws a state the client cannot back: it looks like a working messenger and none of its
+controls can work. The reason is shown because the person did not ask to be signed out and deserves to know why.

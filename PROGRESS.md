@@ -1091,8 +1091,19 @@ The iOS one was the family again: the label was built with the value of that mom
 socket still read "online" and a reconnect still read "offline" until some other event happened to rebuild the header. It
 is now a stored label redrawn from the core on `connected`, `disconnected` and `stateChanged`.
 
-Proved: nothing on iOS can be run here - the change is compile-only until the nightly job builds it. The audit itself is
-the evidence for the other four clients, and each of those already had a test or a guard from the presence work.
+The same pass turned up the other half of the connection family - what each client does when the session ends:
+
+| Client | On `SignedOut` |
+| --- | --- |
+| Android | clears the model, drops to the sign-in screen, shows the core's reason |
+| Web | clears and returns to sign-in with the reason |
+| Desktop | same, with the reason in the notice |
+| iOS | **nothing** - the chat list stayed on screen with no session behind it |
+
+iOS now goes back to the sign-in screen with the core's reason on it (`LoginViewController.notice`), the way the others do.
+
+Proved: nothing on iOS can be run here - both changes are compile-only until the nightly job builds them. The audit itself
+is the evidence for the other four clients, and each of those already had a test or a guard from the presence work.
 
 ## Standing constraints
 
