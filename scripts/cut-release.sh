@@ -5,17 +5,34 @@
 # the previous version, and every CI job runs `cargo build --locked`, so android, linux and the iOS core all failed before
 # compiling a line and publish had nothing to download. A version bump that forgets the lock now fails before the tag
 # exists, which is the only place that failure is still free.
+#
+# --dry-run does every check and then puts the tree back: no commit, no tag, no push. A script that cuts releases and has
+# never been run is a promise, not a tool, so this flag is what makes the checks themselves checkable.
 set -euo pipefail
-ver=${1:?usage: cut-release.sh <version> "<tag sentence>"}
-sentence=${2:?usage: cut-release.sh <version> "<tag sentence>"}
+
+dry=0
+args=()
+for a in "$@"; do
+  case "$a" in
+    --dry-run) dry=1 ;;
+    *) args+=("$a") ;;
+  esac
+done
+set -- ${args[@]+"${args[@]}"}
+ver=${1:?usage: cut-release.sh <version> "<tag sentence>" [--dry-run]}
+sentence=${2:?usage: cut-release.sh <version> "<tag sentence>" [--dry-run]}
 cd "$(dirname "$0")/.."
 
+if [ -n "$(git status --porcelain)" ]; then
+  echo "working tree is not clean; a cut starts from a committed tree" >&2
+  exit 1
+fi
+
 python3 - "$ver" <<'PY'
-import sys
+import re, sys
 v = sys.argv[1]
 p = 'Cargo.toml'
 s = open(p).read()
-import re
 s2, n = re.subn(r'(?m)^version = "0\.12\.\d+"$', f'version = "{v}"', s, count=1)
 if n != 1:
     sys.exit('Cargo.toml: no version line to bump')
@@ -24,11 +41,18 @@ print(f'Cargo.toml -> {v}')
 PY
 
 export PATH="$HOME/.cargo/bin:$HOME/.bun/bin:$PATH"
-# Refreshes Cargo.lock to the new version.
+echo "+ cargo build -p kokogram-client   (refreshes Cargo.lock to the new version)"
 cargo build -p kokogram-client
-# What CI runs, and the reason this script exists: no lock drift past this line.
+echo "+ cargo build --locked -p kokogram-client   (what CI runs)"
 cargo build --locked -p kokogram-client
+echo "+ cargo test -p kokogram-ui"
 cargo test -p kokogram-ui
+
+if [ "$dry" = 1 ]; then
+  git checkout -- Cargo.toml Cargo.lock
+  echo "dry run: checks passed, Cargo.toml and Cargo.lock put back, nothing committed, tagged or pushed"
+  exit 0
+fi
 
 git add -A
 git -c user.name=74mdi -c user.email=74mdi@users.noreply.github.com commit -q -m "$ver"
