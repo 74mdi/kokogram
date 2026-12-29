@@ -1385,6 +1385,15 @@ the server says the person is, a warning dot meaning "you are offline" otherwise
 cannot be checked rather than calling them offline. `presence.test.ts` covers each case, including the group, which is not
 a person who can be around.
 
+## The desktop drew everyone offline too
+
+The same defect the web had, on the machine: a grey dot beside every direct chat whenever the socket dropped, and a header
+chip reading "offline" for a person the app had simply stopped hearing about. The phone's rule was already written down
+(`android/app/src/main/java/app/kokogram/Chat.kt`, `presenceDot`), so the desktop follows it now - no socket means the dot
+says this machine is offline, and a dot is drawn for a person only when the core says they are here. The rule is a pure
+function with a test (`a_dropped_socket_says_you_are_offline_rather_than_calling_everyone_offline`); the drawing itself was
+not looked at, and no desktop run of it exists.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

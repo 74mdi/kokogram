@@ -1850,10 +1850,14 @@ impl App {
         container(form).center(Fill).padding(SPACE_4).into()
     }
 
-    /// A small dot: green when the user has a live socket, grey when not.
-    fn presence_dot<'a>(&self, online: bool) -> Element<'a, Msg> {
+    /// A small dot: green when they are here, a warning when it is this app that has no socket. Nothing is drawn in the
+    /// case where nothing is known - see `presence`.
+    fn presence_dot<'a>(&self, presence: Presence) -> Element<'a, Msg> {
         let p = self.pal();
-        let col = if online { p.ok } else { p.ink3 };
+        let col = match presence {
+            Presence::Here => p.ok,
+            Presence::YouOffline => p.warn,
+        };
         container(space()).width(8).height(8).style(move |_| container::Style { background: flat(col), border: Border { radius: 4.0.into(), ..Default::default() }, ..Default::default() }).into()
     }
 
@@ -1907,7 +1911,9 @@ impl App {
                 r = r.push(iced::widget::image(h).width(32).height(32).content_fit(iced::ContentFit::Cover).border_radius(6.0));
             }
             if c.kind == ChatKind::Dm {
-                r = r.push(self.presence_dot(self.core.user_online(&c.peer)));
+                if let Some(pd) = presence(self.online, true, self.core.user_online(&c.peer)) {
+                    r = r.push(self.presence_dot(pd));
+                }
             }
             if c.pinned {
                 r = r.push(icon(PIN, 14.0, p.ink3));
@@ -2143,7 +2149,15 @@ impl App {
             t = t.push(text(peer.clone()).size(TEXT_XS).color(p.ink3));
         }
         if !self_chat && !group {
-            t = t.push(container(text(if online { "online" } else { "offline" }).size(TEXT_XS).color(if online { p.ok } else { p.ink3 })).padding([1.0, 6.0]).style(move |_| container::Style { background: flat(p.surface2), border: Border { radius: 8.0.into(), ..Default::default() }, ..Default::default() }));
+            match presence(self.online, true, online) {
+                Some(Presence::Here) => {
+                    t = t.push(container(text("online").size(TEXT_XS).color(p.ok)).padding([1.0, 6.0]).style(move |_| container::Style { background: flat(p.surface2), border: Border { radius: 8.0.into(), ..Default::default() }, ..Default::default() }));
+                }
+                Some(Presence::YouOffline) => {
+                    t = t.push(container(text("you are offline").size(TEXT_XS).color(p.warn)).padding([1.0, 6.0]).style(move |_| container::Style { background: flat(p.surface2), border: Border { radius: 8.0.into(), ..Default::default() }, ..Default::default() }));
+                }
+                None => {}
+            }
         }
         head = head.push(t.width(Fill));
         if group {
@@ -2732,6 +2746,25 @@ fn chat_order(a: &kokogram_client_core::ChatInfo, b: &kokogram_client_core::Chat
 }
 
 /// What a chat row draws for waiting messages: the count, and whether it is drawn quietly. Muting is about sound: a
+/// What a presence dot may say, or `None` for no dot at all.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Presence {
+    /// This app has no socket, so it knows nothing about anyone else. A fact about this machine, not about them.
+    YouOffline,
+    /// The core knows they are here.
+    Here,
+}
+
+/// The phone's rule (android Chat.kt, `presenceDot`), in the same order: no socket means nothing is known about anyone
+/// else, so a grey dot would be a claim about them made out of our own silence; and where nothing is known nothing is
+/// drawn, because a dot that means nothing is worse than no dot.
+fn presence(connected: bool, is_dm: bool, peer_online: bool) -> Option<Presence> {
+    if !connected {
+        return Some(Presence::YouOffline);
+    }
+    (is_dm && peer_online).then_some(Presence::Here)
+}
+
 /// muted chat still says how many messages are waiting, so an unread chat never looks empty.
 fn unread_badge(unread: i64, muted: bool) -> Option<(String, bool)> {
     (unread > 0).then(|| (unread.to_string(), muted))
@@ -2780,6 +2813,17 @@ mod panel_tests {
             vec![2, 4, 3, 1, 5],
             "note to self, then pinned, then the most recently active, and creation order for a chat with no activity"
         );
+    }
+
+    #[test]
+    fn a_dropped_socket_says_you_are_offline_rather_than_calling_everyone_offline() {
+        // The list used to draw a grey dot for every chat, so losing the socket made every person in it look gone. What
+        // is true is that this machine has no connection; a dot is drawn only for someone the core says is here.
+        assert_eq!(presence(false, true, true), Some(Presence::YouOffline));
+        assert_eq!(presence(false, true, false), Some(Presence::YouOffline));
+        assert_eq!(presence(true, true, true), Some(Presence::Here));
+        assert_eq!(presence(true, true, false), None, "nothing is known about someone the server does not list");
+        assert_eq!(presence(true, false, true), None, "a group is not a person who can be around");
     }
 
     #[test]
