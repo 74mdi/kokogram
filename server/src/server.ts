@@ -32,7 +32,8 @@ export function serve(db: Db, opts: AppOptions & { hostname?: string; port: numb
     websocket,
   });
   // Undelivered mail expires after 30 days so the database stays small.
-  const sweep = setInterval(() => db.sweepMailbox(MAIL_TTL_MS), 60 * 60 * 1000);
+  const ttl = (opts.mailboxDays ?? MAILBOX_DAYS_DEFAULT) * 24 * 60 * 60 * 1000;
+  const sweep = setInterval(() => db.sweepMailbox(ttl), 60 * 60 * 1000);
   sweep.unref();
   return { server, app };
 }
@@ -50,5 +51,25 @@ function logRequest(method: string, path: string, status: number, ms: number) {
   console.error(`${method} ${path} ${status} ${ms.toFixed(1)}ms`);
 }
 
+/**
+ * How long undelivered envelopes are kept, in days, unless the deployment says otherwise. Thirty days is the default and
+ * the number the hosted server uses; KOKOGRAM_MAILBOX_DAYS changes it. The limit is a policy, so it is written down in
+ * docs/decisions.md as well as here.
+ */
+export const MAILBOX_DAYS_DEFAULT = 30;
+
 /** Undelivered envelopes are kept this long, then deleted. */
-export const MAIL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const MAIL_TTL_MS = MAILBOX_DAYS_DEFAULT * 24 * 60 * 60 * 1000;
+
+/**
+ * The window from KOKOGRAM_MAILBOX_DAYS. Anything that is not a whole number of days is refused rather than guessed at: a
+ * typo that silently kept mail for a year, or for none, is worse than a server that will not start.
+ */
+export function mailboxDays(raw: string | undefined): number {
+  if (raw === undefined || raw.trim() === "") return MAILBOX_DAYS_DEFAULT;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) {
+    throw new Error(`KOKOGRAM_MAILBOX_DAYS must be a whole number of days, at least 1 (got ${JSON.stringify(raw)})`);
+  }
+  return n;
+}

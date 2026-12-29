@@ -1446,6 +1446,18 @@ what happens to messages instead. Putting the constant back makes that test fail
 What is not covered: that the service actually swaps the notification on those events. That is wiring, and the JVM suite has
 no harness for a foreground service; the emulator job is where it could be driven, and nothing drives it there yet.
 
+## The mailbox window was already there; the number was not written down
+
+Undelivered mail expires after thirty days, swept hourly (`MAIL_TTL_MS`, `sweepMailbox`, wired in `server.ts`), and the public
+site says so. What was missing was that the number was a constant: a deployment could not choose a different window, and
+nothing but one line on the site said what the limit was. It is `KOKOGRAM_MAILBOX_DAYS` now, thirty by default, and a value
+that is not a whole number of days stops the server at startup instead of being guessed at. `units.test.ts` covers the
+setting and the sweep both ways: a sweep with the real window keeps what is inside it, and the parser refuses `0`, `-3`,
+`week` and `2.5`.
+
+The reason it is written down in `docs/decisions.md` as well as in the code: expiry drops mail without anyone being told it
+existed, and a limit a person cannot find is a limit that gets discovered the hard way.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

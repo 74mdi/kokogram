@@ -1215,3 +1215,16 @@ dropping it means the server deletes its only copy, and the person is left with 
 something was sent to them. So an envelope that fails on a key change stays unacknowledged and held in memory: the server
 still has it if the tab reloads first, and accepting the new number opens it at once. The same rule the phone and the
 desktop follow, for the same reason.
+
+### Undelivered mail expires, and the window is a number, not a secret
+
+A message to a device that never comes back - a phone that was reinstalled, a laptop that was wiped - sits in that device's
+mailbox until something collects it. Left alone it would sit there forever, so it expires: thirty days by default, swept
+hourly, and the window is `KOKOGRAM_MAILBOX_DAYS` for a deployment that wants a different one. A value that is not a whole
+number of days is refused at startup rather than guessed at, because a typo that silently kept mail for a year, or for none,
+is worse than a server that will not start.
+
+Expiry changes nothing a sender is told. The only marker a sender's client draws is "read", and that comes from the
+recipient's own client sending a receipt - no client claims delivery to a device, so nothing becomes less true when a
+mailbox is swept. What it does mean is that mail can be dropped without the person ever being told it existed, which is why
+a new device says so once, on the account that has older devices.

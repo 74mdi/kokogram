@@ -15,6 +15,8 @@ export interface AppOptions {
   fetcher?: typeof fetch;
   /** How many accounts one address may make in a row. Five by default; a test server that signs up several accounts sets it higher. */
   regBurst?: number;
+  /** How many days undelivered mail is kept. Thirty unless the deployment sets KOKOGRAM_MAILBOX_DAYS. */
+  mailboxDays?: number;
 }
 
 export class App {

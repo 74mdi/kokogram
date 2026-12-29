@@ -5,6 +5,7 @@ import { normalizeUsername, passwordOk, utf8Len } from "../src/core.ts";
 import { Limiter } from "../src/limit.ts";
 import { Cors } from "../src/cors.ts";
 import { afterEnvelopes } from "../src/push.ts";
+import { mailboxDays } from "../src/server.ts";
 import { Db, DbError } from "../src/db.ts";
 
 const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
@@ -255,9 +256,24 @@ describe("db", () => {
     expect(db.envelope(second[0]!.id)?.body).toBe("two");
     db.ackMailbox(device, [first[0]!.id]);
     expect(db.mailboxFor(device).map((m) => m.body)).toEqual(["two"]);
+    // A sweep with the real window keeps mail that is inside it.
+    expect(db.sweepMailbox(30 * 24 * 60 * 60 * 1000)).toBe(0);
+    expect(db.mailboxFor(device).map((m) => m.body)).toEqual(["two"]);
     // Same-millisecond inserts are not older than a 0 ms TTL; -1 sweeps all.
     db.sweepMailbox(-1);
     expect(db.mailboxFor(device)).toEqual([]);
+  });
+
+  test("the mailbox window is a setting, and a bad one is refused rather than guessed at", () => {
+    expect(mailboxDays(undefined)).toBe(30);
+    expect(mailboxDays("")).toBe(30);
+    expect(mailboxDays("7")).toBe(7);
+    expect(mailboxDays("365")).toBe(365);
+    // A typo must not silently keep mail for a year, or for no time at all: the server refuses to start instead.
+    expect(() => mailboxDays("0")).toThrow(/at least 1/);
+    expect(() => mailboxDays("-3")).toThrow(/at least 1/);
+    expect(() => mailboxDays("week")).toThrow(/whole number/);
+    expect(() => mailboxDays("2.5")).toThrow(/whole number/);
   });
 
   test("a database made by this schema reopens with its data", async () => {
