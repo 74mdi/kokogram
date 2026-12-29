@@ -144,7 +144,7 @@ jobs:
   # Compile only, on every push to main. No simulator, no tests: it answers one question, does the app still build, and it
   # answers it in minutes rather than at the next tag. The simulator run and the packaged app stay where they were.
   compile:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -157,9 +157,10 @@ jobs:
           xcodebuild -project kokogram.xcodeproj -scheme kokogram -sdk iphonesimulator -configuration Debug -derivedDataPath build-compile CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
 
   tests:
-    # Everything except a push to main: a tag (the release calls this), a pull request, the night, or a hand run that
-    # did not ask for the packaged app. A job that never runs is not a passing job, which is why a tag still runs these.
-    if: (!startsWith(github.ref, 'refs/heads/main')) && (github.event_name != 'workflow_dispatch' || !inputs.package)
+    # Everything except a push to a branch: a tag push (which is how the release calls this), a pull request, the night, or
+    # a hand run that did not ask for the packaged app. The first version of this excluded every push and so skipped the
+    # tests on a tag and on a hand run; the ref is what tells the two kinds of push apart, not the event name.
+    if: (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/v')) && (github.event_name != 'workflow_dispatch' || !inputs.package)
     # macos-15, for the same reason as the packaged app above: macos-13 is retired, and a retired label queues for ever.
     # The tests need a simulator and an Xcode, both of which macos-15 has; the earlier move to Intel was working around
     # arm64 capacity, which is not what is stopping this job now.
