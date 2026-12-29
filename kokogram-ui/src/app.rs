@@ -385,6 +385,9 @@ enum Msg {
     PwNext(String),
     DialogOk,
     DialogCancel,
+    /// A click beside a dialog. Different from the card's own close control: a refusal holds the card against this, so a
+    /// stray click cannot take the only explanation of why the chat was not made.
+    DialogOutside,
     Done(Result<(), CoreError>),
     Chat(Result<i64, CoreError>),
     GroupMembers(String),
@@ -754,6 +757,11 @@ impl App {
 
     fn me(&self) -> String {
         self.core.session_info().map(|s| s.username).unwrap_or_default()
+    }
+
+    /// Whether the card on screen is holding a refusal, which is the one case a click beside it does not close.
+    fn refusal_holds_card(&self) -> bool {
+        self.dialog == Some(Dialog::NewChat) && self.new_chat_error.is_some()
     }
 
     fn save_panels(&self) {
@@ -1360,7 +1368,18 @@ impl App {
                 let core = self.core.clone();
                 return Task::perform(async move { core.open_chat(&name).await }, Msg::Chat);
             }
-            Msg::DialogCancel => self.dialog = None,
+            Msg::DialogCancel => {
+                self.dialog = None;
+                self.new_chat_error = None;
+            }
+            // A card holding a refusal is not closed by a click beside it: the refusal has nowhere else to live, and the
+            // card's own close control is one click away for a person who is done with it.
+            Msg::DialogOutside => {
+                if !self.refusal_holds_card() {
+                    self.dialog = None;
+                    self.new_chat_error = None;
+                }
+            }
             Msg::BubbleMenu(m) => {
                 self.msg_menu = m;
                 self.menu_at = pointer();
@@ -1381,7 +1400,10 @@ impl App {
                 if self.msg_menu.is_some() {
                     self.msg_menu = None;
                 } else if self.dialog.is_some() {
-                    self.dialog = None;
+                    if !self.refusal_holds_card() {
+                        self.dialog = None;
+                        self.new_chat_error = None;
+                    }
                 } else if self.copied.is_some() {
                     self.copied = None;
                 } else if self.notice.is_some() {
@@ -2859,11 +2881,12 @@ impl App {
             Dialog::Settings => unreachable!(),
         }
         let card = container(card).style(move |_| container::Style { background: flat(p.surface), border: Border { radius: r_lg().into(), ..Default::default() }, shadow: iced::Shadow { color: Color { a: 0.35, ..Color::BLACK }, offset: iced::Vector::new(0.0, 16.0), blur_radius: 48.0 }, ..Default::default() });
-        // A dialog is modal: any click outside it only closes it, nothing behind it runs.
+        // A dialog is modal: any click outside it only closes it, nothing behind it runs. A refusal holds the card, so
+        // this is a request to close rather than a close.
         mouse_area(container(mouse_area(card).on_press(Msg::Keep).on_right_press(Msg::Keep).on_middle_press(Msg::Keep)).center(Fill).style(move |_| fill(p.scrim)))
-            .on_press(Msg::DialogCancel)
-            .on_right_press(Msg::DialogCancel)
-            .on_middle_press(Msg::DialogCancel)
+            .on_press(Msg::DialogOutside)
+            .on_right_press(Msg::DialogOutside)
+            .on_middle_press(Msg::DialogOutside)
             .into()
     }
 }
