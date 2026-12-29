@@ -143,7 +143,10 @@ await new Promise((r) => setTimeout(r, 2000));
 // Extracted rather than mounted: a CI runner has no FUSE, and the extraction is what the AppImage offers for exactly that.
 execSync(`chmod +x ${APPIMAGE} && rm -rf /tmp/appimg squashfs-root && ${APPIMAGE} --appimage-extract >/dev/null 2>&1 && mv squashfs-root /tmp/appimg`, { stdio: 'pipe' });
 execSync('mkdir -p /tmp/deskhome', { stdio: 'pipe' });
-const app = spawn('/tmp/appimg/AppRun', [], { env: { ...process.env, DISPLAY, HOME: '/tmp/deskhome' }, stdio: 'ignore' });
+// Detached, so the app is in a process group of its own: the AppImage execs `kokogram`, so killing the pid we
+// launched leaves the real app running, and the next drive on this display finds a signed-in window that is not
+// its own. Killing the group does not depend on what the process ends up being called.
+const app = spawn('/tmp/appimg/AppRun', [], { env: { ...process.env, DISPLAY, HOME: '/tmp/deskhome' }, stdio: 'ignore', detached: true });
 await new Promise((r) => setTimeout(r, 6000));
 const win = sh("xdotool search --sync --onlyvisible --name '[Kk]okogram' | tail -1").trim();
 console.log('desktop window', win);
@@ -187,7 +190,7 @@ await untilDot(NONE, 20000, 'the dot to go once the peer is gone');
 shot('desktop-3-unknown');
 console.log('took desktop-3-unknown.png');
 
-app.kill('SIGKILL');
+try { process.kill(-app.pid, 'SIGKILL'); } catch { /* already gone */ }
 xvfb.kill('SIGKILL');
 await browser.close();
 await stopServer();

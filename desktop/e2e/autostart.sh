@@ -29,9 +29,8 @@ ENTRY="$HOME_DIR/.config/autostart/kokogram.desktop"
 mkdir -p "$SHOT"
 export DISPLAY=:99
 pkill -f 'Xvfb :99' 2>/dev/null
-pkill -x AppRun 2>/dev/null
-pkill -x kokogram-client 2>/dev/null
-sleep 1
+source "$(cd "$(dirname "$0")" && pwd)/app.sh"
+app_kill_strays
 rm -f /tmp/.X99-lock
 Xvfb :99 -screen 0 900x700x24 >/dev/null 2>&1 &
 XVFB=$!
@@ -47,8 +46,7 @@ curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"autodev","p
 
 # The app writes into its own HOME, so the entry lands somewhere this script owns and nothing touches the real one.
 start_app() {
-  HOME="$HOME_DIR" "$BIN" >"$SHOT/app-$1.log" 2>&1 &
-  APP=$!
+  app_start "$HOME_DIR" "$SHOT/app-$1.log" >/dev/null
   sleep 7
   local win
   win=$(xdotool search --sync --onlyvisible --name '[Kk]okogram' | tail -1)
@@ -131,7 +129,7 @@ else
   fi
 fi
 
-kill $APP 2>/dev/null; wait $APP 2>/dev/null; sleep 2
+app_kill; sleep 2
 if start_app 2; then
 scrot -o "$SHOT/$LABEL-3-after-restart.png"
 # The switch's own colour is the only place the reading shows, so it is compared against the same crop with the switch off.
@@ -173,7 +171,7 @@ if [ -e "$ENTRY" ]; then say "4 FAIL: the switch is off and the entry is still t
 
 fi
 fi
-kill $APP $SRV $XVFB 2>/dev/null
+app_kill; kill $SRV $XVFB 2>/dev/null
 wait 2>/dev/null
 rm -rf "$HOME_DIR" "$DB"
 echo "shots in $SHOT"

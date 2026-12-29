@@ -34,9 +34,8 @@ export DISPLAY=:99
 pkill -f 'Xvfb :99' 2>/dev/null
 # By process name, not by command line: `pkill -f kokogram` also matches the shell that ran this script, and takes the
 # run down with it.
-pkill -x AppRun 2>/dev/null
-pkill -x kokogram-client 2>/dev/null
-sleep 1
+source "$(cd "$(dirname "$0")" && pwd)/app.sh"
+app_kill_strays
 # A display left behind by an interrupted run keeps its lock, and Xvfb then exits without saying so.
 rm -f /tmp/.X99-lock
 Xvfb :99 -screen 0 900x700x24 >/dev/null 2>&1 &
@@ -77,8 +76,7 @@ click() { xdotool mousemove "$1" "$2" click 1; }
 type() { xdotool type --delay 40 "$1"; }
 send() { "$SEND" http://127.0.0.1:18099 peerdev deskdev "$1" 2>/dev/null | grep -E '^read:|^unread:'; }
 
-HOME=/tmp/homeA PATH=/tmp/fakebin:$PATH "$BIN" >/tmp/notif-app.log 2>&1 &
-APP=$!
+PGA=$(app_start /tmp/homeA /tmp/notif-app.log PATH="/tmp/fakebin:$PATH")
 sleep 6
 WA=$(xdotool search --onlyvisible --name '[Kk]okogram' | tail -1)
 xdotool windowmove "$WA" 0 0
@@ -97,7 +95,7 @@ sleep 15
 scrot -o "$SHOT/$LABEL-0-signed-in.png"
 if python3 "$here/signin.py" present "$SHOT/$LABEL-0-signed-in.png"; then
   echo "sign-in did not happen: the sign-in form is still on screen, so nothing below would be testing the notification rule"
-  kill $APP 2>/dev/null
+  app_kill "$PGA"
   exit 1
 fi
 # A device that has just signed in is told once about the account's other devices; that line covers the top of the list.
@@ -128,7 +126,7 @@ EOF
 echo "the header changed after the click: $LANDED"
 if [ "$LANDED" != "yes" ]; then
   echo "the click did not open the chat, so the rest of this run would prove nothing"
-  kill $APP 2>/dev/null
+  app_kill "$PGA"
   exit 1
 fi
 : > /tmp/notify.log
@@ -139,8 +137,7 @@ echo "notified=$B_NOTIFY $B_READ"
 scrot -o "$SHOT/$LABEL-3-open-message.png"
 
 echo "== C: the window in the background, that chat still open"
-HOME=/tmp/homeB PATH=/tmp/fakebin:$PATH "$BIN" >/tmp/notif-app2.log 2>&1 &
-APP2=$!
+PGB=$(app_start /tmp/homeB /tmp/notif-app2.log PATH="/tmp/fakebin:$PATH")
 sleep 5
 WB=$(xdotool search --onlyvisible --name '[Kk]okogram' | tail -1)
 xdotool windowmove "$WB" 300 100
@@ -157,4 +154,4 @@ echo "== $LABEL"
 echo "A nothing open:            notified=$A_NOTIFY (want >=1)  $A_READ (want unread)"
 echo "B open and focused:        notified=$B_NOTIFY (want 0)    $B_READ (want read)"
 echo "C open, in the background: notified=$C_NOTIFY (want >=1)  $C_READ (want unread)"
-kill $APP $APP2 2>/dev/null
+app_kill "$PGA"; app_kill "$PGB"

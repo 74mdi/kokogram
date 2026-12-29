@@ -59,3 +59,38 @@ jobs:
           name: desktop-presence
           path: web/shots/*.png
           if-no-files-found: warn
+
+  # The error toast, in a job of its own: its drive reads the sign-in form off the screen, and on a display shared with the
+  # other drives it found a window an earlier step had left behind. Its own runner means its own display. It needs no
+  # browser and no web build, so it is the cheapest job here.
+  toast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool scrot python3-pil libgl1-mesa-dri libegl1 libxkbcommon-x11-0
+      - name: the app a person downloads
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p /tmp/dl
+          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" --pattern '*AppImage' --dir /tmp/dl
+          chmod +x /tmp/dl/*.AppImage
+          ls -l /tmp/dl
+      - name: the toast's ways out
+        env:
+          BIN: /tmp/appimg/AppRun
+          LABEL: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/appimg squashfs-root
+          /tmp/dl/*.AppImage --appimage-extract >/dev/null 2>&1
+          mv squashfs-root /tmp/appimg
+          ./desktop/e2e/toast.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-toast
+          path: |
+            /tmp/desk-toast/*.png
+            /tmp/desk-toast/*.log
+          if-no-files-found: warn

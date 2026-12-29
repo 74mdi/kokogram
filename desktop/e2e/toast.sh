@@ -36,8 +36,8 @@ ROOT=$(cd "$HERE/../.." && pwd)
 mkdir -p "$SHOT"
 export DISPLAY=:99
 pkill -f 'Xvfb :99' 2>/dev/null
-pkill -x AppRun 2>/dev/null
-pkill -x kokogram-client 2>/dev/null
+source "$HERE/app.sh"
+app_kill_strays
 # The released AppImage runs `kokogram` once it has exec'd, not `AppRun`: a window left by an earlier drive on this display
 # is a signed-in account with a chat list, and this drive would find that window, read no form in it, and report the app as
 # broken. That is exactly what it did in desktop-shots, where three drives share one display.
@@ -83,20 +83,19 @@ SRV=$!
 for _ in $(seq 1 30); do curl -sf "http://127.0.0.1:$PORT/healthz" >/dev/null && break; sleep 1; done
 if ! curl -sf "http://127.0.0.1:$PORT/healthz" >/dev/null; then
   say "no server answered on $PORT, so nothing here would be testing the toast: $(tail -3 "$SHOT/server.log" | tr '\n' ' ')"
-  kill $APP $SRV $XVFB 2>/dev/null; exit 1
+  app_kill; kill $SRV $XVFB 2>/dev/null; exit 1
 fi
 TA=$(curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"alice","password":"password123"}' "http://127.0.0.1:$PORT/api/register" | python3 -c "import json,sys;print(json.load(sys.stdin)['token'])" 2>/dev/null)
 if [ -z "${TA:-}" ]; then
   say "the server refused the registration, so nothing here would be testing the toast"
-  kill $APP $SRV $XVFB 2>/dev/null; exit 1
+  app_kill; kill $SRV $XVFB 2>/dev/null; exit 1
 fi
 curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"bob","password":"password123"}' "http://127.0.0.1:$PORT/api/register" >/dev/null
 curl -s -o /dev/null -X POST -H "Authorization: Bearer $TA" "http://127.0.0.1:$PORT/api/users/bob/block"
 say "alice has blocked bob"
 
 rm -rf /tmp/home-toast; mkdir -p /tmp/home-toast
-HOME=/tmp/home-toast "$BIN" >"$SHOT/app.log" 2>&1 &
-APP=$!
+app_start /tmp/home-toast
 # The window and its form are waited for, not slept at: a released AppImage on a CI runner with software rendering takes
 # several seconds longer to draw than on the machine it was written on, and a fixed pause turned that into "the form could
 # not be read", which reads like a broken build.
@@ -108,14 +107,14 @@ for _ in $(seq 1 40); do
 done
 if [ -z "$W" ]; then
   say "no window appeared, so the app did not start: $(tail -3 "$SHOT/app.log" | tr '\n' ' ')"
-  kill $APP $SRV $XVFB 2>/dev/null; exit 1
+  app_kill; kill $SRV $XVFB 2>/dev/null; exit 1
 fi
 # More than one window means one of them is somebody else's: this drive reads the form off the screen and would take the
 # wrong one.
 windows=$(xdotool search --onlyvisible --name '[Kk]okogram' 2>/dev/null | wc -l)
 if [ "$windows" -ne 1 ]; then
   say "$windows kokogram windows are open, so this drive cannot tell which one is its own"
-  kill $APP $SRV $XVFB 2>/dev/null; exit 1
+  app_kill; kill $SRV $XVFB 2>/dev/null; exit 1
 fi
 xdotool windowmove "$W" 0 0
 xdotool windowfocus "$W" 2>/dev/null || true
@@ -128,7 +127,7 @@ for _ in $(seq 1 40); do
 done
 if [ -z "$targets" ]; then
   say "the window is up but its sign-in form never appeared, so nothing below would be testing the toast"
-  kill $APP $SRV $XVFB 2>/dev/null; exit 1
+  app_kill; kill $SRV $XVFB 2>/dev/null; exit 1
 fi
 { read -r fx1 fy1; read -r fx2 fy2; read -r fx3 fy3; read -r bx by; } <<<"$targets"
 click "$fx1" "$fy1"; xdotool key ctrl+a; type "http://127.0.0.1:$PORT"
@@ -234,7 +233,7 @@ else
   say "the toast did not come back, so Esc could not be tried"; fail=1
 fi
 
-kill $APP $SRV $XVFB 2>/dev/null
+app_kill; kill $SRV $XVFB 2>/dev/null
 wait 2>/dev/null
 rm -rf /tmp/home-toast /tmp/toast.db
 echo "frames in $SHOT"
