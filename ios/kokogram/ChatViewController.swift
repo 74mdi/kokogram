@@ -91,7 +91,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         case let .outboxChanged(id) where id == chatId: reload()
         case let .receipt(id) where id == chatId: reload()
         case let .typing(id, name) where id == chatId: showTyping(name)
-        case let .keyChanged(name): warnKeyChanged(name)
         default: break
         }
     }
@@ -141,12 +140,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         typingTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
             self?.typingLabel.isHidden = true
         }
-    }
-
-    private func warnKeyChanged(_ name: String) {
-        let a = UIAlertController(title: "\(name)'s safety number changed", message: "Messages to them are held until you accept the new number. Compare it with them first, in the chat details.", preferredStyle: .alert)
-        a.addAction(UIAlertAction(title: "ok", style: .default))
-        present(a, animated: Theme.shouldAnimate)
     }
 
     @objc private func keyboard(_ n: Notification) {

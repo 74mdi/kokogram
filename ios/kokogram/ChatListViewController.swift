@@ -112,6 +112,13 @@ final class ChatListViewController: UITableViewController {
         // "online" and a reconnect still read "offline". The core says when it changes; the line follows it.
         case .connected, .disconnected:
             refreshStatus()
+        // A key change holds every message to that person, and a message that could not be decrypted is dropped. Both
+        // were only ever shown while that chat happened to be open, so one that arrived with the list on screen said
+        // nothing at all - Android, the web and the desktop all show it wherever you are.
+        case let .keyChanged(name):
+            warn("\(name)'s safety number changed. Messages are held until you check it in the chat details.", open: name)
+        case let .decryptFailed(name):
+            warn("A message from \(name) could not be decrypted and was dropped.")
         // A chat list with no session is a screen claiming something it cannot do. Android and the web already go back
         // to the sign-in screen when the core says the session ended; this is the same, with the core's reason shown.
         case .signedOut(let reason):
@@ -120,6 +127,25 @@ final class ChatListViewController: UITableViewController {
             navigationController?.setViewControllers([login], animated: Theme.shouldAnimate)
         default: break
         }
+    }
+
+    /// One place for the things a person has to be told about, whichever screen they are on.
+    private func warn(_ text: String, open peer: String? = nil) {
+        // The list is under the chat when one is open, so the alert goes on the navigation stack rather than on the
+        // list: presenting from a controller that is not on screen is how an alert goes missing.
+        let host = navigationController ?? self
+        guard host.presentedViewController == nil else { return }
+        let a = UIAlertController(title: "kokogram", message: text, preferredStyle: .alert)
+        if let peer = peer, let chat = chats.first(where: { $0.peer == peer }) {
+            a.addAction(UIAlertAction(title: "open chat", style: .default) { [weak self] _ in
+                self?.navigationController?.pushViewController(
+                    ChatViewController(chatId: chat.id, name: ChatListViewController.title(chat)),
+                    animated: Theme.shouldAnimate,
+                )
+            })
+        }
+        a.addAction(UIAlertAction(title: "later", style: .cancel))
+        host.present(a, animated: Theme.shouldAnimate)
     }
 
     @objc private func applyTheme() {

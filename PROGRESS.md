@@ -1105,6 +1105,28 @@ iOS now goes back to the sign-in screen with the core's reason on it (`LoginView
 Proved: nothing on iOS can be run here - both changes are compile-only until the nightly job builds them. The audit itself
 is the evidence for the other four clients, and each of those already had a test or a guard from the presence work.
 
+## A held message and a dropped message, audited where each client says so
+
+A changed safety number holds every message to that person, and a message that cannot be decrypted is dropped. Both are
+things the reader has to be told about, and the question is whether the client says so wherever the person happens to be.
+
+| Client | Safety number changed | Message that could not be decrypted |
+| --- | --- | --- |
+| Android | notice, with accept on the chat details sheet | notice |
+| Web | safety-number sheet, wherever you are | notice in the chat |
+| Desktop | notice | notice |
+| iOS | **only inside that chat, and only if it was open** | **nothing at all** |
+
+iOS was the hole in both columns. Its handler lived on the chat screen, which exists only while that one conversation is
+open, so a key change that arrived with the list on screen was never shown - and the messages to that person were held
+with no indication anywhere. A message that could not be decrypted was not handled at all. Both are now on the chat list,
+which is always alive under the chat: an alert that names the person, says messages are held until the number is checked,
+and offers to open that chat; and one that says a message could not be decrypted and was dropped. The alert is presented
+on the navigation stack rather than on the list, so it still appears when a chat is open on top.
+
+Proved: nothing on iOS can be run here - this is compile-only until the nightly builds it, and the nightly is now the
+first compile of six iOS changes.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

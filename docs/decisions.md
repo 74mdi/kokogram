@@ -1164,3 +1164,11 @@ whose it is. The value is read from the core when the screen draws and again eve
 When the core reports `SignedOut`, every client returns to the sign-in screen and shows the reason the core gave. A chat
 list with no session behind it draws a state the client cannot back: it looks like a working messenger and none of its
 controls can work. The reason is shown because the person did not ask to be signed out and deserves to know why.
+
+### A message that is held or dropped has to be said out loud, on whatever screen the person is on
+
+A changed safety number holds everything to that person; a message that will not decrypt is dropped. Silence in either
+case looks like a conversation where nobody is writing, which is the worst possible reading of a delivered message that
+was thrown away. So both are announced from the screen that is always alive - the chat list - rather than from the chat
+screen that only exists while one conversation is open, and the announcement names the person and offers to open that
+chat.
