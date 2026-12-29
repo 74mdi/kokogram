@@ -37,6 +37,10 @@ export DISPLAY=:99
 pkill -f 'Xvfb :99' 2>/dev/null
 pkill -x AppRun 2>/dev/null
 pkill -x kokogram-client 2>/dev/null
+# The released AppImage runs `kokogram` once it has exec'd, not `AppRun`: a window left by an earlier drive on this display
+# is a signed-in account with a chat list, and this drive would find that window, read no form in it, and report the app as
+# broken. That is exactly what it did in desktop-shots, where three drives share one display.
+pkill -x kokogram 2>/dev/null
 # A server left behind by an interrupted run holds the port, and the health check then passes against it: every account
 # this drive creates would land in that other database. It is killed by its script name, not by the word kokogram.
 # The bracket keeps the pattern from matching this script's own command line, which contains the same words: a plain
@@ -103,6 +107,13 @@ for _ in $(seq 1 40); do
 done
 if [ -z "$W" ]; then
   say "no window appeared, so the app did not start: $(tail -3 "$SHOT/app.log" | tr '\n' ' ')"
+  kill $APP $SRV $XVFB 2>/dev/null; exit 1
+fi
+# More than one window means one of them is somebody else's: this drive reads the form off the screen and would take the
+# wrong one.
+windows=$(xdotool search --onlyvisible --name '[Kk]okogram' 2>/dev/null | wc -l)
+if [ "$windows" -ne 1 ]; then
+  say "$windows kokogram windows are open, so this drive cannot tell which one is its own"
   kill $APP $SRV $XVFB 2>/dev/null; exit 1
 fi
 xdotool windowmove "$W" 0 0
