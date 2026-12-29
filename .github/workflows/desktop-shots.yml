@@ -41,6 +41,18 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/app/ >/dev/null && break; sleep 1; done
           export KOKOGRAM_APPIMAGE="$(ls /tmp/dl/*.AppImage)"
           KOKOGRAM_E2E_SERVER=http://127.0.0.1:8080 KOKOGRAM_E2E_SITE=http://127.0.0.1:4173 KOKOGRAM_DB=/tmp/desk.db node e2e/desktop-presence.mjs
+      # The new-device line, on the desktop, from the same downloaded AppImage. Its own site port so it cannot collide with
+      # the run above; the server port is the one the released build was compiled to talk to.
+      - name: the new-device line
+        working-directory: web
+        env:
+          KOKOGRAM_APPIMAGE: /tmp/dl/kokogram-x86_64.AppImage
+        run: |
+          rm -f /tmp/deskdevice.db
+          npx vite preview --host 127.0.0.1 --port 4175 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4175/app/ >/dev/null && break; sleep 1; done
+          export KOKOGRAM_APPIMAGE="$(ls /tmp/dl/*.AppImage)"
+          KOKOGRAM_E2E_SERVER=http://127.0.0.1:8080 KOKOGRAM_E2E_SITE=http://127.0.0.1:4175 KOKOGRAM_DB=/tmp/deskdevice.db node e2e/desktop-device.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
