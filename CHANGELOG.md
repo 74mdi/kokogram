@@ -4,6 +4,20 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.9] - 2026-12-29
+
+- The chat list is ordered by activity: the note to yourself first, then pinned chats, then the chat that moved most
+  recently. It was in the order the chats were created, so the conversation you had just used sat wherever it had been
+  made. The server now keeps a chat's last activity (additively - a chat that has never moved reads as it did before), the
+  list moves the moment a message is sent or arrives rather than a refetch later, and every client sorts by the same rule.
+- A muted chat keeps its unread count, drawn quietly. Muting is about sound, and Android, the desktop and iOS were hiding
+  the count entirely, so a chat with messages waiting looked empty.
+- "Someone is typing" no longer blinks off while they are still typing: Android cleared the line after three seconds,
+  which is exactly the spacing between the frames the other side sends. It stays for five, as it already did elsewhere.
+- Archived chats have a way back on both phones. The web and the desktop could show what was archived; Android and iOS
+  hid archived chats with no way to see them, so the only control that restored one sat inside the chat that had just
+  disappeared from the list.
+
 ## [0.12.8] - 2026-12-28
 
 - A message that arrives while the app is off screen is no longer marked read. The read receipt is a claim to the other
