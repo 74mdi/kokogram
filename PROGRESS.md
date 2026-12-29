@@ -1482,3 +1482,6 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
 - The desktop does not have the new-device line: it is a native Rust client, not the web client, and a frame of the released
   0.12.16 AppImage signed in as a second device shows the chat list without it. The claim that the desktop inherits the web
   client was wrong and is corrected in the 0.12.16 notes.
+- The desktop has the new-device line now: the rule in `kokogram-ui/src/devices.rs` with three tests, asked for when a
+  session comes up and after sign-in, kept per account in the data directory beside the other flags, drawn above the chats
+  and dismissible.

@@ -1247,3 +1247,8 @@ device. It is the client's to decide because only the client knows whether it ha
 iOS carries the same rule, in the same words, drawn as an alert when the chat list opens. It is compile-only: the iOS
 client has never been run against a server here, so the nightly build proves it compiles and nothing proves the screen.
 That is the label every iOS change carries, and leaving iOS out would mean it never gets anything.
+
+The desktop is a client of its own (`kokogram-ui`), not the web client in a window: the new-device line had to be written
+there too, which is how it was found that 0.12.16's notes claimed the desktop inherited it. It now asks the server for the
+device list when a session comes up, keeps the per-account mark beside its other flags in the data directory, and draws the
+line above the chats with the same words as the other clients.

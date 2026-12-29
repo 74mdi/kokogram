@@ -265,6 +265,8 @@ struct App {
     last_sent: Option<(String, String)>,
     /// Account data loaded while settings are open.
     devices: Vec<DeviceInfo>,
+    /// The new-device line, while it is being shown. Cleared when dismissed, and never set twice for the same account.
+    device_notice: Option<&'static str>,
     blocked: Vec<String>,
     privacy: (bool, bool, bool),
     show_archived: bool,
@@ -384,6 +386,9 @@ enum Msg {
     /// Block this person, so their messages stop arriving here.
     Block(String),
     Devices(Result<Vec<DeviceInfo>, CoreError>),
+    /// The device list, asked for when a session comes up: it is what the new-device line is made of.
+    OtherDevices(Result<Vec<DeviceInfo>, CoreError>),
+    DismissDeviceNotice,
     Blocked(Vec<String>),
     PrivacyGot((bool, bool, bool)),
     SetPrivacy(u8, bool),
@@ -632,11 +637,12 @@ impl App {
             notice_since: None,
             last_sent: None,
             devices: vec![],
+            device_notice: None,
             blocked: vec![],
             privacy: (true, true, true),
             show_archived: false,
         };
-        let mut t = Task::batch([app.first_chat(), app.sync_pull(), Task::done(Msg::TrayInit)]);
+        let mut t = Task::batch([app.first_chat(), app.sync_pull(), app.other_devices_task(), Task::done(Msg::TrayInit)]);
         if update::current().is_some() && app.updates {
             match update::staged(&dir) {
                 Some(v) => app.upd = Upd::Staged(v),
@@ -682,6 +688,15 @@ impl App {
         let ap = self.ap;
         let accent = ap.accent.map(hex).unwrap_or_default();
         Task::perform(async move { core.appearance_set(ap.theme.name(), ap.shape.name(), &accent).await }, |_| Msg::Tick)
+    }
+
+    /// Asks which devices are on the account, once a session is up. Nothing to ask before that.
+    fn other_devices_task(&self) -> Task<Msg> {
+        if !self.signed_in {
+            return Task::none();
+        }
+        let core = self.core.clone();
+        Task::perform(async move { core.devices().await }, Msg::OtherDevices)
     }
 
     /// Reads the account's appearance. Last write wins: the server's value replaces the local one.
@@ -925,7 +940,7 @@ impl App {
                         self.phrase = self.core.recovery_phrase();
                         self.phrase_pending = self.core.recovery_unconfirmed();
                         self.state = self.core.state();
-                        return Task::batch([self.first_chat(), self.sync_pull()]);
+                        return Task::batch([self.first_chat(), self.sync_pull(), self.other_devices_task()]);
                     }
                     Err(e) => self.notice = Some(err(e)),
                 }
@@ -1396,6 +1411,25 @@ impl App {
                 return Task::perform(async move { core.unblock(&name).await }, Msg::Done);
             }
             Msg::Devices(r) => self.devices = r.unwrap_or_default(),
+            Msg::OtherDevices(r) => {
+                // A server that will not say leaves this silent: a warning about a device the person may not have is
+                // worse than the silence it warns about.
+                let others = match r {
+                    Ok(list) => list.iter().filter(|d| !d.current).count(),
+                    Err(_) => 0,
+                };
+                let me = self.me();
+                if !me.is_empty() {
+                    let told = flag(&data_dir(), &format!("devices_told-{me}"), false);
+                    if let Some(line) = crate::devices::other_device_notice(others, told) {
+                        self.device_notice = Some(line);
+                        // Written when it is shown, not when it is dismissed: a line a person closes the window on has
+                        // still been said, and saying it again on every launch is what "once" rules out.
+                        save_flag(&format!("devices_told-{me}"), true);
+                    }
+                }
+            }
+            Msg::DismissDeviceNotice => self.device_notice = None,
             Msg::Blocked(v) => self.blocked = v,
             Msg::PrivacyGot(v) => self.privacy = v,
             Msg::SetPrivacy(which, on) => {
@@ -1949,7 +1983,40 @@ impl App {
         profile = profile.push(text(me.clone()).size(TEXT_SM).color(user_color(p, &me)).wrapping(text::Wrapping::None));
         let foot = row![profile.width(Fill), self.conn_pill(), self.ibtn_at(SETTINGS, "settings", Some(Msg::OpenDialog(Dialog::Settings)), tooltip::Position::Top), self.ibtn_at(LOGOUT, "sign out", Some(Msg::SignOut), tooltip::Position::Top)].align_y(iced::Center).padding([SPACE_2, SPACE_3]);
         let w: Length = if phone { Fill } else { self.panel_w().into() };
-        container(column![container(head).padding([SPACE_1, SPACE_2]), scrollable(container(list).padding([0.0, SPACE_2])).height(Fill), foot]).width(w).height(Fill).style(move |_| fill(p.surface)).into()
+        let mut pane = column![container(head).padding([SPACE_1, SPACE_2])];
+        if let Some(line) = self.device_notice {
+            pane = pane.push(self.device_notice_row(line));
+        }
+        pane = pane.push(scrollable(container(list).padding([0.0, SPACE_2])).height(Fill)).push(foot);
+        container(pane).width(w).height(Fill).style(move |_| fill(p.surface)).into()
+    }
+
+    /// The new-device line: what the account's other device means, said once above the chats, and dismissible.
+    fn device_notice_row(&self, line: &'static str) -> Element<'_, Msg> {
+        let p = self.pal();
+        container(
+            row![
+                text(line).size(TEXT_XS).color(p.ink).width(Fill),
+                button(icon(CLOSE, SIZE_ICON, p.ink3))
+                    .on_press(Msg::DismissDeviceNotice)
+                    .padding(4)
+                    .style(move |_, st| button::Style {
+                        background: matches!(st, button::Status::Hovered | button::Status::Pressed)
+                            .then(|| Background::Color(Color { a: 0.12, ..p.ink })),
+                        border: Border { radius: r_sm().into(), ..Default::default() },
+                        ..Default::default()
+                    }),
+            ]
+            .spacing(SPACE_2)
+            .align_y(iced::Center),
+        )
+        .padding([SPACE_2, SPACE_3])
+        .style(move |_| container::Style {
+            background: flat(p.surface2),
+            border: Border { radius: r_md().into(), ..Default::default() },
+            ..Default::default()
+        })
+        .into()
     }
 
     fn conn_pill(&self) -> Element<'_, Msg> {

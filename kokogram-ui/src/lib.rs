@@ -7,6 +7,7 @@ mod tray;
 mod tray;
 pub mod anim;
 pub mod appearance;
+pub mod devices;
 pub mod icons;
 pub mod identity;
 pub mod tokens;
