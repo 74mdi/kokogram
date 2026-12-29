@@ -83,11 +83,23 @@ sleep 6
 WA=$(xdotool search --onlyvisible --name '[Kk]okogram' | tail -1)
 xdotool windowmove "$WA" 0 0
 xdotool windowfocus "$WA" 2>/dev/null || true
-click 550 262; xdotool key ctrl+a; type 'http://127.0.0.1:18099'
-click 550 338; xdotool key ctrl+a; type 'deskdev'
-click 550 390; xdotool key ctrl+a; type 'password123'
-click 550 466
+# The sign-in form is found in a screenshot: the window fits the display, so its rows move with the screen, and the
+# coordinates this used to click moved with them. A missed click here used to surface later as "no notification".
+scrot -o "$SHOT/$LABEL-0-signin.png"
+targets=$(python3 "$here/signin.py" targets "$SHOT/$LABEL-0-signin.png") || {
+  echo "the sign-in form could not be read off the screen, so nothing below would be testing the notification rule"; kill $APP 2>/dev/null; exit 1; }
+{ read -r fx1 fy1; read -r fx2 fy2; read -r fx3 fy3; read -r bx by; } <<<"$targets"
+click "$fx1" "$fy1"; xdotool key ctrl+a; type 'http://127.0.0.1:18099'
+click "$fx2" "$fy2"; xdotool key ctrl+a; type 'deskdev'
+click "$fx3" "$fy3"; xdotool key ctrl+a; type 'password123'
+click "$bx" "$by"
 sleep 15
+scrot -o "$SHOT/$LABEL-0-signed-in.png"
+if python3 "$here/signin.py" present "$SHOT/$LABEL-0-signed-in.png"; then
+  echo "sign-in did not happen: the sign-in form is still on screen, so nothing below would be testing the notification rule"
+  kill $APP 2>/dev/null
+  exit 1
+fi
 # A device that has just signed in is told once about the account's other devices; that line covers the top of the list.
 click "$NOTICE_X" "$NOTICE_Y"
 sleep 2

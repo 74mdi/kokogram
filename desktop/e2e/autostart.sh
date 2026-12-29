@@ -101,64 +101,11 @@ say() { echo "$1"; }
 FIELD_RGB="36,36,35"
 ACCENT_RGB="143,180,232"
 
-# Both readers below share this: the rows of the picture that are mostly one colour, grouped into bands. A row counts
-# when at least `mincount` of its pixels match, which is what makes a row through the middle of a field still a field
-# row: its text takes pixels out of the run without taking the field away.
-scan_py() {
-  cat <<'SCANPY'
-import sys
-from PIL import Image
-
-path, field, accent = sys.argv[1], [int(v) for v in sys.argv[2].split(',')], [int(v) for v in sys.argv[3].split(',')]
-
-def near(p, c, tol=6):
-    return all(abs(p[i] - c[i]) <= tol for i in range(3))
-
-def accent_like(p):
-    # The button's fill moves with its state: it reads (143,180,232) at rest and (153,186,233) under the pointer. An
-    # exact colour matched one of those and missed the other, so the test is the light blue itself, not a value of it.
-    r, g, b = p
-    return 120 <= r <= 200 and 150 <= g <= 215 and b >= 200
-
-def bands(colour, mincount):
-    im = Image.open(path).convert('RGB')
-    same = accent_like if colour is accent else (lambda p: near(p, colour))
-    rows = []
-    for y in range(im.height):
-        xs = [x for x in range(im.width) if same(im.getpixel((x, y)))]
-        if len(xs) >= mincount:
-            rows.append((y, min(xs), max(xs)))
-    out = []
-    for y, a, b in rows:
-        if out and y - out[-1][-1][0] <= 2:
-            out[-1].append((y, a, b))
-        else:
-            out.append([(y, a, b)])
-    return [(min(r[0] for r in g), max(r[0] for r in g), min(r[1] for r in g), max(r[2] for r in g)) for g in out]
-SCANPY
-}
-
-form_targets() {
-  { scan_py; cat <<'MAINPY'
-fields = bands(field, 200)
-button = bands(accent, 250)
-if len(fields) < 3 or not button:
-    sys.exit(1)
-for top, bottom, left, right in fields[:3]:
-    print((left + right) // 2, (top + bottom) // 2)
-top, bottom, left, right = button[0]
-print((left + right) // 2, (top + bottom) // 2)
-MAINPY
-  } | python3 - "$1" "$FIELD_RGB" "$ACCENT_RGB"
-}
-
-# The same reading as a yes/no: three field bands and a wide accent band mean the login screen is still up.
-form_present() {
-  { scan_py; cat <<'MAINPY'
-sys.exit(0 if len(bands(field, 200)) >= 3 and len(bands(accent, 250)) >= 1 else 1)
-MAINPY
-  } | python3 - "$1" "$FIELD_RGB" "$ACCENT_RGB"
-}
+# The sign-in screen's fields and button are read off the screenshot rather than typed in as coordinates; signin.py says
+# why, and the same file drives the notification e2e.
+HERE=$(cd "$(dirname "$0")" && pwd)
+form_targets() { python3 "$HERE/signin.py" targets "$1"; }
+form_present() { python3 "$HERE/signin.py" present "$1"; }
 
 if start_app 1; then
 scrot -o "$SHOT/$LABEL-1-untouched.png"
