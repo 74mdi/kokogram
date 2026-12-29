@@ -1510,3 +1510,10 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
   looked ordinary and offered to block again. The chat now says "You blocked X. Their messages are refused." with an
   unblock link, the list is fetched when a session comes up, and the toast that repeated the sentence over the composer
   is gone.
+- The window opened at 1100x720 whatever the screen was. With a window manager that is the manager's problem and it fits
+  the window; without one (a bare X session, a kiosk, the desktop's own Xvfb drives) the right-hand controls sat off the
+  edge. `kokogram_platform::display::usable_size()` asks `xrandr` for the current mode of the first connected output and
+  the window opens at no more than the screen, with a 720x520 minimum. Linux/X11 only: under Wayland `xrandr` has nothing
+  to report and the compositor sizes the window, so the default stands; Windows and macOS are untested and unchanged.
+  Driven on a 900x700 display with no window manager: `xdotool getwindowgeometry` reports 900x700 and the frame shows
+  search, pin, mute and archive all inside the window.

@@ -3,6 +3,7 @@
 //! the OS already ships.
 
 pub mod autostart;
+pub mod display;
 pub mod notify;
 pub mod open;
 pub mod paths;

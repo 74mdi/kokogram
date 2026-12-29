@@ -840,7 +840,7 @@ dependencies = [
 
 [[package]]
 name = "kokogram-client-core"
-version = "0.12.19"
+version = "0.12.21"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
@@ -860,11 +860,11 @@ dependencies = [
 
 [[package]]
 name = "kokogram-core"
-version = "0.12.19"
+version = "0.12.21"
 
 [[package]]
 name = "kokogram-crypto"
-version = "0.12.19"
+version = "0.12.21"
 dependencies = [
  "serde",
  "serde_json",
@@ -875,7 +875,7 @@ dependencies = [
 
 [[package]]
 name = "kokogram-protocol"
-version = "0.12.19"
+version = "0.12.21"
 dependencies = [
  "rmp-serde",
  "serde",

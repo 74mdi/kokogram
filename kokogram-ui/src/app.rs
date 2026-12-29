@@ -84,9 +84,16 @@ pub fn run() -> iced::Result {
         .default_font(FAMILY)
         .window(iced::window::Settings {
             icon: iced::window::icon::from_rgba(include_bytes!("../assets/tray-64.rgba").to_vec(), 64, 64).ok(),
+            min_size: Some(Size::new(720.0, 520.0)),
             ..Default::default()
         })
-        .window_size(Size::new(1100.0, 720.0))
+        // Never wider or taller than the screen it opens on: without a window manager to fit it, a 1100-wide window on a
+        // narrower display puts its right-hand controls off the edge. The minimum keeps the layout whole when someone
+        // drags it small.
+        .window_size({
+            let (w, h) = kokogram_platform::display::usable_size().unwrap_or((1100.0, 720.0));
+            Size::new(w.min(1100.0), h.min(720.0))
+        })
         .exit_on_close_request(false)
         .run()
 }
