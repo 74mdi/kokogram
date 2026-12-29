@@ -4,6 +4,13 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.17] - 2026-12-29
+
+- The desktop says once, above the chats, that the account has another device and that messages sent to it are not copied
+  here. It is the same rule and the same words as the web, Android and iOS clients, kept per account on the machine, and
+  silent when the server cannot be asked. 0.12.16's notes wrongly said the desktop inherited this from the web client; it
+  is a client of its own, and this is that line written there.
+
 ## [0.12.16] - 2026-12-29
 
 - A new device says once that the account has another device, and that messages sent to it are not copied here. Undelivered
