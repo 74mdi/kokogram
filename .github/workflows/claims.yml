@@ -23,7 +23,6 @@ jobs:
         run: |
           npm ci
           npm run build
-          npx playwright install --with-deps chromium 2>/dev/null || npx playwright install chromium
       # "Your keys stay in this browser": never sent, and a sign-out is a new device rather than a recovered one.
       - name: the keys sentence
         working-directory: web
@@ -31,7 +30,9 @@ jobs:
           rm -f /tmp/keys.db
           npx vite preview --host 127.0.0.1 --port 4182 --strictPort &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4182/app/ >/dev/null && break; sleep 1; done
-          KOKOGRAM_E2E_SERVER=http://127.0.0.1:18100 KOKOGRAM_E2E_SITE=http://127.0.0.1:4182 KOKOGRAM_DB=/tmp/keys.db CHROME="$(node -e "console.log(require('playwright-core').chromium.executablePath())")" node e2e/keys.mjs
+          # The runner's own Chrome, which is what the other end-to-end scripts here use: playwright-core has no browser
+          # of its own to download.
+          KOKOGRAM_E2E_SERVER=http://127.0.0.1:18100 KOKOGRAM_E2E_SITE=http://127.0.0.1:4182 KOKOGRAM_DB=/tmp/keys.db node e2e/keys.mjs
       # The other half of the same sentence: what the server actually holds for the account, printed rather than asserted,
       # so the claim can be read against the schema.
       - name: what the server holds

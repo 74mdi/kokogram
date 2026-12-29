@@ -1,0 +1,22 @@
+# Sentences the app says about itself
+
+Every one of these is a promise to a person, and a promise nothing checks is how a label comes to be wrong. Each row says
+where the words are, what would show them false, and whether that thing has been run. "Not checked" is a real answer here,
+not a to-do list: it means nobody has driven it, so treat the sentence as unproven.
+
+| The words | Where | What would show it false | Checked |
+| --- | --- | --- | --- |
+| "Another device is signed in to this account. Messages sent to that device are not copied here…" | every client, once per device | the line missing on a second device, or shown twice, or shown when the account has one device | yes — `devices.test.ts`, `OtherDeviceNoticeTest`, `OtherDeviceTests` (iOS), `devices.rs`; `web/e2e/devices.mjs` in ci; `DeviceNoticeDeviceTest` on the emulator; `desktop-shots` frame from the released AppImage |
+| "Saved on your account so your other devices follow. Only these three choices are stored, never messages." | web Settings, desktop Settings | the look not following to another device on its next start | yes — driven on the released desktop binary: appearance set through the API, app restarted, it opened light and pill |
+| "Messages are end-to-end encrypted. Your keys stay in this browser." | web login | the identity the browser holds appearing in anything it sends, or the server's database holding it | run by hand: `web/e2e/keys.mjs` in the `claims` workflow, which records every request body and prints the server's schema |
+| "You blocked X. Their messages are refused." | web chat, and the phone | a blocked person's message arriving | not checked |
+| "Notifications show the sender and the message by default, and only for chats you are not looking at." | desktop Settings | a notification for the chat that is open, or one with no sender | not checked |
+| "Recovery signs other devices out. It restores access, not lost message history." | web and iOS login | an old message readable on a device that was signed out by a recovery | not checked |
+| "Only the newest unread refresh may be applied" (behaviour, not words) | web | an older refresh finishing last and winning | yes — a test drives two refreshes in reverse and fails without the guard |
+
+Two rules for this file:
+
+- A row moves to "yes" only when something ran and its result is named here. A test that would pass either way does not
+  count, and neither does reading the code.
+- When a sentence turns out to be false, the sentence changes unless the code is what is wrong. The fix goes in the same
+  commit as the row, so the file cannot drift away from the app.
