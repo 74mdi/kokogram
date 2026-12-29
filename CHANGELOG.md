@@ -4,6 +4,18 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.15] - 2026-12-29
+
+- The desktop says "you are offline" instead of calling everyone offline. A grey dot beside every chat and a header chip
+  reading "offline" both came from a presence set the core empties when the socket closes, so losing the connection made
+  every person in the list look gone. It follows the phone's rule now: with no socket the dot is a warning meaning this
+  machine is offline, a dot is drawn only for someone the core says is here, and where nothing is known nothing is drawn.
+- The web's title counts an archived chat's unread. The number was the sum of the visible chats, and archived counts were
+  never read, so messages waiting in the archive left the title with no number at all. The archive rows carry their own
+  counts now, so a number the title includes is never hidden in the list.
+- The web applies only the newest unread refresh. Two can be in flight, and whichever finished last used to win even when
+  it was the older read, so a count could sit one event behind until the next message.
+
 ## [0.12.14] - 2026-12-29
 
 - A message from someone whose encryption key changed is held instead of thrown away, in the browser. The phone, the
