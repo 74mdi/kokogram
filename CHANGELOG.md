@@ -4,6 +4,15 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.18] - 2026-12-29
+
+- A server address that cannot be understood is answered in words a person can act on, instead of the URL library's parse
+  error ("Bad URL: failed to parse URL: InvalidPort") at the one moment they have most likely mistyped something.
+- Signing out of the browser asks first and names the loss: this browser forgets its keys and every message it holds, and
+  the server does not have them. It used to do that on one click.
+- `docs/claims.md` lists the sentences the app says about itself with the check behind each one, and names the ones nobody
+  has driven.
+
 ## [0.12.17] - 2026-12-29
 
 - The desktop says once, above the chats, that the account has another device and that messages sent to it are not copied
