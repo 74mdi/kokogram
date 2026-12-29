@@ -127,6 +127,8 @@ enum Dialog {
     /// Safety numbers for the open direct chat's devices.
     Safety,
     Settings,
+    /// Asks before signing out: one click used to end the session and take every message with it.
+    SignOut,
     /// Type your username to confirm.
     DeleteAccount,
     ChangePassword,
@@ -398,6 +400,7 @@ enum Msg {
     PickChat(String),
     BubbleMenu(Option<i64>),
     DismissNotice,
+    SignOutNow,
     ClearSelect,
     Unblock(String),
     /// Block this person, so their messages stop arriving here.
@@ -991,7 +994,14 @@ impl App {
                 self.focused = on;
                 self.core.set_foreground(foreground_for(on, self.current));
             }
+            // Signing out forgets this device's keys and the messages it holds, so it asks first - the same rule the
+            // web client follows, in words a person can act on.
             Msg::SignOut => {
+                self.dialog = Some(Dialog::SignOut);
+                return Task::none();
+            }
+            Msg::SignOutNow => {
+                self.dialog = None;
                 // Nobody is looking at anything once this window is signed out, and the next account must not inherit it.
                 self.core.set_foreground(None);
                 let core = self.core.clone();
@@ -2781,6 +2791,12 @@ impl App {
                 }
                 card = card.push(scrollable(rows).height(180));
                 card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel))].align_y(iced::Center));
+            }
+            Dialog::SignOut => {
+                let who = self.me();
+                card = card.push(row![icon(LOGOUT, SIZE_ICON, p.ink2), text("sign out").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
+                card = card.push(text(format!("Sign out of {who}? This device forgets its keys and every message it holds. Your account and your other devices keep theirs.")).size(TEXT_BASE).color(p.ink2));
+                card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "stay signed in", Some(Msg::DialogCancel)), self.pbtn(LOGOUT, "sign out", Some(Msg::SignOutNow))].spacing(SPACE_2).align_y(iced::Center));
             }
             Dialog::DeleteAccount => {
                 card = card.push(row![icon(TRASH, SIZE_ICON, p.danger), text("delete account").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
