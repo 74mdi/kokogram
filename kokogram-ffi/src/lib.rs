@@ -140,6 +140,8 @@ pub struct FfiChat {
     /// Groups only, empty otherwise.
     pub owner: String,
     pub members: Vec<String>,
+    /// When the newest message was written, on the server's clock; 0 when there is none yet.
+    pub last_activity: i64,
 }
 
 impl From<core::ChatInfo> for FfiChat {
@@ -157,6 +159,7 @@ impl From<core::ChatInfo> for FfiChat {
             archived: c.archived,
             owner: c.owner.unwrap_or_default(),
             members: c.members,
+            last_activity: c.last_activity,
         }
     }
 }

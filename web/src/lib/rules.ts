@@ -1,4 +1,20 @@
 /** Shared rules. UX only: the server is authoritative. Mirrors kokogram-core/src/lib.rs. */
+import type { ChatInfo } from './protocol';
+
+/**
+ * The chat list order, stated once for every client: the note to self first because it is the note to self, then pinned
+ * chats, then the most recently active, and creation order inside a group when the server has no last activity for a
+ * chat. A client never invents recency from whatever messages it happens to have cached.
+ */
+export function chatOrder(a: ChatInfo, b: ChatInfo): number {
+  const self = Number(b.kind === 'self') - Number(a.kind === 'self');
+  if (self !== 0) return self;
+  const pinned = Number(b.pinned) - Number(a.pinned);
+  if (pinned !== 0) return pinned;
+  const activity = (b.last_activity ?? 0) - (a.last_activity ?? 0);
+  if (activity !== 0) return activity;
+  return a.id - b.id;
+}
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 32;
 export const PASSWORD_MIN = 8;

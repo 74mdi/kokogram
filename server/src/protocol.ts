@@ -23,6 +23,8 @@ export interface ChatInfo {
   /** Groups only: the owner and everyone in it. For a group `peer` is its name. */
   owner?: string;
   members?: string[];
+  /** When the newest message in this chat was written, on the server's clock; absent when there is none yet. */
+  last_activity?: number;
 }
 
 export type ChatKind = "self" | "dm" | "group";

@@ -1022,6 +1022,28 @@ Proved on Android: `archivedChatsAreTheOnesTheListHidesAndNothingElse` in `NavLo
 section hold every chat once, an archived chat is not in the list, and the archived order is the server's). The JVM suite
 is green. The iOS half is compile-only until the nightly job builds it.
 
+## The chat list was in creation order
+
+The design says the list is "the note to yourself, then pinned chats, then the most recent". It was not: the server
+returned chats in creation order with no last-activity fact at all, and every client sorted only by pinned, so inside each
+group the order was the order the chats were made. The chat you just talked in sat wherever it was created, and the note
+to yourself was first only by luck.
+
+The server now has the fact, additively: a `last_activity` column on `chats`, written on send, and `last_activity` on the
+chat in state, omitted when a chat has never moved. It could not be read back from the mailbox - those rows are deleted
+once a device has them, so a chat's last activity would have gone backwards as messages were delivered. The column is the
+only durable place for it, and existing chats read 0, which is today's behaviour.
+
+Every client sorts by the same rule, written once per client: the note to self first because it is the note to self, then
+pinned, then the most recently active, and creation order inside a group when the server has no last activity. A client
+never invents recency from whatever messages it happens to have cached.
+
+Proved: `conformance/messages.test.ts` sends a message and asserts the chat's activity goes from absent to a real time and
+stays after both devices ack their envelopes (it fails if the write is removed); `chatOrder` in the web's rules with two
+tests; `theListOrderIsSelfThenPinnedThenTheMostRecent` and `aChatWithNoActivityKeepsItsCreationPlace` on Android's
+`NavLogicTest` (98 JVM tests green). The server suite is 99 tests green, the protocol's own tests pass, and the desktop
+compiles with the same comparator. iOS is compile-only until the nightly builds it.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

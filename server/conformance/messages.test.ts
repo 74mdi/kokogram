@@ -23,6 +23,36 @@ async function pair() {
 
 const env = (device: number, body: string, prekey = false) => ({ device_id: device, prekey, body });
 
+describe(`chat activity (${KIND})`, () => {
+  // The list order needs a fact the server alone has: when a chat last moved. It cannot be read back from the mailbox,
+  // because those rows are deleted once a device has them - so the chat keeps its own copy, and this is the test that it
+  // does. Without the column being written on send, every chat would read as never having moved.
+  test("a chat carries when it last moved, and keeps it after the mailbox rows are acked away", async () => {
+    const { o, m, chat, od, md } = await pair();
+    const before = (await api.get("/api/state", o.token)).json.chats.find((c: { id: number }) => c.id === chat);
+    expect(before.last_activity ?? 0).toBe(0);
+
+    const a = await connect(srv, o.token);
+    const b = await connect(srv, m.token);
+    a.s.send({ t: "Send", chat_id: chat, client_id: cid(), envelopes: [env(md, "for-m"), env(od, "for-me")] });
+    await a.s.nextOf("Ack");
+    const got = await b.s.nextOf("Envelope");
+
+    const after = (await api.get("/api/state", o.token)).json.chats.find((c: { id: number }) => c.id === chat);
+    expect(typeof after.last_activity).toBe("number");
+    expect(after.last_activity).toBeGreaterThan(0);
+
+    // Both devices take their envelope, which empties the mailbox for this chat.
+    b.s.send({ t: "Ack", ids: [got.envelope.id] });
+    const mine = await a.s.nextOf("Envelope");
+    a.s.send({ t: "Ack", ids: [mine.envelope.id] });
+    const stillThere = (await api.get("/api/state", o.token)).json.chats.find((c: { id: number }) => c.id === chat);
+    expect(stillThere.last_activity).toBe(after.last_activity);
+    a.s.close();
+    b.s.close();
+  });
+});
+
 describe(`the mailbox over the websocket (${KIND})`, () => {
   test("send stores one envelope per device and delivers them live", async () => {
     const { o, m, chat, od, md } = await pair();

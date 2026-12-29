@@ -766,11 +766,12 @@ impl App {
         self.chat(id).map(|c| c.peer.clone()).unwrap_or_default()
     }
 
-    /// Chats as the list shows them: the server's order (self first, then pinned, then recent),
-    /// minus the archived ones unless asked for.
+    /// Chats as the list shows them, in chat order, minus the archived ones unless asked for.
     fn visible_chats(&self) -> Vec<&kokogram_client_core::ChatInfo> {
         let Some(st) = &self.state else { return vec![] };
-        st.chats.iter().filter(|c| self.show_archived || !c.archived).collect()
+        let mut v: Vec<&kokogram_client_core::ChatInfo> = st.chats.iter().filter(|c| self.show_archived || !c.archived).collect();
+        v.sort_by(|a, b| chat_order(a, b));
+        v
     }
 
     /// Picks the first chat when nothing is open yet.
@@ -2715,6 +2716,17 @@ fn msg_menu_entries(mine: bool, picture: bool, deleted: bool) -> Vec<MenuEntry> 
         rows.push(Delete);
     }
     rows
+}
+
+/// The list order, stated once for every client: the note to self first because it is the note to self, then pinned
+/// chats, then the most recently active, and creation order inside a group when the server has no last activity for a
+/// chat. A client never invents recency from whatever messages it happens to hold.
+fn chat_order(a: &kokogram_client_core::ChatInfo, b: &kokogram_client_core::ChatInfo) -> std::cmp::Ordering {
+    (b.kind == ChatKind::SelfChat)
+        .cmp(&(a.kind == ChatKind::SelfChat))
+        .then_with(|| b.pinned.cmp(&a.pinned))
+        .then_with(|| b.last_activity.cmp(&a.last_activity))
+        .then_with(|| a.id.cmp(&b.id))
 }
 
 /// What a chat row draws for waiting messages: the count, and whether it is drawn quietly. Muting is about sound: a

@@ -8,7 +8,7 @@ import { initCrypto, type Img } from './e2e';
 import { openStore, type Msg, type OutRow } from './idb';
 import { NOTIFY_KEY, loadNotify, noteSupported, noteWanted, notifyText, saveNotify, showNote, type NotifyPrefs } from './notify';
 import type { ChatInfo } from './protocol';
-import { IMAGE_TEXT } from './rules';
+import { IMAGE_TEXT, chatOrder } from './rules';
 
 /** How long a delete waits so it can be taken back. */
 const DELETE_HOLD_MS = 5000;
@@ -180,7 +180,7 @@ class Store {
     if (s) {
       this.me = s.username;
       // Pinned chats first, then the server's order.
-      this.chats = s.chats.filter((c) => !c.archived).sort((a, b) => Number(b.pinned) - Number(a.pinned));
+      this.chats = s.chats.filter((c) => !c.archived).sort(chatOrder);
       this.archived = s.chats.filter((c) => c.archived);
     }
   }

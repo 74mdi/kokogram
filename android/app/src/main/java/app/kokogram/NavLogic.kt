@@ -18,8 +18,20 @@ fun chatTitle(c: FfiChat, name: (String) -> String?): String =
     else if (c.kind == "dm") name(c.peer)?.takeIf { it.isNotBlank() } ?: c.peer
     else c.peer
 
-/** Pinned chats first, archived ones hidden. The order inside each group is the server's. */
-fun visibleChats(list: List<FfiChat>): List<FfiChat> = list.filter { !it.archived }.sortedByDescending { it.pinned }
+/**
+ * The list order, stated once for every client: the note to self first because it is the note to self, then pinned
+ * chats, then the most recently active, and creation order inside a group when the server has no last activity for a
+ * chat. The client never invents recency from whatever messages it happens to hold.
+ */
+fun chatOrder(list: List<FfiChat>): List<FfiChat> = list.sortedWith(
+    compareByDescending<FfiChat> { it.kind == "self" }
+        .thenByDescending { it.pinned }
+        .thenByDescending { it.lastActivity }
+        .thenBy { it.id },
+)
+
+/** The chats the list shows: everything but the archived ones, in chat order. */
+fun visibleChats(list: List<FfiChat>): List<FfiChat> = chatOrder(list.filter { !it.archived })
 
 /**
  * The archived chats, kept out of the way until asked for. Without a way to ask, archiving is a one-way door: the chat

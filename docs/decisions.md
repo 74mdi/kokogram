@@ -1130,3 +1130,17 @@ Every client that can archive has to be able to show what it archived, on the sa
 from. Hiding without a way to ask is a one-way door, and the door that remained - the options sheet inside the chat - is
 behind the thing that disappeared. The rule: if a screen offers archive, the list it hides from offers the archived
 section, and each row in that section carries the control that restores it.
+
+### The chat list order, and where the fact comes from
+
+Order is: the note to self, then pinned, then the most recently active, then creation order. The note to self is first by
+identity, not by luck - it is pinned by what it is, not by when it was made.
+
+The last-activity fact belongs to the server, because only the server sees every message and only the server keeps a
+record that outlives delivery. It cannot be derived from the mailbox (rows are deleted once a device has them) and it must
+not be derived from a client's cache (each client would hold a different answer, and the one with an empty cache would
+claim the chat never moved). A client that has no last activity for a chat keeps creation order inside that group rather
+than guessing.
+
+The field is additive: a chat with no activity serializes without it, and a client that does not know the field shows what
+it showed before.

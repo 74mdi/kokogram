@@ -16,6 +16,8 @@ export interface ChatInfo {
   /** Groups only: who made it, and everyone in it, you included. */
   owner?: string;
   members?: string[];
+  /** When the newest message in this chat was written, on the server's clock; absent when there is none yet. */
+  last_activity?: number;
 }
 
 export interface AppState {

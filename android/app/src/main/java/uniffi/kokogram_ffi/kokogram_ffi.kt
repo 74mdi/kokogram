@@ -3582,7 +3582,11 @@ data class FfiChat (
      * Groups only, empty otherwise.
      */
     var `owner`: kotlin.String, 
-    var `members`: List<kotlin.String>
+    var `members`: List<kotlin.String>, 
+    /**
+     * When the newest message was written, on the server's clock; 0 when there is none yet.
+     */
+    var `lastActivity`: kotlin.Long
 ) {
     
     companion object
@@ -3602,6 +3606,7 @@ public object FfiConverterTypeFfiChat: FfiConverterRustBuffer<FfiChat> {
             FfiConverterBoolean.read(buf),
             FfiConverterString.read(buf),
             FfiConverterSequenceString.read(buf),
+            FfiConverterLong.read(buf),
         )
     }
 
@@ -3613,7 +3618,8 @@ public object FfiConverterTypeFfiChat: FfiConverterRustBuffer<FfiChat> {
             FfiConverterBoolean.allocationSize(value.`muted`) +
             FfiConverterBoolean.allocationSize(value.`archived`) +
             FfiConverterString.allocationSize(value.`owner`) +
-            FfiConverterSequenceString.allocationSize(value.`members`)
+            FfiConverterSequenceString.allocationSize(value.`members`) +
+            FfiConverterLong.allocationSize(value.`lastActivity`)
     )
 
     override fun write(value: FfiChat, buf: ByteBuffer) {
@@ -3625,6 +3631,7 @@ public object FfiConverterTypeFfiChat: FfiConverterRustBuffer<FfiChat> {
             FfiConverterBoolean.write(value.`archived`, buf)
             FfiConverterString.write(value.`owner`, buf)
             FfiConverterSequenceString.write(value.`members`, buf)
+            FfiConverterLong.write(value.`lastActivity`, buf)
     }
 }
 

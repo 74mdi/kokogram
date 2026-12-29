@@ -27,6 +27,15 @@ pub struct ChatInfo {
     /// Groups only: every member, the owner and you included.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<String>,
+    /// When the newest message in this chat was written, on the server's clock. 0 means no message yet, and a client
+    /// then keeps creation order inside its group. Additive: a client that does not know the field ignores it and shows
+    /// what it showed before.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub last_activity: i64,
+}
+
+fn is_zero(v: &i64) -> bool {
+    *v == 0
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

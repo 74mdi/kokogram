@@ -81,6 +81,9 @@ const MIGRATIONS: string[] = [
   `
   CREATE TABLE recovery(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, verifier TEXT NOT NULL, created INTEGER NOT NULL);
   `,
+  `
+  ALTER TABLE chats ADD COLUMN last_activity INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 /** Small groups only: each message is sealed once per member device, so size is the cost. */
@@ -509,8 +512,9 @@ export class Db {
   state(uid: number): State {
     const username = this.usernameOf(uid);
     if (username === null) throw new DbError("internal", "no such user");
-    const rows = this.all<{ id: number; kind: ChatKind; a: number; b: number | null; name: string | null; pinned: number; muted: number; archived: number }>(
+    const rows = this.all<{ id: number; kind: ChatKind; a: number; b: number | null; name: string | null; pinned: number; muted: number; archived: number; last_activity: number }>(
       `SELECT c.id AS id,c.kind AS kind,c.a AS a,c.b AS b,c.name AS name,
+        c.last_activity AS last_activity,
         COALESCE((SELECT pinned FROM chat_settings s WHERE s.user_id=?1 AND s.chat_id=c.id),0) AS pinned,
         COALESCE((SELECT muted FROM chat_settings s WHERE s.user_id=?1 AND s.chat_id=c.id),0) AS muted,
         COALESCE((SELECT archived FROM chat_settings s WHERE s.user_id=?1 AND s.chat_id=c.id),0) AS archived
@@ -526,6 +530,7 @@ export class Db {
         muted: r.muted !== 0,
         archived: r.archived !== 0,
       };
+      if (r.last_activity) info.last_activity = r.last_activity;
       if (r.kind === "group") {
         info.owner = this.usernameOf(r.a) ?? "?";
         info.members = this.chatUsers(r.id).map((m) => this.usernameOf(m) ?? "?");
@@ -623,6 +628,7 @@ export class Db {
       if (!owner || !members.includes(owner.user_id)) throw new DbError("invalid", "device is not in this chat");
       targets.push({ device_id: e.device_id, uid: owner.user_id });
     }
+    const at = now();
     return this.tx(() => {
       const existing = this.all<{ id: number; device_id: number }>("SELECT id,device_id FROM mailbox WHERE sender_id=? AND client_id=?", uid, clientId);
       if (existing.length > 0) {
@@ -631,15 +637,18 @@ export class Db {
         const owners = new Map(targets.map((t) => [t.device_id, t.uid]));
         return existing.map((r) => ({ id: r.id, device_id: r.device_id, uid: owners.get(r.device_id) ?? uid, fresh: false }));
       }
-      return envs.map((e, i) => ({
+      const out = envs.map((e, i) => ({
         id: this.run(
           "INSERT INTO mailbox(device_id,chat_id,sender_id,sender_device,client_id,prekey,body,created) VALUES(?,?,?,?,?,?,?,?)",
-          e.device_id, cid, uid, senderDevice, clientId, e.prekey ? 1 : 0, e.body, now(),
+          e.device_id, cid, uid, senderDevice, clientId, e.prekey ? 1 : 0, e.body, at,
         ).lastInsertRowid,
         device_id: e.device_id,
         uid: targets[i]!.uid,
         fresh: true,
       }));
+      // The mailbox rows are deleted once a device has them, so the chat keeps its own copy of when it last moved.
+      this.run("UPDATE chats SET last_activity=? WHERE id=?", at, cid);
+      return out;
     });
   }
 

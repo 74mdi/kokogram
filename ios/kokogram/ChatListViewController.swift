@@ -122,10 +122,20 @@ final class ChatListViewController: UITableViewController {
     /// Pinned chats first, archived ones hidden. The order inside each group is the server's.
     func reload() {
         guard let st = Core.shared.core?.state() else { return }
-        let shown = st.chats.filter { !$0.archived }
-        chats = shown.filter { $0.pinned } + shown.filter { !$0.pinned }
+        chats = ChatListViewController.order(st.chats.filter { !$0.archived })
         archived = st.chats.filter { $0.archived }
         tableView.reloadData()
+    }
+
+    /// The list order, stated once for every client: the note to self first because it is the note to self, then pinned
+    /// chats, then the most recently active, and creation order inside a group when the server has no last activity.
+    static func order(_ list: [FfiChat]) -> [FfiChat] {
+        list.sorted { a, b in
+            if (a.kind == "self") != (b.kind == "self") { return a.kind == "self" }
+            if a.pinned != b.pinned { return a.pinned }
+            if a.lastActivity != b.lastActivity { return a.lastActivity > b.lastActivity }
+            return a.id < b.id
+        }
     }
 
     /// The chat rows, then the archived header and - when it is open - the archived rows.

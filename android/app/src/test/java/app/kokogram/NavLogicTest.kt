@@ -5,8 +5,8 @@ import org.junit.Test
 import uniffi.kokogram_ffi.FfiChat
 
 class NavLogicTest {
-    private fun chat(id: Long, peer: String, pinned: Boolean = false, archived: Boolean = false, kind: String = "dm") =
-        FfiChat(id, kind, peer, pinned, false, archived, "", emptyList())
+    private fun chat(id: Long, peer: String, pinned: Boolean = false, archived: Boolean = false, kind: String = "dm", lastActivity: Long = 0) =
+        FfiChat(id, kind, peer, pinned, false, archived, "", emptyList(), lastActivity)
 
     @Test fun twoPanesStartAt600dp() {
         assertEquals(false, twoPanes(599f))
@@ -24,6 +24,25 @@ class NavLogicTest {
         assertEquals("amy", chatTitle(chat(2, "amy")) { "   " })
         assertEquals("notes to self", chatTitle(chat(1, "me", kind = "self")) { "Anything" })
         assertEquals("crew", chatTitle(chat(3, "crew", kind = "group")) { "Someone" })
+    }
+
+    @Test fun theListOrderIsSelfThenPinnedThenTheMostRecent() {
+        val l = listOf(
+            chat(1, "old", lastActivity = 100),
+            chat(2, "me", kind = "self", lastActivity = 50),
+            chat(3, "new", lastActivity = 900),
+            chat(4, "pinned-old", pinned = true, lastActivity = 10),
+        )
+        assertEquals(
+            "the note to self first because it is the note to self, then pinned, then the most recently active",
+            listOf(2L, 4L, 3L, 1L),
+            visibleChats(l).map { it.id },
+        )
+    }
+
+    @Test fun aChatWithNoActivityKeepsItsCreationPlace() {
+        val l = listOf(chat(5, "a"), chat(2, "b"), chat(9, "c", lastActivity = 700))
+        assertEquals("no last activity means creation order inside the group, not invented recency", listOf(9L, 2L, 5L), visibleChats(l).map { it.id })
     }
 
     @Test fun archivedChatsAreTheOnesTheListHidesAndNothingElse() {
