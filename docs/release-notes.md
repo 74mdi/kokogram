@@ -11,8 +11,9 @@ What is new:
 What was and was not run:
 
 - The words for a bad address are pinned by `rest::tests::a_mistyped_server_address_is_said_in_words`, which asserts the
-  sentence and that the library's wording is gone. The screen itself is photographed from this release's AppImage on the
-  login screen, with the address field holding a broken port.
+  sentence and that the library's wording is gone, and the screen itself is `desktop-0.12.18-bad-address.png` below: this
+  release's AppImage, downloaded and run, with `http://127.0.0.1:808x` typed into the address field. It is a picture, not a
+  build artifact, so it is not in SHA256SUMS.
 - The sign-out question is driven in a real browser against a real server (`web/e2e/keys.mjs`, the `claims` workflow, run
   52504245601): the first click only asks and the keys are still there, the confirmed click wipes them, and the next sign-in
   is a different identity rather than a restored one. The same run proves the sentence on the login screen, "your keys stay
