@@ -1199,6 +1199,14 @@ unversioned name the code used to look for appears in no release. All ten update
 Checked against the real v0.12.10 file list: the rule picks `kokogram-0.12.10-x86_64.AppImage`, and that name is in the
 release's SHA256SUMS, so the hash lookup has a line to find.
 
+## Why the iOS job keeps being refused
+
+Three refusals in a row ("was not acquired by Runner of type hosted") look like a shortage and are not one. In the same
+hour, the other apps on this account got macOS runners at 03:57 and 04:24 while this one was refused three times: the
+account has one macOS allowance and it goes to whoever asks when a slot frees. So a refusal is contention, not capacity -
+the answer is to ask again at a different minute, and to run the tests on `macos-13` (an Intel machine is handed out far
+more readily and compiles the same Swift) rather than to conclude that iOS cannot be verified here.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
