@@ -4,6 +4,15 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.23] - 2026-12-29
+
+- A chat that could not be made keeps its card. On 0.12.22 the new-chat card closed before the server answered, and a
+  refusal came back as a toast that expired in four seconds, leaving the composer live in whichever chat was already open
+  - usually the person's own notes-to-self chat, since that is where the app lands after signing in. The next message they
+  wrote went there and was drawn as delivered while they believed they were writing to somebody else. The card now stays
+  up until the chat exists, comes back with the name still in the field and the reason under it, and is modal, so the
+  composer behind it belongs to nobody while it is up. A retry after the block is lifted opens the chat and clears the card.
+
 ## [0.12.22] - 2026-12-29
 
 - A revoked session keeps its row and the reason it was revoked, so the desktop can say "this device was signed out because

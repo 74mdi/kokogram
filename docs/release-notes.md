@@ -1,3 +1,27 @@
+Kokogram 0.12.23 keeps the card when a chat cannot be made, instead of letting the next message go somewhere else.
+
+What is new:
+
+- Asking for a chat that the server refuses - a person who blocked you, for instance - now leaves the card on screen with
+  the name still in the field and the reason under it: "you cannot message this person". Before, the card closed, a toast
+  said the same words for four seconds, and the composer was left in the chat you were already in. If that was your notes
+  to self - where the app opens after you sign in - your next message was accepted there and drawn as delivered while you
+  believed you were writing to somebody else. Nothing about the send was wrong; the chat was.
+- The card is modal, so while it is up the composer behind it cannot be typed into. Lift the block and press the card's
+  check again and the chat opens with the name you already typed, with nothing to retype.
+
+Where the refusal lives, and where it does not: there is no chat to show it in, so the card is the only place it can live.
+Dismissing the card is the end of that attempt, and nothing about it remains on screen afterwards. A toast that expired
+told you nothing at all; the card tells you at the moment you can act on it.
+
+What was and was not run:
+
+- CI on 885431e: green (server, core end-to-end, web, Android, secrets scan).
+- The desktop card itself has no automated test. It was driven end to end twice on a build of this commit under Xvfb:
+  the blocked attempt leaving the card open with the refusal in it, and the same card retried after the block was lifted
+  through the server API, opening the chat and delivering the message to a second signed-in client, which drew it and
+  raised a notification. Both runs are recorded as frames, not as assertions.
+
 Kokogram 0.12.22 tells a signed-out device why it was signed out, and draws the block it used to only enforce.
 
 What is new:

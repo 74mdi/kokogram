@@ -1301,3 +1301,16 @@ runs did exactly that, starting within a minute. A dispatch that sits in a queue
 
 The guard job added the same day turns that failure into a red run rather than a green tick with nothing in it:
 `compile=abandoned tests=skipped ipa=skipped`, `jobs that ran: 0`, exit 1.
+
+## A refusal to make a chat lives in the card, not in a toast
+
+A chat the server refuses to create has no screen to be refused on: there is no chat, so there is nowhere for a sentence to
+sit for as long as it is true, the way a block sits in a blocked conversation. The card that asked for the chat is the only
+thing on screen that is about that chat, so the refusal goes there, with the name still in the field, and the card stays
+until the chat exists or the person dismisses it.
+
+That last part is a choice worth naming: dismissing the card leaves nothing behind, and the next message a person writes
+goes wherever they are, which is their own chat if that is where they were. The alternative - a row in the chat list for a
+chat that could not be created - was considered and not built. It would put a permanent object on screen for a transient
+failure, and the person dismissing the card is the closest thing to a decision the app can read from them.
+
