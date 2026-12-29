@@ -114,18 +114,43 @@ final class ChatListViewController: UITableViewController {
         return c.peer
     }
 
+    /// Archived chats stay out of the list until asked for, and there is always a way to ask: without it archiving is a
+    /// one-way door, because the only control that could bring a chat back sits inside the chat itself.
+    private var archived: [FfiChat] = []
+    private var showArchived = false
+
     /// Pinned chats first, archived ones hidden. The order inside each group is the server's.
     func reload() {
         guard let st = Core.shared.core?.state() else { return }
         let shown = st.chats.filter { !$0.archived }
         chats = shown.filter { $0.pinned } + shown.filter { !$0.pinned }
+        archived = st.chats.filter { $0.archived }
         tableView.reloadData()
     }
 
-    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { chats.count }
+    /// The chat rows, then the archived header and - when it is open - the archived rows.
+    private var rows: Int { chats.count + (archived.isEmpty ? 0 : 1 + (showArchived ? archived.count : 0)) }
+
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { rows }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = UITableViewCell(style: .value1, reuseIdentifier: nil)
+        if indexPath.row >= chats.count {
+            if indexPath.row == chats.count {
+                cell.textLabel?.text = "Archived (\(archived.count))"
+                cell.textLabel?.textColor = Theme.palette.ink3
+                cell.detailTextLabel?.text = showArchived ? "hide" : "show"
+                cell.backgroundColor = Theme.palette.bg
+                return cell
+            }
+            let a = archived[indexPath.row - chats.count - 1]
+            cell.textLabel?.text = ChatListViewController.title(a)
+            cell.textLabel?.textColor = Theme.palette.ink2
+            cell.detailTextLabel?.text = "restore"
+            cell.detailTextLabel?.textColor = Theme.palette.accent
+            cell.backgroundColor = Theme.palette.bg
+            return cell
+        }
         let c = chats[indexPath.row]
         let unread = Core.shared.core?.unread(chatId: c.id) ?? 0
         cell.textLabel?.text = ChatListViewController.title(c)
@@ -160,6 +185,19 @@ final class ChatListViewController: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: false)
+        if indexPath.row >= chats.count {
+            // The header opens and closes the section; a row inside it puts that chat back in the list.
+            if indexPath.row == chats.count {
+                showArchived.toggle()
+                tableView.reloadData()
+            } else {
+                let a = archived[indexPath.row - chats.count - 1]
+                try? Core.shared.core?.setChatFlags(chatId: a.id, pinned: nil, muted: nil, archived: false)
+                reload()
+            }
+            return
+        }
         let c = chats[indexPath.row]
         navigationController?.pushViewController(ChatViewController(chatId: c.id, name: ChatListViewController.title(c)), animated: Theme.shouldAnimate)
     }

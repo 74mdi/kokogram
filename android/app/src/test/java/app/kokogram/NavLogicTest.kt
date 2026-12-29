@@ -26,6 +26,13 @@ class NavLogicTest {
         assertEquals("crew", chatTitle(chat(3, "crew", kind = "group")) { "Someone" })
     }
 
+    @Test fun archivedChatsAreTheOnesTheListHidesAndNothingElse() {
+        val l = listOf(chat(1, "a"), chat(2, "b", pinned = true), chat(3, "c", archived = true), chat(4, "d", archived = true))
+        assertEquals("the list and the archived section between them hold every chat once", 4, visibleChats(l).size + archivedChats(l).size)
+        assertEquals(listOf(3L, 4L), archivedChats(l).map { it.id })
+        assertEquals("an archived chat is not in the list", listOf(2L, 1L), visibleChats(l).map { it.id })
+    }
+
     @Test fun pinnedFirstAndArchivedHidden() {
         val l = listOf(chat(1, "a"), chat(2, "b", pinned = true), chat(3, "c", archived = true), chat(4, "d", pinned = true))
         assertEquals(listOf(2L, 4L, 1L), visibleChats(l).map { it.id })

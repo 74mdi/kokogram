@@ -78,10 +78,50 @@ fun ChatList(m: Model, width: Dp?) {
                 }
             }
         }
+        val all = st?.chats ?: emptyList()
+        val archived = archivedChats(all)
+        val shown = remember { mutableStateOf(false) }
         LazyColumn(Modifier.weight(1f)) {
-            items(visibleChats(st?.chats ?: emptyList()), key = { it.id }) { ch -> ChatRow(m, ch, m.chatId == ch.id) { m.open(ch.id) } }
+            items(visibleChats(all), key = { it.id }) { ch -> ChatRow(m, ch, m.chatId == ch.id) { m.open(ch.id) } }
+            // Archived chats stay out of the list until asked for, and there is always a way to ask.
+            if (archived.isNotEmpty()) {
+                item(key = "archived-header") { ArchivedHeader(archived.size, shown.value) { shown.value = !shown.value } }
+                if (shown.value) items(archived, key = { "archived-" + it.id }) { ch -> ArchivedRow(m, ch) }
+            }
         }
         BottomBar(m)
+    }
+}
+
+/** The way back to an archived chat. Archiving hides a chat, it does not delete it, so the door opens both ways. */
+@Composable
+private fun ArchivedHeader(count: Int, expanded: Boolean, onToggle: () -> Unit) {
+    val c = Kokogram.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = COMPACT).clip(RoundedCornerShape(Kokogram.shape.md.dp))
+            .clickable(role = Role.Button, onClick = onToggle).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        KText("Archived ($count)", KokogramType.xs, c.ink3, maxLines = 1)
+        Spacer(Modifier.weight(1f))
+        KText(if (expanded) "hide" else "show", KokogramType.xs, c.ink3, maxLines = 1)
+    }
+}
+
+/** One archived chat, with the control that puts it back in the list. */
+@Composable
+private fun ArchivedRow(m: Model, ch: FfiChat) {
+    val c = Kokogram.colors
+    Row(Modifier.fillMaxWidth().heightIn(min = COMPACT).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        KText(chatTitle(ch) { n -> m.displayName(n) }, KokogramType.base, c.ink2, maxLines = 1)
+        Spacer(Modifier.weight(1f))
+        KText(
+            "restore",
+            KokogramType.xs,
+            c.accent,
+            modifier = Modifier.clip(RoundedCornerShape(Kokogram.shape.md.dp)).clickable(role = Role.Button) { m.setFlag(ch.id, archived = false) }.padding(8.dp),
+            maxLines = 1,
+        )
     }
 }
 

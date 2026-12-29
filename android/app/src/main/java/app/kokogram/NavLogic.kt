@@ -21,6 +21,12 @@ fun chatTitle(c: FfiChat, name: (String) -> String?): String =
 /** Pinned chats first, archived ones hidden. The order inside each group is the server's. */
 fun visibleChats(list: List<FfiChat>): List<FfiChat> = list.filter { !it.archived }.sortedByDescending { it.pinned }
 
+/**
+ * The archived chats, kept out of the way until asked for. Without a way to ask, archiving is a one-way door: the chat
+ * leaves the list and the only control that could bring it back sits inside the chat itself.
+ */
+fun archivedChats(list: List<FfiChat>): List<FfiChat> = list.filter { it.archived }
+
 fun badge(n: Long): String = if (n > 99) "99+" else n.toString()
 
 /** What a chat row draws for waiting messages, and whether it draws it quietly. */

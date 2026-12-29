@@ -1007,6 +1007,21 @@ Proved by `TypingWindowTest`: a line whose last frame arrived 3.2s ago is still 
 window is longer than the core's frame spacing. With the old three-second value two of those three fail, so the test can
 fail for the reason it claims.
 
+## Archived chats had a door that only closed
+
+The design says archived chats stay out of the list "until asked for". The web asks with an "Archived (n)" section that
+expands, and the desktop with a show-archived toggle. Android and iOS filtered archived chats out and offered no way to
+ask at all, so on either phone archiving a chat made it unreachable: the only control that could bring it back sits inside
+the chat's own options sheet, behind the chat that is no longer in the list.
+
+Both phone clients now have the way to ask. Android draws a quiet "Archived (n)" row at the foot of the list that expands
+into the archived chats, each with a restore control (`archivedChats` in `NavLogic.kt`); iOS does the same with a header
+row and a restore row, and restores through `setChatFlags(archived: false)`.
+
+Proved on Android: `archivedChatsAreTheOnesTheListHidesAndNothingElse` in `NavLogicTest` (the list and the archived
+section hold every chat once, an archived chat is not in the list, and the archived order is the server's). The JVM suite
+is green. The iOS half is compile-only until the nightly job builds it.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

@@ -1123,3 +1123,10 @@ at most one typing frame every three seconds, so any window at or below three se
 arrives and the line will drop out while someone is still typing. Five seconds - what the web, the desktop and iOS use -
 leaves room for latency on top of the spacing. One number for every client, named where it is set, with the spacing it has
 to clear written beside it.
+
+### Archiving hides a chat; it must never lose one
+
+Every client that can archive has to be able to show what it archived, on the same screen the archive control is reached
+from. Hiding without a way to ask is a one-way door, and the door that remained - the options sheet inside the chat - is
+behind the thing that disappeared. The rule: if a screen offers archive, the list it hides from offers the archived
+section, and each row in that section carries the control that restores it.
