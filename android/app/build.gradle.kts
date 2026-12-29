@@ -96,6 +96,10 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Compose UI tests run on the JVM with Robolectric, so CI needs no emulator. Test-only, never in the APK.
     testImplementation("org.robolectric:robolectric:4.13")
+    // Robolectric fetches its android-all jar from Maven Central at test run time, and that download is a coin flip: on
+    // 2026-12-29 CI got HTTP 429 from repo1.maven.org and 46 tests died in MavenArtifactFetcher. Resolving it as a test
+    // dependency makes Gradle fetch it, with Gradle's own retries and cache, and the tests then read it from disk.
+    testImplementation("org.robolectric:android-all-instrumented:14-robolectric-10818077-i6")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     // The emulator job runs these on a device, through the real input connection.
@@ -109,4 +113,20 @@ dependencies {
     // The orchestrator APK itself. Version checked against Google's Maven index on 2026-12-28: 1.6.1 is the newest
     // stable, and it matches the runner 1.6.2 above.
     androidTestUtil("androidx.test:orchestrator:1.6.1")
+}
+
+/** The android-all jar Robolectric would otherwise download at run time, copied where the tests can read it offline. */
+val robolectricJar = tasks.register<Copy>("robolectricJar") {
+    // Deferred: the test classpath configuration is created by the Android plugin after this block is read.
+    from(provider {
+        configurations.getByName("debugUnitTestRuntimeClasspath")
+            .filter(org.gradle.api.specs.Spec { f: java.io.File -> f.name.startsWith("android-all-instrumented") })
+    })
+    into(layout.buildDirectory.dir("robolectric-deps"))
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(robolectricJar)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-deps").get().asFile.absolutePath)
 }
