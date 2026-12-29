@@ -52,3 +52,41 @@ app_kill_strays() {
   pkill -x kokogram-client 2>/dev/null
   sleep 1
 }
+
+# provenance: says in the run's own output which binary this drive is launching, and which process is running it.
+#
+# Written because two frames from different builds came out byte-identical - the window size, theme and font are the same,
+# and scrot writes no timestamp - so a frame's bytes cannot say which binary drew it. What can: the path, its hash checked
+# against the release's SHA256SUMS, and the exe the running process reports, which for an AppImage is inside the
+# extraction the wrapper made (/tmp/appimage_extracted_*/usr/bin/kokogram) and cannot be a debug build's target/debug path.
+# Call it after app_start, and call mark_frame at the end of a published-binary drive so the run leaves one frame whose
+# pixels are its own.
+provenance() {
+  echo "=== binary this run launches"
+  echo "BIN=$BIN"
+  sha256sum "$BIN" 2>/dev/null
+  if [ -f /downloads/SHA256SUMS ]; then
+    ( cd /downloads && grep -F "$(basename "$BIN")" SHA256SUMS > /tmp/proof.sums && sha256sum -c /tmp/proof.sums )
+  else
+    echo "no /downloads/SHA256SUMS next to the binary: hash above is not checked against the release"
+  fi
+  echo "=== the running app process"
+  local p
+  for p in $(pgrep -x kokogram 2>/dev/null) $(pgrep -x kokogram-client 2>/dev/null); do
+    echo "pid=$p exe=$(readlink "/proc/$p/exe")"
+  done
+}
+
+# mark_frame <shot path> [composer y]: types a marker that only this run could have typed into the composer and captures
+# it. The frame's bytes are then unique to the run, and the text in it names the run's own clock.
+mark_frame() {
+  local out=$1 y=${2:-692}
+  local mark="proof $(date +%H:%M:%S) $MARK_TAG"
+  xdotool mousemove 500 "$y" click 1
+  sleep 1
+  xdotool type --delay 60 "$mark"
+  sleep 2
+  scrot -o "$out"
+  echo "MARK=$mark"
+  sha256sum "$out"
+}
