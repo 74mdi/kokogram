@@ -5,8 +5,11 @@ name: nightly-liveness
 # schedule itself is what is being watched, so this has to be its own workflow: a check inside ci would only run when
 # somebody pushed, which is the case where the nightly does not matter.
 on:
+  # 13:00 UTC, not 05:30. The crons ask for 03:00 and 04:00 and GitHub hands them out six to eight hours late in this
+  # repository - the emulator's nightly has landed between 09:36 and 11:01 UTC every day for a week. A check that ran at
+  # 05:30 would be red every morning for a nightly that is merely late, which is the kind of check people learn to ignore.
   schedule:
-    - cron: "30 5 * * *"
+    - cron: "0 13 * * *"
   workflow_dispatch:
 permissions: { actions: read, contents: read }
 jobs:
