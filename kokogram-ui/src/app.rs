@@ -1519,10 +1519,11 @@ impl App {
 
     fn on_event(&mut self, ev: Event) -> Task<Msg> {
         match ev {
-            Event::Connected => {
-                self.online = true;
-                self.notice = None;
-            }
+            // A toast leaves when its time is up, when the user dismisses it, or on Esc.
+            // It never leaves because the socket reconnected behind the user's back: the
+            // connection event fires on every reconnect, and clearing here erased the
+            // refusal notice before a single frame could draw it.
+            Event::Connected => self.online = true,
             Event::Disconnected => self.online = false,
             Event::SignedOut { reason } => {
                 self.signed_in = false;
