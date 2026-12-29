@@ -41,6 +41,9 @@
   let replyTo = $state<number | null>(null);
   let drawer = $state(false);
   let settings = $state(false);
+  // Signing out wipes this browser: the keys, and every message it holds. That is a real loss with no undo, so the
+  // button asks first and says what it costs.
+  let leaving = $state(false);
   let newChat = $state(false);
   let verify = $state(false);
   let searching = $state(false);
@@ -234,7 +237,15 @@
     <button class="chan" onclick={() => (newChat = true)}><Icon name="plus" /><span>New chat</span></button>
     <div class="grow"></div>
     <button class="chan" onclick={() => (settings = true)}><Icon name="settings" /><span>Settings</span></button>
-    <button class="chan" onclick={() => store.signOut()}><Icon name="logout" /><span>Sign out {store.me}</span></button>
+    {#if leaving}
+      <div class="announce" role="alertdialog" aria-label="Sign out">
+        <p>Sign out of {store.me}? This browser forgets its keys and every message it holds. They are not on the server, so they cannot be fetched back.</p>
+        <button class="mini" onclick={() => void store.signOut()}>Sign out and forget</button>
+        <button class="mini" onclick={() => (leaving = false)}>Cancel</button>
+      </div>
+    {:else}
+      <button class="chan" onclick={() => (leaving = true)}><Icon name="logout" /><span>Sign out {store.me}</span></button>
+    {/if}
   </nav>
   <section class="pane" aria-label="Messages">
     <header class="top">

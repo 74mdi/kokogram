@@ -104,7 +104,24 @@ if (blob.length > 20) {
   check(leaked.length === 0, 'nothing the browser sent contains that identity', leaked[0]?.slice(0, 120) ?? '');
 }
 // 2. Sign out and back in: the sentence says the keys are this browser's, so this is a new device, not a recovered one.
-await page.click('text=Sign out');
+// Signing out forgets this browser's keys and messages, so it asks first and says so. The first click must not sign out.
+await page.click('text=Sign out ' + user);
+await page.waitForSelector('text=Sign out and forget', { timeout: 10000 });
+const stillHere = await page.evaluate(async () => {
+  const db = await new Promise((res) => {
+    const r = indexedDB.open('kokogram');
+    r.onsuccess = () => res(r.result);
+  });
+  const got = await new Promise((res) => {
+    const q = db.transaction('kv', 'readonly').objectStore('kv').get('identity');
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => res(undefined);
+  });
+  db.close();
+  return got ?? null;
+});
+check(stillHere !== null, 'the first click only asks; the keys are still here until it is confirmed');
+await page.click('text=Sign out and forget');
 await page.waitForSelector('input[name=username]', { timeout: 20000 });
 const afterSignOut = await page.evaluate(async () => {
   const db = await new Promise((res) => {

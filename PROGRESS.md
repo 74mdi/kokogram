@@ -1488,3 +1488,5 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
 - The login screen says what is wrong with a server address in words a person can act on: a half-typed port used to print
   the URL library's own parse error ("Bad URL: failed to parse URL: InvalidPort"). Found by driving the released desktop
   binary locally under Xvfb against a real server, which is now the fast way to look at this client.
+- The web's sign out now asks first and says what it costs. It wiped this browser's keys and every message it held on one
+  click, with nothing saying so; the keys sentence on the login screen was true but the loss was unmentioned.
