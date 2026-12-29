@@ -71,9 +71,12 @@ provenance() {
     echo "no /downloads/SHA256SUMS next to the binary: hash above is not checked against the release"
   fi
   echo "=== the running app process"
-  local p
+  local p e
   for p in $(pgrep -x kokogram 2>/dev/null) $(pgrep -x kokogram-client 2>/dev/null); do
-    echo "pid=$p exe=$(readlink "/proc/$p/exe")"
+    # A process that died between the pgrep and the readlink prints nothing rather than "exe=" - an empty line in this
+    # output is worse than no line, because it invites the reader to wonder which entry is the app.
+    e=$(readlink "/proc/$p/exe" 2>/dev/null || true)
+    [ -n "$e" ] && echo "pid=$p exe=$e"
   done
 }
 
