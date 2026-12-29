@@ -1372,6 +1372,19 @@ is not in the list yet), offers to open it, and is dropped when that chat is ope
 the store depends on. The changed-key announcement already cleared itself when the sheet closed, so it did not have this
 defect and was left alone.
 
+## Everyone drawn offline because we stopped listening
+
+The web drew a dot for every direct chat and labelled it online or offline from `present`, a set the engine empties whenever
+the socket goes down. So a dropped connection turned every person in the list into someone who had left, which is a claim
+about them made out of this browser's own silence. The phone fixed exactly this and its rule is written down
+(`android/app/src/main/java/app/kokogram/Chat.kt`, `presenceDot`): with no connection it says you are offline, which is a
+fact about the device, and where nothing is known nothing is drawn.
+
+The web follows the same rule now (`presence.ts`, mirroring that function): no dot at all unless this browser is online and
+the server says the person is, a warning dot meaning "you are offline" otherwise, and the profile says their presence
+cannot be checked rather than calling them offline. `presence.test.ts` covers each case, including the group, which is not
+a person who can be around.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

@@ -140,6 +140,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 
 .dot{flex:none;width:8px;height:8px;margin:0 3px;border-radius:50%;background:var(--ink3)}
 .dot.on{background:var(--ok)}
+.dot.warn{background:var(--warn)}
 
 .settings .group{margin:var(--s4) 0 var(--s2);padding-top:var(--s3);border-top:1px solid var(--line);font-size:var(--t-md);font-weight:500}
 .settings header+.group{margin-top:0;padding-top:0;border-top:0}
