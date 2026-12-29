@@ -1224,6 +1224,22 @@ failed check reads "Could not check: ..." rather than "up to date", and an insta
 release page with a sentence saying so rather than a download button that cannot work. Web and iOS draw nothing about
 updates, which is the honest version of not having one.
 
+## Edited and deleted messages, audited
+
+A message can change under a screen: it can be edited, deleted by its author, or replaced by the placeholder that says it
+was deleted. The question is whether any screen can keep drawing a state the model no longer holds.
+
+The path is the same on every client, because it is the core's: an edit or a delete from the author is applied to the
+message cache and `MessagesChanged` goes out, and every client redraws that chat from the cache rather than patching what
+it had. A deleted message renders as a placeholder everywhere ("message deleted", "(deleted)", "message deleted") and its
+picture stops being drawn, and a swipe-to-reply is refused on a deleted message because there is nothing to quote.
+
+The one case that is dropped on purpose: an edit or a delete naming a message this device does not hold is ignored, because
+there is nothing here to change - the server keeps no history to replay, so a device that never received the original never
+shows a stale copy of it either.
+
+Nothing was changed here. Written down so the next audit starts from the answer rather than the question.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
