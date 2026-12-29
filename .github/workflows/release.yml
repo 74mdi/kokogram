@@ -4,6 +4,11 @@ name: release
 # Re-running a failed tag run replays the workflow file **as it was at that tag**, not as it is on main. A fix to this
 # pipeline therefore never applies to a tag cut before it: the options are to re-run the old logic, or to cut the next
 # patch and let the fix take effect there. Nothing moves an existing tag.
+#
+# A retired runner label is worse than a slow one, and the two look identical from the outside. When macos-13 left the
+# hosted image list, v0.12.22's iOS jobs sat queued from the moment the tag was pushed, next to a linux and an android job
+# that finished in minutes, and no amount of waiting would ever have started them. Check a queued job's label against the
+# current hosted image list before concluding that the pool is busy.
 # Run it by hand (Actions tab) to build the same files as artifacts without publishing anything.
 on:
   push:
