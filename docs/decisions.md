@@ -1267,3 +1267,14 @@ own log recorded one connect and no welcome replay. The key is the core's identi
 
 The rule that follows: a toast leaves when its time is up, when the person dismisses it, or on Esc. Nothing else in the app
 clears one. If a future notice really is about the connection, it gets its own field, not this one.
+
+## A harness that counts rows must exclude the rows it created
+
+The desktop presence drive asks the server whether the desktop signed in: it logs in as the account, reads the device list
+and waits for one more device than before. That probe login is itself a device. Counted, the check passes on the harness's
+own footprint - it would go green with the desktop still sitting on a login screen, which is the same class of mistake as a
+check that compares against the value it typed instead of the value it read back.
+
+The probe names itself `harness-probe` and is filtered out of the count. The rule: any harness that counts rows must exclude
+the rows the harness itself created, or the count means nothing. The same drive also had a `check()` it never called, so its
+exit code was zero whatever happened; a dead assertion is worse than a missing one because it prints a pass.
