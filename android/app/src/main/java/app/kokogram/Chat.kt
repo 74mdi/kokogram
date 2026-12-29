@@ -89,7 +89,7 @@ fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
             m, name, isDm, presenceDot(localOnline = m.online, isDm = isDm, peerOnline = chat?.let { m.userOnline(it.peer) } == true),
             onBack = onBack, onSearch = { m.searchOpen = true }, onDetails = { m.chatSheetOpen = true },
         )
-        (m.notice ?: m.error)?.let { Notice(it) { m.notice = null; m.error = null } }
+        (m.notice ?: m.error)?.let { NoticeLine(it) { m.notice = null; m.error = null } }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val fs = LocalDensity.current.fontScale
             val longest = remember(rows) { rows.maxOfOrNull { it.msg.author.length } ?: 4 }
@@ -160,15 +160,6 @@ private fun TopBar(m: Model, title: String, showAvatar: Boolean, presence: Prese
         }
         IconBtn("search", "search this chat", onSearch)
         IconBtn("shield", "safety numbers and chat options", onDetails)
-    }
-}
-
-@Composable
-private fun Notice(text: String, onClose: () -> Unit) {
-    val c = Kokogram.colors
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(Kokogram.shape.md.dp)).background(c.surface2).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, KokogramType.sm, c.ink, Modifier.weight(1f).padding(vertical = 8.dp))
-        IconBtn("close", "dismiss", onClose)
     }
 }
 

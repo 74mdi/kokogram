@@ -4,6 +4,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
@@ -19,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.kokogram.design.Kokogram
+import app.kokogram.design.KokogramType
 import app.kokogram.design.KokogramTokens
 import app.kokogram.design.kokogramIcon
 import java.util.concurrent.ConcurrentHashMap
@@ -55,4 +60,23 @@ fun KText(text: String, style: androidx.compose.ui.text.TextStyle, color: Color,
 fun PresenceDot(online: Boolean) {
     val c = Kokogram.colors
     Box(Modifier.size(8.dp).clip(CircleShape).background(if (online) c.ok else c.ink3).semantics { contentDescription = if (online) "online" else "offline" })
+}
+
+/**
+ * One dismissible line above a screen: what the app has to say that is not a chat.
+ *
+ * It is drawn here rather than in either screen because both the chat and the chat list show it, and a notice a person
+ * can only find on a screen they have not opened yet is a notice they will not read.
+ */
+@Composable
+fun NoticeLine(text: String, onClose: () -> Unit) {
+    val c = Kokogram.colors
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(Kokogram.shape.md.dp))
+            .background(c.surface2).padding(start = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        KText(text, KokogramType.sm, c.ink, Modifier.weight(1f).padding(vertical = 8.dp))
+        IconBtn("close", "dismiss", onClose)
+    }
 }

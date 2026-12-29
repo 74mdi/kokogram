@@ -88,11 +88,20 @@ jobs:
           npx vite preview --host 127.0.0.1 --port 4179 --strictPort &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4179/app/ >/dev/null && break; sleep 1; done
           KOKOGRAM_E2E_SERVER=http://127.0.0.1:18096 KOKOGRAM_E2E_SITE=http://127.0.0.1:4179 KOKOGRAM_DB=/tmp/presence.db node e2e/presence.mjs
+      # The new-device notice, photographed on the device that has to read it. Its own server and site, like the suite
+      # above: two browser contexts are two devices, and the account has to outlive both.
+      - working-directory: web
+        run: |
+          rm -f /tmp/devices.db
+          npx vite preview --host 127.0.0.1 --port 4181 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4181/app/ >/dev/null && break; sleep 1; done
+          KOKOGRAM_E2E_SERVER=http://127.0.0.1:18098 KOKOGRAM_E2E_SITE=http://127.0.0.1:4181 KOKOGRAM_DB=/tmp/devices.db node e2e/devices.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: presence-shots
-          path: web/shots/*.png
+          path: |
+            web/shots/*.png
           if-no-files-found: warn
       # The first-message race, several passes on the runner that actually sees it fail. Each pass
       # gets a fresh server, because registration is rate limited per address.

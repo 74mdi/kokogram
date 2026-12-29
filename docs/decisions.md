@@ -1243,3 +1243,7 @@ about a device the person does not have is worse than the silence it warns about
 
 The rule is one function per client (`web/src/lib/devices.ts`, `android/.../Devices.kt`), tested without a browser or a
 device. It is the client's to decide because only the client knows whether it has already said it.
+
+iOS carries the same rule, in the same words, drawn as an alert when the chat list opens. It is compile-only: the iOS
+client has never been run against a server here, so the nightly build proves it compiles and nothing proves the screen.
+That is the label every iOS change carries, and leaving iOS out would mean it never gets anything.

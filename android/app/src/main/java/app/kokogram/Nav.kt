@@ -78,6 +78,8 @@ fun ChatList(m: Model, width: Dp?) {
                 }
             }
         }
+        // A notice raised at sign-in belongs on the first screen a person sees, not only inside a chat they may not open.
+        ChatListNotice(m.notice, m.error) { m.notice = null; m.error = null }
         val all = st?.chats ?: emptyList()
         val archived = archivedChats(all)
         val shown = remember { mutableStateOf(false) }
@@ -91,6 +93,17 @@ fun ChatList(m: Model, width: Dp?) {
         }
         BottomBar(m)
     }
+}
+
+/**
+ * The chat list's one line for what the app has to say that is not a chat.
+ *
+ * It is a separate composable so a test can draw exactly what the list draws: a new device lands here, so this is where
+ * the new-device notice has to be, and "it is set on the model" is not the same claim as "it is on this screen".
+ */
+@Composable
+internal fun ChatListNotice(notice: String?, error: String?, clear: () -> Unit) {
+    (notice ?: error)?.let { NoticeLine(it, clear) }
 }
 
 /** The way back to an archived chat. Archiving hides a chat, it does not delete it, so the door opens both ways. */

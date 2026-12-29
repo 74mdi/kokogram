@@ -84,6 +84,8 @@ final class LoginViewController: UIViewController {
         status.text = register ? "creating the account..." : "signing in..."
         let done: (Error?) -> Void = { [weak self] err in
             if let err = err { self?.status.text = "failed: \(err)"; return }
+            // The new-device notice is remembered per account, and this is the one place the name is known.
+            UserDefaults.standard.set((user.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines), forKey: "account")
             let next: UIViewController = Core.shared.core?.recoveryUnconfirmed() == true ? RecoveryViewController() : ChatListViewController()
             self?.navigationController?.setViewControllers([next], animated: Theme.shouldAnimate)
         }

@@ -22,6 +22,23 @@ final class ChatListViewController: UITableViewController {
             }
         }, done: { _ in })
         reload()
+        warnAboutOtherDevices()
+    }
+
+    /// Tells this device, once, that the account has another one which may be holding messages for it. Silent when the
+    /// server cannot be asked: a notice that might be wrong is worse than the silence it is warning about.
+    private func warnAboutOtherDevices() {
+        guard let account = UserDefaults.standard.string(forKey: "account"), !OtherDevice.told(account: account) else { return }
+        Core.shared.run({ c in
+            guard let others = try? c.devices().filter({ !$0.current }).count,
+                  let text = OtherDevice.notice(others: others, alreadyTold: OtherDevice.told(account: account)) else { return }
+            OtherDevice.markTold(account: account)
+            DispatchQueue.main.async {
+                let a = UIAlertController(title: "another device", message: text, preferredStyle: .alert)
+                a.addAction(UIAlertAction(title: "ok", style: .default))
+                self.present(a, animated: Theme.shouldAnimate)
+            }
+        }, done: { _ in })
     }
 
     private func failed(_ err: Error?) {

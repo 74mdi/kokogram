@@ -1472,3 +1472,10 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
   for it. Both ask the server's device list when a session comes up; the rule is a tested function in each client, and the
   notice is dismissible and never repeated on the same device for the same account. Not yet seen in a real browser or on a
   device: the tests cover the rule, not the screen.
+- The same notice is on iOS (compile-only, unrun) as a one-time alert from the chat list, with the rule tested next to the
+  other iOS rule tests.
+- The notice moved out of the chat screen into a shared line (`Ui.kt`, `NoticeLine`) and the chat list draws it too: a
+  person who has just signed in lands on the list, so a notice only inside a chat is a notice nobody reads. The chat list
+  had no notice slot at all before, which also meant a failed action's error was invisible there.
+- `web/e2e/devices.mjs` and an `OtherDeviceUiTest` render put the notice on screen in a real browser and as pixels; both
+  run in ci and publish their pictures.
