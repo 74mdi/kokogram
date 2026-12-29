@@ -1797,6 +1797,11 @@ impl App {
 
     /// Tooltip in the theme's own colors.
     fn tip_at<'a>(&self, content: Element<'a, Msg>, tip: impl ToString, pos: tooltip::Position) -> Element<'a, Msg> {
+        // A dialog covers the control a tooltip names, so a label left over from a hover would float over the dialog
+        // pointing at something nobody can reach. Nothing gets a tooltip while a dialog is up.
+        if self.dialog.is_some() {
+            return content;
+        }
         let p = self.pal();
         tooltip(content, text(tip.to_string()).size(TEXT_SM).color(p.ink), pos)
             .gap(6)
@@ -2796,7 +2801,11 @@ impl App {
                 let who = self.me();
                 card = card.push(row![icon(LOGOUT, SIZE_ICON, p.ink2), text("sign out").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
                 card = card.push(text(format!("Sign out of {who}? This device forgets its keys and every message it holds. Your account and your other devices keep theirs.")).size(TEXT_BASE).color(p.ink2));
-                card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "stay signed in", Some(Msg::DialogCancel)), self.pbtn(LOGOUT, "sign out", Some(Msg::SignOutNow))].spacing(SPACE_2).align_y(iced::Center));
+                // Words, not two glyphs: the one that forgets this device's keys must not be an arrow someone has to
+                // decode. These are the web client's words, so the two clients say the same thing.
+                let cancel = button(container(text("Cancel").size(TEXT_BASE).color(p.ink2)).center_x(Fill)).on_press(Msg::DialogCancel).width(120).padding([8.0, 12.0]).style(move |_, s| btn_style(p, false, false, r_md(), s));
+                let forget = button(container(text("Sign out and forget").size(TEXT_BASE).color(p.on_accent)).center_x(Fill)).on_press(Msg::SignOutNow).width(200).padding([8.0, 12.0]).style(move |_, s| btn_style(p, false, true, r_md(), s));
+                card = card.push(row![space().width(Fill), cancel, forget].spacing(SPACE_2).align_y(iced::Center));
             }
             Dialog::DeleteAccount => {
                 card = card.push(row![icon(TRASH, SIZE_ICON, p.danger), text("delete account").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));

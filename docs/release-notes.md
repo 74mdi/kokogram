@@ -1,3 +1,33 @@
+Kokogram 0.12.22 tells a signed-out device why it was signed out, and draws the block it used to only enforce.
+
+What is new:
+
+- A device that was signed out is told the cause: "this device was signed out because the account was recovered on another
+  device", or that it was signed out from another device, or that it signed out here. It used to say "invalid or revoked
+  token", which is true and tells a person nothing they can act on. A token this server never issued still gets the old
+  words, so nothing is invented for a session it cannot explain.
+- A blocked conversation says so, for as long as it is true, with an unblock beside it. Before, the only sign was the
+  "block" button disappearing, and the blocked list was only read when Settings opened, so a restart produced a chat that
+  looked ordinary. There is also no field to type into while the block holds.
+- Signing out asks first, with words on both buttons rather than two glyphs, and says what it costs this device.
+- The window never opens wider than the screen it opens on. A window manager usually fits it; without one, the right-hand
+  controls used to sit off the edge.
+
+What was and was not run:
+
+- Server suite: 103 tests, 0 fail. Core end-to-end: 10 passed. Desktop: 26 passed.
+- Revocation: every path that reads devices was watched failing with its filter removed - authentication, device lookup,
+  the device list, the mailbox, both bundle queries and envelope targeting - in `a revoked session is refused on every path
+  that reads devices`.
+- Driven on a desktop build of this tree: the recovered device's login screen with the cause; the sign-out dialog and the
+  sign-out behind it; a blocked conversation after a restart; the autostart switch in four states.
+- Not driven on the released binaries at the time these notes were written: the frames sent with the release are the ones
+  to check.
+- The window sizing is Linux/X11 only. Under Wayland the compositor sizes the window; Windows and macOS are unchanged and
+  untested.
+- Android, iOS and the web still show the generic "invalid or revoked token" for a revoked session. They keep it until
+  their sign-in screens are next touched, and `docs/claims.md` says which client says which sentence.
+
 Kokogram 0.12.21 draws the desktop's refusal, and puts it where it can be read.
 
 What is new:

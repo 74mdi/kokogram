@@ -4,6 +4,19 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.22] - 2026-12-29
+
+- A revoked session keeps its row and the reason it was revoked, so the desktop can say "this device was signed out because
+  the account was recovered on another device" instead of "invalid or revoked token". Every path that reads devices refuses
+  the revoked row: authentication, device lookup, the device list, the mailbox, both bundle queries and envelope targeting.
+- The desktop draws the block in a blocked conversation - the sentence and an unblock link - and loads the blocked list
+  when a session comes up, so a restart no longer produces a chat that looks ordinary and offers to block again. A blocked
+  conversation has no field to type in.
+- Signing out on the desktop asks first, in words rather than two glyphs ("Cancel" and "Sign out and forget"), and says
+  what it costs. Tooltips are not drawn while a dialog is up.
+- The desktop window never opens wider than the screen and keeps a 720x520 minimum. Linux/X11 only.
+- The recovery test's "restores access, not lost message history" zero is anchored on both sides and was watched failing.
+
 ## [0.12.21] - 2026-12-29
 
 - The desktop's toast now draws. `Event::Connected` cleared the notice field, and that event fired on every rebuild of the
