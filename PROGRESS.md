@@ -1585,3 +1585,15 @@ cannot message this person" - the member list gone, and the card now asking for 
 group card up, puts the reason under the fields with the name and members still in them, and the same field
 (`dialog_error`) now carries add-member and remove-member failures instead of a toast that expires. All three cards that can
 hold a refusal - new chat, new group, members - are also the ones a click beside or Esc does not close.
+
+Three tags went by in one evening and only one of them was meant to ship. 0.12.24 carried the group-card work with a
+removal sentence I had written badly - "alice was not removed: not found" - so its release run was cancelled before it
+published; the tag stays where it is. 0.12.25 was then cut and failed everywhere: `Cargo.toml` said 0.12.25 while
+`Cargo.lock` still said 0.12.24, every build job runs `cargo build --locked`, and the lock check failed before compiling a
+line. That one is mine and it is mechanical: the bump was committed without a build. 0.12.26 carries the work with both
+fixed, and releases are now cut by `scripts/cut-release.sh`, which bumps the version, refreshes the lock, runs the locked
+build and the UI tests, and only then tags - so a forgotten lock fails before the tag exists instead of after.
+
+The removal sentence itself now reads in the person's terms: "alice is not in this group", "that person is not in this
+group" when no name was typed, and the server's own words with the name in front for anything else. Three unit tests pin
+those cases. The members card also keeps the name in its field when it refuses, which the group card already did.

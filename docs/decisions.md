@@ -1317,3 +1317,15 @@ goes wherever they are, which is their own chat if that is where they were. The 
 chat that could not be created - was considered and not built. It would put a permanent object on screen for a transient
 failure, and the person dismissing the card is the closest thing to a decision the app can read from them.
 
+
+## Releases are cut by `scripts/cut-release.sh`, not by hand
+
+2026-12-29. 0.12.25 failed every build job because the version bump was committed without refreshing `Cargo.lock`, and CI
+builds with `--locked`. The rule "check the locked build before tagging" was written down after that and is worth nothing
+as a rule: the check has to be in the path that creates the tag. The script bumps the version, refreshes the lock, runs
+`cargo build --locked -p kokogram-client` and `cargo test -p kokogram-ui`, and only then commits, tags and pushes. A
+version bump that forgets the lock now fails while the failure is still free.
+
+The same evening also settled two smaller things: a release run can be cancelled before it publishes when the commit
+carries a sentence known to be wrong (0.12.24), and a cancelled or failed tag is never moved or reused - the next version
+carries the work, and CHANGELOG and docs/release-notes.md say which tag was abandoned and why.
