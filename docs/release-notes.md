@@ -9,6 +9,8 @@ What is new:
   believed you were writing to somebody else. Nothing about the send was wrong; the chat was.
 - The card is modal, so while it is up the composer behind it cannot be typed into. Lift the block and press the card's
   check again and the chat opens with the name you already typed, with nothing to retype.
+- While it holds a refusal, a click beside the card and Esc leave it alone. Its own close control still closes it. A
+  stray click used to be able to take the sentence away and leave you back in an ordinary chat with no explanation.
 
 Where the refusal lives, and where it does not: there is no chat to show it in, so the card is the only place it can live.
 Dismissing the card is the end of that attempt, and nothing about it remains on screen afterwards. A toast that expired

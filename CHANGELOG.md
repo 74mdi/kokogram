@@ -11,7 +11,9 @@ uses [semantic versioning](https://semver.org/).
   - usually the person's own notes-to-self chat, since that is where the app lands after signing in. The next message they
   wrote went there and was drawn as delivered while they believed they were writing to somebody else. The card now stays
   up until the chat exists, comes back with the name still in the field and the reason under it, and is modal, so the
-  composer behind it belongs to nobody while it is up. A retry after the block is lifted opens the chat and clears the card.
+  composer behind it belongs to nobody while it is up. A click beside it and Esc do not close it while it is holding a
+  refusal - the card's own close control does - so a stray click cannot take away the only explanation the person was
+  given. A retry after the block is lifted opens the chat and clears the card.
 
 ## [0.12.22] - 2026-12-29
 

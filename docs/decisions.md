@@ -1309,6 +1309,9 @@ sit for as long as it is true, the way a block sits in a blocked conversation. T
 thing on screen that is about that chat, so the refusal goes there, with the name still in the field, and the card stays
 until the chat exists or the person dismisses it.
 
+The card's own close control is the only way out while it holds a refusal: a click beside it and Esc are ignored in that
+one state. A stray click is not a decision, and it was the easiest way to lose the only sentence the person was given.
+
 That last part is a choice worth naming: dismissing the card leaves nothing behind, and the next message a person writes
 goes wherever they are, which is their own chat if that is where they were. The alternative - a row in the chat list for a
 chat that could not be created - was considered and not built. It would put a permanent object on screen for a transient
