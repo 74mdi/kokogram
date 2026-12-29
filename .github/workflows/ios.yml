@@ -17,6 +17,11 @@ on:
   # at all, and a job that never runs is not a passing job. Tests only - the packaged app stays a release step.
   schedule:
     - cron: "0 4 * * *"
+  # Every push to main compiles the app. A build that is only exercised at tag time rots silently between tags: on
+  # 2026-12-29 the iOS target had not compiled since the toolchain moved, and the first job to notice was a release's,
+  # an hour after the tag was pushed. Compiling is cheap and catches exactly that; the simulator run stays where it was.
+  push:
+    branches: [main]
 jobs:
   ipa:
     if: github.event_name != 'pull_request' && github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.package)
@@ -134,8 +139,23 @@ jobs:
   # used to be pull-request and manual only, and since this project pushes straight to main and releases by tag, that meant
   # every release shipped an iOS client whose tests had been skipped - a proof gap on a whole platform. Nothing waits on
   # this job (the release publishes on linux and android), so a slow macOS runner delays the proof, not the release.
+  # Compile only, on every push to main. No simulator, no tests: it answers one question, does the app still build, and it
+  # answers it in minutes rather than at the next tag. The simulator run and the packaged app stay where they were.
+  compile:
+    if: github.event_name == 'push'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ios-core
+      - name: build the app for the simulator
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          xcodebuild -project kokogram.xcodeproj -scheme kokogram -sdk iphonesimulator -configuration Debug -derivedDataPath build-compile CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
   tests:
-    if: github.event_name != 'workflow_dispatch' || !inputs.package
+    if: github.event_name != 'push' && (github.event_name != 'workflow_dispatch' || !inputs.package)
     # macos-15, for the same reason as the packaged app above: macos-13 is retired, and a retired label queues for ever.
     # The tests need a simulator and an Xcode, both of which macos-15 has; the earlier move to Intel was working around
     # arm64 capacity, which is not what is stopping this job now.
