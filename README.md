@@ -10,10 +10,13 @@ shared Rust core and the low resource budgets stay.
 ## Status
 
 Early. [PROGRESS.md](PROGRESS.md) says where things stand, what was run and
-what was only built. The server, the Rust core, and the desktop, web, Android
-and iOS clients all speak the encrypted protocol. The web client is the most
-tested one. The Android and iOS apps build in CI but have not been run on a
-device. Treat everything here as pre-release.
+what was only built, and [docs/features.md](docs/features.md) says per feature
+and per client how it was verified. The server, the Rust core, and the desktop,
+web, Android and iOS clients all speak the encrypted protocol. The web client is
+the most tested one. The Android app is driven on an emulator, by hand and on a
+nightly that lands hours late; the iOS app builds in CI when a macOS runner is
+handed out, and has not been run on a device. Treat everything here as
+pre-release.
 
 ### A device only sees what was sent after it existed
 

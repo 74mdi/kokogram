@@ -975,8 +975,9 @@ for the receipt that arrives without anyone calling `markRead` by hand. It fails
 null`) and passes with it, so the test can fail for the reason it claims to test.
 
 **The iOS half is compile-only.** There is no Xcode or macOS here, so the Swift was written against the generated
-bindings (`setVisible(visible:)`, the same shape as `setForeground(chatId:)`) and is first compiled by the nightly iOS
-job at 04:00 UTC. If that job is red, the cause is in that job's log, not a mystery.
+bindings (`setVisible(visible:)`, the same shape as `setForeground(chatId:)`) and has not been compiled by anything yet: the
+iOS cron has never produced a scheduled run (see "The nightlies had never run"), so the first real compile is whichever iOS
+job actually gets a runner. If that job is red, the cause is in that job's log, not a mystery.
 
 ## A muted chat still says how many are waiting
 
@@ -1020,7 +1021,7 @@ row and a restore row, and restores through `setChatFlags(archived: false)`.
 
 Proved on Android: `archivedChatsAreTheOnesTheListHidesAndNothingElse` in `NavLogicTest` (the list and the archived
 section hold every chat once, an archived chat is not in the list, and the archived order is the server's). The JVM suite
-is green. The iOS half is compile-only until the nightly job builds it.
+is green. The iOS half is compile-only until some iOS job actually builds it - no cron has ever run.
 
 ## The chat list was in creation order
 
@@ -1102,7 +1103,7 @@ The same pass turned up the other half of the connection family - what each clie
 
 iOS now goes back to the sign-in screen with the core's reason on it (`LoginViewController.notice`), the way the others do.
 
-Proved: nothing on iOS can be run here - both changes are compile-only until the nightly job builds them. The audit itself
+Proved: nothing on iOS can be run here - both changes are compile-only until an iOS job actually builds them. The audit itself
 is the evidence for the other four clients, and each of those already had a test or a guard from the presence work.
 
 ## A held message and a dropped message, audited where each client says so
@@ -1124,8 +1125,7 @@ which is always alive under the chat: an alert that names the person, says messa
 and offers to open that chat; and one that says a message could not be decrypted and was dropped. The alert is presented
 on the navigation stack rather than on the list, so it still appears when a chat is open on top.
 
-Proved: nothing on iOS can be run here - this is compile-only until the nightly builds it, and the nightly is now the
-first compile of six iOS changes.
+Proved: nothing on iOS can be run here - this is compile-only until an iOS job builds it, and no iOS job has.
 
 ## The nightlies had never run
 
@@ -1257,13 +1257,36 @@ message the other person has not seen?
 
 Nothing was changed here.
 
+## The docs audited for claims that are not true
+
+Three untrue claims in one night - a nightly that had never fired, an updater that had never worked on either client, and
+iOS described as shipped while it was compile-only - are a pattern, so every claim about current behaviour in the docs and
+the changelog was checked against the code or a run. What changed:
+
+- `docs/features.md` now dates its evidence: the iOS column was last compiled in 0.12.7, and nothing added since has been
+  built by anything; the emulator nightly does run but lands six to eight hours late, so the cells name the runs they
+  came from rather than implying the cron time. The safety-numbers cell quoted "no devices known yet", a line the sheet no
+  longer says.
+- `README.md` said the Android and iOS apps "build in CI but have not been run on a device". Android is driven on an
+  emulator, by hand and nightly; iOS builds when a macOS runner is handed out and has not been run on a device.
+- `docs/ios-background.md` said "built and compiled in CI", which stopped being true at 0.12.7.
+- `docs/crypto.md` quoted a decrypt-failure sentence no client says, and described the session reset loosely.
+- `PROGRESS.md`'s standing constraints said the iOS tests "run nightly at 04:00 UTC as of 0.12.4"; they have never run on
+  schedule at all, and every sentence that promised the nightly would compile the iOS changes now says an iOS job that
+  actually gets a runner.
+
+Checked and left alone because they are true and dated: `docs/memory.md` (a measured run with its date and its limits),
+`SECURITY.md` (pre-release, no independent audit, what is not protected), `docs/android-test.md` (a manual script for a
+person), the changelog entries for 0.12.2 to 0.12.10 (each describes what that release did), and `README.md`'s group size
+(`MAX_GROUP_MEMBERS = 8` in the server).
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
   and release, as the `secrets` workflow - read that check by name before tagging, because ci itself ignores
   markdown and packaging changes and would not have scanned them.
 - One host-anywhere install script for the server (no tied hosting).
-- iOS 12: build and verify only; no device testing. Gaps get documented. The iOS tests run nightly at 04:00 UTC as of
-  0.12.4 - before that they were wired to pull requests and to a release, and this project pushes straight to main,
+- iOS 12: build and verify only; no device testing. Gaps get documented. The iOS tests are *meant* to run nightly at 04:00 UTC as of
+  0.12.4, and have never once done so - before that they were wired to pull requests and to a release, and this project pushes straight to main,
   so they had never run at all. A skipped job in a green column is not a passing one.
 - Everything claimed in docs was actually run, or is marked untested.

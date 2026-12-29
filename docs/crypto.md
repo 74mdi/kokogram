@@ -45,4 +45,5 @@ Not protected:
 
 ## Failure handling
 
-Decrypt failures surface as "couldn't decrypt, ask them to resend" with a session reset behind it, never a raw error. Typed errors only (`CryptoError`); no unwrap, expect or panic in the crate's non-test code, clippy-denied.
+Decrypt failures surface as a sentence naming the sender and saying the message was dropped, never a raw error, and the other
+side's next message opens a fresh session. Typed errors only (`CryptoError`); no unwrap, expect or panic in the crate's non-test code, clippy-denied.

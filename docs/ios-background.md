@@ -1,6 +1,7 @@
 # iOS 12 background delivery
 
-Status: built and compiled in CI, never run. No device or simulator was available, so
+Status: built and compiled in CI up to 0.12.7, never run. Nothing added to the iOS app since 0.12.7 has been compiled -
+see the note at the top of `docs/features.md`. No device or simulator was available, so
 every claim about runtime behavior below comes from Apple's documentation for iOS 12, not
 from a run.
 
