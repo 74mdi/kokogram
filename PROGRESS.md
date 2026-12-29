@@ -1526,3 +1526,5 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
   passing run is intermittency, not a diagnosis. The harness now records every 429 with its method, URL and the server's own
   words and prints them when the assertion fails, so the next failure names the request and the limiter instead of the status
   alone. Do not call it a flake and do not tighten or loosen a limiter before that evidence exists.
+  Since then the web job has passed twice more on identical web code (de599f8, 5fbe2a1): not reproduced in two runs. Two
+  passes against one failure is still intermittency, so the question stays open and the recorder stays in.
