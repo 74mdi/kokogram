@@ -1,36 +1,27 @@
-Kokogram 0.12.13 makes a muted chat stay quiet in the browser too, and stops a release page from waiting for a macOS
-runner.
+Kokogram 0.12.14 keeps a message that arrives from someone whose encryption key changed, instead of throwing it away in
+the browser.
 
 What is new:
 
-- Muting a chat silences the browser. The web runs its own engine rather than the shared core, so 0.12.11's fix did not
-  reach it: the browser was quiet only because the screen that draws the alert filtered muted chats itself - right by
-  accident, and in the opposite place from where the rule lives. The web's engine raises no alert for a muted chat now,
-  so that screen has nothing left to get wrong. A muted chat still keeps its unread count.
-- A release page goes up as soon as the files exist. The publish job used to wait for the iPhone job, which waits for a
-  macOS runner that GitHub hands out when it has one, so a release could sit unpublished for hours while the phone, the
-  desktop and the browser files were ready. The iPhone build now attaches itself to the published release when a runner
-  appears, with the checksum file beside it updated to include it and the sentence saying the build is missing taken back
-  out of these notes.
+- A message from a changed key is held, not destroyed. When someone reinstalls or sets up a new device, their encryption
+  key changes and the message they send next cannot be trusted until you have compared the new safety number. The phone,
+  the desktop and the iPhone app have always held that message until you accept the new number. The browser did not: it
+  acknowledged the message, marked it processed and showed nothing, so the server deleted its only copy - and the
+  safety-number sheet said only that nothing new had been sent, which left you with no way to know something had been
+  thrown away. The browser holds it now, unacknowledged, so a reload before you decide gets it again from the server, and
+  accepting the new number opens it at once. The sheet says what happened and what accepting will do.
 
-What was and was not run, per client:
+Nothing in the app itself changed:
 
-- Web: two suites, each proving both halves - nothing while muted, the alert back after unmuting, so silence cannot pass
-  for a broken connection. `engine.e2e.test.ts` mutes a chat over the real server, sends a message, asserts the unread
-  count moved and the notification count did not, then unmutes and asserts the alert returns. `web/e2e/notify.mjs` does
-  the same through the real screen in a browser, printing "a muted chat raises nothing, even from behind" and "unmuting
-  brings the alert back, so the silence was the mute", and ends "all notification checks passed". Both ran green in ci run
-  52467109826; ci on 8ace452, the commit before this release, was green too.
-- Core, Android and desktop: their code is unchanged in this release and their suites ran in the same CI. The core's
-  `a_muted_chat_makes_no_sound` is still what proves a muted chat raises no notification on the phone and the desktop.
-- The iPhone build attaching itself has never run: no macOS runner has been handed out since that step was written, so it
-  is untested code. iOS is also still unbuilt - nothing added to the iPhone app since 0.12.7 has been compiled anywhere.
-  This release does not change the iPhone app.
+- The desktop and Android files in this release come from the same source as 0.12.13, so there is nothing new to install
+  in them. The fix is in the web client, and browsers get it from the site build of main - reloading the page is enough.
 
-What happened to 0.12.12:
+What was and was not run:
 
-- Its tag run never started. This release workflow calls the iPhone workflow, that workflow's packaged-app job now asks to
-  write the release it attaches its IPA to, and a called workflow cannot ask for more than the job that calls it allows.
-  The calling job granted nothing and this repository's default token is read-only, so GitHub refused the whole run at
-  startup ("workflow file issue") and published nothing. The grant is in the calling job now. The 0.12.12 tag stays where
-  it is and this release carries the same changes.
+- The web's engine test builds the state a reinstall leaves behind - the sender with no session left, the receiver holding
+  a pin that is not the key in use - sends a message, asserts it is not shown and that the key change is announced, then
+  accepts the new number and asserts the message opens. Both halves matter: without the second one, "nothing appeared"
+  would pass for a client that had simply dropped it again. It ran green in ci run 52475589245, beside the browser suite
+  that drives a real background tab.
+- The phone and the desktop are unchanged and their suites ran in the same CI. iOS remains unbuilt: no macOS runner has
+  been handed out, and nothing added to the iPhone app since 0.12.7 has been compiled anywhere.

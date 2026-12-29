@@ -4,6 +4,16 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.14] - 2026-12-29
+
+- A message from someone whose encryption key changed is held instead of thrown away, in the browser. The phone, the
+  desktop and the iOS app keep such a message until the new safety number is accepted; the web acknowledged it, marked it
+  processed and showed nothing, so the server deleted its only copy and the safety-number sheet said only that nothing new
+  had been sent. The web holds it unacknowledged now - a reload before the decision gets it again - and accepting the new
+  number opens it at once. The sheet says what happened.
+- No app code changed in this release: the desktop and Android files come from the same source as 0.12.13. The fix is in
+  the web client, which browsers get from the site build of main.
+
 ## [0.12.13] - 2026-12-29
 
 - A tag run publishes again. 0.12.12's tag run never started: the release workflow calls the iPhone workflow, that
