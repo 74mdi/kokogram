@@ -1,0 +1,124 @@
+// Photographs the desktop client's presence dot in its three states, using the AppImage a person would download.
+//
+// The peer is a real second account driven through the web client (playwright), because that is the only client in this
+// repository that can be driven without a display. The desktop is the released AppImage, run under Xvfb and typed into with
+// xdotool. The server is this script's to stop and start: taking the connection away is the state under test.
+import { chromium } from 'playwright-core';
+import { execSync, spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+
+const SERVER = process.env.KOKOGRAM_E2E_SERVER ?? 'http://127.0.0.1:8080';
+const SITE = process.env.KOKOGRAM_E2E_SITE ?? 'http://127.0.0.1:4173';
+const DB = process.env.KOKOGRAM_DB ?? '/tmp/desk.db';
+const APPIMAGE = process.env.KOKOGRAM_APPIMAGE;
+const OUT = process.env.KOKOGRAM_SHOTS ?? 'shots';
+const DISPLAY = ':99';
+mkdirSync(OUT, { recursive: true });
+
+let failures = 0;
+const check = (ok, what, detail = '') => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? ` - ${detail}` : ''}`);
+  if (!ok) failures++;
+};
+const sh = (cmd) => execSync(cmd, { env: { ...process.env, DISPLAY }, stdio: 'pipe' }).toString();
+const shot = (name) => sh(`scrot -o ${OUT}/${name}.png`);
+
+let srv = null;
+async function startServer() {
+  srv = spawn('bun', ['../server/src/main.ts'], {
+    env: { ...process.env, KOKOGRAM_CORS_ORIGIN: SITE, KOKOGRAM_BIND: SERVER.replace('http://', ''), KOKOGRAM_DB: DB },
+    stdio: 'ignore',
+  });
+  for (let i = 0; i < 60; i++) {
+    try {
+      if ((await fetch(SERVER + '/healthz')).ok) return;
+    } catch {
+      /* not up yet */
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error('server never came up');
+}
+async function stopServer() {
+  if (!srv) return;
+  const gone = new Promise((r) => srv.once('exit', r));
+  srv.kill('SIGKILL');
+  await gone;
+  srv = null;
+}
+
+// ---- the peer, through the web client ----
+const tag = Math.random().toString(36).slice(2, 7);
+const alice = `d${tag}a`;
+const bob = `d${tag}b`;
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+async function account(name) {
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 700 } });
+  await ctx.addInitScript((s) => localStorage.setItem('kokogram.server', s), SERVER);
+  const page = await ctx.newPage();
+  await page.goto(SITE + '/app/');
+  await page.click('text=Create an account');
+  await page.fill('input[name=username]', name);
+  await page.fill('input[name=password]', 'password123');
+  await page.click('button.primary');
+  await page.waitForSelector('text=Save your recovery phrase', { timeout: 20000 });
+  await page.check('input[type=checkbox]');
+  await page.click('button.primary');
+  await page.waitForSelector('.shell');
+  return { ctx, page };
+}
+
+await startServer();
+const A = await account(alice);
+const B = await account(bob);
+await B.page.click('text=New chat');
+await B.page.fill('#dmq', alice);
+await B.page.click(`.pick button:has-text("${alice}")`);
+await B.page.waitForSelector(`.top h1:has-text("${alice}")`);
+await B.page.fill('#msg', 'hello from the browser');
+await B.page.press('#msg', 'Enter');
+console.log(`peer ${bob} is online and has written to ${alice}`);
+
+// ---- the desktop, from the released AppImage ----
+sh('pkill Xvfb || true');
+const xvfb = spawn('Xvfb', [DISPLAY, '-screen', '0', '900x700x24'], { stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 2000));
+// Extracted rather than mounted: a CI runner has no FUSE, and the extraction is what the AppImage offers for exactly that.
+execSync(`chmod +x ${APPIMAGE} && rm -rf /tmp/appimg squashfs-root && ${APPIMAGE} --appimage-extract >/dev/null 2>&1 && mv squashfs-root /tmp/appimg`, { stdio: 'pipe' });
+execSync('mkdir -p /tmp/deskhome', { stdio: 'pipe' });
+const app = spawn('/tmp/appimg/AppRun', [], { env: { ...process.env, DISPLAY, HOME: '/tmp/deskhome' }, stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 6000));
+const win = sh("xdotool search --sync --onlyvisible --name '[Kk]okogram' | tail -1").trim();
+console.log('desktop window', win);
+sh(`xdotool windowactivate --sync ${win}`);
+
+// The login screen: username, password, sign in. The server field already points at this server.
+const click = (x, y) => sh(`xdotool mousemove ${x} ${y} click 1`);
+const type = (t) => sh(`xdotool type --delay 40 '${t}'`);
+click(550, 338);
+type(alice);
+click(550, 390);
+type('password123');
+click(550, 446);
+await new Promise((r) => setTimeout(r, 6000));
+shot('desktop-1-here');
+console.log('took desktop-1-here.png');
+
+await stopServer();
+await new Promise((r) => setTimeout(r, 4000));
+shot('desktop-2-you-offline');
+console.log('took desktop-2-you-offline.png');
+
+await startServer();
+await new Promise((r) => setTimeout(r, 8000));
+await B.ctx.close();
+await new Promise((r) => setTimeout(r, 4000));
+shot('desktop-3-unknown');
+console.log('took desktop-3-unknown.png');
+
+app.kill('SIGKILL');
+xvfb.kill('SIGKILL');
+await browser.close();
+await stopServer();
+console.log(failures === 0 ? 'three desktop frames taken' : `${failures} check(s) failed`);
+process.exit(failures === 0 ? 0 : 1);

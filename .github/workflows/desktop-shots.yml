@@ -1,0 +1,44 @@
+name: desktop-shots
+# A picture of the desktop client's presence dot in its three states, taken from the AppImage a person downloads rather
+# than from a build of the tree. Run by hand: it needs a display, a browser and a server at once, and it takes minutes.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "the release tag whose AppImage to photograph"
+        type: string
+        default: "v0.12.15"
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      # A display with no GPU: Xvfb draws into memory and Mesa's software driver is what the client renders through.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool scrot libgl1-mesa-dri libegl1 libxkbcommon-x11-0
+      - name: the app a person downloads
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p /tmp/dl
+          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" --pattern '*AppImage' --dir /tmp/dl
+          chmod +x /tmp/dl/*.AppImage
+          ls -l /tmp/dl
+      - name: the three states
+        working-directory: web
+        env:
+          KOKOGRAM_APPIMAGE: /tmp/dl/kokogram-x86_64.AppImage
+        run: |
+          npm ci
+          npm run build
+          npx vite preview --host 127.0.0.1 --port 4173 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/app/ >/dev/null && break; sleep 1; done
+          export KOKOGRAM_APPIMAGE="$(ls /tmp/dl/*.AppImage)"
+          KOKOGRAM_E2E_SERVER=http://127.0.0.1:8080 KOKOGRAM_E2E_SITE=http://127.0.0.1:4173 KOKOGRAM_DB=/tmp/desk.db node e2e/desktop-presence.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-presence
+          path: web/shots/*.png
+          if-no-files-found: warn
