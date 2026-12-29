@@ -17,7 +17,16 @@ export function toApiError(e: unknown): ApiError {
       // A block is the one forbidden case with something to say. The server does not tell the sender who blocked whom -
       // it cannot honestly tell whether they blocked the other person or the other person blocked them - so it says what
       // is true from where the sender stands: this person cannot be messaged.
-      case "forbidden": return new ApiError(403, e.message === "blocked" ? "you cannot message this person" : e.message || "forbidden");
+      case "forbidden": {
+        if (e.message === "blocked") return new ApiError(403, "you cannot message this person");
+        // A member the server will not put in a group is a different thing from a message it will not carry: the person
+        // was adding someone to a group, not writing to them, so the sentence has to fit the card that asked. The server
+        // still cannot say which of the two blocked the other.
+        if (e.message.startsWith("blocked:")) {
+          return new ApiError(403, `${e.message.slice("blocked:".length)} cannot be added to this group: one of you has blocked the other`);
+        }
+        return new ApiError(403, e.message || "forbidden");
+      }
       case "auth": return new ApiError(401, "invalid username or password");
       default: console.error("internal error:", e.message); return new ApiError(500, "internal error");
     }

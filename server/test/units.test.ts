@@ -158,6 +158,12 @@ describe("a refusal says something", () => {
     expect(e.message).toBe("you cannot message this person");
   });
 
+  test("a member refused for a group says which person and what was happening", () => {
+    const e = toApiError(new DbError("forbidden", "blocked:alice"));
+    expect(e.status).toBe(403);
+    expect(e.message).toBe("alice cannot be added to this group: one of you has blocked the other");
+  });
+
   test("another forbidden case keeps its own words", () => {
     expect(toApiError(new DbError("forbidden", "only the group owner can do that")).message).toBe("only the group owner can do that");
     expect(toApiError(new DbError("forbidden")).message).toBe("forbidden");

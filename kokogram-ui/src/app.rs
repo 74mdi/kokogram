@@ -286,6 +286,10 @@ struct App {
     dialog_error: Option<String>,
     /// The message just handed to the core, so a send that fails puts its words back in the composer.
     last_sent: Option<(String, String)>,
+    /// What the members card was last asked to do, so a refusal says what did not happen and to whom. A removal is
+    /// refused in the server's own words ("not found", "only the group owner can do that"), which do not say that a
+    /// removal was what failed.
+    group_verb: Option<String>,
     /// Account data loaded while settings are open.
     devices: Vec<DeviceInfo>,
     /// The new-device line, while it is being shown. Cleared when dismissed, and never set twice for the same account.
@@ -667,6 +671,7 @@ impl App {
             notice: None,
             notice_since: None,
             dialog_error: None,
+            group_verb: None,
             last_sent: None,
             devices: vec![],
             device_notice: None,
@@ -1305,6 +1310,7 @@ impl App {
             Msg::OpenDialog(d) => {
                 self.dialog_text.clear();
                 self.dialog_error = None;
+                self.group_verb = None;
                 self.attach_note = None;
                 self.pw_next.clear();
                 self.group_members.clear();
@@ -1350,6 +1356,7 @@ impl App {
             Msg::GroupRemove(name) => {
                 if let Some(ch) = self.current {
                     let core = self.core.clone();
+                    self.group_verb = Some(format!("{name} was not removed"));
                     return Task::perform(async move { core.remove_group_member(ch, &name).await }, Msg::GroupDone);
                 }
             }
@@ -1358,7 +1365,13 @@ impl App {
                 // A member who could not be added, or a group that could not be changed, says so in the card that asked.
                 // A toast expired and left the card looking as if the change had gone through.
                 if let Err(e) = r {
-                    self.dialog_error = Some(err(e));
+                    let why = err(e);
+                    self.dialog_error = Some(match self.group_verb.take() {
+                        Some(what) => format!("{what}: {why}"),
+                        None => why,
+                    });
+                } else {
+                    self.group_verb = None;
                 }
                 if self.current.is_some_and(|c| self.chat(c).is_none()) {
                     self.current = None;

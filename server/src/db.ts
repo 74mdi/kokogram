@@ -582,7 +582,7 @@ export class Db {
   private groupCandidate(owner: number, name: string): number {
     const u = this.uidOf(name);
     if (u === null) throw new DbError("not_found", "no such user");
-    if (u !== owner && this.blockedBetween(owner, u)) throw new DbError("forbidden", "blocked");
+    if (u !== owner && this.blockedBetween(owner, u)) throw new DbError("forbidden", "blocked:" + name);
     return u;
   }
 
