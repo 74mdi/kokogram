@@ -13,6 +13,7 @@ What was and was not run:
   client builds with it.
 - The screen is photographed from the released binary by the desktop-shots workflow, the same way the presence dot is: the
   account's first device is a browser, the desktop signs in as the same account from the downloaded AppImage, and the frame
-  is that second device's chat list. The frame for this release is attached to the release notes when it is taken.
+  is that second device's chat list. `desktop-0.12.17-device-notice.png` below is that frame, taken from this release's
+  AppImage; it is a picture, not a build artifact, so it is not in SHA256SUMS.
 - 0.12.16 said the desktop carried the web client and so had the line. That was wrong, the frame of that release showed it,
   and this release is the fix.
