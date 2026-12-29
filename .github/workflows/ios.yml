@@ -183,3 +183,28 @@ jobs:
           executed=$(grep -oE "Executed [0-9]+ test" /tmp/ios-tests.log | tail -1 | grep -oE "[0-9]+" || echo 0)
           echo "tests executed: $executed"
           test "${executed:-0}" -gt 0
+
+  # A condition that skips every job shows a green tick, because nothing failed: on 2026-12-29 a version of the `if:` lines
+  # above skipped all three jobs and the run looked fine. This job costs one runner and turns that into a red run. It names
+  # what ran, and it fails when nothing did.
+  verdict:
+    needs: [compile, tests, ipa]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: did anything actually run
+        run: |
+          set -euo pipefail
+          compile='${{ needs.compile.result }}'
+          tests='${{ needs.tests.result }}'
+          ipa='${{ needs.ipa.result }}'
+          echo "compile=$compile tests=$tests ipa=$ipa"
+          ran=0
+          for r in "$compile" "$tests" "$ipa"; do
+            case "$r" in success|failure) ran=$((ran + 1)) ;; esac
+          done
+          echo "jobs that ran: $ran"
+          if [ "$ran" -eq 0 ]; then
+            echo "every job was skipped or cancelled, so this run proves nothing and is a failure"
+            exit 1
+          fi
