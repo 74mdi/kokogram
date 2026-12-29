@@ -23,6 +23,8 @@ What was and was not run, per client:
   failures offer retry. `SheetBodyTest` covers the safety-numbers line. The device-level emulator run builds the same
   code and reports on its own schedule.
 - Server, web and desktop: unchanged in this release.
-- iOS: these are the changes that were compile-only in 0.12.9. Whether the iOS build compiled is answered by the asset
-  list above: if there is no IPA, the macOS runner was not handed out and nothing about iOS in this release has been run
-  or compiled, and the fix follows in 0.12.11. The nightly iOS job is the first thing that will compile it either way.
+- iOS: unbuilt. These are the changes that were compile-only in 0.12.9, and they are still compile-only: the macOS runner
+  that builds the iPhone app was never handed out, so no step of that job ran and nothing about iOS here has been
+  compiled, run or proven. There is no fix to follow, because nothing failed - a build that never started is not a build
+  that broke. The first job that actually compiles it is the evidence, and it is either a release whose runner arrives or
+  the nightly.
