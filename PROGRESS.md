@@ -1431,6 +1431,24 @@ twenty-five seconds now. A frame that does not support its caption is worse than
 
 The three frames for 0.12.15 were taken from that release's own AppImage, and the release body says so.
 
+Two more faults in that drive, found by sweeping the harnesses for the same shape. It defined a `check()` and never called
+it, so its exit code was always zero: everything it reported green was a picture with a green tick stapled to it. And the
+sign-in was a click followed by six seconds of sleep, so a missed click produced a frame of the login screen that only a
+person reading the picture would catch.
+
+The sign-in is now read back from the server: a probe login names itself `harness-probe` and is filtered out of the
+account's device list, so the count cannot be satisfied by the probe's own row, and the drive waits up to thirty seconds for
+the desktop to appear as a device before it takes a frame. The check was watched failing before it was trusted, and the pair
+is recorded: on 430f15a, with the expectation deliberately set to five more devices, run 52543460491 failed with "waited
+30000ms for the desktop to appear as a device of this account"; on 5b707d6, the real expectation, run 52543559418 printed
+"ok the desktop signed in: the account holds one more device than before the click - before=1" and took the three frames.
+
+What is still a wait rather than an assertion: the twenty-five seconds before the third frame. The server pushes presence
+over the socket and exposes no way to read it, so the harness cannot ask whether the desktop has heard that the peer is
+gone; the only evidence is the frame itself. Making that an assertion means reading the dot's pixel, which needs an image
+decoder in the job (pillow, one line in the workflow). Until then the twenty-five seconds is a tuned wait and this paragraph
+is the record of it.
+
 ## The phone said it was connected whether or not it was
 
 The Android service's ongoing notification read "Connected for messages" from the moment the service started and never

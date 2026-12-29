@@ -23,6 +23,39 @@ const check = (ok, what, detail = '') => {
 const sh = (cmd) => execSync(cmd, { env: { ...process.env, DISPLAY }, stdio: 'pipe' }).toString();
 const shot = (name) => sh(`scrot -o ${OUT}/${name}.png`);
 
+// The server is the authority on whether the desktop signed in, and the frame below depends on it. A probe login would
+// itself create a device, so the probe names itself and is filtered out: the count this asks for cannot be satisfied by
+// the probe's own row.
+const PROBE = 'harness-probe';
+async function probeToken(user, password) {
+  const r = await fetch(SERVER + '/api/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: user, password, device: PROBE }),
+  });
+  if (!r.ok) throw new Error(`the probe login answered ${r.status}`);
+  return (await r.json()).token;
+}
+async function otherDevices(token) {
+  const r = await fetch(SERVER + '/api/devices', { headers: { authorization: `Bearer ${token}` } });
+  if (!r.ok) throw new Error(`the device list answered ${r.status}`);
+  return (await r.json()).filter((d) => d.name !== PROBE);
+}
+// Wait for a state to become true, not for a clock to run out: the caller says what it is waiting for, and how long it is
+// willing to wait. A timeout here is a failure with a sentence, not a frame that happens to look right.
+async function until(what, ms, probe) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const got = await probe().catch(() => null);
+    if (got) return got;
+    if (Date.now() > end) {
+      check(false, `waited ${ms}ms for ${what}`);
+      return null;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+
 let srv = null;
 async function startServer() {
   srv = spawn('bun', ['../server/src/main.ts'], {
@@ -101,12 +134,19 @@ try {
 // The login screen: username, password, sign in. The server field already points at this server.
 const click = (x, y) => sh(`xdotool mousemove ${x} ${y} click 1`);
 const type = (t) => sh(`xdotool type --delay 40 '${t}'`);
+const probe = await probeToken(alice, 'password123');
+const before = (await otherDevices(probe)).length;
 click(550, 338);
 type(alice);
 click(550, 390);
 type('password123');
 click(550, 446);
-await new Promise((r) => setTimeout(r, 6000));
+// Six seconds used to stand here. A missed click then produced a picture of the login screen that a person had to notice.
+const signedIn = await until('the desktop to appear as a device of this account', 30000, async () => {
+  const now = await otherDevices(probe);
+  return now.length > before ? now : null;
+});
+check(signedIn !== null, 'the desktop signed in: the account holds one more device than before the click', `before=${before}`);
 shot('desktop-1-here');
 console.log('took desktop-1-here.png');
 
