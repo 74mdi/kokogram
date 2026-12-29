@@ -19,8 +19,18 @@ import uniffi.kokogram_ffi.FfiEvent
  */
 class ConnectionService : Service() {
     private val app get() = application as App
+    private var open: PendingIntent? = null
     private val onEvent: (FfiEvent) -> Unit = { e ->
-        if (e is FfiEvent.Notify && !Foreground.visible) notify(e)
+        when (e) {
+            is FfiEvent.Notify -> if (!Foreground.visible) notify(e)
+            // The ongoing notification is a claim about this phone's connection. It used to say "Connected for messages"
+            // from the moment the service started and never change, so a phone in a tunnel still told the shade it was
+            // connected. It follows the core's own events now, which are the only thing that knows.
+            is FfiEvent.Connected -> setConnection(true)
+            is FfiEvent.Disconnected -> setConnection(false)
+            is FfiEvent.SignedOut -> setConnection(false)
+            else -> {}
+        }
     }
     private val netCb = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) = app.core.networkChanged()
@@ -30,15 +40,28 @@ class ConnectionService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val n = NotificationCompat.Builder(this, App.CH_SVC)
-            .setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle("Kokogram")
-            .setContentText("Connected for messages")
-            .setOngoing(true).setContentIntent(open).setCategory(Notification.CATEGORY_SERVICE).build()
-        startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        startForeground(FOREGROUND_ID, connectionNotification(connected = false), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         app.subscribe(onEvent)
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(netCb)
+    }
+
+    /** The ongoing notification, saying what the connection is actually doing. */
+    private fun connectionNotification(connected: Boolean): Notification =
+        NotificationCompat.Builder(this, App.CH_SVC)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle("Kokogram")
+            .setContentText(connectionText(connected))
+            .setOngoing(true)
+            .apply { open?.let { setContentIntent(it) } }
+            .setCategory(Notification.CATEGORY_SERVICE).build()
+
+    private fun setConnection(connected: Boolean) {
+        try {
+            NotificationManagerCompat.from(this).notify(FOREGROUND_ID, connectionNotification(connected))
+        } catch (_: SecurityException) {
+            // Notifications switched off for the app: the service is still running, the shade just cannot say so.
+        }
     }
 
     private fun notify(e: FfiEvent.Notify) {
@@ -74,9 +97,18 @@ class ConnectionService : Service() {
     }
 
     companion object {
+        private const val FOREGROUND_ID = 1
         fun start(c: Context) = c.startForegroundService(Intent(c, ConnectionService::class.java))
     }
 }
 
 /** Set by the activity so the service doesn't notify for what the user is already looking at. */
 object Foreground { @Volatile var visible = false }
+
+/**
+ * What the ongoing notification says. The service starts before the socket is up, so it starts by not claiming one, and the
+ * core's own events move it. A phone with no connection still receives messages - the server keeps them - and the second
+ * line says that rather than implying they are lost.
+ */
+internal fun connectionText(connected: Boolean): String =
+    if (connected) "Connected for messages" else "Not connected, messages arrive when it is back"

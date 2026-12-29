@@ -1431,6 +1431,21 @@ twenty-five seconds now. A frame that does not support its caption is worse than
 
 The three frames for 0.12.15 were taken from that release's own AppImage, and the release body says so.
 
+## The phone said it was connected whether or not it was
+
+The Android service's ongoing notification read "Connected for messages" from the moment the service started and never
+changed: no network, server down, session ended, the shade still said connected. That is a screen making a claim on the
+app's behalf that only the socket can support, and it is the same family as the rest of tonight - the one difference being
+that nobody has to open the app to be misled by it.
+
+The service follows the core's own events now (`FfiEvent.Connected`, `Disconnected`, `SignedOut`), so the line changes when
+the connection does, and it starts by not claiming one, because the service starts before the socket is up. The words are a
+function with a test (`ConnectionTextTest`): the disconnected line must not contain "Connected for messages" and must say
+what happens to messages instead. Putting the constant back makes that test fail, which is how I know it is a test.
+
+What is not covered: that the service actually swaps the notification on those events. That is wiring, and the JVM suite has
+no harness for a foreground service; the emulator job is where it could be driven, and nothing drives it there yet.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
