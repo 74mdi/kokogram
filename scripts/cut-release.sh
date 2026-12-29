@@ -23,6 +23,18 @@ ver=${1:?usage: cut-release.sh <version> "<tag sentence>" [--dry-run]}
 sentence=${2:?usage: cut-release.sh <version> "<tag sentence>" [--dry-run]}
 cd "$(dirname "$0")/.."
 
+# One cut at a time. On 0.12.28 a cut whose harness call had been killed as "detached children terminated" was in fact
+# still running in its own session; a second attempt raced it, found the bump already committed and exited, and the tag
+# that shipped came from the run I had written off. A cut that cannot take this lock stops instead of racing.
+# If a run is ever reported terminated, look at the repo first - tags, HEAD, the release assets - before retrying.
+lock=.git/cut-release.lock
+if ! mkdir "$lock" 2>/dev/null; then
+  echo "another cut is running (lock $lock, pid $(cat "$lock/pid" 2>/dev/null || echo unknown)); stopping rather than racing it" >&2
+  exit 1
+fi
+echo $$ >"$lock/pid"
+trap 'rm -rf "$lock"' EXIT
+
 if [ -n "$(git status --porcelain)" ]; then
   echo "working tree is not clean; a cut starts from a committed tree" >&2
   exit 1
