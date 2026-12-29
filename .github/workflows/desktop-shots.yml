@@ -53,9 +53,25 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4175/app/ >/dev/null && break; sleep 1; done
           export KOKOGRAM_APPIMAGE="$(ls /tmp/dl/*.AppImage)"
           KOKOGRAM_E2E_SERVER=http://127.0.0.1:8080 KOKOGRAM_E2E_SITE=http://127.0.0.1:4175 KOKOGRAM_DB=/tmp/deskdevice.db node e2e/desktop-device.mjs
+      # The error toast's three ways out, on the same downloaded AppImage. It needs no browser and no web build: the drive
+      # runs its own server and drives the released client directly, so it is the cheapest of the three and the only one
+      # that asserts on both a picture and a bound.
+      - name: the toast's ways out
+        env:
+          BIN: /tmp/appimg/AppRun
+          LABEL: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          chmod +x /tmp/dl/*.AppImage
+          rm -rf /tmp/appimg squashfs-root
+          /tmp/dl/*.AppImage --appimage-extract >/dev/null 2>&1
+          mv squashfs-root /tmp/appimg
+          ./desktop/e2e/toast.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: desktop-presence
-          path: web/shots/*.png
+          path: |
+            web/shots/*.png
+            /tmp/desk-toast/*.png
           if-no-files-found: warn
