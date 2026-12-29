@@ -9,9 +9,10 @@
 # the composer. The toast is then read off the screen by colour - it is the only thing drawn in the danger colour - so the
 # expiry and the dismissal are both a pixel that changes, not a sleep that ends.
 #
-# Local only for now: the same drive was tried in desktop-shots.yml and found no sign-in form within forty seconds on a CI
-# runner, where the window is up but this colour reader sees nothing it recognises. The app's own log was not in that
-# run's artifact, so the reason is not known yet; it stays out of the workflow until it is.
+# Local only for now, and the reason is known: in desktop-shots this drive shares a display with two other drives, and the
+# window it finds there belongs to an app an earlier step started and did not fully kill - a signed-in account with a chat
+# list, which has no sign-in form in it. Killing by process name did not remove it. Until it runs in a job of its own, with
+# a display nobody else has used, it stays out of the workflow.
 #
 # What it needs: Xvfb, xdotool, scrot, python3 with PIL, bun. The sign-in form is found in a screenshot rather than clicked
 # at fixed coordinates, because the window's size decides where its rows are (see signin.py).
