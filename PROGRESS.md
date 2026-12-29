@@ -1490,3 +1490,6 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
   binary locally under Xvfb against a real server, which is now the fast way to look at this client.
 - The web's sign out now asks first and says what it costs. It wiped this browser's keys and every message it held on one
   click, with nothing saying so; the keys sentence on the login screen was true but the loss was unmentioned.
+- The desktop told the core which chat was open and never told it when the window lost focus, so after opening a chat once
+  the core treated it as being looked at forever: messages arriving there were marked read on the person's behalf and
+  raised no notification, in the background or not. The foreground now follows the window's focus, and a sign-out clears it.

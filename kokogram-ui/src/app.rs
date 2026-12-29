@@ -183,6 +183,9 @@ struct App {
     core: Core,
     tray_on: bool,
     signed_in: bool,
+    /// Whether this window has focus. The core is told which chat is being looked at, and a window in the background
+    /// is not looking at anything.
+    focused: bool,
     // sign-in form
     server_in: String,
     user_in: String,
@@ -389,6 +392,8 @@ enum Msg {
     /// The device list, asked for when a session comes up: it is what the new-device line is made of.
     OtherDevices(Result<Vec<DeviceInfo>, CoreError>),
     DismissDeviceNotice,
+    /// The window took or lost focus: a window in the background is not looking at any chat.
+    Focus(bool),
     Blocked(Vec<String>),
     PrivacyGot((bool, bool, bool)),
     SetPrivacy(u8, bool),
@@ -573,6 +578,7 @@ impl App {
         let mut app = App {
             tray_on: false,
             signed_in: signed,
+            focused: true,
             server_in: info.map(|i| i.server).unwrap_or_else(|| "http://127.0.0.1:8080".into()),
             state: core.state(),
             online: false,
@@ -814,7 +820,7 @@ impl App {
         self.selected_msg = None;
         self.msgs = self.core.cached(ch, None, self.window);
         self.peer_read = self.core.peer_read(ch);
-        self.core.set_foreground(Some(ch));
+        self.core.set_foreground(foreground_for(self.focused, Some(ch)));
         if self.layout() == Layout::Phone {
             self.pane = Pane::Messages;
         }
@@ -945,7 +951,13 @@ impl App {
                     Err(e) => self.notice = Some(err(e)),
                 }
             }
+            Msg::Focus(on) => {
+                self.focused = on;
+                self.core.set_foreground(foreground_for(on, self.current));
+            }
             Msg::SignOut => {
+                // Nobody is looking at anything once this window is signed out, and the next account must not inherit it.
+                self.core.set_foreground(None);
                 let core = self.core.clone();
                 return Task::perform(async move { core.sign_out().await }, Msg::Done);
             }
@@ -1610,6 +1622,8 @@ impl App {
                 POINTER[1].store(position.y.to_bits(), std::sync::atomic::Ordering::Relaxed);
                 None
             }
+            iced::Event::Window(iced::window::Event::Focused) => Some(Msg::Focus(true)),
+            iced::Event::Window(iced::window::Event::Unfocused) => Some(Msg::Focus(false)),
             iced::Event::Window(iced::window::Event::FileDropped(path)) => Some(Msg::Picture(path)),
             iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape), .. }) => Some(Msg::Escape),
             // Ctrl+K search, Ctrl+N new chat, Ctrl+, settings, Alt+Up / Alt+Down previous and next chat.
@@ -2825,6 +2839,15 @@ enum Presence {
 /// The phone's rule (android Chat.kt, `presenceDot`), in the same order: no socket means nothing is known about anyone
 /// else, so a grey dot would be a claim about them made out of our own silence; and where nothing is known nothing is
 /// drawn, because a dot that means nothing is worse than no dot.
+/// What the core should treat as the chat being looked at: the open one, and only while this window has focus.
+///
+/// The core uses it for two things, and both are wrong if it is stale: a message in the chat being looked at is marked
+/// read on the person's behalf, and every other chat is the one that raises a notification. A window in the background
+/// that still claims a chat is looking at it sends a read receipt for a message nobody saw, and stays silent.
+fn foreground_for(focused: bool, current: Option<i64>) -> Option<i64> {
+    if focused { current } else { None }
+}
+
 fn presence(connected: bool, is_dm: bool, peer_online: bool) -> Option<Presence> {
     if !connected {
         return Some(Presence::YouOffline);
@@ -2880,6 +2903,16 @@ mod panel_tests {
             vec![2, 4, 3, 1, 5],
             "note to self, then pinned, then the most recently active, and creation order for a chat with no activity"
         );
+    }
+
+    #[test]
+    fn a_window_in_the_background_is_not_looking_at_a_chat() {
+        // The core marks a message read when the chat is being looked at, and stays quiet about it. A window that still
+        // claims its open chat after it lost focus sends a read receipt for a message nobody saw and never notifies.
+        assert_eq!(foreground_for(true, Some(7)), Some(7));
+        assert_eq!(foreground_for(false, Some(7)), None);
+        assert_eq!(foreground_for(true, None), None);
+        assert_eq!(foreground_for(false, None), None);
     }
 
     #[test]
