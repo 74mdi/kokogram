@@ -4,6 +4,17 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.26] - 2026-12-29
+
+- The members card keeps the name you typed when it refuses. It used to clear the add field on submit, so a refusal came
+  back with nothing to correct and the name had to be typed again; the group card already kept its fields, and this one
+  now does too. The field clears when the member is added.
+- 0.12.25 was tagged and its release run failed: `Cargo.toml` said 0.12.25 while `Cargo.lock` still said 0.12.24, and
+  every build job runs `cargo build --locked`, so the lock check failed before compiling anything (android, linux and the
+  iOS core alike), and publish then found no artifacts to download. The version bump was committed without a build to
+  refresh the lock. This release is cut only after `cargo build --locked -p kokogram-client` passes locally. 0.12.25
+  stays where it is, unreleased.
+
 ## [0.12.25] - 2026-12-29
 
 - A removal that fails says what that means, not "alice was not removed: not found". When the server answers that the

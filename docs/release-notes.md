@@ -1,3 +1,22 @@
+Kokogram 0.12.26 keeps a group card when the group cannot be made, names the member it refused, keeps what you typed
+when it refuses, and says a failed removal in words a person can read.
+
+This carries the group-card work tagged as 0.12.24 and 0.12.25, neither of which was released: 0.12.24 was cancelled
+before it published because of a broken removal sentence, and 0.12.25 failed its build because its lock file still named
+the previous version.
+
+What is new:
+
+- Making a group that the server refuses - a member who blocked you, for instance - leaves the new-group card on screen
+  with the group name and the members still in it.
+- The sentence names the member and says what was happening: "alice cannot be added to this group: one of you has blocked
+  the other".
+- Adding a member in the members card keeps the name in the field when it is refused, and clears it when it works.
+- A removal that fails says what that means: "alice is not in this group", or "that person is not in this group" when no
+  name was typed.
+- While the new-group or members card holds a refusal, a click beside it and Esc leave it alone. Its own close control
+  still closes it.
+
 Kokogram 0.12.25 keeps a group card when the group cannot be made, names the member it refused, and says a failed
 removal in words a person can read.
 

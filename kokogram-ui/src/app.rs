@@ -1384,6 +1384,8 @@ impl App {
                     let who = self.group_verb.take();
                     self.dialog_error = Some(member_refusal(who.as_deref(), &why));
                 } else {
+                    // It worked, so the name has no further use: the card's field is empty for the next one.
+                    self.dialog_text.clear();
                     self.group_verb = None;
                 }
                 if self.current.is_some_and(|c| self.chat(c).is_none()) {
@@ -1496,7 +1498,8 @@ impl App {
                         if name.is_empty() {
                             return Task::none();
                         }
-                        self.dialog_text.clear();
+                        // The name stays in the field while the server answers, so a refusal comes back with it still
+                        // there: retyping a name the person already typed is work the card invented for them.
                         return Task::perform(async move { core.add_group_member(ch, &name).await }, Msg::GroupDone);
                     }
                     Some(Dialog::NewChat) => {
