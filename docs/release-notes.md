@@ -1,3 +1,25 @@
+Kokogram 0.12.27 tells you when a block did not happen.
+
+What is new:
+
+- Pressing block when the server cannot be reached used to change nothing at all: no banner, no sentence, no sign that the
+  block had not happened, while the person you meant to block could still write to you. The chat now says "alice is not
+  blocked: the server could not be reached" right where you pressed it, with "try again" beside it, and pressing that once
+  the server is back carries the block through - "You blocked alice. Their messages are refused."
+- The same sentence appears in Settings above your blocked list, where the row that did not appear would have been.
+- An unblock that fails says "alice is still blocked", with the same way back.
+- The reason is said in words rather than transport detail: "the server could not be reached", "the client was busy",
+  "something went wrong on this device", or the server's own words when it refused for a reason of its own. The URL and
+  the connection error go to the log instead.
+
+What was and was not run:
+
+- The desktop drive, before and after, with the server killed at the moment of the block: on 0.12.26 the chat looked
+  exactly as it had before the press; on this build the sentence appeared, and pressing "try again" with the server back
+  left the blocked banner and closed the composer.
+- The Settings surface shows the same sentence from the same state and has not been driven separately.
+- iOS is untouched.
+
 Kokogram 0.12.26 keeps a group card when the group cannot be made, names the member it refused, keeps what you typed
 when it refuses, and says a failed removal in words a person can read.
 

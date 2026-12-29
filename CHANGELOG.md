@@ -4,6 +4,18 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.27] - 2026-12-29
+
+- A block the server refuses no longer disappears. The client asked the server, threw the answer away and re-read the
+  blocked list, so a refusal changed nothing on screen: someone could believe a person was blocked while every message from
+  them still arrived. The chat now says "alice is not blocked: the server could not be reached" where the block was asked,
+  with a control that carries the decision through once the server is back, and the same sentence appears in Settings above
+  the blocked list, where the row that did not appear would have been. An unblock that fails says "alice is still blocked".
+- The sentence is in the person's terms. Transport detail - the URL, "Connection refused (os error 111)" - goes to the
+  log; the kinds that carry machine detail are said as "the server could not be reached", "the client was busy",
+  "something went wrong on this device", and a real server refusal keeps the server's own words. Three unit tests pin it,
+  one of which fails if a URL appears in the sentence.
+
 ## [0.12.26] - 2026-12-29
 
 - The members card keeps the name you typed when it refuses. It used to clear the add field on submit, so a refusal came
