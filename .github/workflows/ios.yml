@@ -20,10 +20,11 @@ on:
 jobs:
   ipa:
     if: github.event_name != 'pull_request' && github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.package)
-    # macos-13 for the same reason as the tests below: the arm64 pool is what keeps being refused, and building an iPhone
-    # app from an Intel machine is the same cross-compile it always was. A release that can actually attach an IPA is
-    # worth more than the newer image.
-    runs-on: macos-13
+    # macos-15, because macos-13 no longer exists as a hosted image: it was retired, and a job asking for a retired label
+    # queues forever while looking exactly like a busy pool. That is what held this job, and the release's, from 13:54 to
+    # 15:00 on 0.12.22. macos-15 is what a probe run got at 15:02 that day, while the Intel alternative (macos-15-intel)
+    # was still queued. The app cross-compiles either way; the host's architecture only decides which compiler runs.
+    runs-on: macos-15
     # Pending-allowed, not required. A macOS runner is a lottery - GitHub cancels these jobs with "was not acquired by
     # Runner of type hosted" when arm64 capacity runs out - and an artifact that needs a coin toss cannot be the thing
     # that decides whether a release publishes. The release says in its notes when the IPA is missing, and a later run
@@ -135,11 +136,10 @@ jobs:
   # this job (the release publishes on linux and android), so a slow macOS runner delays the proof, not the release.
   tests:
     if: github.event_name != 'workflow_dispatch' || !inputs.package
-    # macos-13, not macos-15: the arm64 macOS pool has refused this job three times in a row ("was not acquired by
-    # Runner of type hosted"), and the tests only need a simulator and an Xcode. An Intel runner compiles the same Swift
-    # and is handed out far more readily. The packaged app still builds on macos-15, where it is a release step that is
-    # allowed to be missing rather than the thing that decides whether anything compiles at all.
-    runs-on: macos-13
+    # macos-15, for the same reason as the packaged app above: macos-13 is retired, and a retired label queues for ever.
+    # The tests need a simulator and an Xcode, both of which macos-15 has; the earlier move to Intel was working around
+    # arm64 capacity, which is not what is stopping this job now.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ios-core
