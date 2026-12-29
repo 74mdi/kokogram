@@ -1403,6 +1403,17 @@ counts per row only), so there was no rule to follow, and the archive is counted
 the archived chats into the sum, once each, and the archive rows carry their own counts so a number the title includes is
 never hidden from the person reading the list.
 
+## Two refreshes, and whichever finished last won
+
+`refreshUnread` read a count per chat and then wrote the whole map. Two of them can be in flight - a message arrives while
+another refresh is running - and the one that finished last won whether or not it was the newer read, so a count could sit
+one event behind until the next message. `Latest` (in `latest.ts`) is asked which result may be applied: a call that has
+been overtaken by a newer one returns nothing and writes nothing.
+
+`latest.test.ts` drives them in reverse on purpose - the older read starts first and finishes last, the newer one finishes
+first - and asserts the map that gets applied is the newer one. With the guard removed it fails with the stale value
+applied last (`[{1:1},{1:2}]` instead of `[{1:1}]`), which is the defect, not a formatting difference.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

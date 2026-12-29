@@ -9,6 +9,7 @@ import { openStore, type Msg, type OutRow } from './idb';
 import { NOTIFY_KEY, loadNotify, noteSupported, noteWanted, notifyText, saveNotify, showNote, type NotifyPrefs } from './notify';
 import { decryptNotice } from './notice';
 import { countedChats, totalUnread } from './unread';
+import { Latest } from './latest';
 import type { ChatInfo } from './protocol';
 import { IMAGE_TEXT, chatOrder } from './rules';
 
@@ -192,7 +193,14 @@ class Store {
     }
   }
 
+  /** Only the newest refresh may be applied: an older one can finish later, and its counts are older. */
+  private unreadLatest = new Latest<void>();
+
   private async refreshUnread(): Promise<void> {
+    await this.unreadLatest.run(() => this.readUnread());
+  }
+
+  private async readUnread(): Promise<void> {
     const next: Record<number, number> = {};
     const prev: Record<number, string> = {};
     const pics: Record<number, string> = {};
