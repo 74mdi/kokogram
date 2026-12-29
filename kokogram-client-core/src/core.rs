@@ -78,6 +78,8 @@ impl std::error::Error for CoreError {}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
+    /// A Welcome frame arrived on a live socket: once per connect, never on a poll.
+    /// Do not hang per-view or per-tick state off it.
     Connected,
     Disconnected,
     SignedOut { reason: String },
@@ -203,6 +205,13 @@ impl Drop for RuntimeHolder {
 pub struct Core {
     inner: Arc<Inner>,
     _rt: Arc<RuntimeHolder>,
+}
+
+impl Core {
+    /// Identity of this core, stable across clones and independent of where a handle happens to sit.
+    pub fn id(&self) -> usize {
+        Arc::as_ptr(&self.inner) as usize
+    }
 }
 
 fn nanos() -> u64 {

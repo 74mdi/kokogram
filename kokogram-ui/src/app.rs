@@ -133,11 +133,18 @@ enum Dialog {
 
 struct CoreKey(Core);
 
+/// The key is the core's identity, not the address of the value built beside it. Hashing the
+/// temporary rebuilt the event stream on nearly every view, and each rebuild announced a
+/// Connected of its own: 1012 of them in a 35 second drive on a socket that never dropped.
 impl Hash for CoreKey {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        std::ptr::from_ref(self).hash(state);
+        self.0.id().hash(state);
     }
 }
+
+/// The composer bar and the space around it: a toast sits above the field a person is typing
+/// in, rather than on top of it.
+const COMPOSER_CLEAR: f32 = 56.0;
 
 /// Row height in the small popup menus.
 const CMENU_ROW: f32 = 28.0;
