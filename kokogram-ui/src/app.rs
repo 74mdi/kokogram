@@ -293,6 +293,11 @@ struct App {
     /// A pin, mute or archive the server refused: the chat, which of the three, and the sentence. It used to be thrown
     /// away with `let _ =`, so a mute that failed looked exactly like a mute that worked.
     flag_error: Option<(i64, u8, String)>,
+    /// A picture that was not sent, and the picture with its caption kept so it can be sent again. A failed send used to
+    /// clear the caption out of the composer and say so in a toast that expired, which left the words gone and the
+    /// picture unsent with nothing on screen to say why.
+    picture_error: Option<(i64, String)>,
+    picture_pending: Option<(i64, std::path::PathBuf, String, Option<i64>)>,
     /// What the members card was last asked to do, so a refusal says what did not happen and to whom. A removal is
     /// refused in the server's own words ("not found", "only the group owner can do that"), which do not say that a
     /// removal was what failed.
@@ -390,6 +395,10 @@ enum Msg {
     Flag(u8),
     /// A pin, mute or archive that was asked for: the chat, which one, whether it was turning on, and the answer.
     FlagResult(i64, u8, bool, Result<(), CoreError>),
+    /// The answer to sending a picture.
+    PictureDone(i64, Result<(), CoreError>),
+    /// Send the picture that did not go, again, with the caption it had.
+    PictureRetry,
     UndoDelete,
     CancelCompose,
     Scrolled(f32),
@@ -622,6 +631,12 @@ fn flag_refusal(which: u8, on: bool, e: &CoreError) -> String {
     format!("{what}: {}", plain_reason(e))
 }
 
+/// What the chat says when a picture did not go. The words the person typed with it are still in the field and the
+/// picture is one press away, so the sentence only has to say what happened, in the same plain words as the rest.
+fn picture_refusal(e: &CoreError) -> String {
+    format!("that picture was not sent: {}", plain_reason(e))
+}
+
 fn block_refusal(who: &str, blocking: bool, e: &CoreError) -> String {
     let why = plain_reason(e);
     if blocking {
@@ -734,6 +749,8 @@ impl App {
             dialog_error: None,
             block_error: None,
             flag_error: None,
+            picture_error: None,
+            picture_pending: None,
             group_verb: None,
             last_sent: None,
             devices: vec![],
@@ -1239,7 +1256,11 @@ impl App {
                 }
                 let (core, caption, reply) = (self.core.clone(), self.input.trim().to_string(), self.reply.take());
                 self.input.clear();
-                return Task::perform(send_picture(core, ch, caption, path, reply), Msg::Done);
+                // Kept until the answer comes back: a send that fails puts the caption and the reply back and leaves the
+                // picture one press away, rather than a toast that expires over an empty field.
+                self.picture_pending = Some((ch, path.clone(), caption.clone(), reply));
+                self.picture_error = None;
+                return Task::perform(send_picture(core, ch, caption, path, reply), move |r| Msg::PictureDone(ch, r));
             }
             Msg::SaveImage(id) => return Task::perform(save_picture(self.core.clone(), id), Msg::Done),
             Msg::CopyImage(id) => return Task::perform(copy_picture(self.core.clone(), id), Msg::Copied),
@@ -1340,6 +1361,39 @@ impl App {
                         },
                         move |r| Msg::FlagResult(ch, which, on, r),
                     );
+                }
+            }
+            Msg::PictureDone(ch, r) => match r {
+                Ok(()) => {
+                    // A retry sends the caption that was put back in the field; leaving it there would offer the same
+                    // words a second time as a separate message.
+                    if let Some((_, _, caption, _)) = self.picture_pending.clone() {
+                        if !caption.is_empty() && self.input.trim() == caption {
+                            self.input.clear();
+                        }
+                    }
+                    self.picture_error = None;
+                    self.picture_pending = None;
+                }
+                Err(e) => {
+                    eprintln!("send_picture({ch}) failed: {e}");
+                    if let Some((_, _, caption, reply)) = self.picture_pending.clone() {
+                        if self.input.trim().is_empty() {
+                            self.input = caption;
+                        }
+                        if self.reply.is_none() {
+                            self.reply = reply;
+                        }
+                    }
+                    self.picture_error = Some((ch, picture_refusal(&e)));
+                }
+            },
+            Msg::PictureRetry => {
+                if let (Some(ch), Some((pending_ch, path, caption, reply))) = (self.current, self.picture_pending.clone()) {
+                    if pending_ch == ch {
+                        self.picture_error = None;
+                        return Task::perform(send_picture(self.core.clone(), ch, caption, path, reply), move |r| Msg::PictureDone(ch, r));
+                    }
                 }
             }
             Msg::FlagResult(ch, which, on, r) => {
@@ -2543,6 +2597,24 @@ impl App {
                 .padding([SPACE_1, SPACE_3]),
             );
         }
+        if let Some((_, why)) = self.picture_error.clone().filter(|(c, _)| *c == ch) {
+            // Where the picture was sent from, with the caption still in the field below it and the picture one press
+            // away: the send failed, the words are not lost, and the thing to do next is on screen.
+            col = col.push(
+                container(
+                    row![
+                        text(why).size(TEXT_SM).color(p.danger),
+                        button(text("try again").size(TEXT_SM).color(p.accent))
+                            .on_press(Msg::PictureRetry)
+                            .padding([2.0, SPACE_2])
+                            .style(move |_, st| btn_style(p, false, false, r_sm(), st)),
+                    ]
+                    .spacing(SPACE_2)
+                    .align_y(iced::Center),
+                )
+                .padding([SPACE_1, SPACE_3]),
+            );
+        }
         if let Some((_, on, why)) = self.block_error.clone().filter(|(w, _, _)| w == &peer) {
             // Said where the person did it, and with a control that tries again: the decision they made is still theirs
             // to carry out, and the sentence is useless without the way back to it.
@@ -3190,6 +3262,27 @@ fn unread_badge(unread: i64, muted: bool) -> Option<(String, bool)> {
 /// The pixel height of a right-click menu with `rows` rows.
 fn menu_height(rows: usize) -> f32 {
     2.0 * SPACE_1 + CMENU_ROW * rows as f32
+}
+
+#[cfg(test)]
+mod picture_refusal_tests {
+    use super::picture_refusal;
+    use kokogram_client_core::CoreError;
+
+    #[test]
+    fn a_picture_that_could_not_reach_the_server_says_so_in_plain_words() {
+        let e = CoreError::Network("http://127.0.0.1:18099/api/chats/3/messages: Connection refused (os error 111)".into());
+        let said = picture_refusal(&e);
+        assert_eq!(said, "that picture was not sent: the server could not be reached");
+        assert!(!said.contains("http"), "the sentence carries no URL: {said}");
+        assert!(!said.contains("os error"), "the sentence carries no errno: {said}");
+    }
+
+    #[test]
+    fn a_picture_that_was_not_a_picture_keeps_the_servers_reason() {
+        let e = CoreError::Invalid("That file is not a picture.".into());
+        assert_eq!(picture_refusal(&e), "that picture was not sent: That file is not a picture.");
+    }
 }
 
 #[cfg(test)]
