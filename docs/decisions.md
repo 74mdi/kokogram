@@ -1090,3 +1090,21 @@ family was checked the same day - whose state is it, and where did it come from:
 The rule the family comes down to: a screen may draw a fact about another person only from the core's peer presence, and
 when that is unknown it draws nothing. A dot that means "I am connected" is a fact about this device and may only appear
 where it is obviously about this device.
+
+### Which lifecycle signal a client reports, and why the receipt is dropped rather than guessed
+
+A read receipt is a claim about a person, so the only honest source for it is the client's own statement that it is on
+screen. Each client reports the signal its platform actually has, and none of them infers visibility:
+
+| Client | Off screen | Back on screen | Back-on-screen read |
+| --- | --- | --- | --- |
+| Android | `onStop` | `onStart` | `setForeground` in `onStart` |
+| Web | `visibilitychange` -> `hidden` | `visibilitychange` -> `visible` | `setVisible(true)` marks the open chat read |
+| iOS | `applicationWillResignActive` | `applicationDidBecomeActive` | reload on `didBecomeActive`, visible set first |
+
+`willResignActive` rather than `didEnterBackground` on iOS because the app stops being on screen earlier than it stops
+running: the app switcher, the notification shade and an incoming call all leave it off screen while it is still in the
+foreground state, and a receipt sent there would be a claim nobody made. The cost of the stricter signal is a receipt
+delayed by a moment, which is the cheap direction to be wrong in.
+
+When a client cannot report visibility at all, the fallback is to send no receipt rather than to guess one.

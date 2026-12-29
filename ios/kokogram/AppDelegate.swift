@@ -12,7 +12,21 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
+    /// Off screen, the app has seen nothing: it must not report messages as read, so the core is told before anything
+    /// else happens. `willResignActive` is the moment the app stops being on screen (backgrounding, the app switcher,
+    /// the notification shade, an incoming call), which is the state that matters here.
+    func applicationWillResignActive(_ application: UIApplication) {
+        Core.shared.core?.setVisible(visible: false)
+    }
+
+    /// Back on screen: the core may report reads again, and the open conversation reloads and marks what arrived while
+    /// the app was hidden (see ChatViewController).
+    func applicationDidBecomeActive(_ application: UIApplication) {
+        Core.shared.core?.setVisible(visible: true)
+    }
+
     func applicationDidEnterBackground(_ application: UIApplication) {
+        Core.shared.core?.setVisible(visible: false)
         guard Core.shared.core != nil else { return }
         var task = UIBackgroundTaskIdentifier.invalid
         task = application.beginBackgroundTask { application.endBackgroundTask(task) }

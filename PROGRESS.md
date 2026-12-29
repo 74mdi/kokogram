@@ -953,6 +953,31 @@ Proved twice: `a_refused_message_is_kept_and_says_it_failed` against a real serv
 unblocking, delivered) and `PendingMessageTest` on the JVM (both states, and only the refused one is a control). No device
 run was spent: the claim is about what the screen draws from the model's own state, and both halves are covered.
 
+## The two clients that were still off screen
+
+The core guard from 0.12.8 stops a read receipt while the app is off screen, but only if each client tells the core it is
+off screen. Android did from the start of that fix; the web and iOS did not, so both still reported reads from a hidden
+tab and a backgrounded app. They do now:
+
+- **Web** - `Engine.setVisible` guards `markRead`, and `store.watchVisibility()` is registered when the engine starts and
+  re-applied on every `visibilitychange`. Coming back on screen marks the open conversation read, so a message that
+  arrived while the tab was hidden is not left unread until the next event. The tab starts in the state the browser
+  reports, not an assumed "visible".
+- **iOS** - `applicationWillResignActive` / `applicationDidBecomeActive` (and again at `didEnterBackground`, before
+  anything else) tell the core. `ChatViewController` sets visible before it reloads on `didBecomeActive`, so the reload
+  that marks messages read cannot run against a core that still thinks it is off screen, whatever order UIKit delivers
+  the two. The platform signals are the honest ones: a receipt says a person saw something, and a tab or app that is not
+  on screen has not seen it.
+
+Proved for the web: `engine.visibility.e2e.test.ts` runs a real server and two real clients, hides the tab with the
+conversation open, sends into it, and asserts the sender's peer-read stays empty; then it shows the tab again and waits
+for the receipt that arrives without anyone calling `markRead` by hand. It fails without the guard (`expected 1 to be
+null`) and passes with it, so the test can fail for the reason it claims to test.
+
+**The iOS half is compile-only.** There is no Xcode or macOS here, so the Swift was written against the generated
+bindings (`setVisible(visible:)`, the same shape as `setForeground(chatId:)`) and is first compiled by the nightly iOS
+job at 04:00 UTC. If that job is red, the cause is in that job's log, not a mystery.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

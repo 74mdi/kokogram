@@ -71,6 +71,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         ])
         NotificationCenter.default.addObserver(self, selector: #selector(keyboard(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(event(_:)), name: .kokogramEvent, object: nil)
+        // A message that arrived while the app was off screen is unread until the conversation is back on screen.
+        NotificationCenter.default.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         table.delegate = self
         Alerts.looking = chatId
         Core.shared.core?.setForeground(chatId: chatId)
@@ -230,7 +232,15 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         reload()
     }
 
-    func reload() {
+    /// Back on screen: a message that arrived while the app was off screen is unread until the conversation is on
+    /// screen again. The core is told it is visible first, here as well as in the app delegate, so this reload cannot
+    /// run against a core that still thinks it is off screen whatever order UIKit delivers the two.
+    @objc private func becameActive() {
+        Core.shared.core?.setVisible(visible: true)
+        reload()
+    }
+
+    @objc func reload() {
         guard let core = Core.shared.core else { return }
         if let q = query { messages = core.search(query: q, chatId: chatId, limit: 100).reversed() }
         else { messages = core.cached(chatId: chatId, before: nil, limit: 100).reversed() }

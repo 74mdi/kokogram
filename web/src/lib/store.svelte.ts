@@ -86,6 +86,9 @@ class Store {
       await this.takeLock();
       this.engine = new Engine(this.base, deviceName(), openStore());
       this.engine.on((e) => void this.onEvent(e));
+      // A hidden tab must not report messages as read, so the engine is told the tab's visibility from the start and
+      // whenever it changes.
+      this.watchVisibility();
       this.signedIn = await this.engine.restore();
       if (this.signedIn) await this.afterSignIn();
       this.recoveryPending = this.signedIn && (await this.engine.recoveryUnconfirmed());
@@ -311,6 +314,17 @@ class Store {
     await this.refreshPending();
     await this.refreshPeerRead(chat);
     this.engine!.setForeground(chat);
+  }
+
+  /**
+   * The tab's visibility, told to the engine: a hidden tab must not report messages as read. Registered once when the
+   * engine starts, and immediately for the state it starts in.
+   */
+  watchVisibility(): void {
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    const apply = () => this.engine?.setVisible(document.visibilityState === 'visible');
+    apply();
+    document.addEventListener('visibilitychange', apply);
   }
 
   async loadOlder(chat: number): Promise<void> {

@@ -50,6 +50,8 @@ export class Engine {
   private ownDevice: number | null = null;
   private present = new Set<string>();
   private foreground: number | null = null;
+  /** Whether the tab is on screen. A read receipt is a claim to the other person, and a hidden tab cannot make it. */
+  private visible = true;
   private inbox: Promise<void> = Promise.resolve();
   /** Group messages that came before their key. They stay unacknowledged, so a restart gets them again from the server. */
   private keyless: InEnvelope[] = [];
@@ -812,6 +814,13 @@ export class Engine {
 
   // ---- reading ----
 
+  /** Called when the tab comes on screen and when it is hidden. Nothing is marked read while it is hidden. */
+  setVisible(visible: boolean): void {
+    this.visible = visible;
+    // Back on screen with a conversation open: whatever arrived while the tab was hidden has now been seen.
+    if (visible && this.foreground !== null) void this.markRead(this.foreground);
+  }
+
   /** The chat on screen. Messages arriving in it are read at once. */
   setForeground(chat: number | null): void {
     this.foreground = chat;
@@ -819,6 +828,9 @@ export class Engine {
   }
 
   async markRead(chat: number): Promise<void> {
+    // A hidden tab has not seen anything: the message may have arrived in the chat that was open when the tab was
+    // hidden, and telling the other person it was read is a claim the reader never made.
+    if (!this.visible) return;
     const me = this.needSession();
     const newest = (await this.db.history(chat, null, 1))[0];
     const had = (await this.db.unread(chat, me)) > 0;
