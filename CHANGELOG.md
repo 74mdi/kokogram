@@ -4,6 +4,14 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.21] - 2026-12-29
+
+- The desktop's toast now draws. `Event::Connected` cleared the notice field, and that event fired on every rebuild of the
+  event subscription, which was nearly every view: 1012 times in a 35 second drive. A refusal was set and erased before a
+  single frame could show it. The subscription is now keyed by the core's identity so it is built once, and a connection
+  event no longer touches a notice.
+- The toast sits above the composer instead of on top of the message field a person is about to type into.
+
 ## [0.12.20] - 2026-12-29
 
 - A blocked sender is told "you cannot message this person" instead of "forbidden". The server does not distinguish who

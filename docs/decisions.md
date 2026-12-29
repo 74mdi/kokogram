@@ -1252,3 +1252,18 @@ The desktop is a client of its own (`kokogram-ui`), not the web client in a wind
 there too, which is how it was found that 0.12.16's notes claimed the desktop inherited it. It now asks the server for the
 device list when a session comes up, keeps the per-account mark beside its other flags in the data directory, and draws the
 line above the chats with the same words as the other clients.
+
+## A connection event is not a liveness signal, and it clears nothing
+
+The desktop's `Event::Connected` is emitted once per welcome frame on a live socket. It is not a poll and it is not a
+heartbeat, and the code now says so where the event is declared, because the first thing hung off it was wrong: it cleared
+the notice field, on the theory that a toast about a lost connection should go when the connection returns. No client here
+raises a connection-lost toast, so the clearing did nothing except erase real errors, and it did it constantly.
+
+Constantly because of a second defect underneath: the subscription key hashed the address of the `CoreKey` value built
+beside the core rather than the core, so the key changed on nearly every view and iced rebuilt the event stream each time.
+Each rebuild re-sent `Connected` for a core that was already online. A 35 second drive counted 1012 of them while the core's
+own log recorded one connect and no welcome replay. The key is the core's identity now.
+
+The rule that follows: a toast leaves when its time is up, when the person dismisses it, or on Esc. Nothing else in the app
+clears one. If a future notice really is about the connection, it gets its own field, not this one.

@@ -1493,3 +1493,7 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
 - The desktop told the core which chat was open and never told it when the window lost focus, so after opening a chat once
   the core treated it as being looked at forever: messages arriving there were marked read on the person's behalf and
   raised no notification, in the background or not. The foreground now follows the window's focus, and a sign-out clears it.
+- The desktop's refusal toast never drew: `Event::Connected` cleared the notice field, and that event fired 1012 times in a
+  35 second drive because the event subscription was rebuilt on nearly every view (its key hashed a temporary's address).
+  Both fixed in 0.12.21. The toast also sat on top of the composer; it now clears it. Driven on a debug build: post-send and
+  pre-send frames were byte-identical before, and differ and hold after.

@@ -24,3 +24,5 @@ Two rules for this file:
   count, and neither does reading the code.
 - When a sentence turns out to be false, the sentence changes unless the code is what is wrong. The fix goes in the same
   commit as the row, so the file cannot drift away from the app.
+| "you cannot message this person" (desktop) | the desktop, after a refused send | the words set and never drawn, or drawn over the field the person is typing in | yes for the drawing, on a debug build of this tree: the post-send frame differs from the pre-send frame and is stable across three captures. Before 0.12.21 the two frames were byte-identical - `Event::Connected` cleared the notice on nearly every view. The published-binary frame is the one to check |
+| A toast leaves when its time is up, when the person dismisses it, or on Esc | every desktop toast | a toast vanishing while it is being read, or one that never leaves | partly - the "never on its own" half was **false** until 0.12.21: a connection event cleared it, and that event fired on nearly every view. Fixed. The expiry path has never been watched firing, and the dismiss button has not been clicked in a drive |
