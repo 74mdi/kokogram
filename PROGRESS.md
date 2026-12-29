@@ -1484,7 +1484,10 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
 - One host-anywhere install script for the server (no tied hosting).
 - iOS 12: build and verify only; no device testing. Gaps get documented. The iOS tests are *meant* to run nightly at 04:00 UTC as of
   0.12.4, and have never once done so - before that they were wired to pull requests and to a release, and this project pushes straight to main,
-  so they had never run at all. A skipped job in a green column is not a passing one.
+  so they had never run at all. A skipped job in a green column is not a passing one. A second cause was found on
+  2026-12-29: the job asked for `macos-13`, which GitHub has retired, so every run of it - nightly, tag or hand - queued
+  until the account abandoned it fifteen minutes later. Both causes are fixed now, the triggers and the label, and the first
+  real attempt at the nightly is 2026-12-30.
 - Everything claimed in docs was actually run, or is marked untested.
 - A new device now says once, on the web and on Android, that the account has another device which may be holding messages
   for it. Both ask the server's device list when a session comes up; the rule is a tested function in each client, and the
