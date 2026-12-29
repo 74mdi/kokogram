@@ -1279,6 +1279,12 @@ the changelog was checked against the code or a run. What changed:
   schedule at all, and every sentence that promised the nightly would compile the iOS changes now says an iOS job that
   actually gets a runner.
 
+One more claim checked because it is the kind that rots quietly: the emulator job's guard. `android/ci/emulator-report-selftest.sh`
+self-tests `android/ci/emulator-report.sh`, and that is the same script the workflow runs - not a copy, not a fixture double
+- and running the self-test here prints its four cases with four different sentences (a pass, a failure in a second report
+file, zero testcases, no report directory) and exits 0. So "a green run means the tests ran" is backed by the guard the job
+actually uses.
+
 Checked and left alone because they are true and dated: `docs/memory.md` (a measured run with its date and its limits),
 `SECURITY.md` (pre-release, no independent audit, what is not protected), `docs/android-test.md` (a manual script for a
 person), the changelog entries for 0.12.2 to 0.12.10 (each describes what that release did), and `README.md`'s group size
