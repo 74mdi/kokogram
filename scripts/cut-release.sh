@@ -29,11 +29,18 @@ cd "$(dirname "$0")/.."
 # If a run is ever reported terminated, look at the repo first - tags, HEAD, the release assets - before retrying.
 lock=.git/cut-release.lock
 if ! mkdir "$lock" 2>/dev/null; then
-  echo "another cut is running (lock $lock, pid $(cat "$lock/pid" 2>/dev/null || echo unknown)); stopping rather than racing it" >&2
-  exit 1
+  other=$(cat "$lock/pid" 2>/dev/null || echo "")
+  if [ -n "$other" ] && kill -0 "$other" 2>/dev/null; then
+    echo "another cut is running (lock $lock, pid $other); stopping rather than racing it" >&2
+    exit 1
+  fi
+  # A cut that is killed outright leaves the lock behind. A lock whose process is gone is not a cut in progress.
+  echo "taking over a lock left by pid ${other:-unknown}, which is not running" >&2
+  rm -rf "$lock"
+  mkdir "$lock" 2>/dev/null || { echo "could not take $lock" >&2; exit 1; }
 fi
 echo $$ >"$lock/pid"
-trap 'rm -rf "$lock"' EXIT
+trap 'rm -rf "$lock"' EXIT INT TERM
 
 if [ -n "$(git status --porcelain)" ]; then
   echo "working tree is not clean; a cut starts from a committed tree" >&2
