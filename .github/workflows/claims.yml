@@ -1,0 +1,58 @@
+name: claims
+# The sentences the app says about itself, checked against a real server and a real browser.
+#
+# Run by hand rather than on every push: a claim that turns out to be false is a finding to be fixed and written down, not
+# a red build on someone's unrelated commit. Once a claim's check is stable it can move into ci.
+on:
+  workflow_dispatch:
+jobs:
+  keys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32-unknown-unknown }
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - name: the web client, built
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium 2>/dev/null || npx playwright install chromium
+      # "Your keys stay in this browser": never sent, and a sign-out is a new device rather than a recovered one.
+      - name: the keys sentence
+        working-directory: web
+        run: |
+          rm -f /tmp/keys.db
+          npx vite preview --host 127.0.0.1 --port 4182 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4182/app/ >/dev/null && break; sleep 1; done
+          KOKOGRAM_E2E_SERVER=http://127.0.0.1:18100 KOKOGRAM_E2E_SITE=http://127.0.0.1:4182 KOKOGRAM_DB=/tmp/keys.db CHROME="$(node -e "console.log(require('playwright-core').chromium.executablePath())")" node e2e/keys.mjs
+      # The other half of the same sentence: what the server actually holds for the account, printed rather than asserted,
+      # so the claim can be read against the schema.
+      - name: what the server holds
+        run: |
+          bun -e '
+            const { Database } = require("bun:sqlite");
+            const d = new Database("/tmp/keys.db", { readonly: true });
+            const tables = d.query("select name from sqlite_master where type=\x27table\x27").all().map(r => r.name);
+            for (const t of tables) {
+              const cols = d.query(`pragma table_info(${t})`).all().map(c => `${c.name}:${c.type}`);
+              console.log(`${t}(${cols.join(", ")})`);
+            }
+            for (const t of ["accounts", "devices", "users"]) {
+              if (!tables.includes(t)) continue;
+              console.log(`-- ${t}`);
+              for (const row of d.query(`select * from ${t} limit 3`).all()) console.log(JSON.stringify(row).slice(0, 600));
+            }
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: claims-shots
+          path: web/shots/*.png
+          if-no-files-found: ignore
