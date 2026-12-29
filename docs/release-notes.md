@@ -1,26 +1,28 @@
-Kokogram 0.12.11 makes muting a chat actually silence it, and fixes updating from inside the app on the phone and the
-desktop.
+Kokogram 0.12.12 makes a muted chat stay quiet in the browser too, and stops a release page from waiting for a macOS
+runner.
 
 What is new:
 
-- Muting a chat silences it. The app raised a notification for every message in a chat that was not on screen without
-  asking whether the chat was muted, so the switch changed an icon and nothing else - on the phone and on the desktop. The
-  decision is made once, in the shared core, so a muted chat is quiet everywhere. It still keeps its unread count.
-- Updating from inside the app can find the file it needs, on Android and on the desktop. Both looked for names no release
-  contains, so the Android app could never install a new version and the desktop quietly fell back to a link. Both read the
-  name from the release's own file list now, and check the checksum published beside it.
-- The Android update bar is in Settings, beside the switch that turns update checks on, rather than across the top of the
-  chat list. A failed update says what happened and offers "retry" only when retrying can change the answer.
+- Muting a chat silences the browser. The web runs its own engine rather than the shared core, so 0.12.11's fix did not
+  reach it: the browser was quiet only because the screen that draws the alert filtered muted chats itself - right by
+  accident, and in the opposite place from where the rule lives. The web's engine raises no alert for a muted chat now,
+  so that screen has nothing left to get wrong. A muted chat still keeps its unread count.
+- A release page goes up as soon as the files exist. The publish job used to wait for the iPhone job, which waits for a
+  macOS runner that GitHub hands out when it has one, so a release could sit unpublished for hours while the phone, the
+  desktop and the browser files were ready. The iPhone build now attaches itself to the published release when a runner
+  appears, with the checksum file beside it updated to include it and the sentence saying the build is missing taken back
+  out of these notes.
 
 What was and was not run, per client:
 
-- Core and Android: the Rust core's 61 unit tests are green, including `a_muted_chat_makes_no_sound`, which raises a
-  message on a muted chat and asserts no notification comes out and then on an unmuted one and asserts it does; with the
-  guard removed that assertion fails. The Android JVM suite is 100 tests green, including the updater's file lookup read
-  from a release-shaped checksum file.
-- The updater's rule was checked against v0.12.10's published file list and the file itself: the name it picks is the one
-  that is there, and the sha256 it reads is the sha256 of those bytes. Nobody has yet installed an update from inside the
-  app on a device, so that last step is untried.
-- Desktop: compiles, and its update tests (10) pass, including the release-shaped fixture.
-- iOS: unbuilt. The macOS runner that builds the iPhone app has not been handed out, so nothing added to the iOS app since
-  0.12.7 has been compiled anywhere. Every note in this release that mentions iOS means that.
+- Web: two suites, each proving both halves - nothing while muted, the alert back after unmuting, so silence cannot pass
+  for a broken connection. `engine.e2e.test.ts` mutes a chat over the real server, sends a message, asserts the unread
+  count moved and the notification count did not, then unmutes and asserts the alert returns. `web/e2e/notify.mjs` does
+  the same through the real screen in a browser, printing "a muted chat raises nothing, even from behind" and "unmuting
+  brings the alert back, so the silence was the mute", and ends "all notification checks passed". Both ran green in ci run
+  52467109826; ci on 8ace452, the commit before this release, was green too.
+- Core, Android and desktop: their code is unchanged in this release and their suites ran in the same CI. The core's
+  `a_muted_chat_makes_no_sound` is still what proves a muted chat raises no notification on the phone and the desktop.
+- The iPhone build attaching itself has never run: no macOS runner has been handed out since that step was written, so it
+  is untested code. iOS is also still unbuilt - nothing added to the iPhone app since 0.12.7 has been compiled anywhere.
+  This release does not change the iPhone app.

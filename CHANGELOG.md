@@ -4,6 +4,18 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.12] - 2026-12-29
+
+- Muting a chat silences the browser too, decided where the alert is raised rather than in the screen that draws it. The
+  web runs its own engine - a TypeScript implementation of the core's design - so 0.12.11's core guard never reached it,
+  and the browser was quiet only because the alert screen filtered muted chats itself. The web's engine now raises no
+  notification for a muted chat at all. Two tests prove both halves, nothing while muted and the alert back after
+  unmuting: the engine's end-to-end suite over the real server, and the browser suite that drives a real background tab.
+- A tag publishes as soon as the desktop and Android files are built. The publish job waited for the iPhone job, and that
+  job waits for a macOS runner GitHub hands out when it has one, so a release page could sit unpublished for hours with
+  every other file ready. The iPhone build now attaches itself to the published release when a runner appears, with the
+  checksum file beside it updated to include it and the sentence saying the build is missing taken back out.
+
 ## [0.12.11] - 2026-12-29
 
 - Muting a chat actually silences it now. The core raised a notification for every message in a chat that was not on
