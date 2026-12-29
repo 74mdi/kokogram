@@ -26,6 +26,37 @@ const check = (ok, what, detail = '') => {
 const sh = (cmd) => execSync(cmd, { env: { ...process.env, DISPLAY }, stdio: 'pipe' }).toString();
 const shot = (name) => sh(`scrot -o ${OUT}/${name}.png`);
 
+// The server is the authority on whether the desktop signed in, and the notice below is drawn from that sign-in. The probe
+// login names itself and is filtered out of the count: a probe that counted itself would make the check pass on the
+// harness's own footprint, which is the failure mode this whole sweep is about.
+const PROBE = 'harness-probe';
+async function probeToken(name, password) {
+  const r = await fetch(SERVER + '/api/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: name, password, device: PROBE }),
+  });
+  if (!r.ok) throw new Error(`the probe login answered ${r.status}`);
+  return (await r.json()).token;
+}
+async function otherDevices(token) {
+  const r = await fetch(SERVER + '/api/devices', { headers: { authorization: `Bearer ${token}` } });
+  if (!r.ok) throw new Error(`the device list answered ${r.status}`);
+  return (await r.json()).filter((d) => d.name !== PROBE);
+}
+async function until(what, ms, probe) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const got = await probe().catch(() => null);
+    if (got) return got;
+    if (Date.now() > end) {
+      check(false, `waited ${ms}ms for ${what}`);
+      return null;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+
 let srv = null;
 async function startServer() {
   srv = spawn('bun', ['../server/src/main.ts'], {
@@ -94,9 +125,17 @@ click(550, 338);
 type(user);
 click(550, 390);
 type('password123');
+const probe = await probeToken(user, 'password123');
+const before = (await otherDevices(probe)).length;
 click(550, 446);
-// Long enough for the sign-in round trip, the device list request and the redraw the notice waits on.
-await new Promise((r) => setTimeout(r, 12000));
+// Twelve seconds used to stand here, which is the shape that hides a missed click: the frame would show a login screen and
+// only a person reading the picture would know. The server says whether the desktop signed in; the notice itself is the
+// picture's claim, and the picture is still read by a person before it is used for anything.
+const signedIn = await until('the desktop to appear as a device of this account', 30000, async () => {
+  const now = await otherDevices(probe);
+  return now.length > before ? now : null;
+});
+check(signedIn !== null, 'the desktop signed in: the account holds one more device than before the click', `before=${before}`);
 shot('desktop-4-device-notice');
 console.log('took desktop-4-device-notice.png');
 
