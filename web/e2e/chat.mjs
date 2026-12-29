@@ -252,4 +252,8 @@ if (unexpected.length > 0) {
   console.error('requests the server refused with 429:\n' + (throttled.join('\n') || '(none recorded)'));
 }
 assert.deepEqual(unexpected, []);
+// Printed on a green run as well, not only when the assertion fails: a limiter that fired and was retried leaves no
+// trace otherwise, and "not reproduced in two runs" is only worth something if the runs would have said so.
+console.log(`429s recorded: ${throttled.length}`);
+for (const t of throttled) console.log('  ' + t);
 console.log('web e2e ok');
