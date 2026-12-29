@@ -3,8 +3,7 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-12-29 (0.12.23: a chat the server refuses keeps its card and says why, driven twice on a build of 885431e - the refused attempt leaves the card up with the reason in it, and the same card retried after the block was lifted opens the chat and delivers the message to a second client) (0.12.4 published; a message the server refuses is kept and says so; pinning a chat is proved on a phone by a named test - the cause of the day-long defect was the core's blocking pool, not the switch - and the block action and safety numbers are proved on the JVM; the Android screens are now driven on the emulator, not only the core; the web client alerts from a background tab, driven end to end by
-`web/e2e/notify.mjs`; the Android emulator job proves a message from another account arriving on a device).
+Last updated: 2026-12-29 (0.12.23 published: a chat the server refuses keeps its card and says why. Driven from the downloaded AppImage, SHA256 e7d812e9...c2977 checked against the release's own SHA256SUMS: the control click closes a fresh card, the same click and Esc leave a refused one standing, the retry after the block is lifted opens the chat, and the message arrives on a second signed-in client with its notification)
 
 The Android app's own screens are driven on the emulator now: `AppFlowTest` signs up, passes the recovery gate, opens
 the note to self, types a message, sends it, finds it on the screen, then long presses it, edits it through the same
