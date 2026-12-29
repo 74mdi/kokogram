@@ -1,0 +1,12 @@
+[package]
+name = "second-account"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Its own workspace: this is a tool for driving the desktop, not part of the build.
+[workspace]
+
+[dependencies]
+kokogram-client-core = { path = "../../../kokogram-client-core" }
+tokio = { version = "1", features = ["full"] }
