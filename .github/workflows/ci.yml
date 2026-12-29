@@ -78,6 +78,21 @@ jobs:
           npx vite preview --host 127.0.0.1 --port 4177 --strictPort &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4177/app/ >/dev/null && curl -sf http://127.0.0.1:18094/healthz >/dev/null && break; sleep 1; done
           KOKOGRAM_E2E_SERVER=http://127.0.0.1:18094 KOKOGRAM_E2E_SITE=http://127.0.0.1:4177 node e2e/notify.mjs
+      # The dot beside a person's name, in its three states, with a picture of each: the rule came from the phone and
+      # colours read and type-checked are not a picture. Its own server and site for the same reason as the suite above.
+      - working-directory: web
+        run: |
+          rm -f /tmp/presence.db
+          KOKOGRAM_CORS_ORIGIN=http://127.0.0.1:4179 KOKOGRAM_BIND=127.0.0.1:18096 KOKOGRAM_DB=/tmp/presence.db bun ../server/src/main.ts &
+          npx vite preview --host 127.0.0.1 --port 4179 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4179/app/ >/dev/null && curl -sf http://127.0.0.1:18096/healthz >/dev/null && break; sleep 1; done
+          KOKOGRAM_E2E_SERVER=http://127.0.0.1:18096 KOKOGRAM_E2E_SITE=http://127.0.0.1:4179 node e2e/presence.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: presence-shots
+          path: web/shots/*.png
+          if-no-files-found: warn
       # The first-message race, several passes on the runner that actually sees it fail. Each pass
       # gets a fresh server, because registration is rate limited per address.
       - working-directory: web
