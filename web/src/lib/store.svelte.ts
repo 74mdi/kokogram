@@ -10,6 +10,7 @@ import { NOTIFY_KEY, loadNotify, noteSupported, noteWanted, notifyText, saveNoti
 import { decryptNotice } from './notice';
 import { countedChats, totalUnread } from './unread';
 import { Latest } from './latest';
+import { DEVICE_NOTICE, deviceNoticeKey, deviceNoticeWanted, otherDevices } from './devices';
 import type { ChatInfo } from './protocol';
 import { IMAGE_TEXT, chatOrder } from './rules';
 
@@ -68,6 +69,8 @@ class Store {
   notice = $state('');
   /** The chat a decryption notice belongs to, so it can be shown once and dropped when that chat is opened. */
   noticeChat = $state<number | null>(null);
+  /** Shown once on a device that is not the only one on the account: see devices.ts. */
+  deviceNotice = $state('');
   private engine: Engine | null = null;
   private shown: Record<number, number> = {};
 
@@ -172,6 +175,7 @@ class Store {
     await this.refreshUnread();
     await this.refreshQueued();
     await this.refreshBlocked();
+    await this.checkOtherDevices();
     setPusher((u) => void e.api.appearancePut(u).catch(() => {}));
     try {
       const r = (await e.api.appearanceGet()).appearance;
@@ -302,6 +306,34 @@ class Store {
   private async refreshPeerRead(chat: number): Promise<void> {
     const id = await this.engine!.peerRead(chat);
     if (id !== null) this.peerRead[chat] = id;
+  }
+
+  /** Tells a new device, once, that the account has another one which may be holding messages for it. */
+  private async checkOtherDevices(): Promise<void> {
+    const me = this.me;
+    if (!me) return;
+    try {
+      const others = otherDevices(await this.engine!.api.devices());
+      let told = false;
+      try {
+        told = localStorage.getItem(deviceNoticeKey(me)) !== null;
+      } catch {
+        /* private mode: the notice shows again next time, which is the harmless way to be wrong */
+      }
+      this.deviceNotice = deviceNoticeWanted(others, told) ? DEVICE_NOTICE : '';
+    } catch {
+      // Offline, or the server would not say: saying nothing is better than saying something unverified.
+      this.deviceNotice = '';
+    }
+  }
+
+  dismissDeviceNotice(): void {
+    this.deviceNotice = '';
+    try {
+      localStorage.setItem(deviceNoticeKey(this.me), '1');
+    } catch {
+      /* private mode */
+    }
   }
 
   private async refreshQueued(): Promise<void> {

@@ -23,6 +23,11 @@ class UiPrefs(ctx: Context) {
     var updateCheck: Boolean
         get() = p.getBoolean("update_check", true)
         set(v) = p.edit().putBoolean("update_check", v).apply()
+    /** Whether this device has already been told that the account has another device. Kept per account. */
+    fun toldAboutOtherDevices(username: String): Boolean = p.getBoolean("devices-told:$username", false)
+
+    fun toldAboutOtherDevices(username: String, told: Boolean) = p.edit().putBoolean("devices-told:$username", told).apply()
+
     /** Keep the connection (and so your online dot and notifications) after the app is swiped away. Off means closing the app signs you off. */
     var stayConnected: Boolean
         get() = p.getBoolean("stay_connected", false)

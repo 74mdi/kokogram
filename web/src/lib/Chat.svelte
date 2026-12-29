@@ -204,6 +204,12 @@
 <div class="shell" style:--who="{who}ch">
   <nav class="chans" class:open={drawer} aria-label="Chats">
     <h2>Chats</h2>
+    {#if store.deviceNotice}
+      <div class="announce" role="status">
+        <p>{store.deviceNotice}</p>
+        <button class="mini" onclick={() => store.dismissDeviceNotice()}>Got it</button>
+      </div>
+    {/if}
     {#if store.notice}
       <div class="announce" role="status">
         <p>{store.notice}</p>

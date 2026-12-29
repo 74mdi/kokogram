@@ -1228,3 +1228,18 @@ Expiry changes nothing a sender is told. The only marker a sender's client draws
 recipient's own client sending a receipt - no client claims delivery to a device, so nothing becomes less true when a
 mailbox is swept. What it does mean is that mail can be dropped without the person ever being told it existed, which is why
 a new device says so once, on the account that has older devices.
+
+## A new device says once that the account has another one
+
+The server keeps a message for a device that has not taken it yet, and the sweep drops what is left after
+`KOKOGRAM_MAILBOX_DAYS`. Nothing tells the person on the new device that those messages were ever there, so the one place
+that can say it is the new device itself, at the moment it learns who else is on the account.
+
+Both clients ask the server for the account's device list once, when a session comes up, and show one dismissible line if
+the list holds a device that is not this one. The line says what actually happens: messages sent to that device are not
+copied here, so if it is gone, some may never arrive. It is not shown twice on the same device for the same account (the
+mark is per account, kept on the device), and it is not shown at all when the server cannot be asked - a wrong warning
+about a device the person does not have is worse than the silence it warns about.
+
+The rule is one function per client (`web/src/lib/devices.ts`, `android/.../Devices.kt`), tested without a browser or a
+device. It is the client's to decide because only the client knows whether it has already said it.

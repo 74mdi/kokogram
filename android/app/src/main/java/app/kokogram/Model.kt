@@ -54,7 +54,7 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
     private fun finishSignIn(server: String, user: String) {
         core.sessionToken()?.let { store.save(server.trim(), user.trim(), it) }
         phrase = core.recoveryPhrase(); phrasePending = core.recoveryUnconfirmed()
-        loggedIn = true; syncAppearance(); refresh(); ConnectionService.start(app); Push.register(app); checkUpdate()
+        loggedIn = true; syncAppearance(); refresh(); ConnectionService.start(app); Push.register(app); checkUpdate(); warnAboutOtherDevices()
     }
     var chatId by mutableStateOf<Long?>(null)
     val messages = mutableStateListOf<FfiMessage>()
@@ -98,7 +98,7 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
     init {
         error = app.recovered
         app.subscribe(listener)
-        if (store.load() != null) { loggedIn = true; syncAppearance(); refresh(); ConnectionService.start(app); Push.register(app); checkUpdate() }
+        if (store.load() != null) { loggedIn = true; syncAppearance(); refresh(); ConnectionService.start(app); Push.register(app); checkUpdate(); warnAboutOtherDevices() }
     }
 
     override fun onCleared() { app.unsubscribe(listener) }
@@ -129,6 +129,21 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
     fun userOnline(name: String): Boolean {
         presenceTick // read so composables that call this redraw on a presence event
         return if (name == state?.username) online else core.userOnline(name)
+    }
+
+    /**
+     * Tells this device, once, that the account has another one which may be holding messages for it. Silent when the
+     * server cannot be asked: a notice that might be wrong is worse than the silence it is warning about.
+     */
+    private fun warnAboutOtherDevices() {
+        val me = username ?: return
+        if (app.prefs.toldAboutOtherDevices(me)) return
+        viewModelScope.launch {
+            val others = runCatching { core.devices().count { !it.current } }.getOrNull() ?: return@launch
+            val text = otherDeviceNotice(others, app.prefs.toldAboutOtherDevices(me)) ?: return@launch
+            notice = text
+            app.prefs.toldAboutOtherDevices(me, true)
+        }
     }
 
     fun unread(chat: Long): Long {

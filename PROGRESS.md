@@ -1468,3 +1468,7 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
   0.12.4, and have never once done so - before that they were wired to pull requests and to a release, and this project pushes straight to main,
   so they had never run at all. A skipped job in a green column is not a passing one.
 - Everything claimed in docs was actually run, or is marked untested.
+- A new device now says once, on the web and on Android, that the account has another device which may be holding messages
+  for it. Both ask the server's device list when a session comes up; the rule is a tested function in each client, and the
+  notice is dismissible and never repeated on the same device for the same account. Not yet seen in a real browser or on a
+  device: the tests cover the rule, not the screen.
