@@ -1597,3 +1597,17 @@ build and the UI tests, and only then tags - so a forgotten lock fails before th
 The removal sentence itself now reads in the person's terms: "alice is not in this group", "that person is not in this
 group" when no name was typed, and the server's own words with the name in front for anything else. Three unit tests pin
 those cases. The members card also keeps the name in its field when it refuses, which the group card already did.
+
+The block was the worst of the silent failures and it is fixed. `Msg::Block` did `let _ = core.block(&who).await` and then
+re-read the blocked list, so a block the server refused changed nothing on screen: someone could believe a person was
+blocked while every message from them still arrived. A block is a safety decision, and the app threw the answer away.
+`Msg::BlockResult` now carries the outcome, the refusal is said in the chat where it was asked - "alice is not blocked:
+the server could not be reached", "alice is still blocked: ..." for an unblock - with a control that carries the decision
+through once the server is back, and the same sentence appears in Settings above the blocked list, where the row that did
+not appear would have been. Transport detail (the URL, "Connection refused (os error 111)") goes to the log, not to the
+person; three unit tests pin the wording, including one that fails if a URL appears in it.
+
+Driven on the released 0.12.26 AppImage with the server killed at the moment of the block: the chat looked exactly as
+before, with nothing saying the block had not happened. Same drive on the fixed build: the sentence and "try again", then,
+with the server back, a click on that control left "You blocked alice. Their messages are refused." and the composer
+closed.

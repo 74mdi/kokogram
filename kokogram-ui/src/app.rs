@@ -286,6 +286,10 @@ struct App {
     dialog_error: Option<String>,
     /// The message just handed to the core, so a send that fails puts its words back in the composer.
     last_sent: Option<(String, String)>,
+    /// A block or unblock the server refused: the person it was about, whether it was a block, and the sentence. A block
+    /// is a safety decision, and it used to be thrown away - `let _ = core.block(...)` - so someone could believe a person
+    /// was blocked while every message from them still arrived.
+    block_error: Option<(String, bool, String)>,
     /// What the members card was last asked to do, so a refusal says what did not happen and to whom. A removal is
     /// refused in the server's own words ("not found", "only the group owner can do that"), which do not say that a
     /// removal was what failed.
@@ -424,6 +428,8 @@ enum Msg {
     /// The window took or lost focus: a window in the background is not looking at any chat.
     Focus(bool),
     Blocked(Vec<String>),
+    /// A block or unblock that was asked for, with the list the server has afterwards either way.
+    BlockResult(String, bool, Result<(), CoreError>, Vec<String>),
     PrivacyGot((bool, bool, bool)),
     SetPrivacy(u8, bool),
     RevokeDevice(i64),
@@ -583,6 +589,25 @@ fn err(e: CoreError) -> String {
     e.to_string()
 }
 
+/// What the app says when the server refuses to block or unblock someone. The person made a safety decision and it did
+/// not happen; the sentence says that in those words, with the server's reason after it.
+fn block_refusal(who: &str, blocking: bool, e: &CoreError) -> String {
+    // The transport's own words - a URL, "Connection refused (os error 111)" - say nothing to the person who pressed
+    // block, so the kinds that carry machine detail are said in plain words here and the detail goes to the log.
+    let why = match e {
+        CoreError::Network(_) => "the server could not be reached".to_string(),
+        CoreError::Busy => "the client was busy".to_string(),
+        CoreError::NotSignedIn => "you are not signed in".to_string(),
+        CoreError::Internal(_) => "something went wrong on this device".to_string(),
+        other => other.to_string(),
+    };
+    if blocking {
+        format!("{who} is not blocked: {why}")
+    } else {
+        format!("{who} is still blocked: {why}")
+    }
+}
+
 /// What a members card says when a removal comes back refused. `who` is the name the person typed, absent when the
 /// server was asked about nobody in particular. The server's own words go in only when they already read as a sentence:
 /// "not found" is not one, and "alice was not removed: not found" is a double negative around a database word.
@@ -684,6 +709,7 @@ impl App {
             notice: None,
             notice_since: None,
             dialog_error: None,
+            block_error: None,
             group_verb: None,
             last_sent: None,
             devices: vec![],
@@ -1552,15 +1578,36 @@ impl App {
                 }
             },
             Msg::Block(name) => {
-                // No toast: the chat says "You blocked {name}. Their messages are refused." for as long as it is true,
-                // and a toast on top of that covered the composer to repeat a sentence already on screen.
+                // No toast on success: the chat says "You blocked {name}. Their messages are refused." for as long as it
+                // is true. A failure is the opposite case - nothing changes on screen - so it keeps the sentence here.
                 let core = self.core.clone();
                 let who = name.clone();
-                return Task::perform(async move { let _ = core.block(&who).await; core.blocked().await }, Msg::Blocked);
+                let asked = who.clone();
+                self.block_error = None;
+                return Task::perform(
+                    async move { let r = core.block(&who).await; (r, core.blocked().await) },
+                    move |(r, list)| Msg::BlockResult(asked.clone(), true, r, list),
+                );
             }
             Msg::Unblock(name) => {
                 let core = self.core.clone();
-                return Task::perform(async move { core.unblock(&name).await }, Msg::Done);
+                let who = name.clone();
+                let asked = who.clone();
+                self.block_error = None;
+                return Task::perform(
+                    async move { let r = core.unblock(&who).await; (r, core.blocked().await) },
+                    move |(r, list)| Msg::BlockResult(asked.clone(), false, r, list),
+                );
+            }
+            Msg::BlockResult(who, on, r, list) => {
+                self.blocked = list;
+                self.block_error = match r {
+                    Ok(()) => None,
+                    Err(e) => {
+                        eprintln!("block({who}, on={on}) failed: {e}");
+                        Some((who.clone(), on, block_refusal(&who, on, &e)))
+                    }
+                };
             }
             Msg::Devices(r) => self.devices = r.unwrap_or_default(),
             Msg::OtherDevices(r) => {
@@ -2437,6 +2484,25 @@ impl App {
         // did not know it had been there. Same words as the web client, so the two clients do not drift apart.
         let mut col: Column<Msg> = Column::new();
         col = col.push(head);
+        if let Some((_, on, why)) = self.block_error.clone().filter(|(w, _, _)| w == &peer) {
+            // Said where the person did it, and with a control that tries again: the decision they made is still theirs
+            // to carry out, and the sentence is useless without the way back to it.
+            let name = peer.clone();
+            col = col.push(
+                container(
+                    row![
+                        text(why).size(TEXT_SM).color(p.danger),
+                        button(text(if on { "try again" } else { "unblock again" }).size(TEXT_SM).color(p.accent))
+                            .on_press(if on { Msg::Block(name) } else { Msg::Unblock(name) })
+                            .padding([2.0, SPACE_2])
+                            .style(move |_, st| btn_style(p, false, false, r_sm(), st)),
+                    ]
+                    .spacing(SPACE_2)
+                    .align_y(iced::Center),
+                )
+                .padding([SPACE_1, SPACE_3]),
+            );
+        }
         if self.blocked.iter().any(|b| b == &peer) {
             let who = shown.clone();
             let name = peer.clone();
@@ -2691,6 +2757,10 @@ impl App {
         // Blocked users.
         {
             let mut bc = Column::new().spacing(SPACE_1);
+            // A block that did not happen has no row here, so the list says so where the row would have been.
+            if let Some((_, _, why)) = &self.block_error {
+                bc = bc.push(text(why.clone()).size(TEXT_SM).color(p.danger));
+            }
             if self.blocked.is_empty() {
                 bc = bc.push(text("nobody blocked").size(TEXT_SM).color(p.ink3));
             }
@@ -3061,6 +3131,33 @@ fn unread_badge(unread: i64, muted: bool) -> Option<(String, bool)> {
 /// The pixel height of a right-click menu with `rows` rows.
 fn menu_height(rows: usize) -> f32 {
     2.0 * SPACE_1 + CMENU_ROW * rows as f32
+}
+
+#[cfg(test)]
+mod block_refusal_tests {
+    use super::block_refusal;
+
+    use kokogram_client_core::CoreError;
+
+    #[test]
+    fn a_refused_block_says_the_person_is_not_blocked() {
+        let e = CoreError::Server("you cannot message this person".into());
+        assert_eq!(block_refusal("alice", true, &e), "alice is not blocked: you cannot message this person");
+    }
+
+    #[test]
+    fn a_refused_unblock_says_they_are_still_blocked() {
+        let e = CoreError::Internal("db locked".into());
+        assert_eq!(block_refusal("alice", false, &e), "alice is still blocked: something went wrong on this device");
+    }
+
+    #[test]
+    fn a_transport_failure_does_not_put_a_url_in_front_of_the_person() {
+        let e = CoreError::Network("http://127.0.0.1:18099/api/users/alice/block: Connection Failed: Connect error: Connection refused (os error 111)".into());
+        let said = block_refusal("alice", true, &e);
+        assert_eq!(said, "alice is not blocked: the server could not be reached");
+        assert!(!said.contains("http"), "{said}");
+    }
 }
 
 #[cfg(test)]
