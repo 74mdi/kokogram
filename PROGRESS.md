@@ -1139,6 +1139,10 @@ Two things came out of it: `nightly-liveness.yml` runs after both nightlies and 
 the last 26 hours, in its own workflow because a check inside ci only runs when somebody pushes; and the emulator run was
 dispatched by hand so the logcat evidence the wake wanted exists.
 
+The check itself was run against the real API before trusting it: at 06:10Z it printed `android-emulator.yml: last scheduled
+2026-12-28T11:01:29Z, 19h ago`, then `ios.yml has never run on its schedule`, and exited 1 - the verdict it is meant to
+give, not an assumption that it would.
+
 The first reading of this was wrong in one half and was corrected the same night. `android-emulator.yml` does fire on its
 schedule - ten scheduled runs, the newest 2026-12-28T11:01Z, success - it is just handed out around 09:30-11:00 UTC rather
 than the 03:00 the cron asks for. `ios.yml` has thirty-eight runs and none on schedule, because its cron was added with
