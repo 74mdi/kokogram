@@ -135,3 +135,25 @@ o.save(out)
 print(f"{out} {o.size[0]}x{o.size[1]}")
 PY
 }
+
+# Start an X display for a drive. The old Xvfb is waited for rather than assumed dead: removing /tmp/.X11-unix/X99 while a
+# dying server still holds it makes the next Xvfb fail to bind, and the app then dies with XOpenDisplayFailed - which is
+# how two mention drives were lost in a row. Sets DISPLAY and XVFB_PID; display_stop ends it.
+display_start() {
+  local d=${1:-:99} w=${2:-1280} h=${3:-800} n=${1#:}
+  pkill -x Xvfb 2>/dev/null
+  for _ in $(seq 1 20); do pgrep -x Xvfb >/dev/null || break; sleep 0.5; done
+  rm -f "/tmp/.X${n}-lock" "/tmp/.X11-unix/X${n}"
+  sleep 1
+  Xvfb "$d" -screen 0 "${w}x${h}x24" >"/tmp/xvfb-${n}.log" 2>&1 &
+  XVFB_PID=$!
+  export DISPLAY=$d
+  for _ in $(seq 1 40); do
+    if xdotool getdisplaygeometry >/dev/null 2>&1; then sleep 2; return 0; fi
+    sleep 0.5
+  done
+  echo "DISPLAY FAILED: no display on $d after 20s" >&2
+  cat "/tmp/xvfb-${n}.log" >&2
+  return 1
+}
+display_stop() { [ -n "${XVFB_PID:-}" ] && kill "$XVFB_PID" 2>/dev/null; unset XVFB_PID; return 0; }

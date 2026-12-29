@@ -1653,3 +1653,13 @@ The strip that produced the false archive flag is now a helper rather than an ad
 `desktop/e2e/app.sh` crops every frame from the left edge to the right edge and refuses a frame too narrow to hold the
 header's control column. Rebuilt from the same four 0.12.28 frames, the strip shows block, pin, mute and archive in every
 row and "unarchive" in the last one - the control that a narrower crop had cut off.
+The mention row was pressed on the shipped 0.12.28 AppImage and beside it on the fixed build. In a group with alice and
+carol, bob typing "@a" brings up "mention @alice" above the composer. On 0.12.28 the composer's top-left corner stays
+rounded, so the box's border curves in under the mention row; with the fix the top edge runs straight to the left edge and
+down. The two frames are the same state in the same drive, and the corner zoom puts them side by side. The fix (3320a2c)
+is on main and not in 0.12.28, so it ships with the next cut.
+
+The display race that ate two mention drives is fixed in the harness rather than in one script: `display_start` in
+`desktop/e2e/app.sh` waits for the old Xvfb to exit before it removes the socket. Removing /tmp/.X11-unix/X99 while a
+dying server still held it made the next Xvfb fail to bind, and the app died with XOpenDisplayFailed. Two consecutive
+drives have run clean since.
