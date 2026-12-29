@@ -1207,6 +1207,23 @@ account has one macOS allowance and it goes to whoever asks when a slot frees. S
 the answer is to ask again at a different minute, and to run the tests on `macos-13` (an Intel machine is handed out far
 more readily and compiles the same Swift) rather than to conclude that iOS cannot be verified here.
 
+## The update path, audited on every client
+
+What each client says about a release being available, and whether it can act on it:
+
+| Client | Offers an update? | Where | Can it install it? | What a failure says |
+| --- | --- | --- | --- | --- |
+| Android | yes | Settings, beside the switch | yes, after the checksum matches | what happened to the update, and retry only when retrying can help |
+| Desktop (AppImage, Windows) | yes | Settings | yes, staged and installed on next start | "Could not check: ..." - distinct from "up to date" |
+| Web | no updater at all | - | - | nothing, because it claims nothing |
+| iOS | no updater at all | - | - | nothing, because it claims nothing |
+
+Both updaters that exist were looking for asset names no release contains (Android `app-release.apk`, desktop
+`kokogram-x86_64.AppImage`) and both are fixed to find their file by suffix. The desktop's states were already honest: a
+failed check reads "Could not check: ..." rather than "up to date", and an install owned by a package manager gets the
+release page with a sentence saying so rather than a download button that cannot work. Web and iOS draw nothing about
+updates, which is the honest version of not having one.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push
