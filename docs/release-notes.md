@@ -1,3 +1,10 @@
+Kokogram 0.12.25 keeps a group card when the group cannot be made, names the member it refused, and says a failed
+removal in words a person can read.
+
+This carries the group-card work that was tagged 0.12.24; that release was cancelled before it published because its
+removal sentence read "alice was not removed: not found". 0.12.25 replaces it: "alice is not in this group", or "that
+person is not in this group" when no name was typed.
+
 Kokogram 0.12.24 keeps a group card when the group cannot be made, and says which member and what happened.
 
 What is new:

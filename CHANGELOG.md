@@ -4,6 +4,16 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.25] - 2026-12-29
+
+- A removal that fails says what that means, not "alice was not removed: not found". When the server answers that the
+  person is not in the group, the card says "alice is not in this group", and "that person is not in this group" when no
+  name was typed. Any other refusal keeps the server's own sentence, with the name in front of it. Three unit tests pin
+  the three cases.
+- 0.12.24 was tagged and its release run was cancelled before it published: the removal sentence in it was a double
+  negative around a database word. The tag stays where it is, unreleased; this release carries the same group-card work
+  with the sentence fixed.
+
 ## [0.12.24] - 2026-12-29
 
 - A group that cannot be made keeps its own card, with the member list still in it. On 0.12.23 the new-group card closed

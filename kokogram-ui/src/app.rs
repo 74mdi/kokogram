@@ -583,6 +583,19 @@ fn err(e: CoreError) -> String {
     e.to_string()
 }
 
+/// What a members card says when a removal comes back refused. `who` is the name the person typed, absent when the
+/// server was asked about nobody in particular. The server's own words go in only when they already read as a sentence:
+/// "not found" is not one, and "alice was not removed: not found" is a double negative around a database word.
+fn member_refusal(who: Option<&str>, why: &str) -> String {
+    let not_found = why.trim().eq_ignore_ascii_case("not found");
+    match (who, not_found) {
+        (Some(name), true) => format!("{name} is not in this group"),
+        (None, true) => "that person is not in this group".to_string(),
+        (Some(name), false) => format!("{name} was not removed: {why}"),
+        (None, false) => why.to_string(),
+    }
+}
+
 impl App {
     fn boot() -> (App, Task<Msg>) {
         let dir = data_dir();
@@ -1356,7 +1369,9 @@ impl App {
             Msg::GroupRemove(name) => {
                 if let Some(ch) = self.current {
                     let core = self.core.clone();
-                    self.group_verb = Some(format!("{name} was not removed"));
+                    // Kept so a refusal can say whose removal failed. The sentence is built when the answer comes back,
+                    // because what it says depends on what the server said.
+                    self.group_verb = if name.is_empty() { None } else { Some(name.clone()) };
                     return Task::perform(async move { core.remove_group_member(ch, &name).await }, Msg::GroupDone);
                 }
             }
@@ -1366,10 +1381,8 @@ impl App {
                 // A toast expired and left the card looking as if the change had gone through.
                 if let Err(e) = r {
                     let why = err(e);
-                    self.dialog_error = Some(match self.group_verb.take() {
-                        Some(what) => format!("{what}: {why}"),
-                        None => why,
-                    });
+                    let who = self.group_verb.take();
+                    self.dialog_error = Some(member_refusal(who.as_deref(), &why));
                 } else {
                     self.group_verb = None;
                 }
@@ -3045,6 +3058,27 @@ fn unread_badge(unread: i64, muted: bool) -> Option<(String, bool)> {
 /// The pixel height of a right-click menu with `rows` rows.
 fn menu_height(rows: usize) -> f32 {
     2.0 * SPACE_1 + CMENU_ROW * rows as f32
+}
+
+#[cfg(test)]
+mod member_refusal_tests {
+    use super::member_refusal;
+
+    #[test]
+    fn a_name_that_is_not_a_member_is_said_in_those_words() {
+        assert_eq!(member_refusal(Some("alice"), "not found"), "alice is not in this group");
+    }
+
+    #[test]
+    fn a_refusal_with_no_name_says_that_person_rather_than_nobody() {
+        assert_eq!(member_refusal(None, "not found"), "that person is not in this group");
+    }
+
+    #[test]
+    fn a_sentence_from_the_server_keeps_its_words_and_gains_the_name() {
+        assert_eq!(member_refusal(Some("alice"), "only the group owner can do that"), "alice was not removed: only the group owner can do that");
+        assert_eq!(member_refusal(None, "only the group owner can do that"), "only the group owner can do that");
+    }
 }
 
 #[cfg(test)]
