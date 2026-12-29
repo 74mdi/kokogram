@@ -32,6 +32,11 @@ fn map_err(e: ureq::Error) -> CoreError {
         // Asked to slow down: not the item's fault, so callers retry instead of failing it.
         ureq::Error::Status(429, _) => CoreError::Network("the server asked to slow down".into()),
         ureq::Error::Status(_, r) => CoreError::Server(r.into_json::<serde_json::Value>().ok().and_then(|v| v["error"].as_str().map(String::from)).unwrap_or_else(|| "request failed".into())),
+        // A mistyped server address is the person's own typing, not a broken server, so it is said in words they can act
+        // on instead of the URL library's parse error, which named a variant and no field.
+        ureq::Error::Transport(t) if t.kind() == ureq::ErrorKind::InvalidUrl => CoreError::Network(
+            "the address needs http:// or https:// and a port, like http://127.0.0.1:8080".into(),
+        ),
         ureq::Error::Transport(t) => CoreError::Network(t.to_string()),
     }
 }
@@ -118,6 +123,18 @@ pub fn current_device(server: &str, token: &str) -> Result<i64, CoreError> {
 mod tests {
     use super::*;
     #[test]
+    fn a_mistyped_server_address_is_said_in_words() {
+        // The address the desktop was handed when a port was half typed. The URL library's own words named a variant and
+        // pointed at no field, and that is what a person read on the login screen.
+        let e = post("http://127.0.0.1:808http://127.0.0.1:18099", None, "/healthz", &serde_json::json!({}));
+        let m = match e {
+            Err(crate::CoreError::Network(m)) => m,
+            other => panic!("expected a network error, got {other:?}"),
+        };
+        assert!(m.starts_with("the address needs"), "said: {m}");
+        assert!(!m.contains("InvalidPort"), "still the library's words: {m}");
+    }
+
     fn urls() {
         assert_eq!(ws_url("http://localhost:8080/"), "ws://localhost:8080/ws");
         assert_eq!(ws_url("https://chat.example.com"), "wss://chat.example.com/ws");

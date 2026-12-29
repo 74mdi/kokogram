@@ -1485,3 +1485,6 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
 - The desktop has the new-device line now: the rule in `kokogram-ui/src/devices.rs` with three tests, asked for when a
   session comes up and after sign-in, kept per account in the data directory beside the other flags, drawn above the chats
   and dismissible.
+- The login screen says what is wrong with a server address in words a person can act on: a half-typed port used to print
+  the URL library's own parse error ("Bad URL: failed to parse URL: InvalidPort"). Found by driving the released desktop
+  binary locally under Xvfb against a real server, which is now the fast way to look at this client.
