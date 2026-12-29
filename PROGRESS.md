@@ -1517,3 +1517,7 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
   to report and the compositor sizes the window, so the default stands; Windows and macOS are untested and unchanged.
   Driven on a 900x700 display with no window manager: `xdotool getwindowgeometry` reports 900x700 and the frame shows
   search, pin, mute and archive all inside the window.
+- The recovery sentence's other half is driven: a desktop signed in as a second device is signed out by a recovery made
+  from a headless device, and the frame shows the login screen. What it says there is "invalid or revoked token", which
+  is the server's own words and names no cause; the server does not distinguish a session killed by a recovery from any
+  other dead token, so saying why is a server change, not a client one.
