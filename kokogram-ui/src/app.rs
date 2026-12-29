@@ -2377,9 +2377,19 @@ impl App {
             col = col.push(container(picks).padding([SPACE_1, SPACE_3]));
             above = true;
         }
-        let comp = container(row![attach, text_input(&format!("message {}", self.peer_of(ch)), &self.input).id("composer").on_input(Msg::Input).on_submit(Msg::Send).padding([7.0, 8.0]).size(TEXT_BASE).width(Fill).style(move |_, s| bare_field_style(p, s)), send].spacing(SPACE_1).align_y(iced::Center))
-            .padding([2.0, SPACE_1])
-            .style(move |_| container::Style { background: flat(p.surface), border: Border { radius, width: 1.0, color: p.line }, ..Default::default() });
+        // A blocked conversation gets no field to type in. The web client disables the box in the same case, and a live
+        // field that cannot send promises something the server will refuse - the same shape as a notice that never draws.
+        let blocked_here = !self_chat && !group && self.blocked.iter().any(|b| b == &peer);
+        let comp = if blocked_here {
+            let words = format!("you cannot message {} while they are blocked", shown);
+            container(row![text(words).size(TEXT_BASE).color(p.ink3)].spacing(SPACE_1).align_y(iced::Center).padding([7.0, 8.0]))
+                .padding([2.0, SPACE_1])
+                .style(move |_| container::Style { background: flat(p.surface), border: Border { radius, width: 1.0, color: p.line }, ..Default::default() })
+        } else {
+            container(row![attach, text_input(&format!("message {}", self.peer_of(ch)), &self.input).id("composer").on_input(Msg::Input).on_submit(Msg::Send).padding([7.0, 8.0]).size(TEXT_BASE).width(Fill).style(move |_, s| bare_field_style(p, s)), send].spacing(SPACE_1).align_y(iced::Center))
+                .padding([2.0, SPACE_1])
+                .style(move |_| container::Style { background: flat(p.surface), border: Border { radius, width: 1.0, color: p.line }, ..Default::default() })
+        };
         container(col.push(container(comp).padding(iced::Padding { top: SPACE_1, right: SPACE_3, bottom: SPACE_3, left: SPACE_3 })).width(Fill).height(Fill)).style(move |_| fill(p.bg)).into()
     }
 
