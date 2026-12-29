@@ -29,6 +29,8 @@ jobs:
     # that decides whether a release publishes. The release says in its notes when the IPA is missing, and a later run
     # attaches it to the same tag. A failure here still shows on the workflow, so nothing is hidden.
     continue-on-error: true
+    # The IPA joins the release page itself, so this job needs to write releases.
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ios-core
@@ -71,6 +73,28 @@ jobs:
           ls -l kokogram-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with: { name: kokogram-ipa-unsigned, path: kokogram-unsigned.ipa }
+      # The release is published as soon as the desktop and Android files are built, which is usually long before this job
+      # gets a runner, so the IPA joins a page that already exists. It is renamed to the release's own pattern, the
+      # checksums beside it are regenerated to include it, and the sentence saying the iOS build is missing is taken back
+      # out - a release page must not go on claiming something it no longer is. It waits for the page rather than failing:
+      # a slower start is not an error.
+      - name: attach the IPA to its release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          v=${tag#v}
+          for i in $(seq 1 60); do gh release view "$tag" >/dev/null 2>&1 && break; sleep 10; done
+          gh release view "$tag" >/dev/null || { echo "::error::no release $tag to attach the IPA to"; exit 1; }
+          mv kokogram-unsigned.ipa "kokogram-$v-ios12-unsigned.ipa"
+          mkdir -p rel && cd rel
+          gh release download "$tag" --pattern SHA256SUMS
+          (cd .. && sha256sum "kokogram-$v-ios12-unsigned.ipa") >> SHA256SUMS
+          gh release upload "$tag" "../kokogram-$v-ios12-unsigned.ipa" SHA256SUMS --clobber
+          gh release view "$tag" --json body -q .body | grep -v '^The iOS build is not attached to this release yet' > body.md || true
+          if [ -s body.md ]; then gh release edit "$tag" --notes-file body.md; fi
+          echo "attached kokogram-$v-ios12-unsigned.ipa to $tag"
       # The message cell drawn to a PNG by the unit tests: a render, not a capture from a device.
       # The simulator needs its own build of the core, and this runs after the device build above
       # so the app that gets packaged keeps the device library.

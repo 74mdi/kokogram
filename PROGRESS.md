@@ -1320,6 +1320,21 @@ it from behind, no alert; unmute, alert. The unmute half is in both so that sile
 The 0.12.11 release body said the decision was made once in the core, and that line was wrong for the web. It is corrected on
 the release page; the tag and its files are untouched.
 
+## A release waited for a macOS runner it was told not to wait for
+
+0.12.11's tag run built the desktop and Android files in six minutes and then sat there: `publish` was `needs: [linux,
+android, ios]`, so it waited for the iPhone job, which is queued for a runner that has not been handed out. The workflow's
+own comment two lines above said "a release does not wait for one to be handed out". It did. Nothing published for
+twenty-one minutes, and the release had to be made by hand from that run's own artifacts - the same bytes `publish` would
+have uploaded, with `SHA256SUMS` made from them - because the API will not cancel a queued job that belongs to a reusable
+workflow (a 404, not a refusal to act on).
+
+`publish` needs only `linux` and `android` now, so the page goes up when the files exist. The IPA attaches itself from the
+ios workflow when a runner appears: it is renamed to the release's pattern, the published `SHA256SUMS` is downloaded and
+the IPA's line appended, both are uploaded over the old ones, and the sentence saying the iOS build is missing is taken
+back out of the body. The tag never moves and no version is cut for it. Untried until a macOS runner appears - the attach
+step has never executed, which is the same limit as the iOS build itself.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

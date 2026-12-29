@@ -105,12 +105,13 @@ jobs:
   ios:
     uses: ./.github/workflows/ios.yml
   publish:
-    # always(): a cancelled iOS job must not take the release with it. `continue-on-error` on that job does not cover
-    # cancellation - GitHub reports an unacquired macOS runner as cancelled, and a cancelled job in `needs` fails the
-    # dependent job whatever the job's own continue-on-error says. The guard below is what keeps "run anyway" from
-    # meaning "publish a partial release": desktop and Android are still required, only the iOS build is not.
+    # Only the desktop and Android files are waited for. The iOS build used to be in `needs`, and that made the release
+    # wait for a macOS runner to be handed out - the one thing these notes promise it does not do, since a release page
+    # that sits unpublished for hours is worse than one whose IPA arrives late. The IPA attaches itself to the published
+    # release from the ios workflow when a runner appears (see "attach the IPA to its release" there), without moving the
+    # tag or cutting a version.
     if: always() && startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, android, ios]
+    needs: [linux, android]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
@@ -121,10 +122,6 @@ jobs:
         with: { name: linux, path: dist }
       - uses: actions/download-artifact@v4
         with: { name: android, path: dist }
-      # Optional: the IPA needs a macOS runner, and a release does not wait for one to be handed out.
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
-        with: { name: kokogram-ipa-unsigned, path: dist }
       - name: nothing but release files
         run: |
           ls -l dist
@@ -137,13 +134,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=${VERSION#v}
-          if [ -f dist/kokogram-unsigned.ipa ]; then
-            mv dist/kokogram-unsigned.ipa "dist/kokogram-$v-ios12-unsigned.ipa"
-          fi
           (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
           # The notes say what is actually on the release, derived from the files that are here rather than written by
           # hand, so the page and the assets cannot disagree. No date: the IPA is attached to this tag when a macOS
-          # runner appears, and a promised day that passes would be worse than no day at all.
+          # runner appears, and a promised day that passes would be worse than no day at all. The sentence is added
+          # unconditionally, because no IPA can be here yet, and the ios workflow takes it back out when it attaches one.
           notes=$(mktemp)
           cat docs/release-notes.md > "$notes"
           if ! ls dist/*.ipa >/dev/null 2>&1; then
