@@ -128,7 +128,20 @@ class PinScreenTest {
                 .captureToImage().asAndroidBitmap()
             File(shotDir, "pin-sheet.png").outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
             shotError.delete()
-            android.util.Log.i("kokogram-shot", "wrote pin-sheet.png, ${File(shotDir, "pin-sheet.png").length()} bytes, roots=${roots.size}")
+            val png = File(shotDir, "pin-sheet.png").readBytes()
+            android.util.Log.i("kokogram-shot", "wrote pin-sheet.png, ${png.size} bytes, roots=${roots.size}")
+            // Nothing can pull that file off the device on Android 11+, but logcat travels with the results, so the picture
+            // goes out the same way the result does: bounded base64 lines with an index and a total, reassembled by
+            // android/ci/reassemble-shot.py. Chunks stay well under logcat's per-line limit.
+            val b64 = android.util.Base64.encodeToString(png, android.util.Base64.NO_WRAP)
+            val chunk = 3000
+            val parts = (b64.length + chunk - 1) / chunk
+            android.util.Log.i("kokogram-shot", "b64 begin $parts ${png.size}")
+            for (i in 0 until parts) {
+                val piece = b64.substring(i * chunk, minOf(b64.length, (i + 1) * chunk))
+                android.util.Log.i("kokogram-shot", "b64 $i/$parts $piece")
+            }
+            android.util.Log.i("kokogram-shot", "b64 end")
         }.onFailure {
             shotError.writeText("$it\n\n${it.stackTraceToString().take(2000)}")
             // Logcat too: the device test runner uploads a per-test logcat file with the results, so this survives even

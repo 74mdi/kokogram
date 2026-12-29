@@ -1139,8 +1139,23 @@ Two things came out of it: `nightly-liveness.yml` runs after both nightlies and 
 the last 26 hours, in its own workflow because a check inside ci only runs when somebody pushes; and the emulator run was
 dispatched by hand so the logcat evidence the wake wanted exists.
 
-What is not yet known: whether the schedule fires at all for this repository. Tonight is the first night both crons could
-have fired, so the liveness check's first real result is the answer.
+The first reading of this was wrong in one half and was corrected the same night. `android-emulator.yml` does fire on its
+schedule - ten scheduled runs, the newest 2026-12-28T11:01Z, success - it is just handed out around 09:30-11:00 UTC rather
+than the 03:00 the cron asks for. `ios.yml` has thirty-eight runs and none on schedule, because its cron was added with
+0.12.4 the day before, so tonight at 04:00Z is its first chance to fire at all. "It runs nightly" was an assumption in the
+docs; the liveness check is what turns it into something that fails when it stops being true.
+
+## The picture that was taken and could not be pulled
+
+The emulator run answered the capture question: `kokogram-shot: wrote pin-sheet.png, 104670 bytes, roots=1`. The picture
+is taken, from one root window, and adb pull / run-as are what Android 11+ blocks - the artifact carried the logcat and no
+PNG. So the picture now travels the way the logcat does: the test emits it as bounded base64 lines with an index, a total
+and a byte count, and `android/ci/reassemble-shot.py` puts it back together from the artifact, refusing a missing chunk, a
+duplicate index, a cut-off emission or a byte count that disagrees with the header rather than writing a truncated image.
+
+Proved on a real PNG and its failure modes: reassembly is byte-identical (`cmp`), a missing chunk names the chunk and
+fails, and a logcat without the end marker fails. The real picture is the next emulator run's job, and it will be looked
+at before anything is claimed about it.
 
 ## Standing constraints
 
