@@ -63,15 +63,17 @@ check(here.length === 1 && here[0].includes('on') && here[0].includes('|online')
 await shot(A.page, 'presence-1-here');
 
 await A.ctx.setOffline(true);
-await A.page.waitForSelector('.chan .dot.warn', { timeout: 30000 });
+// The app learns the socket is dead from its own ping: one every 20 seconds, with 10 to hear back. So the warning dot can
+// take half a minute to appear, and a shorter wait here would fail on a slow runner rather than on a wrong rule.
+await A.page.waitForSelector('.chan .dot.warn', { timeout: 60000 });
 const off = await dots(A.page);
 check(off.length === 1 && off[0].includes('warn') && off[0].includes('you are offline'), 'a warning dot meaning this browser is offline', JSON.stringify(off));
 await shot(A.page, 'presence-2-you-offline');
 
 await A.ctx.setOffline(false);
-await A.page.waitForSelector('.chan .dot.on', { timeout: 40000 });
+await A.page.waitForSelector('.chan .dot.on', { timeout: 60000 });
 await B.ctx.close();
-await A.page.waitForFunction(() => document.querySelectorAll('.chan .dot').length === 0, null, { timeout: 40000 }).catch(() => {});
+await A.page.waitForFunction(() => document.querySelectorAll('.chan .dot').length === 0, null, { timeout: 60000 }).catch(() => {});
 const none = await dots(A.page);
 check(none.length === 0, 'no dot at all once the person is gone', JSON.stringify(none));
 await shot(A.page, 'presence-3-unknown');
