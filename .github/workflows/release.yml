@@ -104,6 +104,10 @@ jobs:
         with: { name: android, path: out/* }
   ios:
     uses: ./.github/workflows/ios.yml
+    # The called workflow's ipa job asks to write the release it attaches its IPA to. A reusable workflow cannot ask for
+    # more than its caller allows, and this repository's default token is read-only, so the grant has to be made here:
+    # without it the whole run fails at startup with "workflow file issue" and publishes nothing.
+    permissions: { contents: write }
   publish:
     # Only the desktop and Android files are waited for. The iOS build used to be in `needs`, and that made the release
     # wait for a macOS runner to be handed out - the one thing these notes promise it does not do, since a release page

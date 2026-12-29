@@ -1,4 +1,4 @@
-Kokogram 0.12.12 makes a muted chat stay quiet in the browser too, and stops a release page from waiting for a macOS
+Kokogram 0.12.13 makes a muted chat stay quiet in the browser too, and stops a release page from waiting for a macOS
 runner.
 
 What is new:
@@ -26,3 +26,11 @@ What was and was not run, per client:
 - The iPhone build attaching itself has never run: no macOS runner has been handed out since that step was written, so it
   is untested code. iOS is also still unbuilt - nothing added to the iPhone app since 0.12.7 has been compiled anywhere.
   This release does not change the iPhone app.
+
+What happened to 0.12.12:
+
+- Its tag run never started. This release workflow calls the iPhone workflow, that workflow's packaged-app job now asks to
+  write the release it attaches its IPA to, and a called workflow cannot ask for more than the job that calls it allows.
+  The calling job granted nothing and this repository's default token is read-only, so GitHub refused the whole run at
+  startup ("workflow file issue") and published nothing. The grant is in the calling job now. The 0.12.12 tag stays where
+  it is and this release carries the same changes.

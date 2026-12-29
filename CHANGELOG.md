@@ -4,6 +4,14 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.13] - 2026-12-29
+
+- A tag run publishes again. 0.12.12's tag run never started: the release workflow calls the iPhone workflow, that
+  workflow's packaged-app job now asks to write the release it attaches the IPA to, and a called workflow cannot ask for
+  more than its caller allows - the calling job granted nothing, this repository's default token is read-only, and GitHub
+  refused the whole run at startup with "workflow file issue". The calling job grants it now. Nothing was published under
+  0.12.12; its tag stays where it is and this release ships what it was going to ship.
+
 ## [0.12.12] - 2026-12-29
 
 - Muting a chat silences the browser too, decided where the alert is raised rather than in the screen that draws it. The
