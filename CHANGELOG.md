@@ -4,6 +4,12 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.19] - 2026-12-29
+
+- The desktop's foreground chat follows the window's focus. It used to tell the core which chat was open once and never
+  again, so that chat stayed "being looked at" for the life of the process: its messages were marked read with a receipt to
+  the sender while the window was in the background, and no notification was raised for them.
+
 ## [0.12.18] - 2026-12-29
 
 - A server address that cannot be understood is answered in words a person can act on, instead of the URL library's parse
