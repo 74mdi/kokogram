@@ -25,4 +25,6 @@ What was and was not run:
   to a PNG (`OtherDeviceUiTest`). The frame shows the chat list's notice slot on the list's own background, with no chats
   in it, because the test draws the slot and not a signed-in account.
 - iOS is compile-only and unrun, as every iOS change is: the nightly build proves the Swift compiles, and nothing proves
-  the alert appears. The desktop carries the same web client, so it has the line too; nobody has photographed it there.
+  the alert appears.
+- The desktop does not have the line. It is a client of its own in Rust, not the web client in a window, and this release
+  did not change it; a frame of the released AppImage signed in as a second device shows the chat list without it.

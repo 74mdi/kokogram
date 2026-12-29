@@ -9,7 +9,8 @@ uses [semantic versioning](https://semver.org/).
 - A new device says once that the account has another device, and that messages sent to it are not copied here. Undelivered
   mail is kept for a window and then swept, and nothing told a person arriving on a new device that it had ever been there.
   The line is dismissible, remembered per account on the device, and silent when the server cannot be asked. The web,
-  Android and iOS clients carry the same rule; the desktop carries the web client.
+  Android and iOS clients carry the same rule. The desktop, which is a client of its own rather than the web client, does
+  not have it yet.
 - The phone's chat list draws notices and errors. It had no notice line, so a notice raised at sign-in, or an error from an
   action taken on the list, appeared only inside a chat.
 

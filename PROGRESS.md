@@ -1479,3 +1479,6 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
   had no notice slot at all before, which also meant a failed action's error was invisible there.
 - `web/e2e/devices.mjs` and an `OtherDeviceUiTest` render put the notice on screen in a real browser and as pixels; both
   run in ci and publish their pictures.
+- The desktop does not have the new-device line: it is a native Rust client, not the web client, and a frame of the released
+  0.12.16 AppImage signed in as a second device shows the chat list without it. The claim that the desktop inherits the web
+  client was wrong and is corrected in the 0.12.16 notes.
