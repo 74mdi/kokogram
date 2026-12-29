@@ -1497,3 +1497,7 @@ existed, and a limit a person cannot find is a limit that gets discovered the ha
   35 second drive because the event subscription was rebuilt on nearly every view (its key hashed a temporary's address).
   Both fixed in 0.12.21. The toast also sat on top of the composer; it now clears it. Driven on a debug build: post-send and
   pre-send frames were byte-identical before, and differ and hold after.
+- "Start with the computer" was the last row in `docs/claims.md` that said "not checked". It is driven now:
+  `desktop/e2e/autostart.sh` walks untouched, on, restarted, off, and asserts on the file each time rather than on the
+  switch's colour - except the restart step, where the switch's colour is the only place the reading shows, so the script
+  first proves the sampled pixel moves between the two states and fails if it does not.
