@@ -296,7 +296,7 @@ class Store {
   private alert(chat: number, m: Msg, direct: boolean): void {
     const c = this.chats.find((x) => x.id === chat);
     const permission = noteSupported() ? Notification.permission : 'denied';
-    if (!c || !noteWanted(this.notifyPrefs, { direct, muted: c.muted, permission, visibility: document.visibilityState })) return;
+    if (!c || !noteWanted(this.notifyPrefs, { direct, permission, visibility: document.visibilityState })) return;
     const text = m.image && m.content === IMAGE_TEXT ? 'Picture' : m.content;
     const { title, body } = notifyText(this.chatName(c), text, this.notifyPrefs.hide);
     showNote({ title, body, tag: `kokogram-chat-${chat}`, onclick: () => void this.select(chat) });

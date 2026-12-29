@@ -5,9 +5,9 @@
 // harness replaces `Notification` with one that records what the client asked for and reports permission
 // as granted, and it makes `document.visibilityState` say "hidden" while `__hidden` is true.
 //
-// What is proved: the client's own decision (on, not muted, not in front of the person), the title and the
-// body it hands the browser, that the settings change both, and that the click it installs opens the chat.
-// What is not proved: how the bubble looks, or that a real window manager puts it anywhere.
+// What is proved: the client's own decision (on, not in front of the person), that a muted chat raises nothing even
+// from behind, the title and the body it hands the browser, that the settings change both, and that the click it
+// installs opens the chat. What is not proved: how the bubble looks, or that a real window manager puts it anywhere.
 import { chromium } from 'playwright-core';
 
 const SERVER = process.env.KOKOGRAM_E2E_SERVER ?? 'http://127.0.0.1:18090';
@@ -141,6 +141,31 @@ await send(pb, 'third one');
 await pa.waitForSelector(`.chan:has-text("${b}") small:has-text("third one")`, { timeout: 20000 }).catch(() => {});
 await pa.waitForTimeout(1500);
 check((await notes(pa)) === seen, 'nothing is raised while the tab is in front of the person');
+
+// Muted: the switch is about sound, so the notification is never raised for that chat - decided where the alert is
+// raised, the way the core decides it for the phone and the desktop, rather than by the screen that draws it.
+const muteChat = async (row, label) => {
+  await pa.click(`.chan:has-text("${row}")`);
+  await pa.waitForSelector(`.top h1:has-text("${row}")`);
+  await pa.click('button[aria-label="More chat actions"]');
+  await pa.click(`.top-menu button:has-text("${label}")`);
+  await pa.click(`.chan:has-text("${c}")`);
+  await pa.waitForSelector(`.top h1:has-text("${c}")`);
+};
+await pa.evaluate(() => (window.__hidden = true));
+await muteChat(b, 'Mute chat');
+await pa.waitForSelector(`.chan:has-text("${b}") em.flag[title="Muted"]`, { timeout: 10000 });
+const quiet = await notes(pa);
+await send(pb, 'while muted');
+await pa.waitForTimeout(2500);
+check((await notes(pa)) === quiet, 'a muted chat raises nothing, even from behind');
+// Unmuted again, so the silence above is the mute and the next check still has a working alert to turn off.
+await muteChat(b, 'Unmute chat');
+await pa.waitForSelector(`.chan:has-text("${b}") em.flag[title="Muted"]`, { state: 'detached', timeout: 10000 });
+const back = await notes(pa);
+await send(pb, 'after unmute');
+await pa.waitForFunction((n) => (window.__notes ?? []).length > n, back, { timeout: 20000 }).catch(() => {});
+check((await notes(pa)) === back + 1, 'unmuting brings the alert back, so the silence was the mute');
 
 // Turned off: nothing at all, even from behind.
 await pa.evaluate(() => (window.__hidden = true));

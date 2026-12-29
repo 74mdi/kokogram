@@ -1302,6 +1302,24 @@ and a chat the client does not know about is not treated as muted - silence is t
 `a_muted_chat_makes_no_sound` applies a message to a muted chat and asserts no `Notify` comes out, then to an unmuted one
 and asserts it does; with the guard removed the first assertion fails.
 
+## "Decided once in the core" was not true of the web
+
+0.12.11's notes and the entry above say muting is decided once, in the shared core. That is true of the phone, the desktop
+and the iOS app, which all run `kokogram-client-core`. It is not true of the web: `web/src/lib/engine.ts` is a second
+implementation of the same design in TypeScript, with its own socket, its own state and its own `notify` event, so the core's
+`chat_muted` never runs there. The web was quiet because `notify.ts` filtered muted chats in the screen that draws the alert -
+right by accident, and in the opposite place from the core.
+
+The engine raises no `notify` for a muted chat now (`engine.ts`, next to the event it guards, with the core's rule: a chat the
+engine does not know about is not muted), and `noteWanted` no longer takes the flag at all, so the alert's own decision has
+nothing left to get wrong. Two proofs, neither of which the other can stand in for: `engine.e2e.test.ts` mutes the chat over
+the real server, sends, and asserts the notify count does not move while the unread count does, then unmutes and asserts the
+alert returns; `web/e2e/notify.mjs` does the same through the real screen in a browser - mute from the options sheet, message
+it from behind, no alert; unmute, alert. The unmute half is in both so that silence cannot pass for a broken connection.
+
+The 0.12.11 release body said the decision was made once in the core, and that line was wrong for the web. It is corrected on
+the release page; the tag and its files are untouched.
+
 ## Standing constraints
 
 - Public repo: no secrets ever committed. gitleaks runs before every push

@@ -27,7 +27,7 @@ describe('what an alert says', () => {
 });
 
 describe('when an alert is wanted', () => {
-  const hidden = { direct: true, muted: false, permission: 'granted', visibility: 'hidden' } as const;
+  const hidden = { direct: true, permission: 'granted', visibility: 'hidden' } as const;
   const prefs = { on: true, hide: false };
 
   it('alerts for a message in another chat while the tab is in the background', () => {
@@ -36,8 +36,7 @@ describe('when an alert is wanted', () => {
   it('stays quiet in front of the person, where the row and the count already say it', () => {
     expect(noteWanted(prefs, { ...hidden, visibility: 'visible' })).toBe(false);
   });
-  it('stays quiet for a muted chat, for the note to self, and when turned off', () => {
-    expect(noteWanted(prefs, { ...hidden, muted: true })).toBe(false);
+  it('stays quiet for the note to self and when turned off', () => {
     expect(noteWanted(prefs, { ...hidden, direct: false })).toBe(false);
     expect(noteWanted({ ...prefs, on: false }, { ...hidden })).toBe(false);
   });

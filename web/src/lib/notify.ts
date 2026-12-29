@@ -35,12 +35,16 @@ export function notifyText(author: string, body: string, hide: boolean): { title
 
 export const noteSupported = () => typeof window !== 'undefined' && 'Notification' in window;
 
-/** Whether a message deserves an alert, given the settings and where the person is looking. */
+/**
+ * Whether a message deserves an alert, given the settings and where the person is looking. Muting is not asked about
+ * here: the engine raises no notification for a muted chat at all (engine.ts, next to the event it guards), which is
+ * where the core decides it too. This function only answers what the alert would say.
+ */
 export function noteWanted(
   prefs: NotifyPrefs,
-  w: { direct: boolean; muted: boolean; permission: NotificationPermission; visibility: DocumentVisibilityState }
+  w: { direct: boolean; permission: NotificationPermission; visibility: DocumentVisibilityState }
 ): boolean {
-  if (!prefs.on || !w.direct || w.muted) return false;
+  if (!prefs.on || !w.direct) return false;
   if (w.permission !== 'granted') return false;
   // In front of them the row, the count in the title and the preview already say it.
   return w.visibility !== 'visible';

@@ -1194,3 +1194,16 @@ Every release ships `kokogram-<version>-<platform>`, and both updaters originall
 release has ever contained: Android asked for `app-release.apk` and errored on every check, the desktop asked for
 `kokogram-x86_64.AppImage` and silently degraded to a link. Both find their file by suffix now, and the checksum is looked
 up under the name that was actually found. When a name has to be known in advance, match the part that does not change.
+
+### Two engines, so the mute decision is made twice - in the same place both times
+
+The web does not run `kokogram-client-core`. `web/src/lib/engine.ts` is a second implementation of the same design in
+TypeScript, with its own socket, state and events, which is why the core's `chat_muted` guard does nothing for a browser
+tab. The web was quiet for a muted chat anyway, but from the screen that draws the alert rather than from the engine that
+raises it - right by accident, and the opposite of where the core decides.
+
+A notification is the sound a muted chat must not make, so the client that raises it decides, and the screen that draws it
+does not get a second opinion to get wrong. Both engines now raise no `notify` for a muted chat, with the same rule (a chat
+the client does not know about is not muted: silence needs a reason), and both are tested by muting, sending, and checking
+the count moved while the alert did not, then unmuting and checking the alert returns. Where a client has its own engine,
+a decision made in the core is not a decision that client has made.

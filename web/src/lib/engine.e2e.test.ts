@@ -81,6 +81,22 @@ describe('encrypted conversation across devices', () => {
     const b = await bob.safetyNumbers('alice');
     expect(a.length).toBeGreaterThan(0);
     expect(a[0]!.number).toBe(b[0]!.number);
+
+    // Muting a chat silences it. The alert is the sound, so the decision is made where the alert is raised - the same
+    // place the core makes it (core.rs, chat_muted) - and the count stays.
+    const alerts = () => events.filter((e) => e.t === 'notify').length;
+    const beforeMute = alerts();
+    await bob.api.chatSettings(chat, { muted: true });
+    await bob.refreshState();
+    await alice.send(chat, 'while muted');
+    await until('bob receives the muted one', async () => (await texts(bob, chat)).includes('while muted'));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(alerts()).toBe(beforeMute);
+    expect(await bob.unread(chat)).toBe(1);
+    await bob.api.chatSettings(chat, { muted: false });
+    await bob.refreshState();
+    await alice.send(chat, 'after unmute');
+    await until('the alert comes back once the chat is unmuted', async () => alerts() === beforeMute + 1);
   }, 60000);
 
   it('delivers to a device that was offline', async () => {

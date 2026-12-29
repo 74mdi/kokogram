@@ -729,7 +729,12 @@ export class Engine {
         if (this.foreground === chat) await this.markRead(chat);
         else {
           this.emit({ t: 'state' });
-          this.emit({ t: 'notify', chat, message: m, direct: this.state?.chats.find((c) => c.id === chat)?.kind !== 'self' });
+          const info = this.state?.chats.find((c) => c.id === chat);
+          // A muted chat keeps its count and makes no sound, and the alert is the sound. This engine is the web's own
+          // copy of the core's design, so it makes the decision in the same place the core does (core.rs, chat_muted):
+          // where the notification is raised, not in the screen that draws it. A chat this engine does not know about
+          // is not muted - silence is the thing that needs a reason.
+          if (!info?.muted) this.emit({ t: 'notify', chat, message: m, direct: info?.kind !== 'self' });
         }
         return;
       }
