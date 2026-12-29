@@ -6,9 +6,11 @@ uses [semantic versioning](https://semver.org/).
 
 ## [0.12.10] - 2026-12-29
 
-- Updating from inside the app works at all now. It looked for a file called `app-release.apk` and every release ships
-  `kokogram-<version>-android-arm64.apk`, so the check failed every time and the app could never install a new version
-  itself. The name comes from the release's own file list now.
+- Updating from inside the app can find the file it needs now. It looked for a file called `app-release.apk` and every
+  release ships `kokogram-<version>-android-arm64.apk`, so the check failed every time and the app could never install a
+  new version itself. The name is read from the release's own file list now, and checked against that release's published
+  sha256 - verified against v0.12.10's file list and the file itself, though nobody has yet installed an update from the
+  app on a device.
 - The update bar no longer sits over your conversations: it is in Settings, beside the switch that turns update checks on.
 - A failed update says something you can act on, and offers "retry" only when trying again can change the answer.
 - iOS: the connection line under your name follows the socket instead of keeping whatever it said when the screen was

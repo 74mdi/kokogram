@@ -1,11 +1,12 @@
-Kokogram 0.12.10 makes updating from inside the app work at all - it never has - and stops the update bar covering your
-conversations.
+Kokogram 0.12.10 fixes an app that could never update itself, and stops the update bar covering your conversations.
 
 What is new:
 
-- Updating from inside the app. It looked for a file called `app-release.apk`, and every release ships
-  `kokogram-<version>-android-arm64.apk`, so the check failed every single time and the app could never install a new
-  version by itself. It reads the release's own file list now, so the name it looks for is the name that is there.
+- Updating from inside the app can find the file it needs now. It looked for a file called `app-release.apk`, and every
+  release ships `kokogram-<version>-android-arm64.apk`, so the check failed every single time and the app could never
+  install a new version by itself. It reads the release's own file list now, and the checksum it verifies against is that
+  release's published one. That was checked against this release's own file list and the file itself; nobody has yet
+  installed an update from inside the app on a device, so the last step is untried.
 - The update bar is in Settings, beside the switch that turns update checks on, instead of across the top of the chat list
   where it could cover the conversation you were reading.
 - A failed update says something you can act on. It used to say "no checksum for the apk", which is a sentence about a
@@ -28,3 +29,7 @@ What was and was not run, per client:
   compiled, run or proven. There is no fix to follow, because nothing failed - a build that never started is not a build
   that broke. The first job that actually compiles it is the evidence, and it is either a release whose runner arrives or
   the nightly.
+
+The iOS build is not attached to this release: the macOS runner that builds it was never handed out. It is attached to this tag when one is.
+
+
