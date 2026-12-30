@@ -542,7 +542,9 @@ net! {
     }
 
     fn blocked(&self) -> Vec<String> {
-        self.core.blocked().await
+        // The mobile surface still takes a plain list; a failed fetch shows as empty there, which is the same defect the
+        // desktop had and is on the list to fix when the mobile client is next opened.
+        self.core.blocked().await.unwrap_or_default()
     }
 
     fn devices(&self) -> Result<Vec<FfiDevice>, FfiError> {

@@ -302,6 +302,10 @@ struct App {
     /// The new-device line, while it is being shown. Cleared when dismissed, and never set twice for the same account.
     device_notice: Option<&'static str>,
     blocked: Vec<String>,
+    /// Whether the list above came from the server. Without it an empty list and a server that was never reached drew the
+    /// same sentence, and "nobody blocked" is a claim about the account that nothing had checked.
+    blocked_known: bool,
+    blocked_ask_error: Option<String>,
     privacy: (bool, bool, bool),
     show_archived: bool,
 }
@@ -434,9 +438,11 @@ enum Msg {
     DismissDeviceNotice,
     /// The window took or lost focus: a window in the background is not looking at any chat.
     Focus(bool),
-    Blocked(Vec<String>),
+    Blocked(Result<Vec<String>, CoreError>),
+    /// Ask again who is blocked, after a failed ask.
+    BlockedRetry,
     /// A block or unblock that was asked for, with the list the server has afterwards either way.
-    BlockResult(String, bool, Result<(), CoreError>, Vec<String>),
+    BlockResult(String, bool, Result<(), CoreError>, Result<Vec<String>, CoreError>),
     PrivacyGot((bool, bool, bool)),
     SetPrivacy(u8, bool),
     RevokeDevice(i64),
@@ -638,6 +644,35 @@ fn picture_refusal(e: &CoreError) -> String {
     format!("that picture was not sent: {why}")
 }
 
+/// What the Blocked card says above the list. "nobody blocked" is a claim about the account, so it is only said when the
+/// server answered and the answer was empty.
+#[derive(Debug, PartialEq)]
+enum BlockedLine {
+    Failed(String),
+    Asking,
+    Empty,
+    Listed,
+}
+
+fn blocked_line(known: bool, ask_error: Option<&str>, list: &[String]) -> BlockedLine {
+    if let Some(why) = ask_error {
+        return BlockedLine::Failed(why.to_string());
+    }
+    if !known {
+        return BlockedLine::Asking;
+    }
+    if list.is_empty() {
+        return BlockedLine::Empty;
+    }
+    BlockedLine::Listed
+}
+
+/// What Settings says when it could not learn who is blocked. The list under it is either the last list that did arrive or
+/// nothing at all, so the sentence has to say which of those the person is looking at.
+fn blocked_list_refusal(e: &CoreError) -> String {
+    format!("could not ask the server who is blocked: {}", plain_reason(e))
+}
+
 fn block_refusal(who: &str, blocking: bool, e: &CoreError) -> String {
     let why = plain_reason(e);
     if blocking {
@@ -755,6 +790,8 @@ impl App {
             devices: vec![],
             device_notice: None,
             blocked: vec![],
+            blocked_known: false,
+            blocked_ask_error: None,
             privacy: (true, true, true),
             show_archived: false,
         };
@@ -1683,7 +1720,10 @@ impl App {
                 );
             }
             Msg::BlockResult(who, on, r, list) => {
-                self.blocked = list;
+                if let Ok(list) = list {
+                    self.blocked = list;
+                    self.blocked_known = true;
+                }
                 self.block_error = match r {
                     Ok(()) => None,
                     Err(e) => {
@@ -1712,7 +1752,19 @@ impl App {
                 }
             }
             Msg::DismissDeviceNotice => self.device_notice = None,
-            Msg::Blocked(v) => self.blocked = v,
+            Msg::Blocked(Ok(v)) => {
+                self.blocked = v;
+                self.blocked_known = true;
+                self.blocked_ask_error = None;
+            }
+            Msg::Blocked(Err(e)) => {
+                eprintln!("blocked(): {e}");
+                self.blocked_ask_error = Some(blocked_list_refusal(&e));
+            }
+            Msg::BlockedRetry => {
+                self.blocked_ask_error = None;
+                return self.blocked_task();
+            }
             Msg::PrivacyGot(v) => self.privacy = v,
             Msg::SetPrivacy(which, on) => {
                 let (mut a, mut b, mut c) = self.privacy;
@@ -2862,8 +2914,22 @@ impl App {
             if let Some((_, _, why)) = &self.block_error {
                 bc = bc.push(text(why.clone()).size(TEXT_SM).color(p.danger));
             }
-            if self.blocked.is_empty() {
-                bc = bc.push(text("nobody blocked").size(TEXT_SM).color(p.ink3));
+            // The list below is the last one that arrived, if any. Saying "nobody blocked" over a failed ask would be the
+            // app answering a question it never got an answer to.
+            match blocked_line(self.blocked_known, self.blocked_ask_error.as_deref(), &self.blocked) {
+                BlockedLine::Failed(why) => {
+                    bc = bc.push(
+                        row![
+                            text(why).size(TEXT_SM).color(p.danger),
+                            button(text("try again").size(TEXT_SM).color(p.accent)).on_press(Msg::BlockedRetry).padding([2.0, SPACE_2]).style(move |_, st| btn_style(p, false, false, r_sm(), st)),
+                        ]
+                        .spacing(SPACE_2)
+                        .align_y(iced::Center),
+                    );
+                }
+                BlockedLine::Asking => bc = bc.push(text("asking the server who is blocked").size(TEXT_SM).color(p.ink3)),
+                BlockedLine::Empty => bc = bc.push(text("nobody blocked").size(TEXT_SM).color(p.ink3)),
+                BlockedLine::Listed => {}
             }
             for n in &self.blocked {
                 bc = bc.push(row![text(n.clone()).size(TEXT_BASE).color(user_color(p, n)).width(Fill), button(text("unblock").size(TEXT_SM).color(p.accent)).on_press(Msg::Unblock(n.clone())).padding([2.0, SPACE_2]).style(move |_, st| btn_style(p, false, false, r_sm(), st))].align_y(iced::Center));
@@ -3236,7 +3302,7 @@ fn menu_height(rows: usize) -> f32 {
 
 #[cfg(test)]
 mod picture_refusal_tests {
-    use super::picture_refusal;
+    use super::{blocked_line, blocked_list_refusal, picture_refusal, BlockedLine};
     use kokogram_client_core::CoreError;
 
     #[test]
@@ -3262,6 +3328,23 @@ mod picture_refusal_tests {
         let e = CoreError::Invalid("That picture format is not supported.".into());
         let said = picture_refusal(&e);
         assert!(said.contains("png, jpeg, webp, gif, bmp or tiff work here"), "{said}");
+    }
+
+    #[test]
+    fn a_failed_ask_does_not_say_nobody_blocked() {
+        let e = CoreError::Network("http://127.0.0.1:18099/api/blocks: Connection refused (os error 111)".into());
+        let why = blocked_list_refusal(&e);
+        assert_eq!(why, "could not ask the server who is blocked: the server could not be reached");
+        let with_a_block = vec!["alice".to_string()];
+        assert_eq!(blocked_line(true, Some(&why), &with_a_block), BlockedLine::Failed(why.clone()));
+        assert_eq!(blocked_line(false, Some(&why), &[]), BlockedLine::Failed(why));
+    }
+
+    #[test]
+    fn nobody_blocked_is_only_said_when_the_server_said_it() {
+        assert_eq!(blocked_line(true, None, &[]), BlockedLine::Empty);
+        assert_eq!(blocked_line(false, None, &[]), BlockedLine::Asking);
+        assert_eq!(blocked_line(true, None, &["alice".to_string()]), BlockedLine::Listed);
     }
 
     #[test]

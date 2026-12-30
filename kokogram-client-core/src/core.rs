@@ -1778,8 +1778,11 @@ impl Core {
     }
 
     /// The blocked usernames, sorted.
-    pub async fn blocked(&self) -> Vec<String> {
-        self.api_get("/api/blocks".into()).await.ok().and_then(|v| v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())).unwrap_or_default()
+    /// The people this account has blocked. The failure is returned rather than flattened into an empty list: an empty
+    /// list is a fact about the account, and a server that could not be reached is not the same fact.
+    pub async fn blocked(&self) -> Result<Vec<String>, CoreError> {
+        let v = self.api_get("/api/blocks".into()).await?;
+        Ok(v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default())
     }
 
     /// The account's devices, current first.
