@@ -1762,3 +1762,13 @@ The verdict's shell was watched in both directions before committing, with the w
 inputs: push to a branch with tests skipped exits 0, a tag with tests abandoned exits 1 and writes the line once (a second
 run finds it there and does not write it again), a tag with tests passed exits 0, a hand run and a nightly with tests
 cancelled both exit 1.
+0.12.32 is proven on the published AppImage (sha256 checked against the published SHA256SUMS, marker MARK
+"proof 03:44:09 shipped-0.12.32", sha256 8b51c4e78508ef432d119a013ddda5d6647835bbf4b68ed80ae7620794d7fb77). All three
+states in one drive: with the server killed and /healthz confirmed down, the card reads "could not ask the server who is
+blocked: the server could not be reached" with "try again" fully inside the card and alice with unblock still under it
+(/tmp/desk-bkl32s/shipped-2-settings-offline-b.png); with the server SIGSTOPped mid-ask it reads "asking the server who
+is blocked" (shipped-3a-settings-asking.png); after SIGCONT the same open dialog shows alice with unblock and the sentence
+is gone (shipped-3b-settings-answered.png).
+
+0.12.32's release run is red for the same reason as 0.12.31's (ios/tests cancelled, no macOS runner) and it ran with the
+old verdict, since the tag was cut before the verdict change; the new verdict first applies to the next tag.
