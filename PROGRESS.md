@@ -1963,3 +1963,10 @@ one `Task::batch`, so both were in flight at once and whichever the server answe
 revoke that went through could leave the row on screen; a revoke that was refused kept the row and put the reason in the
 notice that closes. It is now one task: revoke, then ask, and a failure writes "that device was not revoked: <reason>" into
 the card. `RevokeOthers` had the same shape and the same treatment.
+
+0.12.40 is proven on the published AppImage (sha256 0cb8bada816be4d4fcb035654edf131e400fabc329187cb67a62f24b6c7eca79,
+checked against the published SHA256SUMS, marker "proof 10:49:40 shipped-0.12.40"). The card listed "unknown device" with
+"revoke" and "desktop (this device)"; after the press only "desktop (this device)" is left, no row behind it and no
+sentence. The second witness is the revoked device's own token, which answers "not signed in" - the revoke went through on
+the server, not just in the card. The first attempt at this drive clicked y=384, which is the row below the link, and
+proved nothing; the frames being identical is what said so.
