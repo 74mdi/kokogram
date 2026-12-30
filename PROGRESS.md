@@ -1737,3 +1737,16 @@ connection and never answers, and Settings is opened while the ask hangs. On the
 exists. With SIGCONT the same open dialog fills in "alice  unblock" without being reopened
 (shipped-3b-settings-answered.png), which is what the fixed card has to do from "asking the server who is blocked".
 The drive (desktop/e2e-style, /tmp/typed28.sh) now catches all three: down, hung, answered.
+0.12.31's shipped card had two faults of its own, both found on the published AppImage (/tmp/desk-bkl31s) and both fixed
+before 0.12.32. First, the failed sentence outlived the ask that produced it: after one failed ask, reopening Settings drew
+"could not ask the server who is blocked" while a fresh ask was still in the air (shipped-3a-settings-asking.png on 0.12.31
+shows the failure sentence in the hung state). Opening the card now clears the last ask's outcome, so the hung state reads
+"asking the server who is blocked" and the failure only appears when the ask actually fails. Second, the reason and "try
+again" were on one row, so the reason pushed the action past the card's edge: the frame shows "t" and "a" clipped at the
+right edge and no way to recover. The sentence now takes the width and "try again" sits under it. The last list that
+arrived stays under either sentence, so a person can still see and unblock the names they had.
+
+Re-proven on the dev binary before the cut (/tmp/desk-bkl-dev, marker MARK "proof 03:10:28 dev-0.12.32"): failed reads
+"could not ask the server who is blocked: the server could not be reached" with "try again" fully inside the card and alice
+still listed; hung reads "asking the server who is blocked"; SIGCONT fills the same open dialog with alice and unblock and
+the sentence goes away.
