@@ -1785,3 +1785,14 @@ confirmed down, "off" is clicked for Send typing indicators, and the frame shows
 settings did not change: the server could not be reached" under the switches. The before state is the code path above; the
 first attempt at a before frame on 0.12.32 (/tmp/desk-priv32) had a second app window on the display from a call that was
 cut off, so its clicks did not land where the drive thought and those frames are not evidence.
+The privacy switches were one instance of a pattern, so the rest were swept. Pin, mute and archive never flip locally:
+Msg::Flag asks the server and the row is redrawn from core.state() after, with flag_refusal saying which way it ended, so
+they cannot show a state the server did not take. Block is the same shape, with block_error and the list re-read. The
+display name save is synchronous and puts its refusal in name_note beside the field. The appearance controls were the
+remaining one: set_appearance applied the change on the device, wrote it to disk, and pushed it to the account with
+`|_| Msg::Tick`, dropping the answer, while the line under those controls promises "saved on your account so your other
+devices follow". A failed push left that promise standing with nothing behind it.
+
+The answer is now kept: Msg::AppearanceSet shows "this change is on this device only: <reason>" under the Appearance
+section when the account did not take it, and clears when a later change goes through. The change itself is still applied
+locally, which is true and useful; what is no longer silent is that the other devices do not have it.
