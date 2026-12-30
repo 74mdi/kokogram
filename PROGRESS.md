@@ -2120,3 +2120,12 @@ now sits where the results would have been, the stale hits are cleared, and the 
 The push line is a guard, not a proof: `pushEnabled()` asks the browser and returns false without throwing in a normal
 browser, and two attempts to make the platform reject (serviceWorker.ready, getSubscription) did not reproduce it, so the
 frame shows the ordinary "Turn on" and the caveat is stated rather than papered over.
+
+0.12.47 is published: tag v0.12.47 on commit 4cb01a7, release page
+https://github.com/74mdi/kokogram/releases/tag/v0.12.47 opening with the 0.12.47 section, carrying the arm64 APK, the
+AppImage, the deb, the rpm, the flatpak and the iOS ipa. Published hashes from its own SHA256SUMS: AppImage
+25780c20ec6a57b5b0613026513c38e009a1845ecd59a2dca3e02dd95916bd64, APK
+8d5ad1aa934d13d958ba2dcd7829d29bd3938c5e11f21cc0b0ebcc3d9c14b8b4, ipa
+897e1c4fa57383f2784eacd44ad6870164934b9a70d72030c956b2e9c35c5b4e. At the time of writing the run's `ios / tests` job
+was still queued: linux, android, ios/ipa and publish were green, so the release published, but the run is not called
+green until that job settles.
