@@ -1862,3 +1862,16 @@ which devices are linked: <reason>" with "try again" above the list, and a first
 which devices are linked" instead of nothing. Neither reads as "no devices are linked", which is a claim about the account
 that a failed ask never established. The decision lives in `devices_line`, unit-tested in both directions (a failed ask with
 an empty list, a failed ask with a list still on screen, in flight, and answered).
+
+The release page was describing a version nine cuts old. Cutting 0.12.36 and reading its page back showed it opening with
+"Kokogram 0.12.27 tells you when a block did not happen": the page is built from docs/release-notes.md, that file was last
+written for 0.12.27, and nothing between the file and the tag noticed. So every cut from 0.12.28 to 0.12.36 published a page
+that said nothing about what it shipped, on the one surface a person reads before deciding whether to update. The iOS
+verdict's line was appended to those pages by hand, which is how the gap stayed invisible: the pages were being edited, just
+never for the thing that shipped.
+
+0.12.36's page now opens with its own section (a98ea95), written from what the drive showed and saying plainly that "try
+again" is wired but not clicked in that frame. The cut script refuses a version the notes file does not describe, before the
+tag exists: watched stopping on a version with no section and passing on 0.12.36 in the same dry run. The pages for 0.12.28
+to 0.12.35 still carry 0.12.27's notes; rewriting them from PROGRESS.md is honest but is history, so it is a separate pass
+rather than something to slip into this commit.

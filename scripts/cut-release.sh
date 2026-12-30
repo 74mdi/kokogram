@@ -47,6 +47,14 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
+# A release page is built from docs/release-notes.md, so a cut whose version has no section there publishes a page that
+# describes an older version and says nothing about what shipped. 0.12.28 through 0.12.36 all did exactly that, and the
+# page for 0.12.36 opened with 0.12.27's heading. The notes come first, and a cut without them stops before the tag.
+if ! grep -qE "^Kokogram ${ver//./\\.} " docs/release-notes.md; then
+  echo "docs/release-notes.md has no section for $ver: its release page would describe an older version" >&2
+  exit 1
+fi
+
 python3 - "$ver" <<'PY'
 import re, sys
 v = sys.argv[1]

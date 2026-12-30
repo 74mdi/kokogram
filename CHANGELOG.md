@@ -4,6 +4,16 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.36] - 2026-12-30
+
+- Linked devices drew a failed ask as an empty list. Settings asked the server for the account's devices, got a failure and
+  drew nothing, so an account with two devices on it looked like an account with none - the one card that could show
+  someone a device they did not recognise said there was nothing to see. It now keeps the list that last arrived and says
+  "could not ask the server which devices are linked: <reason>" with "try again", and a first ask still in flight says it
+  is asking rather than showing an empty card.
+- Proven on the published AppImage with the server stopped: the card keeps both devices and adds the sentence, where the
+  previous build showed the heading alone.
+
 ## [0.12.27] - 2026-12-29
 
 - A block the server refuses no longer disappears. The client asked the server, threw the answer away and re-read the

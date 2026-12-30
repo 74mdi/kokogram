@@ -1,3 +1,28 @@
+Kokogram 0.12.36 says when it could not ask which devices are linked.
+
+What is new:
+
+- Settings -> Linked devices showed nothing at all when the server could not be reached. The card asked the server for the
+  list, got a failure, and drew the failure as an empty list - so a signed-in account with two devices on it looked like an
+  account with none, and the one card that could have told someone a device they did not recognise was there said the
+  opposite. It now keeps the list that last arrived and says why the new ask did not: "could not ask the server which
+  devices are linked: the server could not be reached", with "try again" under it. A first ask still in flight says
+  "asking the server which devices are linked" instead of nothing. Neither state can be read as "no devices are linked".
+- The Blocked card directly above it was already doing this. This was the card that had been left out.
+
+What was and was not run:
+
+- The desktop drive ran against the published AppImage from this release, sha256
+  dd6c39b9617d80acb2277e50d8a9cbdf94a9e8e53e2d2d0ea77d70f1ed06f266, verified against the release's SHA256SUMS, with the
+  marker typed into that run's window. Online the card lists both devices and "revoke all other devices"; with the server
+  stopped and /healthz confirmed down, the same card keeps that list and adds the sentence and "try again".
+- "try again" is wired to a fresh ask and is not clicked in that frame, so what it does with the server back has not been
+  driven on this build.
+- kokogram-ui: 44 tests, all passing. The new guard was watched failing (the line returning the list on a failed ask) before
+  it was watched passing.
+- The core was not changed: this is the desktop client's rendering of a failed ask. Android, iOS and the web client were not
+  touched by this change and were not re-driven.
+
 Kokogram 0.12.27 tells you when a block did not happen.
 
 What is new:
