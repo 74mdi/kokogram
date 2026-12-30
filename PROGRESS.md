@@ -1772,3 +1772,16 @@ is gone (shipped-3b-settings-answered.png).
 
 0.12.32's release run is red for the same reason as 0.12.31's (ios/tests cancelled, no macOS runner) and it ran with the
 old verdict, since the tag was cut before the verdict change; the new verdict first applies to the next tag.
+The three privacy switches had the card's fault in a different place: Msg::SetPrivacy set the switch optimistically, sent
+the save, and on failure routed the error to Msg::Done, which puts it in the notice that closes itself in a few seconds.
+The switch stayed on a value the server never took, so a person who turned off read receipts with the server unreachable
+saw them off, was told so only in a toast that vanished, and was still sending receipts. The switches now go back to what
+the account still has, and the reason stays beside them: "these settings did not change: the server could not be reached".
+The choice between the two outcomes is `privacy_settled`, with two tests (a failed save restores the previous three and
+names the reason; a save that took keeps the new value and says nothing).
+
+Proven on the dev binary (/tmp/desk-priv-dev, marker MARK "proof 03:49:12 dev-priv"): the server is killed and /healthz
+confirmed down, "off" is clicked for Send typing indicators, and the frame shows the switch back on "on" with "these
+settings did not change: the server could not be reached" under the switches. The before state is the code path above; the
+first attempt at a before frame on 0.12.32 (/tmp/desk-priv32) had a second app window on the display from a call that was
+cut off, so its clicks did not land where the drive thought and those frames are not evidence.
