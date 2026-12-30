@@ -1,3 +1,41 @@
+Kokogram 0.12.49 stops the web client answering for asks that failed, in five more places.
+
+What is new:
+
+- Linked devices says the same sentence on both clients now: "could not ask the server which devices are linked: <reason>"
+  and "asking the server which devices are linked". The desktop had that wording first; the web had drifted to "which
+  devices this account has".
+- The Recovery phrase section dropped the failure of its read, so a browser that could not read its own store fell
+  through to "This browser does not hold your recovery phrase" - a claim made without reading anything. It draws one of
+  three states now: the phrase, or "could not read the recovery phrase this browser holds: <reason>" with "try again", or
+  "reading the recovery phrase this browser holds".
+- The screen that asks you to save your phrase after signing up had the same dropped failure, and worse: with no phrase
+  and no explanation it left Continue disabled, so the person was stuck on a screen with no way forward. It says what
+  failed and offers "try again".
+- Safety numbers said "No keys to compare yet" whenever it had nothing to show, including when the read failed - on the
+  one surface someone opens to check a contact. Three states now. The wording is about this browser, not the server,
+  because the numbers come from this browser's own pins; the first version of that line said "ask the server", and reading
+  `engine.safetyNumbers` is what caught it.
+- Search said "Nothing matches" when the search itself had failed. It says the messages on this device could not be read.
+- Pin, mute, archive and restore were fire-and-forget: pressing "Archive chat" offline closed the menu with nothing
+  changed and nothing said. They report the failure through the notice now, and that notice has no timer - a failure stays
+  until it is dismissed, because a line that vanishes after four seconds leaves the person believing it happened.
+
+What was and was not run:
+
+- Proven in Chrome against the built client, with the server killed and the page reloaded so the calls really fail: the
+  archive notice reading "that chat was not archived: Can't reach the server." with the chat still in the list and
+  "offline" in the corner (/tmp/desk-web49-2-archive-failed.png). The devices and search states proved in 0.12.48 are
+  unchanged in shape.
+- `npm run check` reports 0 errors and 0 warnings, and the web suite passes: 22 files, 93 tests.
+- Guards, not proofs, and named as such: the safety-number line and the two recovery-phrase lines report failures of a
+  read from this browser's own store, which the drive could not provoke - the safety panel opened and correctly said "No
+  keys to compare yet" for an account with no pins, which is the true answer rather than the failure branch. The push
+  control's line from 0.12.48 is in the same position.
+- The chat surfaces outside Settings - message actions, the profile panel, the group panel's own asks - have not had this
+  survey yet, and are not claimed to be done.
+- iOS and Android are unchanged in this version.
+
 Kokogram 0.12.48 stops the web Settings screen from answering questions it could not ask.
 
 What is new:
