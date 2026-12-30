@@ -1935,3 +1935,13 @@ Two sites that looked like the same shape are not: sign-in failures (`Msg::Authe
 (`Msg::PhraseMade`) write to the same field, and that field is drawn inside the sign-in form as well as in the notice
 (app.rs 2332), so those reasons stay on screen while the form does. Any fix for the four above should keep that split in
 mind rather than moving all of them.
+
+The iOS verdict's line onto the release page had never worked. 0.12.38's verdict failed as designed (tests cancelled) and
+then spent five minutes failing to find a release page that was already there, printing "no release page for v0.12.38 after
+five minutes" - a statement about the release workflow, and false. The verdict job has no checkout, so `gh` had no git
+remote to work the repository out from, and every call died with "failed to run gh: fatal: not a git repository". The
+`2>/dev/null` on the poll is what kept that out of the log. Reproduced by running the same command from a directory with no
+repo, and fixed by giving both calls `--repo "$GITHUB_REPOSITORY"` and keeping gh's stderr so the next failure says what it
+was. The step body, run from a directory with no repo exactly as the runner does, then found the page and wrote the line;
+0.12.38's page now carries it. Every earlier line of this kind was written by hand, which is why the mechanism looked like
+it worked.

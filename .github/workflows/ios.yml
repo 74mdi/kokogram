@@ -252,18 +252,24 @@ jobs:
               esac
               # The release page is created by the release workflow, which may still be finishing: wait for it rather than
               # leaving the reason nowhere, because a line that only prints in a log is the same as no line at all.
+              # This job has no checkout, so gh cannot work out the repository from a git remote: every call needs --repo.
+              # Without it the loop below failed fifteen times on a page that was already there, the reason went to
+              # /dev/null, and 0.12.38 published without its line while the log blamed the release workflow.
               page=no
+              why=''
               for _ in $(seq 1 15); do
-                if gh release view "$tag" --json body -q .body > body.md 2>/dev/null; then page=yes; break; fi
+                if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json body -q .body > body.md 2> err.txt; then page=yes; break; fi
+                why=$(cat err.txt 2>/dev/null || true)
                 sleep 20
               done
               if [ "$page" = no ]; then
                 echo "no release page for $tag after five minutes: the reason could not be written onto it"
+                echo "last gh error: ${why:-none recorded}"
                 exit 1
               fi
               if ! grep -qxF "$line" body.md; then
                 { cat body.md; printf '\n%s\n' "$line"; } > body2.md
-                gh release edit "$tag" --notes-file body2.md
+                gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file body2.md
                 echo "wrote the reason onto the $tag release page"
               else
                 echo "the release page already carries the reason"
