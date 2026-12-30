@@ -1724,3 +1724,10 @@ still on its way, and "nobody blocked" only when the server answered and the ans
 three is `blocked_line`, with two tests in kokogram-ui: a failed ask never says nobody blocked, and nobody blocked is only
 said when the server said it. The ffi surface still takes a plain list, and the code says there that this is the same
 defect on the mobile client, not fixed in this change.
+The same lie is still at the ffi boundary and in three clients. `KokogramCore::blocked` returns a plain list, so the failure
+Core now keeps is flattened back to empty there, and Android (`android/app/src/main/java/app/kokogram/Model.kt`), iOS
+(`ChatDetailsViewController.swift`, `ChatViewController.swift`) and the web client (`web/src/lib/store.svelte.ts`) all read
+that empty list as "nobody is blocked". Carrying the three states across is not a one-file change: the ffi signature moves
+to a result, its uniffi bindings are regenerated for Kotlin and Swift, and each client's settings surface needs the same
+three sentences (failed with the reason and a way to try again, asking, nobody) instead of the single one it draws today.
+Work for 0.12.32, listed here so it is not mistaken for done.
