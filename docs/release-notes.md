@@ -23,6 +23,155 @@ What was and was not run:
 - The core was not changed: this is the desktop client's rendering of a failed ask. Android, iOS and the web client were not
   touched by this change and were not re-driven.
 
+Kokogram 0.12.35 puts a picture's refusal under the picture, where it can be read.
+
+What is new:
+
+- The reason a set or removed picture did not take was drawn at the end of the Settings card, below the Privacy section,
+  so the picture row itself showed nothing and the reason sat off the bottom of the view. The row and its reason are one
+  column now: a failed set or remove says so directly under the picture field.
+- The sentence covers a picture file that could not be read. A picture set while the server is unreachable is queued and
+  sent when the server is back, by design, so this sentence is not about the network.
+
+What was and was not run:
+
+- The desktop drive ran against the published AppImage from this release and shows the picture row with its reason under
+  it. No frame shows the sentence firing, because the case it covers needs a file that cannot be read, not a stopped
+  server.
+- The iOS tests and the IPA both ran in this build's run, which was green.
+- Android, iOS and the web client were not touched by this change.
+
+Kokogram 0.12.34 keeps the answer when a profile picture was not set.
+
+What is new:
+
+- A picture the account did not take was reported in a notice that closes itself in a few seconds, while the line under
+  the picture promises it goes to your other devices. The answer is kept now: a failed set or remove puts "this picture is
+  not on your account yet: <reason>" under the picture row, cleared when a later set or remove goes through.
+
+What was and was not run:
+
+- The desktop drive ran against the published AppImage from this release, and what it showed is the finding this cut
+  carries: the sentence was drawn at the end of the card, below the Privacy section, so the picture row showed nothing at
+  all. Its placement is fixed in 0.12.35.
+- The iOS tests did not run in this build and no IPA was built: no macOS runner came.
+- Android, iOS and the web client were not touched by this change.
+
+Kokogram 0.12.33 carries the blocked list's failure to every client, and stops two switches showing a value the
+server never took.
+
+What is new:
+
+- The desktop's three states for the blocked list (could not ask, with the reason; asking; nobody blocked) now reach
+  Android, iOS and the web client. The ffi returned a plain list, so a failed ask was flattened back to an empty one there
+  and every client told the same confident lie the desktop had just stopped telling. It returns the failure now, the
+  Kotlin bindings are regenerated, and each client says it could not ask instead of answering.
+- The privacy switches had the same fault in another place: a switch was set on screen before the save, and a save that
+  failed was reported only in a notice that closes. The switch stayed on a value the server never took. It goes back to
+  what the account still has, and the reason stays beside the switches: "these settings did not change: the server could
+  not be reached".
+- The appearance controls promised "saved on your account so your other devices follow" and dropped the account's answer.
+  A change the account did not take now says "this change is on this device only: <reason>" under those controls.
+
+What was and was not run:
+
+- The desktop's blocked card keeps the three states proven on 0.12.32's published AppImage; this cut did not change it.
+- The privacy switches were driven on a build of this tree before the cut: with the server stopped and confirmed down,
+  turning a switch off leaves it on and shows the sentence. They were not driven on the published binary of this release.
+- The appearance sentence was not driven on any build.
+- Android: `compileDebugKotlin` passes with the regenerated bindings; the app was not run.
+- iOS: the Swift change was written without a local build (there is no Xcode here, and the bindings are generated in CI).
+  This build's run compiled it and its tests passed.
+- Web: type-checked by inspection only. `npm run build` needs a wasm step that does not run in this sandbox, so the web
+  change was never built here.
+
+Kokogram 0.12.32 says the blocked card is asking, and keeps the reason inside the card.
+
+What is new:
+
+- Two faults in 0.12.31's blocked card, both found on that build after it shipped. The failure sentence outlived the ask
+  that produced it: after one failed ask, reopening Settings drew "could not ask the server who is blocked" while a fresh
+  ask was still in the air. And the reason and "try again" shared one row, so the reason pushed the action past the card's
+  edge and there was no way to recover. Opening the card now clears the last ask's outcome, the sentence takes the width
+  with "try again" under it, and the last list that arrived stays under either sentence, so the names can still be read
+  and unblocked.
+
+What was and was not run:
+
+- Proven on the published AppImage from this release, all three states in one drive: with the server killed and /healthz
+  confirmed down the card reads the reason with "try again" fully inside the card and alice still listed; with the server
+  stopped mid-ask (SIGSTOP, so it accepts the connection and never answers) it reads "asking the server who is blocked";
+  after SIGCONT the same open dialog fills in alice and the sentence goes away.
+- The iOS tests did not run in this build: no macOS runner came. The IPA was built.
+
+Kokogram 0.12.31 says it could not ask who is blocked, instead of saying nobody is.
+
+What is new:
+
+- Settings' Blocked card drew a failed ask as "nobody blocked", which is a claim about the account that the ask never
+  established. It says "could not ask the server who is blocked: <reason>" with "try again" beside it, "asking the server
+  who is blocked" while the first answer is still on its way, and "nobody blocked" only when the server answered and the
+  answer was empty.
+
+What was and was not run:
+
+- The defect was proven on the published 0.12.30 AppImage: alice is blocked and the chat says so, the server is stopped
+  and /healthz confirmed down, Settings is opened, and the card read "nobody blocked".
+- The fix was driven on a build of this tree before the cut. The published 0.12.31 was then driven and had two faults of
+  its own, both fixed in 0.12.32: the failure sentence outlived its ask, and the reason pushed "try again" off the card.
+- The ffi still returned a plain list, so Android, iOS and the web client kept the old behaviour in this build. That is
+  0.12.33.
+- The iOS tests did not run in this build: no macOS runner came. The IPA was built.
+
+Kokogram 0.12.30 names the picture formats that work, and makes a marker frame show the marker.
+
+What is new:
+
+- A refused picture said only "That picture format is not supported." It names the formats that work now, backed by a
+  test that decodes a picture in each of them, so the list is not a guess about what the image library was built with.
+- The attach card comes back with the path still in its field, the reason under it, and the caption still in the composer.
+  The caption is only cleared once the core has the message, where before it was cleared whether or not anything was sent.
+- The marker helper the desktop drives use had been manufacturing proof: two marker frames from earlier picture drives
+  were byte-identical across two runs with different marker text, because no marker was ever typed into either. It now
+  takes a frame after the click and before the typing and requires the composer field to change between them.
+
+What was and was not run:
+
+- Proven on the published AppImage from this release, with the marker visible in the field: the card comes back with the
+  path in it and the format sentence under it.
+- The new marker guard was watched refusing a frame where the marker never landed, before it was watched passing one.
+
+Kokogram 0.12.29 squares the composer's corners under the mention row, and a cut takes a lock.
+
+What is new:
+
+- The mention row sits above the composer, and the composer's top corners stayed rounded, so the box's border curved in
+  under it. The top edge runs straight now, the way the reply strip's does.
+- A cut takes a lock. A second cut stops rather than racing the first, and a lock left behind by a killed cut is taken
+  over with a line saying so. This is not theoretical: 0.12.28's cut was reported terminated while it was still running
+  in its own session, went on to tag and push, and the tag that shipped came from the run that had been written off.
+
+What was and was not run:
+
+- The mention corner was pressed on the published AppImage from this release, beside the previous one in the same drive.
+- The lock was driven both ways: a second attempt refused four seconds into the first, a stale lock with a dead pid was
+  taken over, and a dry run then passed end to end.
+- The iOS tests did not run in this build: no macOS runner came. The IPA was built.
+
+Kokogram 0.12.28 says when pin, mute or archive did not happen.
+
+What is new:
+
+- Pressing pin, mute or archive while the server refused used to redraw the row and say nothing, so a person could believe
+  a chat was pinned, muted or archived when the account had not taken it. Each refusal now says so where it was pressed,
+  with a way through.
+
+What was and was not run:
+
+- Pin and archive were pressed on a build of this tree before the cut, not on the published binary of this release.
+- The archive behaviour was checked on the published AppImage: an archived chat is reachable through "show archived", and
+  the header where you land offers "unarchive" in place of "archive".
+
 Kokogram 0.12.27 tells you when a block did not happen.
 
 What is new:

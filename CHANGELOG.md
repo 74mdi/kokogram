@@ -14,6 +14,49 @@ uses [semantic versioning](https://semver.org/).
 - Proven on the published AppImage with the server stopped: the card keeps both devices and adds the sentence, where the
   previous build showed the heading alone.
 
+## [0.12.35] - 2026-12-30
+
+- A picture's refusal is drawn under the picture row instead of at the end of the card, where the frame of the
+  published 0.12.34 showed it was off the bottom of the view.
+
+## [0.12.34] - 2026-12-30
+
+- A picture the account did not take keeps its answer under the picture row instead of in a notice that closes
+  itself. The published binary of this build drew that sentence at the end of the card, which 0.12.35 fixed.
+
+## [0.12.33] - 2026-12-30
+
+- The blocked list's failure crosses the ffi boundary, so Android, iOS and the web client say they could not ask
+  instead of answering.
+- A privacy switch that did not take goes back to the account's value and says why beside the switches, and an appearance
+  change the account did not take says it is on this device only.
+
+## [0.12.32] - 2026-12-30
+
+- The blocked card says it is asking while the ask is in the air, and the reason no longer pushes "try again"
+  off the card. Both faults were found on 0.12.31 after it shipped.
+
+## [0.12.31] - 2026-12-30
+
+- Settings' Blocked card says "could not ask the server who is blocked" with a way to try again, and says
+  "nobody blocked" only when the server answered and the answer was empty.
+
+## [0.12.30] - 2026-12-30
+
+- A refused picture names the formats that work, backed by a test that decodes each one, and the attach card
+  keeps the caption until the core has the message.
+- The marker helper refuses a frame whose composer field did not change, because two earlier marker frames were
+  byte-identical across runs with different marker text.
+
+## [0.12.29] - 2026-12-30
+
+- The composer's top corners square off under the mention row.
+- A cut takes a lock: a second cut stops instead of racing the first, and a lock left by a killed cut is taken over.
+
+## [0.12.28] - 2026-12-29
+
+- Pin, mute and archive say when the server refused, where they were pressed, with a way through.
+
 ## [0.12.27] - 2026-12-29
 
 - A block the server refuses no longer disappears. The client asked the server, threw the answer away and re-read the
