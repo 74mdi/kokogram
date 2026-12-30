@@ -4,6 +4,12 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.38] - 2026-12-30
+
+- The privacy switches open at the device's own starting point, all off, instead of the old all-on defaults, and the
+  sentence that says the account could not be asked is drawn above them. 0.12.37 stopped the sending; this stops the
+  switches claiming otherwise.
+
 ## [0.12.37] - 2026-12-30
 
 - The privacy switches were drawn from the client's in-memory values, which after a failed read are the defaults, all on:

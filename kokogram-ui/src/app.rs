@@ -865,7 +865,9 @@ impl App {
             blocked: vec![],
             blocked_known: false,
             blocked_ask_error: None,
-            privacy: (true, true, true),
+            // The same starting point as the core: nothing of that kind is sent until the account's settings are known,
+            // so the switches must not open on values the device is not using.
+            privacy: (false, false, false),
             privacy_error: None,
             privacy_known: false,
             privacy_ask_error: None,

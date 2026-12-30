@@ -1908,3 +1908,8 @@ sent until the account's settings are known, and the card says "could not ask th
 before it was watched passing. The ffi method returns the failure too and its Kotlin bindings are regenerated (api checksum
 for that method 2542 -> 16976, `compileDebugKotlin` passes); no client draws these switches yet, and the ffi comment says a
 client that does must carry the failure.
+
+0.12.37's drive caught the other half of its own change: the core stopped sending until the account's settings are known,
+but the card still opened on the UI's own (true, true, true), so the frame showed three switches on over a device that was
+sending none of it. The switches now start where the device is, and the sentence above them is captured in a second frame
+taken after scrolling back up, because the scroll that brings the switches into view can take the sentence off the top.

@@ -1,3 +1,23 @@
+Kokogram 0.12.38 opens the privacy switches where the device actually is, and says when it could not ask.
+
+What is new:
+
+- 0.12.37 stopped the privacy settings being read from this device's memory when the account could not be asked, and
+  stopped the device sending typing indicators and read receipts until the account's settings are known. The card was left
+  drawing this device's old starting values, all on, so a start with no server showed three switches on while the device
+  was sending none of it. The switches now open where the device is, all off, under the sentence that says why.
+- The sentence sits above the three switches: "could not ask the server which settings this account has: <reason>" with
+  "try again". It is drawn whether or not the card has been scrolled.
+
+What was and was not run:
+
+- The 0.12.37 drive showed the sentence was there and the switches were not: with the account's typing indicators off and
+  the server stopped, the restarted app drew "on" for both switches. That is what this cut changes.
+- The drive for this build has not been run yet at the time this cut was made; the page is updated with what it showed
+  once it has run.
+- The desktop is the only client with these switches. Android, iOS and the web client do not draw them, and the ffi method
+  returns the failure for a client that adds them.
+
 Kokogram 0.12.37 stops the privacy switches from reading this device's defaults as the account's, and stops the
 device sending what the account turned off.
 
