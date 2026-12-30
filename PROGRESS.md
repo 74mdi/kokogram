@@ -1709,3 +1709,18 @@ with the marker visible in the field: MARK=proof 01:28:16 shipped-0.12.30, sha25
 v0.12.30's release run is red, and not because of the desktop: linux, android, publish and the ios verdict job succeeded
 and the assets are there; ios/ipa was cancelled, which is the macOS runner problem that has been open for days and is what
 the 06:00 wake watches.
+Settings' Blocked card said "nobody blocked" over an ask that failed. Proven on the shipped 0.12.30 AppImage: alice is
+blocked (the chat reads "You blocked alice. Their messages are refused."), the server is then stopped and confirmed down
+(curl on /healthz fails), Settings is opened, and the Blocked card reads "nobody blocked" -
+/tmp/desk-bkl31/shipped-2-settings-offline-b.png. With the server back the same card lists "alice  unblock" -
+shipped-3-settings-online.png - so the app had the fact and was drawing its absence. That drive's marker frame is
+shipped-4-marker.png, MARK "proof 01:40:50 shipped-0.12.30", sha256 613432f5bec40a06083662630af9d22e3fb75cc5cc7692f306e5268cf64b92d9,
+taken from the AppImage whose sha256 is 408fef39507dce1adffa2c4eef667edc3690d202942cb06af0a785e77b4a523b (the pid in the
+provenance line is the extracted binary under /tmp/appimage_extracted_*).
+
+`Core::blocked()` now returns the failure instead of flattening it into an empty list. The card says "could not ask the
+server who is blocked: <reason>" with "try again" beside it, "asking the server who is blocked" while the first answer is
+still on its way, and "nobody blocked" only when the server answered and the answer was empty. The choice between the
+three is `blocked_line`, with two tests in kokogram-ui: a failed ask never says nobody blocked, and nobody blocked is only
+said when the server said it. The ffi surface still takes a plain list, and the code says there that this is the same
+defect on the mobile client, not fixed in this change.
