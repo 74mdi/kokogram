@@ -2180,3 +2180,15 @@ delete marks the message deleted locally and puts it in the outbox, so with the 
 line - `engine.delete` only throws when the message is not mine, which is why `store.error` never fired in the drive. That
 is the outbox working as designed (the queue retries, engine.ts:255), but nothing on screen says the delete has not reached
 the other devices yet. Recorded as an observation for a decision, not changed.
+
+Desktop survey, same shapes: nothing new to fix, and it is where the rules came from. `app.rs` already carries the delete
+refusal ("that message was not deleted: <reason>" at 1543), `notice_sticky` with the comment that only confirmations close
+themselves and a failure waits to be dismissed (283-286, 650), `blocked_known` / `blocked_ask_error` / `blocked_line` with
+"nobody blocked" only said when it was checked (308-312, 704, 752), and `member_refusal` for the group card's add and
+remove (3844-3855). So the web work of this batch brings the web in line with the desktop rather than inventing a pattern,
+and the desktop half of the survey is a negative result, recorded rather than turned into a change for its own sake.
+
+Next, agreed with main for the morning: show a queued delete as a pending. A delete marks the message deleted locally and
+puts it in the outbox, so with the server unreachable the message is simply gone from the screen while the other devices
+still have it - the one place the screen states something it does not know. The outbox already holds that state, so this is
+showing what is there. Word it like the queued send, not like an error: it is a pending, not a failure. Needs a frame.
