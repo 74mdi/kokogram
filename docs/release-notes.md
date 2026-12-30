@@ -1,3 +1,33 @@
+Kokogram 0.12.46 draws the privacy switches on Android, and stops a sign-in from being lost.
+
+What is new:
+
+- Android's Settings has the Privacy group now, with the same three switches and the same sentences as the desktop and
+  the web client: the account's own values once it answers, "could not ask the server which settings this account has:
+  <reason>" with "try again" when the ask fails, and a save that did not take puts the switch back and says so. The
+  switches decide what this device sends, and they start off until the account has answered.
+- A session written at sign-in could be lost. The token was saved with an asynchronous write, so an app that was killed
+  or crashed a moment after signing in opened on a login screen with nothing to explain it. The write is synchronous now,
+  for the token and for signing out.
+- The emulator job takes the pictures its tests take. It had a step that pulled them after the emulator had already been
+  killed, so in four runs it produced no file at all and uploaded no artifact; the pull happens inside the run now, and a
+  frame that is missing is named as missing, with the reason, instead of leaving an empty artifact behind.
+
+What was and was not run:
+
+- The device suite on the emulator: 12 tests, all passing, including PrivacyOnlineDeviceTest.theSwitchesShowWhatTheAccountHas
+  and both PinScreenTest tests; then the offline half, 1 test, passing, after the job confirmed /healthz was down. Two of
+  those pin tests had failed in an earlier run of the same app code because a system "Pixel Launcher isn't responding"
+  dialog held the window's focus on the job's two-core emulator - the box, not the app.
+- Frames from run 52779707422 at commit c7025f5, an emulator build rather than the published APK: the online card reads
+  On, On, Off for presence, receipts and typing, with no failure line; the offline card reads "could not ask the server
+  which settings this account has: http://10.0.2.2:18090/api/settings: Connection Failed: Connect error: Connection
+  refused (os error 111)" with "try again". The offline frame shows two of the three switches reading off; the refusal
+  sentence and the button push the third below the bottom of the picture.
+- What the job itself recorded, verbatim, including the frame it did not get:
+  "frame pin-sheet.png not taken (not a PNG: cat: files/pin-sheet.png: No such file or directory)".
+- iOS still does not draw these switches.
+
 Kokogram 0.12.45 gives the web client the privacy switches, with the desktop's three states and sentences.
 
 What is new:

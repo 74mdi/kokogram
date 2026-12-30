@@ -2069,3 +2069,11 @@ token was saved with `apply()`, which hands the write to a background thread, so
 thread runs keeps nothing - which on a phone is a person who signs in, has the app killed, and opens it to a login screen.
 Android is the only client with this path: it opens the core with `persist_token = false` and keeps the token in
 Keystore-backed preferences, while iOS opens it with `true` and the core persists it. `docs/decisions.md` records it.
+
+The Android privacy card is photographed at last, and the job that photographs it works. Run 52779707422 is green: 12
+device tests, then the offline half's 1, "both halves of the privacy card ran". `frames.txt` names both frames with their
+sizes and names the one it did not get, with the reason. The last blocker was AndroidX Test Orchestrator's
+`clearPackageData=true`, which wiped the app before the offline half every time; that half now asks the orchestrator to
+leave the data alone (`-Pandroid.testInstrumentationRunnerArguments.clearPackageData=false`), which is where the session
+it restores lives. The session itself was a real app defect: `Store.save` wrote asynchronously, so a process that died
+before the write landed kept nothing - fixed with `commit()`.
