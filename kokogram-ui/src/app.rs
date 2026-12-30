@@ -309,6 +309,8 @@ struct App {
     privacy: (bool, bool, bool),
     /// Why the three privacy switches went back to where they were, while the switches are showing it.
     privacy_error: Option<String>,
+    /// Why an appearance change has not reached the account, so the other devices have not got it.
+    appearance_error: Option<String>,
     show_archived: bool,
 }
 
@@ -447,6 +449,8 @@ enum Msg {
     BlockResult(String, bool, Result<(), CoreError>, Result<Vec<String>, CoreError>),
     PrivacyGot((bool, bool, bool)),
     SetPrivacy(u8, bool),
+    /// The appearance change this device just made, and whether the account took it.
+    AppearanceSet(Result<(), CoreError>),
     /// A privacy save that came back, with the three switches as they were before it was asked for.
     PrivacySet((bool, bool, bool), Result<(), CoreError>),
     RevokeDevice(i64),
@@ -811,6 +815,7 @@ impl App {
             blocked_ask_error: None,
             privacy: (true, true, true),
             privacy_error: None,
+            appearance_error: None,
             show_archived: false,
         };
         let mut t = Task::batch([app.first_chat(), app.sync_pull(), app.other_devices_task(), app.blocked_task(), Task::done(Msg::TrayInit)]);
@@ -858,7 +863,9 @@ impl App {
         let core = self.core.clone();
         let ap = self.ap;
         let accent = ap.accent.map(hex).unwrap_or_default();
-        Task::perform(async move { core.appearance_set(ap.theme.name(), ap.shape.name(), &accent).await }, |_| Msg::Tick)
+        // The answer used to be dropped. The change is real on this device either way, but the line under these controls
+        // promises the other devices follow, and nothing checked that they could.
+        Task::perform(async move { core.appearance_set(ap.theme.name(), ap.shape.name(), &accent).await }, Msg::AppearanceSet)
     }
 
     /// Asks which devices are on the account, once a session is up. Nothing to ask before that.
@@ -1789,6 +1796,15 @@ impl App {
                 return self.blocked_task();
             }
             Msg::PrivacyGot(v) => self.privacy = v,
+            Msg::AppearanceSet(r) => {
+                self.appearance_error = match r {
+                    Ok(()) => None,
+                    Err(e) => {
+                        eprintln!("appearance_set: {e}");
+                        Some(format!("this change is on this device only: {}", plain_reason(&e)))
+                    }
+                };
+            }
             Msg::PrivacySet(before, r) => {
                 // A switch that failed was left showing a value the server never took, and the only word about it was a
                 // notice that closes itself. The switches go back to what the account still has, and the reason stays
@@ -2940,6 +2956,9 @@ impl App {
             .push(field("Send read receipts", onoff3(self.privacy.1, 1)))
             .push(field("Send typing indicators", onoff3(self.privacy.2, 2)))
             .push(text("These sync across your devices. Turning them off hides you; you still see people who share theirs.").size(TEXT_XS).color(p.ink3));
+        if let Some(why) = &self.appearance_error {
+            card = card.push(text(why.clone()).size(TEXT_SM).color(p.danger));
+        }
         if let Some(why) = &self.privacy_error {
             card = card.push(text(why.clone()).size(TEXT_SM).color(p.danger));
         }
