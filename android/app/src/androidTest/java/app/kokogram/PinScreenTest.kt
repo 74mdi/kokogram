@@ -204,7 +204,10 @@ class PinScreenTest {
         // injected touch does not land at all (probe line: byAction=false byModel=false focus=false). Taking it was not
         // enough on its own - the tap still does not land - but it removes focus as a cause.
         rule.runOnUiThread { rule.activity.window.decorView.requestFocus() }
-        rule.waitUntil(15_000) { rule.activity.window.decorView.hasWindowFocus() }
+        // 60 seconds, not 15: this waits for the window manager, not for the app. On the two-core emulator of run
+        // 52766699792 a system "Pixel Launcher isn't responding" dialog held the focus, and the 15-second version
+        // failed both tests in this class before either had drawn anything. Nothing else about the wait changed.
+        rule.waitUntil(60_000) { rule.activity.window.decorView.hasWindowFocus() }
 
         waitForText("kokogram", 20_000)
         rule.onNodeWithContentDescription("server").performTextReplacement(server)

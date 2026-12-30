@@ -21,11 +21,17 @@ mkdir -p "$SHOTS"
 # there would exist on the device and read as missing here.
 pull_frame() {
   local name="$1"
-  if adb exec-out run-as app.kokogram cat "files/$name" > "$SHOTS/$name" 2>/dev/null && [ -s "$SHOTS/$name" ]; then
+  # A PNG, not merely bytes: a missing file makes the device shell print "cat: files/x.png: No such file or directory"
+  # to stdout, which a plain non-empty check reads as a taken frame. That is how run 52766699792 reported
+  # "pin-sheet.png taken (52 bytes)" for a picture that did not exist.
+  if adb exec-out run-as app.kokogram cat "files/$name" > "$SHOTS/$name" 2>/dev/null \
+     && [ "$(head -c 8 "$SHOTS/$name" | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a" ]; then
     echo "frame $name taken ($(wc -c < "$SHOTS/$name") bytes)" | tee -a "$SHOTS/frames.txt"
   else
+    local why="missing"
+    if [ -s "$SHOTS/$name" ]; then why="not a PNG: $(head -c 60 "$SHOTS/$name" | tr -d '\n')"; fi
     rm -f "$SHOTS/$name"
-    echo "frame $name not taken" | tee -a "$SHOTS/frames.txt"
+    echo "frame $name not taken ($why)" | tee -a "$SHOTS/frames.txt"
   fi
 }
 
@@ -43,6 +49,13 @@ if [ -z "$booted" ]; then
   exit 1
 fi
 echo "emulator booted"
+
+# A system dialog takes the window's focus, and the pin tests wait for the app's window to have focus before they drive
+# anything: run 52766699792 failed both of them because "Pixel Launcher isn't responding" was on the screen, and the
+# frame taken in the same run shows it. Hiding error dialogs changes no assertion about the app - a crash in the app
+# still fails its test, and the crash file is still pulled.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell settings put secure anr_show_background 0 || true
 
 cd "$(dirname "$0")/.."
 # A device test that fails says why here: the app's own crash file and the log around it. Without this the only
