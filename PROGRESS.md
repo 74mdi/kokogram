@@ -1913,3 +1913,10 @@ client that does must carry the failure.
 but the card still opened on the UI's own (true, true, true), so the frame showed three switches on over a device that was
 sending none of it. The switches now start where the device is, and the sentence above them is captured in a second frame
 taken after scrolling back up, because the scroll that brings the switches into view can take the sentence off the top.
+
+0.12.38 is proven on the published AppImage (sha256 c7b2e696cd90672cc84f803958000e8d6a297a0f75b58a911d29ad5df0716849,
+checked against the published SHA256SUMS, marker "proof 09:53:57 shipped-0.12.38"). Online the card shows typing indicators
+off and no sentence. After the server is stopped, /healthz confirmed down and the app started again, the Privacy card reads
+"could not ask the server which settings this account has: the server could not be reached" with "try again" above three
+switches, all off, which is what that device is actually doing. Both frames are in /tmp/desk-priv38, the sentence frame
+being shipped-2b-restart-offline-privacy.png.
