@@ -102,6 +102,12 @@ pull_text session-check.txt
 # The same card with the server gone: the switches must not be drawn as the account's, and the card must say it could
 # not ask. The online half above left a session on the device; this half runs in its own process, with the host's
 # server stopped, so the app's ask really fails.
+#
+# clearPackageData=false is what lets that session exist at all. The suite runs under AndroidX Test Orchestrator with
+# clearPackageData=true (android/app/build.gradle.kts), which wipes the app's data before every test - so the offline
+# half began with an empty store every time, whatever the online half had saved. Run 52776658929 is the evidence: the
+# online note read "saved ... token=64 chars reread=present" and the offline note read "none". The first half keeps the
+# default; only this one asks the orchestrator to leave the app's data alone.
 echo "stopping the server for the offline half"
 pkill -f 'server/src/main.ts' || true
 sleep 2
@@ -111,7 +117,7 @@ else
   echo "::error::the server is still answering, so the offline half would prove nothing"
   exit 1
 fi
-if ! ./gradlew connectedDebugAndroidTest --no-daemon "$LEAVE" -Pandroid.testInstrumentationRunnerArguments.class=app.kokogram.PrivacyOfflineDeviceTest; then
+if ! ./gradlew connectedDebugAndroidTest --no-daemon "$LEAVE" -Pandroid.testInstrumentationRunnerArguments.clearPackageData=false -Pandroid.testInstrumentationRunnerArguments.class=app.kokogram.PrivacyOfflineDeviceTest; then
   echo "::group::logcat for the offline half"
   adb logcat -d -v brief 2>/dev/null | grep -Ei "kokogram|AndroidRuntime|FATAL|Compose" | tail -200 || true
   echo "::endgroup::"
