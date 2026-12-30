@@ -2129,3 +2129,11 @@ AppImage, the deb, the rpm, the flatpak and the iOS ipa. Published hashes from i
 897e1c4fa57383f2784eacd44ad6870164934b9a70d72030c956b2e9c35c5b4e. At the time of writing the run's `ios / tests` job
 was still queued: linux, android, ios/ipa and publish were green, so the release published, but the run is not called
 green until that job settles.
+
+The 0.12.47 run ended green, after one real interruption worth recording. The `ios / tests` job was cancelled at 18:21
+having never been given a machine (started 17:59, no steps recorded) - the macOS runner lottery the workflow's comments
+describe - and `ios / verdict` failed with "the ios tests were due and did not run (tests=cancelled): a verdict over an
+untested platform is a failure", which is the guard doing its job rather than a test failing. The job was re-run on its
+own (`gh run rerun 52807988137 --job 163462185158`): `the ios tests` passed at 18:43, and the run is now
+`completed success` with linux, android, ios/ipa, publish and ios/verdict green and ios/compile skipped by design. So the
+iOS tests did run for this tag in the end, and the first verdict was right to refuse the cancelled one.
