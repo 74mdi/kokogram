@@ -1679,3 +1679,20 @@ The mention corner was re-taken on the published 0.12.29 AppImage, which carries
 composer and the composer's top-left corner square, where 0.12.28 curved it in. The frame itself is byte-identical to the
 debug one, which proves nothing on its own; the run's marker frame (MARK=proof 01:01:32 shipped-0.12.29, sha256 4e4da4e0)
 and its provenance line are what tie it to the published binary.
+A refused picture now names the formats that work: "that picture was not sent: That picture format is not supported.
+png, jpeg, webp, gif, bmp or tiff work here." The names are backed by a test in kokogram-client-core that decodes a
+picture in each of the six, so they are not a guess about what the image crate was built with.
+
+Two marker frames from the picture drives are worthless and must not be used as evidence again:
+`/tmp/desk-picbad-fixed/fixed-5-marker.png` and `/tmp/desk-picbad-fixed2/fixed-5-marker.png`, both sha256
+9091da69b9a71dd0bee250089a74c42c6c0b94d92ebf80eab5a167197e7ebdd6. They are byte-identical to each other across two runs
+with different marker text, because no marker was typed into either: the click that mark_frame makes landed on an open
+card, dismissed it, and the typing had nowhere to go. The old guard compared the whole screen before and after, saw the
+card close, and printed MARK and a sha - it manufactured proof.
+
+`mark_frame` now takes a frame after the click and before the typing and compares the composer field between that and the
+final frame, requiring at least 200 changed bytes: a dismissed card, a scrim lifting and a blinking cursor no longer pass.
+The other marker frames were audited against the same suspicion. The 0.12.28 release drive, the mute drive, the mention
+drive on 0.12.28 and the mention drive on 0.12.29 all show a small composer change (3.6k-4.2k bytes of the 167.7k in the
+band) and the two that were opened show the marker text in the field; the pin and archive marker frames were deleted with
+their directories earlier and cannot be re-checked, and those drives had no card open at marker time.
