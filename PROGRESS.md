@@ -1987,3 +1987,9 @@ The last three closing-notice sites are closed as a class rather than one at a t
 confirmations still close themselves, and a failure waits to be dismissed. The rule is `notice_expires` with a test in both
 directions, watched failing under a mutation that ignored the flag. The start-with-computer reason lost its raw system
 error in the same change.
+
+0.12.41's own drive proved the sticky notice and found two faults in it on the published build. The notice sat behind the
+Settings card, so the sentence read "start wi ... (os error 21)": the card covers the middle of the window and the notice
+was drawn under it. And the reason carried the system's errno, which I had claimed in 0.12.41's notes that I had removed -
+I had removed it from the copy and delete reasons and not from this one. 0.12.42 moves the notice to the top left whenever a
+dialog is open and says "the system would not take the setting", with the error in the log.

@@ -1305,8 +1305,10 @@ impl App {
             Msg::SetAutostart(on) => match kokogram_platform::autostart::set_enabled(on) {
                 Ok(()) => self.autostart = on,
                 Err(e) => {
-                    // The switch stays where it was, which is the truth. The reason stays until it is dismissed.
-                    self.notice = Some(format!("start with the computer was not changed: {e}"));
+                    // The switch stays where it was, which is the truth. The reason stays until it is dismissed, and it
+                    // is said in a person's terms: the system's own error is not a sentence anybody can act on.
+                    eprintln!("autostart: {e}");
+                    self.notice = Some("start with the computer was not changed: the system would not take the setting".into());
                     self.notice_sticky = true;
                 }
             },
@@ -2361,7 +2363,14 @@ impl App {
             .padding([SPACE_2, SPACE_3])
             .style(move |_| container::Style { background: flat(p.danger), border: Border { radius: r_md().into(), ..Default::default() }, ..Default::default() });
             let lift = if self.composer_shown() { COMPOSER_CLEAR } else { 0.0 };
-            layers.push(container(toast).width(Fill).height(Fill).align_x(iced::Center).align_y(iced::alignment::Vertical::Bottom).padding(iced::Padding { top: SPACE_4, right: SPACE_4, bottom: SPACE_4 + lift, left: SPACE_4 }).into());
+            // A card covers the middle of the window, so a notice drawn behind it is a notice half read: with a dialog
+            // open it goes to the top left, where nothing is drawn over it.
+            let (ax, ay) = if self.dialog.is_some() {
+                (iced::alignment::Horizontal::Left, iced::alignment::Vertical::Top)
+            } else {
+                (iced::alignment::Horizontal::Center, iced::alignment::Vertical::Bottom)
+            };
+            layers.push(container(toast).width(Fill).height(Fill).align_x(ax).align_y(ay).padding(iced::Padding { top: SPACE_4, right: SPACE_4, bottom: SPACE_4 + lift, left: SPACE_4 }).into());
         }
         if let Some((what, _)) = &self.copied {
             let toast = container(

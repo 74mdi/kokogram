@@ -4,6 +4,11 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.42] - 2026-12-30
+
+- A notice is drawn where an open card cannot cover it, and the start-with-computer failure is said in words rather than as
+  the system's error number. Both were found on the published 0.12.41, whose notice read "start wi ... (os error 21)".
+
 ## [0.12.41] - 2026-12-30
 
 - A notice that says something did not happen stays until it is dismissed. The self-closing notice is for confirmations;

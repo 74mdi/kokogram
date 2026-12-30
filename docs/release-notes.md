@@ -1,3 +1,21 @@
+Kokogram 0.12.42 puts a notice where a card cannot cover it, and says the start-with-computer failure in words.
+
+What is new:
+
+- 0.12.41 stopped failure notices closing themselves, and the drive on that published build showed the next fault: the
+  Settings card is drawn over the middle of the window, so the notice underneath it read "start wi ... (os error 21)" -
+  half the sentence hidden, and the half that showed was the system's own error number. With a card open the notice now
+  sits at the top left, where nothing is drawn over it.
+- The start-with-computer reason says "the system would not take the setting" instead of the raw error, which goes to the
+  log. It is the same rule the other reasons follow: what a person reads is a sentence, what a maintainer reads is the log.
+
+What was and was not run:
+
+- The drive for this build has not been run yet at the time this cut was made; the page is updated with what it showed once
+  it has run.
+- The placement change touches every notice drawn while a card is open, which is the same window state the sign-in card
+  uses; the sign-in card draws the notice inside the form as well, so it is not affected.
+
 Kokogram 0.12.41 keeps a notice that says something did not happen until it is dismissed.
 
 What is new:
