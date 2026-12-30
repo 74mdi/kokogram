@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askRefusal, PRIVACY_OFF, privacyLine, reverted, saveRefusal } from './privacy';
+import { askRefusal, deviceOnly, PRIVACY_OFF, privacyLine, reverted, saveRefusal } from './privacy';
 
 describe('the privacy switches', () => {
   it("never draw a failed ask as the account's answer", () => {
@@ -29,5 +29,10 @@ describe('the privacy switches', () => {
     const back = reverted(before);
     expect(back).toEqual(before);
     expect(back).not.toBe(before);
+  });
+
+  it('says an appearance change stayed on this device, in the desktop\'s words', () => {
+    expect(deviceOnly(new Error('the server could not be reached'))).toBe('this change is on this device only: the server could not be reached');
+    expect(deviceOnly('nonsense')).toBe('this change is on this device only: the server could not be reached');
   });
 });

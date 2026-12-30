@@ -165,6 +165,7 @@
     </div>
 
     <p class="note">Saved on your account so your other devices follow. Only these three choices are stored, never messages.</p>
+    {#if store.appearanceError}<p class="note" role="alert">{store.appearanceError}</p>{/if}
 
     <h3 class="group">Privacy</h3>
     <div class="field">

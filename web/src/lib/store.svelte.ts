@@ -5,7 +5,7 @@ import { ApiError, serverBase } from './api';
 import type { LinkState } from './connection';
 import { Engine, type EngineEvent } from './engine';
 
-import { askRefusal, PRIVACY_OFF, reverted, saveRefusal, type Privacy } from './privacy';
+import { askRefusal, deviceOnly, PRIVACY_OFF, reverted, saveRefusal, type Privacy } from './privacy';
 import { initCrypto, type Img } from './e2e';
 import { openStore, type Msg, type OutRow } from './idb';
 import { NOTIFY_KEY, loadNotify, noteSupported, noteWanted, notifyText, saveNotify, showNote, type NotifyPrefs } from './notify';
@@ -70,6 +70,8 @@ class Store {
   /** Whether the switches came from the account, and why they did not. */
   privacyKnown = $state(false);
   privacyError = $state<string | null>(null);
+  /** An appearance change the account did not take. The line under those controls promises the other devices follow. */
+  appearanceError = $state<string | null>(null);
   /** Alerts from a background tab: on or off, and whether they carry the sender and the message. */
   notifyPrefs = $state<NotifyPrefs>(loadNotify(typeof localStorage === 'undefined' ? null : localStorage.getItem(NOTIFY_KEY)));
   /** A new account has not yet said it saved its recovery phrase, so the app shows it first. */
@@ -186,11 +188,18 @@ class Store {
     await this.refreshBlocked();
     await this.refreshPrivacy();
     await this.checkOtherDevices();
-    setPusher((u) => void e.api.appearancePut(u).catch(() => {}));
+    // The answer is kept: the line under those controls says the change is saved on the account, so a push that did not
+    // land has to say it stayed here.
+    setPusher((u) =>
+      void e.api
+        .appearancePut(u)
+        .then(() => { this.appearanceError = null; })
+        .catch((err) => { this.appearanceError = deviceOnly(err); }),
+    );
     try {
       const r = (await e.api.appearanceGet()).appearance;
       if (r) adopt(r);
-      else if (!isDefault(ui)) void e.api.appearancePut({ ...ui }).catch(() => {});
+      else if (!isDefault(ui)) void e.api.appearancePut({ ...ui }).then(() => { this.appearanceError = null; }).catch((err) => { this.appearanceError = deviceOnly(err); });
     } catch {
       /* offline: the local look stays */
     }

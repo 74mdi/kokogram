@@ -22,3 +22,6 @@ export const saveRefusal = (e: unknown): string => 'these settings did not chang
 
 /** The switches go back to what the account still has when a save did not take. */
 export const reverted = (before: Privacy): Privacy => ({ ...before });
+
+/** An appearance change the account did not take. The line under those controls promises the other devices follow. */
+export const deviceOnly = (e: unknown): string => 'this change is on this device only: ' + reason(e);
