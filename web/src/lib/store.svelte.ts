@@ -61,6 +61,8 @@ class Store {
   keyChanged = $state<string | null>(null);
   /** People you have blocked. The server refuses their messages either way; this is the UI's copy. */
   blocked = $state<string[]>([]);
+  /** Why the blocked list is not known, when asking failed. Null once an answer has arrived. */
+  blockedError = $state<string | null>(null);
   /** Alerts from a background tab: on or off, and whether they carry the sender and the message. */
   notifyPrefs = $state<NotifyPrefs>(loadNotify(typeof localStorage === 'undefined' ? null : localStorage.getItem(NOTIFY_KEY)));
   /** A new account has not yet said it saved its recovery phrase, so the app shows it first. */
@@ -466,8 +468,11 @@ class Store {
   async refreshBlocked(): Promise<void> {
     try {
       this.blocked = await this.client.blocked();
-    } catch {
-      /* offline: keep what we had */
+      this.blockedError = null;
+    } catch (e) {
+      // Keep what we had, and say that it is old: an empty list would claim nobody is blocked, which is a fact about
+      // the account that a failed ask never established.
+      this.blockedError = 'could not ask the server who is blocked: ' + (e instanceof ApiError ? e.message : e instanceof Error ? e.message : 'the server could not be reached');
     }
   }
 

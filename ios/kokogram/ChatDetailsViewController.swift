@@ -24,7 +24,14 @@ final class ChatDetailsViewController: UITableViewController {
 
     /// Only a person can be blocked; a group is left alone.
     private var canBlock: Bool { chat.kind == "dm" }
-    private var blocked: Bool { canBlock && (Core.shared.core?.blocked().contains(chat.peer) ?? false) }
+    /// The blocked list, and whether asking for it failed. A failed ask is not "not blocked": the switch says it could
+    /// not check instead of sitting off as if it had asked and been told no.
+    private var blockedCheck: (blocked: Bool, failed: Bool) {
+        guard canBlock, let core = Core.shared.core else { return (false, false) }
+        do { return (try core.blocked().contains(chat.peer), false) }
+        catch { return (false, true) }
+    }
+    private var blocked: Bool { blockedCheck.blocked }
 
     /// Sections: 0 safety numbers (not for the note to self), then switches, then accept.
     override func numberOfSections(in tableView: UITableView) -> Int { hasNumbers ? 3 : 1 }
@@ -73,7 +80,11 @@ final class ChatDetailsViewController: UITableViewController {
             sw.tag = ip.row
             sw.isOn = ip.row == 3 ? blocked : [chat.pinned, chat.muted, chat.archived][ip.row]
             sw.addTarget(self, action: #selector(flip(_:)), for: .valueChanged)
-            cell.textLabel?.text = ip.row == 3 ? "blocked" : ["pinned", "muted", "archived"][ip.row]
+            if ip.row == 3 {
+                cell.textLabel?.text = blockedCheck.failed ? "blocked (could not ask the server)" : "blocked"
+            } else {
+                cell.textLabel?.text = ["pinned", "muted", "archived"][ip.row]
+            }
             cell.accessoryView = sw
             cell.selectionStyle = .none
         default:

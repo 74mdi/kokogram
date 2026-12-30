@@ -107,7 +107,14 @@ fun ChatSheet(m: Model, chat: FfiChat) {
         Toggle("muted", chat.muted) { m.setFlag(chat.id, muted = it) }
         Toggle("archived", chat.archived) { m.setFlag(chat.id, archived = it) }
         if (chat.kind == "dm") {
-            BlockAction(chat.peer, chat.peer in m.blocked) { m.setBlocked(chat.peer, it) }
+            val why = m.blockedError
+            if (why != null) {
+                // The list is unknown, so the action cannot say "block" or "unblock" about this person. It says why
+                // instead of guessing in either direction.
+                Text(why, color = Kokogram.colors.danger, style = KokogramType.xs, modifier = Modifier.padding(vertical = 4.dp))
+            } else {
+                BlockAction(chat.peer, chat.peer in m.blocked) { m.setBlocked(chat.peer, it) }
+            }
         }
     }
 }

@@ -541,10 +541,10 @@ net! {
         Ok(self.core.unblock(&username).await?)
     }
 
-    fn blocked(&self) -> Vec<String> {
-        // The mobile surface still takes a plain list; a failed fetch shows as empty there, which is the same defect the
-        // desktop had and is on the list to fix when the mobile client is next opened.
-        self.core.blocked().await.unwrap_or_default()
+    /// The people this account has blocked. The failure crosses the boundary instead of being flattened into an empty
+    /// list: an empty list is a fact about the account, and a server that could not be reached is not that fact.
+    fn blocked(&self) -> Result<Vec<String>, FfiError> {
+        Ok(self.core.blocked().await?)
     }
 
     fn devices(&self) -> Result<Vec<FfiDevice>, FfiError> {

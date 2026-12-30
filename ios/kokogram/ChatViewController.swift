@@ -249,7 +249,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private func refreshBlock() {
         guard editId == nil, replyTo == nil else { return }
         guard let chat = Core.shared.core?.state()?.chats.first(where: { $0.id == chatId }), chat.kind == "dm" else { return }
-        let blocked = Core.shared.core?.blocked().contains(chat.peer) ?? false
+        // A failed ask leaves the composer open: the server refuses a blocked person's messages anyway, and closing the
+        // composer on a guess is worse than letting the server be the one to say no.
+        let blocked = (try? Core.shared.core?.blocked())?.contains(chat.peer) ?? false
         input.isEnabled = !blocked
         // Same rule for the picture button: a blocked person cannot reach you, so a picture to them goes nowhere.
         pictureButton.isEnabled = PictureSend.canOffer(hasChat: true, blocked: blocked)

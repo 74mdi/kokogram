@@ -1331,7 +1331,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_block() != 26967.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_blocked() != 40126.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_blocked() != 33203.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_cached() != 27305.toShort()) {
@@ -2241,6 +2241,10 @@ public interface KokogramCoreInterface {
     
     suspend fun `block`(`username`: kotlin.String)
     
+    /**
+     * The people this account has blocked. The failure crosses the boundary instead of being flattened into an empty
+     * list: an empty list is a fact about the account, and a server that could not be reached is not that fact.
+     */
     suspend fun `blocked`(): List<kotlin.String>
     
     /**
@@ -2623,6 +2627,11 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     }
 
     
+    /**
+     * The people this account has blocked. The failure crosses the boundary instead of being flattened into an empty
+     * list: an empty list is a fact about the account, and a server that could not be reached is not that fact.
+     */
+    @Throws(FfiException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `blocked`() : List<kotlin.String> {
         return uniffiRustCallAsync(
@@ -2638,7 +2647,7 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
         // lift function
         { FfiConverterSequenceString.lift(it) },
         // Error FFI converter
-        UniffiNullRustCallStatusErrorHandler,
+        FfiException.ErrorHandler,
     )
     }
 

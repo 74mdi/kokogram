@@ -1796,3 +1796,20 @@ devices follow". A failed push left that promise standing with nothing behind it
 The answer is now kept: Msg::AppearanceSet shows "this change is on this device only: <reason>" under the Appearance
 section when the account did not take it, and clears when a later change goes through. The change itself is still applied
 locally, which is true and useful; what is no longer silent is that the other devices do not have it.
+The blocked list's failure now crosses the ffi boundary. `KokogramCore::blocked` returned a plain list and flattened the
+failure to empty there, so every client that read it told the same confident lie the desktop had just stopped telling:
+Android drew the chat action as "block alice" and left the composer open, iOS did the same through two call sites, and the
+web client kept an old list and said nothing. It now returns the failure, the Kotlin bindings are regenerated (the method
+carries `@Throws(FfiException)` and its api checksum moved 40126 -> 33203), and each client says it could not ask instead
+of answering:
+
+- Android: `Model.blockedError` is set by `loadBlocked` on a failed ask, and the chat sheet shows the reason in place of a
+  block/unblock action that would have been a guess. `compileDebugKotlin` passes with the regenerated bindings.
+- iOS: `blockedCheck` returns (blocked, failed); the details switch reads "blocked (could not ask the server)" when the ask
+  failed, and the chat composer stays open on a failed ask because the server refuses a blocked person's messages anyway.
+  The Swift side is compile-unverified: there is no Xcode here, and the bindings are generated in CI.
+- Web: `blockedError` is set in `refreshBlocked`, and the profile card shows it in place of the "you blocked them" /
+  "blocking stops their messages" claim. The web build is unverified here because `npm run build` needs the wasm crypto
+  step, which failed in this sandbox; the change is type-checked by inspection only.
+
+The desktop card keeps its three states from 0.12.32; this change is the same three states reaching the other clients.

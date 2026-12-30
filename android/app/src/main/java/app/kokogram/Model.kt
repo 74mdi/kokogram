@@ -84,6 +84,8 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
     /** Whose key changed and has not been accepted yet. */
     var keyChanged by mutableStateOf<String?>(null)
     var blocked by mutableStateOf<List<String>>(emptyList())
+    /** Why the blocked list is not known, when the ask failed. Null once an answer has arrived. */
+    var blockedError by mutableStateOf<String?>(null)
     private var presenceTick by mutableStateOf(0)
     private var unreadTick by mutableStateOf(0)
     /** Bumped to ask the composer to take focus (and so raise the keyboard) again. */
@@ -343,10 +345,21 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
 
     fun setBlocked(name: String, on: Boolean) = act {
         if (on) core.block(name) else core.unblock(name)
-        blocked = core.blocked()
+        loadBlocked()
     }
 
-    suspend fun loadBlocked() { blocked = core.blocked() }
+    /** Asks the server who is blocked. A failed ask is kept as a reason, not as an empty list: "nobody blocked" is a
+     *  claim about the account, and a server that could not be reached is not the same fact. */
+    suspend fun loadBlocked() {
+        try {
+            blocked = core.blocked()
+            blockedError = null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            blockedError = "could not ask the server who is blocked: " + (clean(e) ?: "the server could not be reached")
+        }
+    }
 
     fun acceptKeyChange(name: String) { core.acceptKeyChange(name); keyChanged = null; notice = null }
 

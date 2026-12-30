@@ -19,9 +19,13 @@
         {store.isBlocked(user) ? 'Unblock @' + user : 'Block @' + user}
       </button>
       <p class="note">
-        {store.isBlocked(user)
-          ? 'Their messages are refused by the server while they are blocked. Unblocking lets them through again.'
-          : 'Blocking stops their messages reaching you. You can undo it here whenever you want.'}
+        {#if store.blockedError}
+          {store.blockedError}
+        {:else if store.isBlocked(user)}
+          Their messages are refused by the server while they are blocked. Unblocking lets them through again.
+        {:else}
+          Blocking stops their messages reaching you. You can undo it here whenever you want.
+        {/if}
       </p>
     </div>
   </dialog>
