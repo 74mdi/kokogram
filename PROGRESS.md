@@ -1976,3 +1976,9 @@ stay on the page it was written for: it rides along into every later release unt
 been fixing the page and leaving the file, which put 0.12.37's, 0.12.38's and 0.12.39's "not run yet" lines onto 0.12.40's
 page. The file is corrected now for those three and for 0.12.40, and the pages were rebuilt from it, so what a person reads
 on any of them is what was actually run.
+
+The failed-revoke sentence is proven too, on the same published 0.12.40 (marker "proof 10:55:33 shipped-0.12.40"): with the
+server stopped and the card reopened so its devices ask fails too, pressing revoke leaves both devices listed and adds
+"that device was not revoked: the server could not be reached" under them. The first attempt clicked three y positions that
+were all above the link - the card had grown by the sentence above the switches - and the frames showed nothing had been
+pressed, which is how the coordinates were found rather than assumed.

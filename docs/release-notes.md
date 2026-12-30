@@ -16,8 +16,10 @@ What was and was not run:
   "proof 10:49:40 shipped-0.12.40": the card lists "unknown device" with "revoke" and "desktop (this device)"; pressing
   revoke leaves only "desktop (this device)", with no row behind it and no sentence. The second witness is the revoked
   device's own token, which answers "not signed in" afterwards - the device really went.
-- The failed-revoke sentence ("that device was not revoked: <reason>") is not proven by that drive: it needs the server
-  stopped between opening the card and pressing revoke, which is its own drive.
+- The failed-revoke sentence was proven the same way, in a second drive on the same published binary (marker
+  "proof 10:55:33 shipped-0.12.40"): the server is stopped, /healthz confirmed down, the card reopened and its devices ask
+  fails, and pressing revoke on "unknown device" leaves both devices listed with "that device was not revoked: the server
+  could not be reached" under them.
 
 Kokogram 0.12.39 keeps the reason a message did not leave the composer with the message.
 
