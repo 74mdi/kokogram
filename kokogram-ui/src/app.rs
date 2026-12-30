@@ -1374,13 +1374,14 @@ impl App {
                 return Task::perform(set_avatar(core, path), Msg::AvatarSet);
             }
             Msg::AvatarSet(r) => {
-                // The card says "Your chats get it, and your other devices". A failure used to go to the notice, which
-                // closes itself, leaving that sentence standing with nothing behind it.
+                // What can fail here is reading the file, not reaching the account: the avatar goes into the outbox per
+                // chat and is carried when the server is back, which is why the line under the row can promise the other
+                // devices without an answer. A path that is not a picture is the failure this arm actually sees.
                 self.avatar_error = match r {
                     Ok(()) => None,
                     Err(e) => {
                         eprintln!("set_avatar: {e}");
-                        Some(format!("this picture is not on your account yet: {}", plain_reason(&e)))
+                        Some(format!("that picture was not set: {}", plain_reason(&e)))
                     }
                 };
             }

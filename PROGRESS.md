@@ -1837,3 +1837,15 @@ section, and the drive's frame of the picture row showed nothing at all because 
 The row and its reason are now one column, so a failed set or remove says so directly under the picture field. Found by
 running the picture drive against the shipped binary rather than by reading the diff: the typed path was in the field
 (/tmp/desk-pic34b/shipped-2a-typed.png), the field cleared after "set", and no sentence was visible anywhere in the view.
+Correction, and it matters more than the change it corrects: the profile picture is NOT the fifth instance. `set_avatar`
+stores the picture locally and calls `sync_avatar`, which puts it in the outbox per chat (`self.queue(chat, "avatar", ...)`),
+the same queue that carries messages. So a picture set with the server down is queued and sent when the server is back, and
+the line "Your chats get it, and your other devices" is a claim about a delivery that is designed to happen later - not a
+promise with nothing behind it. The sentence added in 0.12.34/0.12.35 could never fire for a network failure, and the drive
+that failed to picture it was telling the truth: the field cleared, the picture was queued, and there was nothing to say.
+The arm now covers only what it can see, a file that could not be read ("that picture was not set: <reason>"), and the
+wording says that instead of claiming something about the account. The two cuts carry it; it is harmless there because it
+cannot fire for the network case at all.
+
+The lesson is the one from the earlier list: I called it the same shape from the call site without reading what the core
+does with the result. The read that would have settled it was `set_avatar`'s body, and it took one grep.
