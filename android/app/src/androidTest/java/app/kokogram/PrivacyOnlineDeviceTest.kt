@@ -1,0 +1,73 @@
+package app.kokogram
+
+import android.graphics.Bitmap
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.io.FileOutputStream
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The privacy switches on a phone, with the account answering: the three switches must show what the account has, which is
+ * typing indicators off, and the card must say nothing about failing to ask.
+ *
+ * The account is real (the server this job starts), the ask is the app's own, and the frame is taken from the device.
+ */
+@RunWith(AndroidJUnit4::class)
+class PrivacyOnlineDeviceTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private fun waitFor(what: String, timeout: Long = 40_000, cond: () -> Boolean) {
+        val until = System.currentTimeMillis() + timeout
+        while (System.currentTimeMillis() < until) {
+            if (cond()) return
+            Thread.sleep(100)
+        }
+        throw AssertionError("$what did not happen in ${timeout / 1000}s")
+    }
+
+    private fun shoot(name: String) {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val bmp: Bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        // The app's own files directory: the job reads frames with `run-as`, and adb cannot read external files on 11+.
+        val dir = ctx.filesDir.apply { mkdirs() }
+        FileOutputStream(File(dir, name)).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun theSwitchesShowWhatTheAccountHas() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val app = ctx.applicationContext as App
+        val server = InstrumentationRegistry.getArguments().getString("serverUrl") ?: "http://10.0.2.2:18090"
+        val name = "pv" + System.currentTimeMillis().toString().takeLast(7)
+
+        val m = Model(app)
+        m.signIn(server, name, "password123", register = true)
+        waitFor("sign-up to finish") { m.loggedIn && !m.busy }
+        m.confirmPhrase()
+        // The account says: presence on, receipts on, typing off.
+        runBlocking { m.core.settingsSet(true, true, false) }
+
+        rule.setContent { AppearanceSheet(m) }
+        waitFor("the switches to come from the account") { m.privacyKnown && m.privacyError == null }
+        rule.waitForIdle()
+        Thread.sleep(1500)
+        shoot("privacy-online.png")
+
+        // The frame is the evidence, but the state is asserted too so a blank card cannot pass as a drawn one.
+        rule.onNodeWithText("Send typing indicators").assertIsDisplayed()
+        rule.onNodeWithText("could not ask the server", substring = true).assertDoesNotExist()
+        if (!m.privacyKnown || m.privacyError != null || m.privacy.typing) {
+            throw AssertionError("the switches did not show the account's own values: known=${m.privacyKnown} error=${m.privacyError} typing=${m.privacy.typing}")
+        }
+        // Leave the session behind for the offline test, which runs in its own process with the server stopped.
+        app.store.save(server, name, m.core.sessionToken() ?: "")
+    }
+}

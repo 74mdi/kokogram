@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,6 +105,9 @@ fun AppearanceSheet(m: Model) {
     val close = { m.settingsOpen = false }
     // The OS can switch notifications off behind our back, so read it each time the sheet opens.
     val osAllowed = remember { NotificationManagerCompat.from(ctx).areNotificationsEnabled() }
+    val scope = rememberCoroutineScope()
+    // Opening the sheet asks the account which settings it has, the way the desktop card does.
+    LaunchedEffect(Unit) { m.loadPrivacy() }
 
     BackHandler(onBack = close)
     Column(Modifier.fillMaxSize().background(c.bg)) {
@@ -129,6 +133,18 @@ fun AppearanceSheet(m: Model) {
         Field("Accent color") { AccentPicker(m.accent) { m.setAppearance(ac = it) } }
         Field("Button and panel shape") { ShapeChips(m.shape) { m.setAppearance(sh = it) } }
         Label("Theme, accent and shape are saved on your account so your other devices follow, never messages.", KokogramType.xs, c.ink3, Modifier.padding(bottom = 4.dp))
+
+        Group("Privacy")
+        if (m.privacyError != null) {
+            Label(m.privacyError!!, KokogramType.sm, c.danger, Modifier.padding(bottom = 4.dp))
+            Chip("try again", false) { scope.launch { m.loadPrivacy() } }
+        } else if (!m.privacyKnown) {
+            Note("asking the server which settings this account has")
+        }
+        Toggle("Show when I am online", m.privacy.presence) { m.setPrivacy(0, it) }
+        Toggle("Send read receipts", m.privacy.readReceipts) { m.setPrivacy(1, it) }
+        Toggle("Send typing indicators", m.privacy.typing) { m.setPrivacy(2, it) }
+        Note("These sync across your devices. Turning them off hides you; you still see people who share theirs.")
 
         Group("Notifications")
         Toggle("Notify me about new messages", m.notifyOn) { m.changeNotify(it) }

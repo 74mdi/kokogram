@@ -86,6 +86,11 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
     var blocked by mutableStateOf<List<String>>(emptyList())
     /** Why the blocked list is not known, when the ask failed. Null once an answer has arrived. */
     var blockedError by mutableStateOf<String?>(null)
+    /** The account's three privacy settings. Off until the account says otherwise, like the core's own gate. */
+    var privacy by mutableStateOf(FfiPrivacy(false, false, false))
+    /** Whether the switches came from the account, and why they did not. */
+    var privacyKnown by mutableStateOf(false)
+    var privacyError by mutableStateOf<String?>(null)
     private var presenceTick by mutableStateOf(0)
     private var unreadTick by mutableStateOf(0)
     /** Bumped to ask the composer to take focus (and so raise the keyboard) again. */
@@ -358,6 +363,42 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
             throw e
         } catch (e: Exception) {
             blockedError = "could not ask the server who is blocked: " + (clean(e) ?: "the server could not be reached")
+        }
+    }
+
+    /** Asks the account which settings it has. A failed ask says so; it never draws this phone's values as the account's. */
+    suspend fun loadPrivacy() {
+        privacyKnown = false
+        try {
+            privacy = core.settingsGet()
+            privacyError = null
+            privacyKnown = true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            privacyError = "could not ask the server which settings this account has: " + (clean(e) ?: "the server could not be reached")
+        }
+    }
+
+    /** Turns one switch: it moves at once, goes back if the account did not take it, and says why. */
+    fun setPrivacy(which: Int, on: Boolean) {
+        val before = privacy
+        val next = FfiPrivacy(
+            if (which == 0) on else before.presence,
+            if (which == 1) on else before.readReceipts,
+            if (which == 2) on else before.typing,
+        )
+        privacy = next
+        privacyError = null
+        viewModelScope.launch {
+            try {
+                core.settingsSet(next.presence, next.readReceipts, next.typing)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                privacy = before
+                privacyError = "these settings did not change: " + (clean(e) ?: "the server could not be reached")
+            }
         }
     }
 

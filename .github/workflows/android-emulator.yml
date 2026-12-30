@@ -71,6 +71,11 @@ jobs:
           # run-as, not adb pull: on Android 11+ adb cannot read the app's external files directory, so a picture written
           # there would exist on the device and read as missing here.
           adb exec-out run-as app.kokogram cat files/pin-sheet.png > "${{ runner.temp }}/screens/pin-sheet.png" || echo "no picture was taken"
+          # The privacy card, both halves: the account answering, and the server gone.
+          for f in privacy-online.png privacy-offline.png; do
+            adb exec-out run-as app.kokogram cat "files/$f" > "${{ runner.temp }}/screens/$f" 2>/dev/null || echo "no $f was taken"
+            test -s "${{ runner.temp }}/screens/$f" || rm -f "${{ runner.temp }}/screens/$f"
+          done
           test -s "${{ runner.temp }}/screens/pin-sheet.png" || rm -f "${{ runner.temp }}/screens/pin-sheet.png"
           adb exec-out run-as app.kokogram cat files/pin-sheet-error.txt > "${{ runner.temp }}/screens/pin-sheet-error.txt" 2>/dev/null || true
           test -s "${{ runner.temp }}/screens/pin-sheet-error.txt" && cat "${{ runner.temp }}/screens/pin-sheet-error.txt" || rm -f "${{ runner.temp }}/screens/pin-sheet-error.txt"
