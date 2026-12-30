@@ -45,6 +45,10 @@ class PrivacyOfflineDeviceTest {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val app = ctx.applicationContext as App
         val m = Model(app)
+        val restored = app.store.load()
+        File(ctx.filesDir, "session-check.txt").appendText(
+            "offline at start: " + (restored?.let { "server=${it.first} user=${it.second}" } ?: "none") + "\n",
+        )
         waitFor("the session to come back") { m.loggedIn }
 
         // The same call the sheet makes, made here so the frame is of a real failed ask rather than of a clock that never

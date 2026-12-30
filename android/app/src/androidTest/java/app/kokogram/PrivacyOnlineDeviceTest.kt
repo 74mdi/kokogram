@@ -64,6 +64,14 @@ class PrivacyOnlineDeviceTest {
         Thread.sleep(1500)
         shoot("privacy-online.png")
 
+        // What the store holds, in the app's own words. The offline half is supposed to restore this in a new process,
+        // and neither frame can say whether it was ever written: run 52770026230 kept the app installed and still had
+        // no session to restore, so the next run has to answer "saved, then lost" or "never saved".
+        val saved = app.store.load()
+        File(ctx.filesDir, "session-check.txt").writeText(
+            "online saved: " + (saved?.let { "server=${it.first} user=${it.second} token=${it.third.length} chars" } ?: "none") + "\n",
+        )
+
         // The frame is the evidence, but the state is asserted too so a blank card cannot pass as a drawn one.
         rule.onNodeWithText("Send typing indicators").assertIsDisplayed()
         rule.onNodeWithText("could not ask the server", substring = true).assertDoesNotExist()

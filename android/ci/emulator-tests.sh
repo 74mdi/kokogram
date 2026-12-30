@@ -35,6 +35,19 @@ pull_frame() {
   fi
 }
 
+# pull_text <name>: a short note the tests write, pulled the same way a frame is, so the job can say what the app's own
+# store held in each half instead of guessing why a session did not come back.
+pull_text() {
+  local name="$1"
+  if adb exec-out run-as app.kokogram cat "files/$name" > "$SHOTS/$name" 2>/dev/null && [ -s "$SHOTS/$name" ] \
+     && ! head -c 4 "$SHOTS/$name" | grep -q '^cat:'; then
+    echo "note $name: $(tr '\n' ' ' < "$SHOTS/$name")" | tee -a "$SHOTS/frames.txt"
+  else
+    rm -f "$SHOTS/$name"
+    echo "note $name not written" | tee -a "$SHOTS/frames.txt"
+  fi
+}
+
 adb wait-for-device
 booted=""
 for _ in $(seq 1 60); do
@@ -79,10 +92,12 @@ if ! ./gradlew connectedDebugAndroidTest --no-daemon "$LEAVE" -Pandroid.testInst
   # A half that failed still shows what it drew: pull before the exit takes the device away.
   pull_frame pin-sheet.png
   pull_frame privacy-online.png
+  pull_text session-check.txt
   exit 1
 fi
 pull_frame pin-sheet.png
 pull_frame privacy-online.png
+pull_text session-check.txt
 
 # The same card with the server gone: the switches must not be drawn as the account's, and the card must say it could
 # not ask. The online half above left a session on the device; this half runs in its own process, with the host's
@@ -101,7 +116,9 @@ if ! ./gradlew connectedDebugAndroidTest --no-daemon "$LEAVE" -Pandroid.testInst
   adb logcat -d -v brief 2>/dev/null | grep -Ei "kokogram|AndroidRuntime|FATAL|Compose" | tail -200 || true
   echo "::endgroup::"
   pull_frame privacy-offline.png
+  pull_text session-check.txt
   exit 1
 fi
 pull_frame privacy-offline.png
+pull_text session-check.txt
 echo "both halves of the privacy card ran"
