@@ -208,9 +208,10 @@ jobs:
             case "$r" in success|failure) ran=$((ran + 1)) ;; esac
           done
           echo "jobs that ran: $ran"
+          # Not a failure here: the next step decides, because a run where nothing ran still has to write the reason onto
+          # the release page before it fails. Exiting here is what left 0.12.34's page without the line.
           if [ "$ran" -eq 0 ]; then
-            echo "every job was skipped or cancelled, so this run proves nothing and is a failure"
-            exit 1
+            echo "nothing ran on this trigger"
           fi
       # On 0.12.31 this printed "compile=skipped tests=abandoned ipa=success", counted the IPA as the one job that ran,
       # and passed: a green verdict over a platform whose tests were cancelled. That is the verdict saying something it
@@ -229,9 +230,12 @@ jobs:
           fi
           if [ '${{ github.event_name }}' = 'workflow_dispatch' ] && [ '${{ inputs.package }}' = 'true' ]; then expected=no; fi
           echo "tests were due: $expected (tests=$tests ipa=$ipa)"
+          ran='${{ needs.compile.result }} ${{ needs.tests.result }} ${{ needs.ipa.result }}'
           if [ "$expected" = no ]; then
-            echo "the tests were not due on this trigger, so their absence says nothing"
-            exit 0
+            case "$ran" in
+              *success*|*failure*) echo "the tests were not due on this trigger, and something ran"; exit 0 ;;
+              *) echo "every job was skipped or cancelled, so this run proves nothing and is a failure"; exit 1 ;;
+            esac
           fi
           if [ "$tests" = success ]; then
             echo "the tests ran and passed"
@@ -241,7 +245,11 @@ jobs:
           case '${{ github.ref }}' in
             refs/tags/v*)
               tag='${{ github.ref_name }}'
-              line='The iOS tests did not run in this build: no macOS runner came. The IPA is built and unsigned, and nobody has installed it.'
+              # The line says only what is true of this build: an IPA that was not built cannot be named as built.
+              case "$ipa" in
+                success) line='The iOS tests did not run in this build: no macOS runner came. The IPA is built and unsigned, and nobody has installed it.' ;;
+                *) line='The iOS tests did not run in this build and no IPA was built: no macOS runner came.' ;;
+              esac
               # The release page is created by the release workflow, which may still be finishing: wait for it rather than
               # leaving the reason nowhere, because a line that only prints in a log is the same as no line at all.
               page=no

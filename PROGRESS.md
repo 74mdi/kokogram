@@ -1819,3 +1819,16 @@ devices." The sentence outlived the only word about it. Msg::AvatarSet now keeps
 "this picture is not on your account yet: <reason>" under the picture row, cleared when a later set or remove goes through.
 No unit test: the change is one message arm and one string, and the check is the build plus the drive on the shipped
 binary, not a test I would be inventing to have one.
+The new verdict had a hole that 0.12.34 found the first time it ran for real: the "nothing ran" check exited before the
+tests-due check, so on a tag where compile, tests and ipa were all cancelled the run went red at the first guard and the
+release page never got the line. The line was also unconditional about the IPA, so it would have said "The IPA is built and
+unsigned" on a build where no IPA existed - the same fault it was written to report. Both are fixed: the "nothing ran"
+verdict now happens at the end, after the reason is written, and the line has two forms, one naming the unsigned IPA when
+there is one and one saying plainly that no IPA was built when there is not. Watched in both directions again with the
+workflow's own step body: branch push with everything cancelled fails as "proves nothing" and writes nothing; tag with
+tests abandoned and no IPA fails and writes the no-IPA line; tag with tests abandoned and an IPA writes the IPA line; tag
+with tests passed exits 0.
+
+0.12.34 itself ran with the first version of that guard, so its page was given the line by hand
+("The iOS tests did not run in this build and no IPA was built: no macOS runner came."), and the next tag gets it
+automatically.
