@@ -2137,3 +2137,12 @@ untested platform is a failure", which is the guard doing its job rather than a 
 own (`gh run rerun 52807988137 --job 163462185158`): `the ios tests` passed at 18:43, and the run is now
 `completed success` with linux, android, ios/ipa, publish and ios/verdict green and ios/compile skipped by design. So the
 iOS tests did run for this tag in the end, and the first verdict was right to refuse the cancelled one.
+
+0.12.48 is published and its run is green on the first attempt: tag v0.12.48 on commit 71a95cc, release
+https://github.com/74mdi/kokogram/releases/tag/v0.12.48 opening with the 0.12.48 section, android, linux, ios/tests,
+ios/ipa, publish and ios/verdict all success with ios/compile skipped by design. Published hashes from its own
+SHA256SUMS: AppImage 1f46cd6b283dad2c9739ad98680c762666d0803dc2a61132994b823fa349774d, APK
+fe47fab472e6d0d7789a4ef524d445a89d2020f74dc4338ca20aa1f0f7d8cd6e, ipa
+332157b2e33615596c36059b05fd20c760ce75536c5c36fcca06ada691588292. It carries the three web Settings fixes and replaces
+0.12.47 in the fold. Limits as the notes state them: the push control's failed-ask line is a guard not proved; iOS and
+Android are unchanged in this version; the web Settings screen is not claimed finished.
