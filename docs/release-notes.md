@@ -1,3 +1,38 @@
+Kokogram 0.12.48 stops the web Settings screen from answering questions it could not ask.
+
+What is new:
+
+- The Devices section used to fill itself from a request whose failure was dropped. A browser that could not reach the
+  server drew an empty list under the sentence about keys - the screen saying this account has one device, which it had
+  never asked. It draws one of three states now: the devices, "could not ask the server which devices this account has:
+  <reason>" with "try again", or "asking the server which devices this account has" while the ask is out.
+- The push control had the same shape, and gets the same three states with "could not ask this browser whether alerts are
+  on: <reason>" and "try again".
+- Both panels that look people up - the new-chat panel and "add someone" in a group - dropped their failures too, so an
+  unreachable server read as "No users match", and the hits from the last successful search stayed on screen for Enter to
+  act on. The failure is a line now, in the place the results would have been, with "try again"; the stale hits are
+  cleared, so nothing can be acted on that the screen has not just found.
+
+What was and was not run:
+
+- Proven in Chrome against the built client at 6663cd5, with the server killed and the page reloaded so the asks really
+  fail: the Devices section reading "could not ask the server which devices this account has: Can't reach the server."
+  with "try again" and no device list under it (/tmp/desk-web48-3-devices-failed.png), and the New chat panel with a name
+  typed reading "could not look up people: Can't reach the server." with "try again" and no "No users match."
+  (/tmp/desk-web48-4-search-failed.png). With the server answering, the same section lists the device with its last
+  active date.
+- `npm run check` reports 0 errors and 0 warnings, and the web suite passes: 22 files, 93 tests.
+- The push control's failed-ask state is a guard, not a proof: `pushEnabled()` asks the browser rather than the server and
+  answers false in an ordinary browser, so the line appears only when the platform itself rejects. Two attempts to make it
+  reject in the drive (a service worker registry that never becomes ready, a `getSubscription` that throws) did not
+  reproduce it, and the frame therefore shows the ordinary "Turn on" with nothing claimed about it.
+- The group member count was checked as a neighbouring case and is not stale: it reads from the chat object, which the
+  add and remove calls refresh.
+- Where the web Settings work stands: the privacy switches shipped in 0.12.45, these three places are fixed here, and the
+  screen is not claimed to be finished - the sections that ask the server are the ones that needed this treatment, and
+  this is the list of the ones found so far.
+- iOS and Android are unchanged in this version.
+
 Kokogram 0.12.47 photographs the pin switch, and gives the iPhone the privacy switches.
 
 What is new:
