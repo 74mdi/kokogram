@@ -1480,6 +1480,11 @@ impl App {
                 if opening_settings {
                     self.name_in = self.core.my_display_name().unwrap_or_default();
                     self.name_note = None;
+                    // Opening the card asks again, so what the last ask ended in is not the state of this one: without
+                    // this, a card opened after a failed ask went on showing that failure while a fresh ask was in the
+                    // air, which is the same lie in the other direction.
+                    self.blocked_known = false;
+                    self.blocked_ask_error = None;
                     let core = self.core.clone();
                     let core2 = self.core.clone();
                     let core3 = self.core.clone();
@@ -2918,14 +2923,10 @@ impl App {
             // app answering a question it never got an answer to.
             match blocked_line(self.blocked_known, self.blocked_ask_error.as_deref(), &self.blocked) {
                 BlockedLine::Failed(why) => {
-                    bc = bc.push(
-                        row![
-                            text(why).size(TEXT_SM).color(p.danger),
-                            button(text("try again").size(TEXT_SM).color(p.accent)).on_press(Msg::BlockedRetry).padding([2.0, SPACE_2]).style(move |_, st| btn_style(p, false, false, r_sm(), st)),
-                        ]
-                        .spacing(SPACE_2)
-                        .align_y(iced::Center),
-                    );
+                    // The sentence gets the whole width and the action sits under it: on one row the reason pushed
+                    // "try again" past the card's edge, so the way to recover was the part that was cut off.
+                    bc = bc.push(text(why).size(TEXT_SM).color(p.danger).width(Fill));
+                    bc = bc.push(button(text("try again").size(TEXT_SM).color(p.accent)).on_press(Msg::BlockedRetry).padding([2.0, SPACE_2]).style(move |_, st| btn_style(p, false, false, r_sm(), st)));
                 }
                 BlockedLine::Asking => bc = bc.push(text("asking the server who is blocked").size(TEXT_SM).color(p.ink3)),
                 BlockedLine::Empty => bc = bc.push(text("nobody blocked").size(TEXT_SM).color(p.ink3)),
