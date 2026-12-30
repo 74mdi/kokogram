@@ -13,8 +13,12 @@ What is new:
 
 What was and was not run:
 
-- The drive for this build has not been run yet at the time this cut was made; the page is updated with what it showed once
-  it has run.
+- Proven on the published AppImage from this build: sha256
+  740d3944bec0d267fa9c803fdab07270a826a1ea3dd01a74196c9fbb36cf6dad, verified against the release's SHA256SUMS, the
+  running process confirmed as the AppImage's own extracted binary, marker "proof 12:19:47 shipped-0.12.44" typed into the
+  app's window. With the server stopped and /healthz confirmed down, the delete-account card stays up with the username still
+  in its field and "the account was not deleted: the server could not be reached" in the card, and it is still there
+  fourteen seconds later.
 - The sentences are `action_refusal`, tested: the server's own words survive, a URL and "os error" do not.
 
 Kokogram 0.12.43 puts a notice in the strip beside an open card, and draws it above the card.
