@@ -2106,3 +2106,17 @@ bindings generated here with uniffi-bindgen, not guessed, and the compile job on
 frame of the iOS switches exists: there is no macOS or simulator on this box, and no device test drives them. Also worth
 recording: iOS was never contradicting the account - the gate is in the core, which refuses receipts and typing unless
 the account allows them - so what iOS lacked was a way to see and change the values, not obedience to them.
+
+The web Settings screen had three places where a failed ask drew as an answer, and they are fixed. The Devices list was
+filled by a promise whose rejection was dropped, so a browser that could not reach the server drew an empty Devices
+section under the sentence about keys - the screen saying the account has one device, which it had never asked. The push
+control had the same shape. Both now draw one of three states: the answer, "could not ask ...: <reason>" with "try again",
+or "asking ..." while the ask is out. The two user-search panels (new chat and add someone) dropped their failures too,
+so an unreachable server read as "No users match" and the previous hits stayed on screen for Enter to act on; the line
+now sits where the results would have been, the stale hits are cleared, and the same search can be asked again. Frames:
+/tmp/desk-web48-3-devices-failed.png (the devices section saying it could not ask, with no list under it) and
+/tmp/desk-web48-4-search-failed.png (the New chat panel saying it could not look up people, with "try again" and no
+"No users match"). Both from the built client at 6663cd5, driven in Chrome with the server killed and the page reloaded.
+The push line is a guard, not a proof: `pushEnabled()` asks the browser and returns false without throwing in a normal
+browser, and two attempts to make the platform reject (serviceWorker.ready, getSubscription) did not reproduce it, so the
+frame shows the ordinary "Turn on" and the caveat is stated rather than papered over.
