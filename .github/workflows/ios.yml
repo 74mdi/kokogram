@@ -191,6 +191,10 @@ jobs:
     needs: [compile, tests, ipa]
     if: always()
     runs-on: ubuntu-latest
+    # The release page has to carry the reason when the tests did not run, so this job can edit it.
+    permissions: { contents: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: did anything actually run
         run: |
@@ -208,3 +212,54 @@ jobs:
             echo "every job was skipped or cancelled, so this run proves nothing and is a failure"
             exit 1
           fi
+      # On 0.12.31 this printed "compile=skipped tests=abandoned ipa=success", counted the IPA as the one job that ran,
+      # and passed: a green verdict over a platform whose tests were cancelled. That is the verdict saying something it
+      # does not know, which is the same fault the blocked card had. The tests are due on a tag, a pull request, the
+      # nightly and a hand run that did not ask for the app; they are not due on a push to a branch, where only the
+      # compile runs by design. When they are due and did not run, this fails - and on a tag it also writes the reason
+      # onto the release page, because the release still publishes.
+      - name: the tests were due and did not run
+        run: |
+          set -euo pipefail
+          tests='${{ needs.tests.result }}'
+          ipa='${{ needs.ipa.result }}'
+          expected=yes
+          if [ '${{ github.event_name }}' = 'push' ] && [ '${{ github.ref }}' != 'refs/tags/v' ]; then
+            case '${{ github.ref }}' in refs/tags/v*) ;; *) expected=no ;; esac
+          fi
+          if [ '${{ github.event_name }}' = 'workflow_dispatch' ] && [ '${{ inputs.package }}' = 'true' ]; then expected=no; fi
+          echo "tests were due: $expected (tests=$tests ipa=$ipa)"
+          if [ "$expected" = no ]; then
+            echo "the tests were not due on this trigger, so their absence says nothing"
+            exit 0
+          fi
+          if [ "$tests" = success ]; then
+            echo "the tests ran and passed"
+            exit 0
+          fi
+          echo "the ios tests were due and did not run (tests=$tests): a verdict over an untested platform is a failure"
+          case '${{ github.ref }}' in
+            refs/tags/v*)
+              tag='${{ github.ref_name }}'
+              line='The iOS tests did not run in this build: no macOS runner came. The IPA is built and unsigned, and nobody has installed it.'
+              # The release page is created by the release workflow, which may still be finishing: wait for it rather than
+              # leaving the reason nowhere, because a line that only prints in a log is the same as no line at all.
+              page=no
+              for _ in $(seq 1 15); do
+                if gh release view "$tag" --json body -q .body > body.md 2>/dev/null; then page=yes; break; fi
+                sleep 20
+              done
+              if [ "$page" = no ]; then
+                echo "no release page for $tag after five minutes: the reason could not be written onto it"
+                exit 1
+              fi
+              if ! grep -qxF "$line" body.md; then
+                { cat body.md; printf '\n%s\n' "$line"; } > body2.md
+                gh release edit "$tag" --notes-file body2.md
+                echo "wrote the reason onto the $tag release page"
+              else
+                echo "the release page already carries the reason"
+              fi
+              ;;
+          esac
+          exit 1

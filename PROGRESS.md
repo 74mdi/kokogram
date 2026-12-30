@@ -1750,3 +1750,15 @@ Re-proven on the dev binary before the cut (/tmp/desk-bkl-dev, marker MARK "proo
 "could not ask the server who is blocked: the server could not be reached" with "try again" fully inside the card and alice
 still listed; hung reads "asking the server who is blocked"; SIGCONT fills the same open dialog with alice and unblock and
 the sentence goes away.
+The ios verdict passed on 0.12.31 over an untested platform: "compile=skipped tests=abandoned ipa=success / jobs that
+ran: 1" - it counted the IPA as the job that ran and never looked at the tests, so a cancelled test job could not make the
+verdict say anything. The verdict now works out whether the tests were due on that trigger (a tag, a pull request, the
+nightly, a hand run that did not ask for the packaged app; a push to a branch compiles only by design) and fails when they
+were due and did not run. On a tag it also waits for the release page and writes one line onto it: "The iOS tests did not
+run in this build: no macOS runner came. The IPA is built and unsigned, and nobody has installed it." Publish is
+unchanged - releases keep coming - so the red run and the line on the page are what carry the gap.
+
+The verdict's shell was watched in both directions before committing, with the workflow's own step body run against fixed
+inputs: push to a branch with tests skipped exits 0, a tag with tests abandoned exits 1 and writes the line once (a second
+run finds it there and does not write it again), a tag with tests passed exits 0, a hand run and a nightly with tests
+cancelled both exit 1.
