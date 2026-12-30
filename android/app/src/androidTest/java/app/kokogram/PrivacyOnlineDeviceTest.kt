@@ -69,7 +69,8 @@ class PrivacyOnlineDeviceTest {
         // no session to restore, so the next run has to answer "saved, then lost" or "never saved".
         val saved = app.store.load()
         File(ctx.filesDir, "session-check.txt").writeText(
-            "online saved: " + (saved?.let { "server=${it.first} user=${it.second} token=${it.third.length} chars" } ?: "none") + "\n",
+            "online saved: " + (saved?.let { "server=${it.first} user=${it.second} token=${it.third.length} chars" } ?: "none") +
+                " reread=" + (if (app.store.load() != null) "present" else "none") + "\n",
         )
 
         // The frame is the evidence, but the state is asserted too so a blank card cannot pass as a drawn one.
