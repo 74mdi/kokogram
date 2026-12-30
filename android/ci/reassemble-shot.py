@@ -12,9 +12,12 @@ import base64
 import re
 import sys
 
-BEGIN = re.compile(r"kokogram-shot: b64 begin (\d+) (\d+)")
-CHUNK = re.compile(r"kokogram-shot: b64 (\d+)/(\d+) ([A-Za-z0-9+/=]+)")
-END = re.compile(r"kokogram-shot: b64 end")
+# Tolerant of the logcat format, because the same lines look different in brief ("I/kokogram-shot( 1234): b64 ..."),
+# threadtime ("... I kokogram-shot: b64 ...") and raw. A regex tied to one of them reads every line as absent and
+# reports "the test never emitted a picture" for a picture that is right there in the file.
+BEGIN = re.compile(r"kokogram-shot.*?b64 begin (\d+) (\d+)")
+CHUNK = re.compile(r"kokogram-shot.*?b64 (\d+)/(\d+) ([A-Za-z0-9+/=]+)")
+END = re.compile(r"kokogram-shot.*?b64 end")
 
 
 def main() -> int:

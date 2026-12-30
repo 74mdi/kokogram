@@ -50,6 +50,24 @@ pull_text() {
   fi
 }
 
+# rebuild_pin_shot: put the pin test's picture back together from logcat.
+#
+# It cannot be pulled from the device: the suite runs under AndroidX Test Orchestrator with clearPackageData=true, which
+# wipes the app's data before every test, so the file the pin test wrote is gone by the time the run ends. Run
+# 52801189580 is the evidence - the capture did not fail (it wrote no error file) and the pull still found nothing. The
+# test streams the same bytes through logcat, and android/ci/reassemble-shot.py refuses a picture that is not whole.
+rebuild_pin_shot() {
+  adb logcat -d -s kokogram-shot:I > "$SHOTS/pin-sheet-logcat.txt" 2>/dev/null || true
+  if python3 android/ci/reassemble-shot.py "$SHOTS/pin-sheet-logcat.txt" "$SHOTS/pin-sheet.png" > "$SHOTS/pin-sheet-rebuild.txt" 2>&1; then
+    local keep=()
+    for f in ${missing_frames[@]+"${missing_frames[@]}"}; do [ "$f" = "pin-sheet.png" ] || keep+=("$f"); done
+    missing_frames=(${keep[@]+"${keep[@]}"})
+    echo "frame pin-sheet.png taken ($(wc -c < "$SHOTS/pin-sheet.png") bytes, rebuilt from logcat)" | tee -a "$SHOTS/frames.txt"
+  else
+    echo "frame pin-sheet.png not taken (logcat did not carry a whole picture: $(tr '\n' ' ' < "$SHOTS/pin-sheet-rebuild.txt" | head -c 200))" | tee -a "$SHOTS/frames.txt"
+  fi
+}
+
 adb wait-for-device
 booted=""
 for _ in $(seq 1 60); do
@@ -71,6 +89,9 @@ echo "emulator booted"
 # still fails its test, and the crash file is still pulled.
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell settings put secure anr_show_background 0 || true
+# The pin test sends its picture through logcat, so the buffer starts empty: boot noise would otherwise be able to
+# evict the lines before the run ends.
+adb logcat -c || true
 
 cd "$(dirname "$0")/.."
 # A device test that fails says why here: the app's own crash file and the log around it. Without this the only
@@ -102,6 +123,8 @@ pull_frame pin-sheet.png
 pull_frame privacy-online.png
 pull_text pin-sheet-error.txt
 pull_text session-check.txt
+# The pin picture is rebuilt from logcat when the pull finds nothing, which is the normal case under the orchestrator.
+if [ ! -s "$SHOTS/pin-sheet.png" ]; then rebuild_pin_shot; fi
 
 # The same card with the server gone: the switches must not be drawn as the account's, and the card must say it could
 # not ask. The online half above left a session on the device; this half runs in its own process, with the host's
