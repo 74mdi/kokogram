@@ -1696,3 +1696,16 @@ The other marker frames were audited against the same suspicion. The 0.12.28 rel
 drive on 0.12.28 and the mention drive on 0.12.29 all show a small composer change (3.6k-4.2k bytes of the 167.7k in the
 band) and the two that were opened show the marker text in the field; the pin and archive marker frames were deleted with
 their directories earlier and cannot be re-checked, and those drives had no card open at marker time.
+The picture refusal is proven on the shipped 0.12.30 AppImage (sha256 checked against the published SHA256SUMS): the card
+comes back with /tmp/notes.txt in the field, "that picture was not sent: That picture format is not supported. png, jpeg,
+webp, gif, bmp or tiff work here." under it, and the caption still in the composer.
+
+The new marker guard was watched in both directions on that drive. First run: "MARK FAILED: only 0 pixels changed in the
+composer field - the marker never landed", because the drive took the marker while the card was open and the click landed
+on the card. The guard refused, the drive was fixed (Esc closes the card before the marker), and the second run passed
+with the marker visible in the field: MARK=proof 01:28:16 shipped-0.12.30, sha256 32b5c75a873b3313525b942d3de8595c77
+880b087e35ad39a6c42ac117633a21.
+
+v0.12.30's release run is red, and not because of the desktop: linux, android, publish and the ios verdict job succeeded
+and the assets are there; ios/ipa was cancelled, which is the macOS runner problem that has been open for days and is what
+the 06:00 wake watches.
