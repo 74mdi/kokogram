@@ -2146,3 +2146,14 @@ fe47fab472e6d0d7789a4ef524d445a89d2020f74dc4338ca20aa1f0f7d8cd6e, ipa
 332157b2e33615596c36059b05fd20c760ce75536c5c36fcca06ada691588292. It carries the three web Settings fixes and replaces
 0.12.47 in the fold. Limits as the notes state them: the push control's failed-ask line is a guard not proved; iOS and
 Android are unchanged in this version; the web Settings screen is not claimed finished.
+
+Checked the desktop against the same shape after fixing the web, and the desktop was already right: `app.rs` has
+`devices_known` and `devices_ask_error`, a `devices_line(known, ask_error, count)` whose comment says a heading with
+nothing under it must never read as "no devices linked", and `Msg::Devices(Err(e))` sets "could not ask the server which
+devices are linked: <reason>" rather than leaving the card empty. `Msg::OtherDevices(Err)` deliberately stays silent, with
+the reason written down (a warning about a device that may not exist is worse than the silence). So the web fix brings the
+web in line with the desktop rather than inventing a pattern. One small divergence worth knowing: the desktop says "which
+devices are linked" and the web now says "which devices this account has" - both true, not the same sentence, and the
+project's rule is the same sentences everywhere. Candidate for the next version. Three other candidates were checked and
+cleared rather than reported: the group member count refreshes with the chat object, the second-tab line is surfaced, and
+the engine lock's never-settling promise is deliberate and documented.
