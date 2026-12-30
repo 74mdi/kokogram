@@ -2086,3 +2086,23 @@ SHA256SUMS: AppImage 657a1db18945e9e0bf89eb377e949271ce5991599ee0f8f04ae5da21cb0
 ba6a7190ece46bfc4fd842258f76aac8263f04f79882ede40c5c97016f9f88e6. The Android frames in the notes come from the emulator
 job at c7025f5 (x86_64 emulator build), not from the published arm64 APK, and the notes say so; iOS still draws none of
 the three privacy switches.
+
+The emulator job now produces every picture it claims, and a missing one fails it. Run 52805256972 is green with all
+three frames in the artifact: privacy-online.png, privacy-offline.png, and pin-sheet.png rebuilt from logcat
+(103359 bytes). The pin picture was never a capture failure: AndroidX Test Orchestrator clears the app's data before
+every test, so the file the pin test wrote was deleted by a later test before the job could pull it - which is why
+"no picture was taken" appeared even though the test's own log said "wrote pin-sheet.png, 100149 bytes, roots=1". The
+test already streams the same bytes through logcat in base64 chunks and `android/ci/reassemble-shot.py` was written to
+put them back; it was wired to nothing, and its patterns only matched threadtime logcat, so it could not have worked
+either. It now accepts every logcat format, is called by the path it actually lives at (a bug the new guard caught in
+run 52802509999 by failing the run), and a missing required frame ends the run with "these frames were not taken: ...".
+Both directions were watched locally before any run: a whole picture reassembles byte-identically in brief, threadtime
+and raw formats; a lost chunk fails with "missing chunks: [0]" and writes no file.
+
+iOS draws the three privacy switches now: Settings has a Privacy section with the same sentences as the desktop, the web
+client and Android, "asking the server which settings this account has" while the ask is out, the refusal with "try
+again" when it fails, and a save that did not take moves the switch back and says so. The Swift API was taken from
+bindings generated here with uniffi-bindgen, not guessed, and the compile job on push is green (run 52803755649). No
+frame of the iOS switches exists: there is no macOS or simulator on this box, and no device test drives them. Also worth
+recording: iOS was never contradicting the account - the gate is in the core, which refuses receipts and typing unless
+the account allows them - so what iOS lacked was a way to see and change the values, not obedience to them.
