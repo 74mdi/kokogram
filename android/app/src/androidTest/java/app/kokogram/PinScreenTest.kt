@@ -121,7 +121,11 @@ class PinScreenTest {
         // writes why, because a swallowed exception here reads exactly like a missing file.
         val shotDir = InstrumentationRegistry.getInstrumentation().targetContext.filesDir
         val shotError = File(shotDir, "pin-sheet-error.txt")
-        runCatching {
+        // Not runCatching: a capture that fails used to be written to pin-sheet-error.txt and swallowed, so the test
+        // stayed green while the job reported "no picture was taken" - a capture step that lied by omission, the same
+        // shape as the frame step that never produced a file. A missing picture fails the test now, and the reason goes
+        // in the file the job pulls.
+        try {
             val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes()
             check(roots.isNotEmpty()) { "no compose root was found to capture" }
             val image = rule.onAllNodes(androidx.compose.ui.test.isRoot())[roots.size - 1]
@@ -142,11 +146,16 @@ class PinScreenTest {
                 android.util.Log.i("kokogram-shot", "b64 $i/$parts $piece")
             }
             android.util.Log.i("kokogram-shot", "b64 end")
-        }.onFailure {
-            shotError.writeText("$it\n\n${it.stackTraceToString().take(2000)}")
+            // The file has to be a PNG, not merely present: an empty or truncated file would satisfy "the file exists"
+            // and still be a picture nobody can look at.
+            check(png.size > 8 && png[0] == 0x89.toByte() && png[1] == 'P'.code.toByte() &&
+                png[2] == 'N'.code.toByte() && png[3] == 'G'.code.toByte()) { "pin-sheet.png is not a PNG (${png.size} bytes)" }
+        } catch (e: Throwable) {
+            shotError.writeText("$e\n\n${e.stackTraceToString().take(2000)}")
             // Logcat too: the device test runner uploads a per-test logcat file with the results, so this survives even
             // when nothing can be pulled off the device.
-            android.util.Log.e("kokogram-shot", "the sheet picture failed: $it", it)
+            android.util.Log.e("kokogram-shot", "the sheet picture failed: $e", e)
+            throw AssertionError("the sheet picture was not written: $e", e)
         }
 
         peerCore.close()

@@ -19,6 +19,7 @@ mkdir -p "$SHOTS"
 # frame that is missing is named as missing instead of leaving the artifact empty and the run looking like it tried.
 # run-as, not adb pull: on Android 11+ adb cannot read the app's external files directory, so a picture written
 # there would exist on the device and read as missing here.
+missing_frames=()
 pull_frame() {
   local name="$1"
   # A PNG, not merely bytes: a missing file makes the device shell print "cat: files/x.png: No such file or directory"
@@ -31,6 +32,7 @@ pull_frame() {
     local why="missing"
     if [ -s "$SHOTS/$name" ]; then why="not a PNG: $(head -c 60 "$SHOTS/$name" | tr -d '\n')"; fi
     rm -f "$SHOTS/$name"
+    missing_frames+=("$name")
     echo "frame $name not taken ($why)" | tee -a "$SHOTS/frames.txt"
   fi
 }
@@ -92,11 +94,13 @@ if ! ./gradlew connectedDebugAndroidTest --no-daemon "$LEAVE" -Pandroid.testInst
   # A half that failed still shows what it drew: pull before the exit takes the device away.
   pull_frame pin-sheet.png
   pull_frame privacy-online.png
+  pull_text pin-sheet-error.txt
   pull_text session-check.txt
   exit 1
 fi
 pull_frame pin-sheet.png
 pull_frame privacy-online.png
+pull_text pin-sheet-error.txt
 pull_text session-check.txt
 
 # The same card with the server gone: the switches must not be drawn as the account's, and the card must say it could
@@ -127,4 +131,10 @@ if ! ./gradlew connectedDebugAndroidTest --no-daemon "$LEAVE" -Pandroid.testInst
 fi
 pull_frame privacy-offline.png
 pull_text session-check.txt
-echo "both halves of the privacy card ran"
+# A frame that is missing is a failed run, not a note: the job exists to photograph these screens, and a green run with
+# no picture is the thing that let this step lie for four runs. Named individually so the log says which one.
+if [ ${#missing_frames[@]} -gt 0 ]; then
+  echo "::error::these frames were not taken: ${missing_frames[*]}"
+  exit 1
+fi
+echo "both halves of the privacy card ran, and every frame was taken"
