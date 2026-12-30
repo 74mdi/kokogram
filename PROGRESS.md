@@ -1832,3 +1832,8 @@ with tests passed exits 0.
 0.12.34 itself ran with the first version of that guard, so its page was given the line by hand
 ("The iOS tests did not run in this build and no IPA was built: no macOS runner came."), and the next tag gets it
 automatically.
+The picture sentence landed in the wrong place on 0.12.34: it was pushed at the end of the card, so it sat below the Privacy
+section, and the drive's frame of the picture row showed nothing at all because the reason was off the bottom of the view.
+The row and its reason are now one column, so a failed set or remove says so directly under the picture field. Found by
+running the picture drive against the shipped binary rather than by reading the diff: the typed path was in the field
+(/tmp/desk-pic34b/shipped-2a-typed.png), the field cleared after "set", and no sentence was visible anywhere in the view.

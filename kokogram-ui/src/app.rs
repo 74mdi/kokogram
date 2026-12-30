@@ -2953,6 +2953,12 @@ impl App {
         .spacing(SPACE_2)
         .align_y(iced::Center);
         let head = row![icon(SETTINGS, SIZE_ICON, p.ink2), text("settings").size(TEXT_MD).font(MEDIUM).color(p.ink), space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel))].spacing(SPACE_2).align_y(iced::Center);
+        // The picture row and its reason together: a failure belongs under the thing that failed, not at the end of the
+        // card where the person has to go looking for it.
+        let mut picture_section = column![text("Shown beside your name").size(TEXT_SM).font(MEDIUM).color(p.ink2), picture_row, picture_path].spacing(SPACE_2);
+        if let Some(why) = &self.avatar_error {
+            picture_section = picture_section.push(text(why.clone()).size(TEXT_SM).color(p.danger));
+        }
         let mut card = Column::new()
             .spacing(SPACE_4)
             .width(420.0 - 2.0 * SPACE_4)
@@ -2960,7 +2966,7 @@ impl App {
             .push(column![text_input("your name", &self.name_in).on_input(Msg::NameIn).on_submit(Msg::SaveName).padding(10).size(TEXT_BASE).style(move |_, s| field_style(p, s)), row![seg("save".into(), false, Msg::SaveName), space().width(Fill)].spacing(SPACE_2)].spacing(SPACE_2))
             .push(text(self.name_note.clone().unwrap_or_else(|| "Shown to the people you chat with, and your other devices. Up to 32 characters. Leave it empty and they see your username.".into())).size(TEXT_XS).color(if self.name_note.is_some() { p.ink2 } else { p.ink3 }))
             .push(group("Profile picture", false))
-            .push(column![text("Shown beside your name").size(TEXT_SM).font(MEDIUM).color(p.ink2), picture_row, picture_path].spacing(SPACE_2))
+            .push(picture_section)
             .push(text("Your chats get it, and your other devices. The middle square of the picture is used, at 128 pixels.").size(TEXT_XS).color(p.ink3))
             .push(group("Appearance", true))
             .push(field("Theme", tr.into()))
@@ -2973,9 +2979,6 @@ impl App {
             .push(field("Send read receipts", onoff3(self.privacy.1, 1)))
             .push(field("Send typing indicators", onoff3(self.privacy.2, 2)))
             .push(text("These sync across your devices. Turning them off hides you; you still see people who share theirs.").size(TEXT_XS).color(p.ink3));
-        if let Some(why) = &self.avatar_error {
-            card = card.push(text(why.clone()).size(TEXT_SM).color(p.danger));
-        }
         if let Some(why) = &self.appearance_error {
             card = card.push(text(why.clone()).size(TEXT_SM).color(p.danger));
         }
