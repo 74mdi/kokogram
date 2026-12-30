@@ -1957,3 +1957,9 @@ checked against the published SHA256SUMS, marker "proof 10:29:05 shipped-0.12.39
 frame taken eight seconds later - after the notice that used to carry this would have closed - still shows the words in the
 field with "that message was not sent: message is longer than 4000 bytes" above them. The second frame is the one that
 matters here, and it is the one in the report.
+
+The revoke path was the next instance and a sharper one: `Msg::RevokeDevice` sent the revoke and the device-list reload in
+one `Task::batch`, so both were in flight at once and whichever the server answered first decided what the card showed. A
+revoke that went through could leave the row on screen; a revoke that was refused kept the row and put the reason in the
+notice that closes. It is now one task: revoke, then ask, and a failure writes "that device was not revoked: <reason>" into
+the card. `RevokeOthers` had the same shape and the same treatment.

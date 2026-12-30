@@ -1,3 +1,19 @@
+Kokogram 0.12.40 revokes a device and then asks what the account has, instead of asking both at once.
+
+What is new:
+
+- Pressing "revoke" sent the revoke and the reload of the device list at the same moment. Whichever the server answered
+  first decided what the card showed, so the list could come back before the revoke had landed and go on showing the device
+  that was just revoked - or, when the revoke was refused, keep it with the reason in a notice that closes itself. The
+  reload now happens after the answer, and a revoke that did not happen says so in the card: "that device was not revoked:
+  <reason>", with "the other devices were not revoked: <reason>" for the revoke-all.
+- The reason is in a person's terms; the URL and the connection error go to the log.
+
+What was and was not run:
+
+- The drive for this build has not been run yet at the time this cut was made; the page is updated with what it showed once
+  it has run.
+
 Kokogram 0.12.39 keeps the reason a message did not leave the composer with the message.
 
 What is new:

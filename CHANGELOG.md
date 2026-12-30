@@ -4,6 +4,11 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.40] - 2026-12-30
+
+- Revoking a device reloads the list after the server answers, instead of at the same moment, so the card cannot show a
+  device that was just revoked or hide one it refused to revoke. A revoke that did not happen says so in the card.
+
 ## [0.12.39] - 2026-12-30
 
 - A message the core refused keeps its reason above the composer, where the words are, instead of in a notice that closes

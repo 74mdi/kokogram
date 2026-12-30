@@ -318,6 +318,8 @@ struct App {
     appearance_error: Option<String>,
     /// Why a profile picture did not reach the account.
     avatar_error: Option<String>,
+    /// Why a revoke did not happen, where the device it was about is listed.
+    device_action_error: Option<String>,
     /// Whether the device list came from the server, and why it did not.
     devices_known: bool,
     devices_ask_error: Option<String>,
@@ -470,7 +472,11 @@ enum Msg {
     /// A privacy save that came back, with the three switches as they were before it was asked for.
     PrivacySet((bool, bool, bool), Result<(), CoreError>),
     RevokeDevice(i64),
+    /// A revoke came back, with the list as the server has it after the answer (only when the revoke went through).
+    DeviceRevoked(Result<(), CoreError>, Option<Result<Vec<DeviceInfo>, CoreError>>),
     RevokeOthers,
+    /// The revoke-all came back.
+    OthersRevoked(Result<(), CoreError>),
     ShowArchived(bool),
 }
 
@@ -882,6 +888,7 @@ impl App {
             privacy_ask_error: None,
             appearance_error: None,
             avatar_error: None,
+            device_action_error: None,
             devices_known: false,
             devices_ask_error: None,
             show_archived: false,
@@ -1965,15 +1972,46 @@ impl App {
             }
             Msg::RevokeDevice(id) => {
                 let core = self.core.clone();
-                let core2 = self.core.clone();
-                return Task::batch([Task::perform(async move { core.revoke_device(id).await }, Msg::Done), Task::perform(async move {
-                    // The list lags one request behind the revoke; reload it after the server answers.
-                    core2.devices().await
-                }, Msg::Devices)]);
+                // One after the other, not both at once: the reload used to race the revoke, so the list could come back
+                // before the server had answered and show a device that was already gone - or keep one it had refused to
+                // revoke, with the reason in a notice that closes.
+                return Task::perform(async move {
+                    let r = core.revoke_device(id).await;
+                    let list = if r.is_ok() { Some(core.devices().await) } else { None };
+                    (r, list)
+                }, |(r, list)| Msg::DeviceRevoked(r, list));
+            }
+            Msg::DeviceRevoked(r, list) => {
+                self.device_action_error = None;
+                match r {
+                    Ok(()) => {
+                        if let Some(Ok(v)) = list {
+                            self.devices = v;
+                            self.devices_known = true;
+                            self.devices_ask_error = None;
+                        } else {
+                            return self.devices_task();
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!("revoke_device(): {e}");
+                        self.device_action_error = Some(format!("that device was not revoked: {}", plain_reason(&e)));
+                    }
+                }
             }
             Msg::RevokeOthers => {
                 let core = self.core.clone();
-                return Task::perform(async move { core.revoke_other_devices().await.map(|_| ()) }, Msg::Done);
+                return Task::perform(async move { core.revoke_other_devices().await.map(|_| ()) }, Msg::OthersRevoked);
+            }
+            Msg::OthersRevoked(r) => {
+                self.device_action_error = None;
+                match r {
+                    Ok(()) => return self.devices_task(),
+                    Err(e) => {
+                        eprintln!("revoke_other_devices(): {e}");
+                        self.device_action_error = Some(format!("the other devices were not revoked: {}", plain_reason(&e)));
+                    }
+                }
             }
             Msg::ShowArchived(on) => self.show_archived = on,
             Msg::Tick => {
@@ -3157,6 +3195,9 @@ impl App {
                 }
                 dc = dc.push(r);
             }
+            if let Some(why) = &self.device_action_error {
+                dc = dc.push(text(why.clone()).size(TEXT_SM).color(p.danger).width(Fill));
+            }
             match devices_line(self.devices_known, self.devices_ask_error.as_deref(), self.devices.len()) {
                 DevicesLine::Failed(why) => {
                     // The list below is the last one that arrived, if any. An empty card is not "no devices are
@@ -3578,6 +3619,17 @@ mod picture_refusal_tests {
         let with_a_block = vec!["alice".to_string()];
         assert_eq!(blocked_line(true, Some(&why), &with_a_block), BlockedLine::Failed(why.clone()));
         assert_eq!(blocked_line(false, Some(&why), &[]), BlockedLine::Failed(why));
+    }
+
+    #[test]
+    fn a_revoke_that_did_not_happen_says_so_without_the_transport() {
+        let e = CoreError::Network("http://127.0.0.1:18099/api/devices/revoke: Connection refused (os error 111)".into());
+        let said = format!("that device was not revoked: {}", super::plain_reason(&e));
+        assert!(said.starts_with("that device was not revoked: "));
+        assert!(!said.contains("http"), "{said}");
+        let all = format!("the other devices were not revoked: {}", super::plain_reason(&e));
+        assert!(all.starts_with("the other devices were not revoked: "));
+        assert!(!all.contains("os error"), "{all}");
     }
 
     #[test]
