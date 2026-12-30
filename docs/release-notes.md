@@ -1,3 +1,28 @@
+Kokogram 0.12.37 stops the privacy switches from reading this device's defaults as the account's, and stops the
+device sending what the account turned off.
+
+What is new:
+
+- Settings' three privacy switches were drawn from values the client keeps in memory. That read fails whenever the server
+  cannot be reached, and after a failed read the memory holds the defaults, which were all on. A person whose account has
+  typing indicators off, starting the app with no server, saw all three switches on and was told nothing.
+- It was not only the drawing. The same values decide what this device sends, so that start sent typing indicators and read
+  receipts the account had turned off. The defaults are all off now: nothing of that kind is sent until the account says
+  otherwise, which is the right way round for a privacy switch.
+- The card says what happened: "could not ask the server which settings this account has: <reason>" with "try again" above
+  the switches, which keep showing what this device will actually do. "nobody blocked" and an empty device list are the
+  same fault in the two cards above it, and both were fixed earlier.
+
+What was and was not run:
+
+- The defect was proven on the published 0.12.36 AppImage: with the account's typing indicators off and the server up, the
+  card shows "off"; after stopping the server, confirming /healthz down and starting the app again, the same card showed
+  every switch on while the two cards below said they could not ask.
+- The fix's own drive on this build has not been run yet at the time this cut was made; the page is updated with what that
+  drive showed once it has run.
+- The Kotlin bindings are regenerated and `compileDebugKotlin` passes. No Android, iOS or web screen draws these switches
+  yet; the desktop is the only client with them.
+
 Kokogram 0.12.36 says when it could not ask which devices are linked.
 
 What is new:

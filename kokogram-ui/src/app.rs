@@ -309,6 +309,9 @@ struct App {
     privacy: (bool, bool, bool),
     /// Why the three privacy switches went back to where they were, while the switches are showing it.
     privacy_error: Option<String>,
+    /// Whether the privacy switches came from the account, and why they did not.
+    privacy_known: bool,
+    privacy_ask_error: Option<String>,
     /// Why an appearance change has not reached the account, so the other devices have not got it.
     appearance_error: Option<String>,
     /// Why a profile picture did not reach the account.
@@ -454,12 +457,14 @@ enum Msg {
     BlockedRetry,
     /// A block or unblock that was asked for, with the list the server has afterwards either way.
     BlockResult(String, bool, Result<(), CoreError>, Result<Vec<String>, CoreError>),
-    PrivacyGot((bool, bool, bool)),
+    PrivacyGot(Result<(bool, bool, bool), CoreError>),
     SetPrivacy(u8, bool),
     /// The appearance change this device just made, and whether the account took it.
     AppearanceSet(Result<(), CoreError>),
     /// Ask again which devices are on the account, after a failed ask.
     DevicesRetry,
+    /// Ask again which privacy settings the account has, after a failed ask.
+    PrivacyRetry,
     /// A privacy save that came back, with the three switches as they were before it was asked for.
     PrivacySet((bool, bool, bool), Result<(), CoreError>),
     RevokeDevice(i64),
@@ -671,6 +676,25 @@ enum BlockedLine {
     Listed,
 }
 
+/// What the privacy switches can say about the values under them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum PrivacyLine {
+    /// The ask failed. Carries the sentence, so a switch is never drawn as the account's on the strength of memory.
+    Failed(String),
+    Asking,
+    Known,
+}
+
+fn privacy_line(known: bool, ask_error: Option<&str>) -> PrivacyLine {
+    if let Some(why) = ask_error {
+        return PrivacyLine::Failed(why.to_string());
+    }
+    if !known {
+        return PrivacyLine::Asking;
+    }
+    PrivacyLine::Known
+}
+
 /// What the Linked devices section can say about the list under it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum DevicesLine {
@@ -843,6 +867,8 @@ impl App {
             blocked_ask_error: None,
             privacy: (true, true, true),
             privacy_error: None,
+            privacy_known: false,
+            privacy_ask_error: None,
             appearance_error: None,
             avatar_error: None,
             devices_known: false,
@@ -911,6 +937,14 @@ impl App {
     /// The people this account has blocked, asked for once a session is up. It used to be asked only when Settings
     /// opened, so a chat with a blocked person looked ordinary - and offered to block them again - until the person
     /// happened to visit Settings in that session.
+    fn privacy_task(&self) -> Task<Msg> {
+        if !self.signed_in {
+            return Task::none();
+        }
+        let core = self.core.clone();
+        Task::perform(async move { core.settings_get().await }, Msg::PrivacyGot)
+    }
+
     fn devices_task(&self) -> Task<Msg> {
         if !self.signed_in {
             return Task::none();
@@ -1564,6 +1598,8 @@ impl App {
                     self.blocked_ask_error = None;
                     self.devices_known = false;
                     self.devices_ask_error = None;
+                    self.privacy_known = false;
+                    self.privacy_ask_error = None;
                     let core = self.core.clone();
                     let core2 = self.core.clone();
                     let core3 = self.core.clone();
@@ -1864,7 +1900,22 @@ impl App {
                 self.blocked_ask_error = None;
                 return self.blocked_task();
             }
-            Msg::PrivacyGot(v) => self.privacy = v,
+            Msg::PrivacyGot(Ok(v)) => {
+                self.privacy = v;
+                self.privacy_known = true;
+                self.privacy_ask_error = None;
+            }
+            Msg::PrivacyGot(Err(e)) => {
+                // The switches keep showing what this device will do. They are not drawn as the account's, because this
+                // ask did not get an answer: a start with no server used to show every switch on.
+                eprintln!("settings_get(): {e}");
+                self.privacy_ask_error = Some(format!("could not ask the server which settings this account has: {}", plain_reason(&e)));
+            }
+            Msg::PrivacyRetry => {
+                self.privacy_ask_error = None;
+                self.privacy_known = false;
+                return self.privacy_task();
+            }
             Msg::AppearanceSet(r) => {
                 self.appearance_error = match r {
                     Ok(()) => None,
@@ -3026,7 +3077,20 @@ impl App {
             .push(field("Button and panel shape", sr.into()))
             .push(field("Motion (this device only)", mr.into()))
             .push(text("Theme, accent and shape are saved on your account so your other devices follow, never messages. Motion stays on this device.").size(TEXT_XS).color(p.ink3))
-            .push(group("Privacy", true))
+            .push(group("Privacy", true));
+        match privacy_line(self.privacy_known, self.privacy_ask_error.as_deref()) {
+            PrivacyLine::Failed(why) => {
+                // The switches below show what this device does. That is not what the account says, and the sentence has
+                // to be here or the two get read as the same thing.
+                card = card.push(text(why).size(TEXT_SM).color(p.danger).width(Fill));
+                card = card.push(button(text("try again").size(TEXT_SM).color(p.accent)).on_press(Msg::PrivacyRetry).padding([2.0, SPACE_2]).style(move |_, st| btn_style(p, false, false, r_sm(), st)));
+            }
+            PrivacyLine::Asking => {
+                card = card.push(text("asking the server which settings this account has").size(TEXT_SM).color(p.ink3));
+            }
+            PrivacyLine::Known => {}
+        }
+        card = card
             .push(field("Show when I am online", onoff3(self.privacy.0, 0)))
             .push(field("Send read receipts", onoff3(self.privacy.1, 1)))
             .push(field("Send typing indicators", onoff3(self.privacy.2, 2)))
@@ -3440,7 +3504,7 @@ fn menu_height(rows: usize) -> f32 {
 
 #[cfg(test)]
 mod picture_refusal_tests {
-    use super::{blocked_line, blocked_list_refusal, devices_line, picture_refusal, privacy_settled, BlockedLine, DevicesLine};
+    use super::{blocked_line, blocked_list_refusal, devices_line, picture_refusal, privacy_line, privacy_settled, BlockedLine, DevicesLine, PrivacyLine};
     use kokogram_client_core::CoreError;
 
     #[test]
@@ -3494,6 +3558,15 @@ mod picture_refusal_tests {
         let with_a_block = vec!["alice".to_string()];
         assert_eq!(blocked_line(true, Some(&why), &with_a_block), BlockedLine::Failed(why.clone()));
         assert_eq!(blocked_line(false, Some(&why), &[]), BlockedLine::Failed(why));
+    }
+
+    #[test]
+    fn a_failed_privacy_ask_does_not_draw_the_switches_as_the_accounts() {
+        let why = "could not ask the server which settings this account has: the server could not be reached";
+        assert_eq!(privacy_line(false, Some(why)), PrivacyLine::Failed(why.to_string()));
+        assert_eq!(privacy_line(true, Some(why)), PrivacyLine::Failed(why.to_string()));
+        assert_eq!(privacy_line(false, None), PrivacyLine::Asking);
+        assert_eq!(privacy_line(true, None), PrivacyLine::Known);
     }
 
     #[test]

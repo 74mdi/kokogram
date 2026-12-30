@@ -1329,3 +1329,15 @@ version bump that forgets the lock now fails while the failure is still free.
 The same evening also settled two smaller things: a release run can be cancelled before it publishes when the commit
 carries a sentence known to be wrong (0.12.24), and a cancelled or failed tag is never moved or reused - the next version
 carries the work, and CHANGELOG and docs/release-notes.md say which tag was abandoned and why.
+
+## The privacy switches start off, not on
+
+The three privacy settings decide what this device sends: presence, read receipts and typing indicators. The client keeps
+them in memory and reads them from the account when a session starts. That read can fail, and until 0.12.37 the failure
+left the memory at its defaults, all on - so a device that started without a server sent read receipts and typing
+indicators the person had turned off, and the Settings card drew those defaults as the account's.
+
+The defaults are all off now: nothing is sent until the account says otherwise. The cost is that a person whose account has
+these on, starting while the server is unreachable, sends nothing of that kind until the next successful read. That is the
+right way round for a privacy switch - the wrong way round spends someone's choice, and the card says why the switches read
+off ("could not ask the server which settings this account has"), so it is not a mystery.

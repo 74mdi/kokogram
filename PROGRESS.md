@@ -1889,3 +1889,22 @@ Three page lines were wrong in a smaller way and are fixed. The workflow's "The 
 yet ... attached to this tag when one is" sat on 0.12.28 and 0.12.30, whose runs cancelled the IPA and never attached one:
 a finished release promising a later attachment is a promise nothing will keep, so both pages say plainly that no IPA was
 built. 0.12.34 carried the no-IPA line twice, once from the workflow and once from this pass.
+
+The privacy switches, found the same way and proven on the shipped 0.12.36 before touching it. The account has typing
+indicators off (set through the API, and the card showed "off" while the server was up: /tmp/desk-priv36/shipped-1-online-
+settings.png). The server is stopped and confirmed down, and the app is started again as a fresh process: Settings shows
+every switch on (/tmp/desk-priv36/shipped-2-restart-offline-settings.png) while the Blocked and Linked devices cards in the
+same frame both say they could not ask. `settings_get` returned this device's values as the account's - and after a failed
+`load_privacy` those values are the defaults, all on.
+
+That is not only a drawing fault. The same in-memory values decide what the device sends (`if !lock(&self.inner.privacy).2`
+gates typing, `.1` gates read receipts), so a device started without a server sent typing indicators and read receipts the
+person had turned off. The defaults were the leak.
+
+Fixed: `settings_get` returns a failure instead of this device's values, the remembered values start all off so nothing is
+sent until the account's settings are known, and the card says "could not ask the server which settings this account has:
+<reason>" with "try again" above the switches, which keep showing what this device will actually do. The choice is
+`privacy_line`, with a test that a failed ask never draws the switches as the account's, watched failing under a mutation
+before it was watched passing. The ffi method returns the failure too and its Kotlin bindings are regenerated (api checksum
+for that method 2542 -> 16976, `compileDebugKotlin` passes); no client draws these switches yet, and the ffi comment says a
+client that does must carry the failure.

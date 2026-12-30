@@ -4,6 +4,13 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.37] - 2026-12-30
+
+- The privacy switches were drawn from the client's in-memory values, which after a failed read are the defaults, all on:
+  a device started with no server showed every switch on for an account that had some off, and sent typing indicators and
+  read receipts the account had turned off. The defaults are all off until the account's settings are known, and the card
+  says "could not ask the server which settings this account has" with a way to try again.
+
 ## [0.12.36] - 2026-12-30
 
 - Linked devices drew a failed ask as an empty list. Settings asked the server for the account's devices, got a failure and

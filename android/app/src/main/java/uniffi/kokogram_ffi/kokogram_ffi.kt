@@ -1451,7 +1451,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_set_visible() != 15377.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_settings_get() != 2542.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_settings_get() != 16976.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_settings_set() != 62715.toShort()) {
@@ -2395,7 +2395,10 @@ public interface KokogramCoreInterface {
     fun `setVisible`(`visible`: kotlin.Boolean)
     
     /**
-     * The privacy settings: presence, read receipts, typing. Defaults to all on when offline.
+     * The privacy settings: presence, read receipts, typing, as the account has them.
+     *
+     * No client draws these switches yet. A client that does must carry the failure and say it could not ask, rather
+     * than drawing this device's values as the account's.
      */
     suspend fun `settingsGet`(): FfiPrivacy
     
@@ -3308,8 +3311,12 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
 
     
     /**
-     * The privacy settings: presence, read receipts, typing. Defaults to all on when offline.
+     * The privacy settings: presence, read receipts, typing, as the account has them.
+     *
+     * No client draws these switches yet. A client that does must carry the failure and say it could not ask, rather
+     * than drawing this device's values as the account's.
      */
+    @Throws(FfiException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `settingsGet`() : FfiPrivacy {
         return uniffiRustCallAsync(
@@ -3325,7 +3332,7 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
         // lift function
         { FfiConverterTypeFfiPrivacy.lift(it) },
         // Error FFI converter
-        UniffiNullRustCallStatusErrorHandler,
+        FfiException.ErrorHandler,
     )
     }
 

@@ -1307,7 +1307,9 @@ impl Core {
             busy: std::sync::Arc::new(tokio::sync::Semaphore::new(BLOCKING_CAP)),
             counter: AtomicU64::new(0),
             nonce: nanos(),
-            privacy: Mutex::new((true, true, true)),
+            // Nothing is sent until the account's settings are known: a failed read must not leave this device sending
+            // typing indicators or read receipts the person turned off.
+            privacy: Mutex::new((false, false, false)),
             last_typing: Mutex::new(None),
         });
         // The high-water file lives in the core's own directory, written when the mark rises.
@@ -1834,16 +1836,21 @@ impl Core {
         .await
     }
 
-    /// The privacy settings as `(presence, read_receipts, typing)`. Defaults to all on when unreachable.
-    pub async fn settings_get(&self) -> (bool, bool, bool) {
-        let v = self.api_get("/api/settings".into()).await;
-        let p = match v {
-            Ok(v) => (v["presence"].as_bool().unwrap_or(true), v["read_receipts"].as_bool().unwrap_or(true), v["typing"].as_bool().unwrap_or(true)),
-            // Unreachable: keep what this device already believes rather than switching everything back on.
-            Err(_) => *lock(&self.inner.privacy),
-        };
+    /// The privacy settings as `(presence, read_receipts, typing)`, as the account has them.
+    ///
+    /// A failed read is returned as a failure, not as the values this device happens to be holding: those say what this
+    /// device does, which is not the same claim as what the account says, and a switch drawn from them tells a person
+    /// their account is set a way nobody asked about. The caller keeps the last values it had and says why they may be
+    /// out of date.
+    pub async fn settings_get(&self) -> Result<(bool, bool, bool), CoreError> {
+        let v = self.api_get("/api/settings".into()).await?;
+        let p = (
+            v["presence"].as_bool().unwrap_or(true),
+            v["read_receipts"].as_bool().unwrap_or(true),
+            v["typing"].as_bool().unwrap_or(true),
+        );
         *lock(&self.inner.privacy) = p;
-        p
+        Ok(p)
     }
 
     pub async fn settings_set(&self, presence: bool, read_receipts: bool, typing: bool) -> Result<(), CoreError> {

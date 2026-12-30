@@ -568,10 +568,13 @@ net! {
         Ok(self.core.delete_account(&name).await?)
     }
 
-    /// The privacy settings: presence, read receipts, typing. Defaults to all on when offline.
-    fn settings_get(&self) -> FfiPrivacy {
-        let (presence, read_receipts, typing) = self.core.settings_get().await;
-        FfiPrivacy { presence, read_receipts, typing }
+    /// The privacy settings: presence, read receipts, typing, as the account has them.
+    ///
+    /// No client draws these switches yet. A client that does must carry the failure and say it could not ask, rather
+    /// than drawing this device's values as the account's.
+    fn settings_get(&self) -> Result<FfiPrivacy, FfiError> {
+        let (presence, read_receipts, typing) = self.core.settings_get().await?;
+        Ok(FfiPrivacy { presence, read_receipts, typing })
     }
 
     fn settings_set(&self, presence: bool, read_receipts: bool, typing: bool) -> Result<(), FfiError> {
