@@ -4,6 +4,11 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.41] - 2026-12-30
+
+- A notice that says something did not happen stays until it is dismissed. The self-closing notice is for confirmations;
+  a failure that closed itself left an action that did not take effect with no word about why.
+
 ## [0.12.40] - 2026-12-30
 
 - Revoking a device reloads the list after the server answers, instead of at the same moment, so the card cannot show a

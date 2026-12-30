@@ -280,6 +280,10 @@ struct App {
     results: Vec<Message>,
     notice: Option<String>,
     notice_since: Option<Instant>,
+    /// A notice that says something did not happen stays until it is dismissed. The ones that close themselves are the
+    /// confirmations - "copied" - where closing loses nothing. A failure that closes itself leaves a person with an
+    /// action that did not take effect and no word about why.
+    notice_sticky: bool,
     /// Why the chat asked for in the new-chat card was not made. It lives in the card, under the name, because the card
     /// is what stays on screen: a toast is gone in a few seconds, and it left the composer armed in whatever chat was
     /// open before, so the next message a person wrote went there instead of to the person they meant.
@@ -636,6 +640,11 @@ fn err(e: CoreError) -> String {
 /// not happen; the sentence says that in those words, with the server's reason after it.
 /// What the composer says when the core refused the words. The person's words are still in the field, so this sits
 /// with them until a send goes through.
+/// Whether the notice closes itself. Only the confirmations do; a failure waits to be dismissed.
+fn notice_expires(sticky: bool, age: Option<std::time::Duration>) -> bool {
+    !sticky && age.is_some_and(|a| a > NOTICE_TTL)
+}
+
 fn send_refusal(e: &CoreError) -> String {
     format!("that message was not sent: {}", plain_reason(e))
 }
@@ -869,6 +878,7 @@ impl App {
             results: vec![],
             notice: None,
             notice_since: None,
+            notice_sticky: false,
             dialog_error: None,
             block_error: None,
             flag_error: None,
@@ -1219,6 +1229,7 @@ impl App {
                 }
                 self.busy = true;
                 self.notice = None;
+                self.notice_sticky = false;
                 let (core, s, u, p, r) = (self.core.clone(), self.server_in.trim().to_string(), self.user_in.clone(), self.pass_in.clone(), self.registering);
                 if self.recovering {
                     let phrase = self.phrase_in.clone();
@@ -1293,7 +1304,11 @@ impl App {
             }
             Msg::SetAutostart(on) => match kokogram_platform::autostart::set_enabled(on) {
                 Ok(()) => self.autostart = on,
-                Err(e) => self.notice = Some(format!("Could not change start with computer: {e}")),
+                Err(e) => {
+                    // The switch stays where it was, which is the truth. The reason stays until it is dismissed.
+                    self.notice = Some(format!("start with the computer was not changed: {e}"));
+                    self.notice_sticky = true;
+                }
             },
             Msg::SetUpdates(on) => {
                 self.updates = on;
@@ -1423,7 +1438,10 @@ impl App {
             Msg::CopyImage(id) => return Task::perform(copy_picture(self.core.clone(), id), Msg::Copied),
             Msg::Copied(r) => match r {
                 Ok(()) => self.copied = Some(("Image copied".into(), Instant::now())),
-                Err(e) => self.notice = Some(err(e)),
+                Err(e) => {
+                    self.notice = Some(format!("the picture was not copied: {}", plain_reason(&e)));
+                    self.notice_sticky = true;
+                }
             },
             Msg::NameIn(v) => {
                 self.name_in = v;
@@ -1507,7 +1525,9 @@ impl App {
                 if self.held_delete == Some(id) {
                     self.held_delete = None;
                     if let Err(e) = self.core.delete(id) {
-                        self.notice = Some(err(e));
+                        // The message is still there, which is the truth. The reason stays until it is dismissed.
+                        self.notice = Some(format!("that message was not deleted: {}", plain_reason(&e)));
+                        self.notice_sticky = true;
                     }
                 }
             }
@@ -1716,6 +1736,7 @@ impl App {
             }
             Msg::ClearSelect => self.selected_msg = None,
             Msg::DismissNotice => {
+                self.notice_sticky = false;
                 self.notice = None;
                 self.notice_since = None;
             }
@@ -1734,6 +1755,7 @@ impl App {
                 } else if self.notice.is_some() {
                     self.notice = None;
                     self.notice_since = None;
+                    self.notice_sticky = false;
                 } else if self.selected_msg.is_some() {
                     self.selected_msg = None;
                 }
@@ -2015,7 +2037,7 @@ impl App {
             }
             Msg::ShowArchived(on) => self.show_archived = on,
             Msg::Tick => {
-                if self.notice_since.is_some_and(|t| t.elapsed() > NOTICE_TTL) && self.signed_in {
+                if self.signed_in && notice_expires(self.notice_sticky, self.notice_since.map(|t| t.elapsed())) {
                     self.notice = None;
                     self.notice_since = None;
                 }
@@ -3565,7 +3587,7 @@ fn menu_height(rows: usize) -> f32 {
 
 #[cfg(test)]
 mod picture_refusal_tests {
-    use super::{blocked_line, blocked_list_refusal, devices_line, picture_refusal, privacy_line, privacy_settled, send_refusal, BlockedLine, DevicesLine, PrivacyLine};
+    use super::{blocked_line, blocked_list_refusal, devices_line, notice_expires, picture_refusal, privacy_line, privacy_settled, send_refusal, BlockedLine, DevicesLine, PrivacyLine, NOTICE_TTL};
     use kokogram_client_core::CoreError;
 
     #[test]
@@ -3619,6 +3641,16 @@ mod picture_refusal_tests {
         let with_a_block = vec!["alice".to_string()];
         assert_eq!(blocked_line(true, Some(&why), &with_a_block), BlockedLine::Failed(why.clone()));
         assert_eq!(blocked_line(false, Some(&why), &[]), BlockedLine::Failed(why));
+    }
+
+    #[test]
+    fn a_notice_that_says_something_did_not_happen_does_not_close_itself() {
+        use std::time::Duration;
+        // The confirmation closes; the failure waits to be dismissed.
+        assert!(notice_expires(false, Some(NOTICE_TTL + Duration::from_secs(1))));
+        assert!(!notice_expires(true, Some(NOTICE_TTL + Duration::from_secs(60))));
+        assert!(!notice_expires(false, Some(Duration::from_secs(1))));
+        assert!(!notice_expires(false, None));
     }
 
     #[test]

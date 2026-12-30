@@ -1982,3 +1982,8 @@ server stopped and the card reopened so its devices ask fails too, pressing revo
 "that device was not revoked: the server could not be reached" under them. The first attempt clicked three y positions that
 were all above the link - the card had grown by the sentence above the switches - and the frames showed nothing had been
 pressed, which is how the coordinates were found rather than assumed.
+
+The last three closing-notice sites are closed as a class rather than one at a time: the notice now has a sticky flag, the
+confirmations still close themselves, and a failure waits to be dismissed. The rule is `notice_expires` with a test in both
+directions, watched failing under a mutation that ignored the flag. The start-with-computer reason lost its raw system
+error in the same change.

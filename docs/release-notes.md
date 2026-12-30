@@ -1,3 +1,22 @@
+Kokogram 0.12.41 keeps a notice that says something did not happen until it is dismissed.
+
+What is new:
+
+- The notice at the bottom of the window closes itself after eight seconds. That is right for a confirmation - "copied" -
+  where closing loses nothing, and wrong for a failure: a message that was not deleted, a picture that was not copied, the
+  start-with-computer setting that was not changed each said why in that notice and then took the reason away, leaving the
+  action that did not happen with no word about it. Those notices stay now, until the person dismisses them or Esc closes
+  them. The confirmations still close themselves.
+- The start-with-computer reason no longer carries the raw system error; the copy and delete reasons say what happened in
+  the person's terms.
+
+What was and was not run:
+
+- The drive for this build has not been run yet at the time this cut was made; the page is updated with what it showed once
+  it has run.
+- The rule is `notice_expires`, with a test for both directions: a confirmation closes, a failure does not. The test was
+  watched failing under a mutation that ignored the flag before it was watched passing.
+
 Kokogram 0.12.40 revokes a device and then asks what the account has, instead of asking both at once.
 
 What is new:
