@@ -70,7 +70,7 @@ class PrivacyOnlineDeviceTest {
         if (!m.privacyKnown || m.privacyError != null || m.privacy.typing) {
             throw AssertionError("the switches did not show the account's own values: known=${m.privacyKnown} error=${m.privacyError} typing=${m.privacy.typing}")
         }
-        // Leave the session behind for the offline test, which runs in its own process with the server stopped.
-        app.store.save(server, name, m.core.sessionToken() ?: "")
+        // The session is already saved by the app's own sign-in path (Model.finishSignIn), which is what the offline half
+        // restores in its own process. Saving it again here with a token that may be null would overwrite a good one.
     }
 }
