@@ -1993,3 +1993,9 @@ Settings card, so the sentence read "start wi ... (os error 21)": the card cover
 was drawn under it. And the reason carried the system's errno, which I had claimed in 0.12.41's notes that I had removed -
 I had removed it from the copy and delete reasons and not from this one. 0.12.42 moves the notice to the top left whenever a
 dialog is open and says "the system would not take the setting", with the error in the log.
+
+0.12.42's own drive found the notice still half covered: moving it to the top left was not enough, because the card is 420
+wide and centred and the notice ran under it - "start with the computer was not chan". 0.12.43 caps the notice to the strip
+beside the card so the sentence wraps, and draws it above the card as well. Driven on a build of this tree before the cut:
+the whole sentence is visible in three lines beside the card with the switch still on. Two cuts for one placement because
+the first one was reasoned from the layout and the second from the frame; the frame is the one that settles it.

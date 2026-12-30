@@ -2354,6 +2354,7 @@ impl App {
             container(self.view_main()).width(Fill).height(Fill).style(move |_| fill(p.bg)).into()
         };
         let mut layers: Vec<Element<Msg>> = vec![base];
+        let mut notice_layer: Option<Element<Msg>> = None;
         if let Some(n) = &self.notice {
             let toast = container(
                 row![icon(ALERT, SIZE_ICON, p.bg), text(n.clone()).size(TEXT_BASE).color(p.bg), button(icon(CLOSE, SIZE_ICON, p.bg)).on_press(Msg::DismissNotice).padding(4).style(move |_, st| button::Style { background: matches!(st, button::Status::Hovered | button::Status::Pressed).then(|| Background::Color(Color { a: 0.18, ..p.bg })), border: Border { radius: r_sm().into(), ..Default::default() }, ..Default::default() })]
@@ -2363,14 +2364,19 @@ impl App {
             .padding([SPACE_2, SPACE_3])
             .style(move |_| container::Style { background: flat(p.danger), border: Border { radius: r_md().into(), ..Default::default() }, ..Default::default() });
             let lift = if self.composer_shown() { COMPOSER_CLEAR } else { 0.0 };
-            // A card covers the middle of the window, so a notice drawn behind it is a notice half read: with a dialog
-            // open it goes to the top left, where nothing is drawn over it.
-            let (ax, ay) = if self.dialog.is_some() {
+            // A card covers the middle of the window, so a notice drawn behind it is a notice half read. With a dialog
+            // open the notice goes into the strip beside the card and is capped to the width of that strip, so the
+            // sentence wraps instead of running under the card.
+            let open = self.dialog.is_some();
+            let (ax, ay) = if open {
                 (iced::alignment::Horizontal::Left, iced::alignment::Vertical::Top)
             } else {
                 (iced::alignment::Horizontal::Center, iced::alignment::Vertical::Bottom)
             };
-            layers.push(container(toast).width(Fill).height(Fill).align_x(ax).align_y(ay).padding(iced::Padding { top: SPACE_4, right: SPACE_4, bottom: SPACE_4 + lift, left: SPACE_4 }).into());
+            let toast: Element<Msg> = if open { container(toast).max_width(300.0).into() } else { toast.into() };
+            // Drawn last, so a card cannot cover it at all: the same overlay already sits over the whole window without
+            // taking clicks away from what is under it.
+            notice_layer = Some(container(toast).width(Fill).height(Fill).align_x(ax).align_y(ay).padding(iced::Padding { top: SPACE_4, right: SPACE_4, bottom: SPACE_4 + lift, left: SPACE_4 }).into());
         }
         if let Some((what, _)) = &self.copied {
             let toast = container(
@@ -2387,6 +2393,9 @@ impl App {
         }
         if let Some(d) = &self.dialog {
             layers.push(self.view_dialog(d));
+        }
+        if let Some(l) = notice_layer {
+            layers.push(l);
         }
         stack(layers).into()
     }

@@ -4,6 +4,11 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.43] - 2026-12-30
+
+- A notice with a card open sits in the strip beside the card, wrapped to that width, and is drawn above the card, so the
+  sentence is readable instead of running under it. 0.12.42's top-left move was not enough: the card still covered its end.
+
 ## [0.12.42] - 2026-12-30
 
 - A notice is drawn where an open card cannot cover it, and the start-with-computer failure is said in words rather than as

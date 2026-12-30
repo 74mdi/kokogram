@@ -1,3 +1,20 @@
+Kokogram 0.12.43 puts a notice in the strip beside an open card, and draws it above the card.
+
+What is new:
+
+- 0.12.42 moved a notice to the top left when a card was open, and the drive on that published build showed it was still
+  not readable: the card is 420 wide and centred, so the notice ran under it and read "start with the computer was not
+  chan". It now sits in the strip beside the card, capped to that strip's width so the sentence wraps instead of running
+  under the card, and it is drawn above the card as well, so neither can cover the other.
+
+What was and was not run:
+
+- Driven on a build of this tree before the cut: the autostart entry is made unwritable, the toggle is pressed, and the
+  frame shows the whole sentence wrapped in three lines beside the card, with the switch still on. The published build of
+  this cut is proven separately and the page is updated with what that showed.
+- On a window narrow enough for the card to take the whole width there is no strip to put the notice in; it draws above the
+  card in that case, which is why both changes are in this cut rather than only the width.
+
 Kokogram 0.12.42 puts a notice where a card cannot cover it, and says the start-with-computer failure in words.
 
 What is new:
