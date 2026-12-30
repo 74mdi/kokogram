@@ -11,6 +11,11 @@
 # has killed the emulator ("error: device offline") and Gradle has uninstalled the app whose files it read.
 set -euo pipefail
 
+# The repository root, taken before the cd below: the reassembler lives at <root>/android/ci, and the script runs from
+# android/ once it gets to Gradle. Run 52802509999 failed on "can't open .../android/android/ci/reassemble-shot.py" - the
+# guard did its job (it failed the run for the missing picture) but the path was mine, not the picture's.
+root=$(cd "$(dirname "$0")/../.." && pwd)
+
 SHOTS="${RUNNER_TEMP:-/tmp}/screens"
 mkdir -p "$SHOTS"
 : > "$SHOTS/frames.txt"
@@ -58,7 +63,7 @@ pull_text() {
 # test streams the same bytes through logcat, and android/ci/reassemble-shot.py refuses a picture that is not whole.
 rebuild_pin_shot() {
   adb logcat -d -s kokogram-shot:I > "$SHOTS/pin-sheet-logcat.txt" 2>/dev/null || true
-  if python3 android/ci/reassemble-shot.py "$SHOTS/pin-sheet-logcat.txt" "$SHOTS/pin-sheet.png" > "$SHOTS/pin-sheet-rebuild.txt" 2>&1; then
+  if python3 "$root/android/ci/reassemble-shot.py" "$SHOTS/pin-sheet-logcat.txt" "$SHOTS/pin-sheet.png" > "$SHOTS/pin-sheet-rebuild.txt" 2>&1; then
     local keep=()
     for f in ${missing_frames[@]+"${missing_frames[@]}"}; do [ "$f" = "pin-sheet.png" ] || keep+=("$f"); done
     missing_frames=(${keep[@]+"${keep[@]}"})
