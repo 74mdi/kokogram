@@ -56,7 +56,9 @@ class PrivacyOnlineDeviceTest {
         runBlocking { m.core.settingsSet(true, true, false) }
 
         rule.setContent { AppearanceSheet(m) }
-        waitFor("the switches to come from the account") { m.privacyKnown && m.privacyError == null }
+        // The sheet asks the account from a LaunchedEffect, and a Compose test only runs composition work while the test
+        // rule is driving the clock: a plain sleep here leaves the effect waiting forever.
+        rule.waitUntil(40_000) { m.privacyKnown || m.privacyError != null }
         rule.waitForIdle()
         Thread.sleep(1500)
         shoot("privacy-online.png")

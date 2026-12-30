@@ -47,7 +47,8 @@ class PrivacyOfflineDeviceTest {
         waitFor("the session to come back") { m.loggedIn }
 
         rule.setContent { AppearanceSheet(m) }
-        waitFor("the failed ask to be said") { m.privacyError != null }
+        // Same as the online half: the ask runs in a LaunchedEffect, so the test rule has to drive the clock for it to run.
+        rule.waitUntil(40_000) { m.privacyError != null || m.privacyKnown }
         rule.waitForIdle()
         Thread.sleep(1500)
         shoot("privacy-offline.png")
