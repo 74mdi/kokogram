@@ -30,8 +30,12 @@ What is new:
 
 What was and was not run:
 
-- The drive for this build has not been run yet at the time this cut was made; the page is updated with what it showed once
-  it has run.
+- Proven on the published AppImage from this build, sha256
+  71e00c483d1feec8f3b1f1662312568cce489cdc3eaca6a2cedd6789f172059a, verified against the release's SHA256SUMS, marker
+  "proof 11:18:25 shipped-0.12.41": the autostart entry is made unwritable, the start-with-computer toggle is pressed, and
+  the notice is still on screen twelve seconds later - four past the eight it used to close in.
+- That drive also showed two faults of its own on this build: the notice is drawn behind an open Settings card, so it read
+  "start wi ... (os error 21)", and the reason carried the system's error number. Both are fixed in 0.12.42.
 - The rule is `notice_expires`, with a test for both directions: a confirmation closes, a failure does not. The test was
   watched failing under a mutation that ignored the flag before it was watched passing.
 
