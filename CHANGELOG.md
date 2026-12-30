@@ -4,6 +4,11 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.39] - 2026-12-30
+
+- A message the core refused keeps its reason above the composer, where the words are, instead of in a notice that closes
+  itself: "that message was not sent: <reason>", with the transport detail kept in the log.
+
 ## [0.12.38] - 2026-12-30
 
 - The privacy switches open at the device's own starting point, all off, instead of the old all-on defaults, and the

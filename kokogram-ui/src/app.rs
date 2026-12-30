@@ -309,6 +309,8 @@ struct App {
     privacy: (bool, bool, bool),
     /// Why the three privacy switches went back to where they were, while the switches are showing it.
     privacy_error: Option<String>,
+    /// Why the last thing typed in the composer did not leave it. It stays while the words do.
+    send_error: Option<String>,
     /// Whether the privacy switches came from the account, and why they did not.
     privacy_known: bool,
     privacy_ask_error: Option<String>,
@@ -626,6 +628,12 @@ fn err(e: CoreError) -> String {
 
 /// What the app says when the server refuses to block or unblock someone. The person made a safety decision and it did
 /// not happen; the sentence says that in those words, with the server's reason after it.
+/// What the composer says when the core refused the words. The person's words are still in the field, so this sits
+/// with them until a send goes through.
+fn send_refusal(e: &CoreError) -> String {
+    format!("that message was not sent: {}", plain_reason(e))
+}
+
 fn plain_reason(e: &CoreError) -> String {
     // The transport's own words - a URL, "Connection refused (os error 111)" - say nothing to the person who pressed the
     // control, so the kinds that carry machine detail are said in plain words here and the detail goes to the log.
@@ -869,6 +877,7 @@ impl App {
             // so the switches must not open on values the device is not using.
             privacy: (false, false, false),
             privacy_error: None,
+            send_error: None,
             privacy_known: false,
             privacy_ask_error: None,
             appearance_error: None,
@@ -1373,8 +1382,14 @@ impl App {
                         self.last_sent = id.map(|client_id| (client_id, content));
                         self.input.clear();
                         self.reply = None;
+                        self.send_error = None;
                     }
-                    Err(e) => self.notice = Some(err(e)),
+                    // The words stay in the field, so the reason has to stay with them: a notice that closes itself left
+                    // a person with a message that did not go and no word about why.
+                    Err(e) => {
+                        eprintln!("send(): {e}");
+                        self.send_error = Some(send_refusal(&e));
+                    }
                 }
             }
             Msg::Attach => return self.update(Msg::OpenDialog(Dialog::Attach)),
@@ -2895,6 +2910,9 @@ impl App {
                 .padding([2.0, SPACE_1])
                 .style(move |_| container::Style { background: flat(p.surface), border: Border { radius, width: 1.0, color: p.line }, ..Default::default() })
         };
+        if let Some(why) = &self.send_error {
+            col = col.push(container(text(why.clone()).size(TEXT_SM).color(p.danger)).padding(iced::Padding { top: SPACE_1, right: SPACE_3, bottom: 0.0, left: SPACE_3 }));
+        }
         container(col.push(container(comp).padding(iced::Padding { top: SPACE_1, right: SPACE_3, bottom: SPACE_3, left: SPACE_3 })).width(Fill).height(Fill)).style(move |_| fill(p.bg)).into()
     }
 
@@ -3506,7 +3524,7 @@ fn menu_height(rows: usize) -> f32 {
 
 #[cfg(test)]
 mod picture_refusal_tests {
-    use super::{blocked_line, blocked_list_refusal, devices_line, picture_refusal, privacy_line, privacy_settled, BlockedLine, DevicesLine, PrivacyLine};
+    use super::{blocked_line, blocked_list_refusal, devices_line, picture_refusal, privacy_line, privacy_settled, send_refusal, BlockedLine, DevicesLine, PrivacyLine};
     use kokogram_client_core::CoreError;
 
     #[test]
@@ -3560,6 +3578,17 @@ mod picture_refusal_tests {
         let with_a_block = vec!["alice".to_string()];
         assert_eq!(blocked_line(true, Some(&why), &with_a_block), BlockedLine::Failed(why.clone()));
         assert_eq!(blocked_line(false, Some(&why), &[]), BlockedLine::Failed(why));
+    }
+
+    #[test]
+    fn a_message_the_core_refused_says_so_without_the_transport() {
+        let long = CoreError::Invalid("message is longer than 4000 bytes".into());
+        assert_eq!(send_refusal(&long), "that message was not sent: message is longer than 4000 bytes");
+        let net = CoreError::Network("http://127.0.0.1:18099/api/x: Connection refused (os error 111)".into());
+        let said = send_refusal(&net);
+        assert!(said.starts_with("that message was not sent: "));
+        assert!(!said.contains("http"), "{said}");
+        assert!(!said.contains("os error"), "{said}");
     }
 
     #[test]

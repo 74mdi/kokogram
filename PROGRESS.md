@@ -1945,3 +1945,9 @@ repo, and fixed by giving both calls `--repo "$GITHUB_REPOSITORY"` and keeping g
 was. The step body, run from a directory with no repo exactly as the runner does, then found the page and wrote the line;
 0.12.38's page now carries it. Every earlier line of this kind was written by hand, which is why the mechanism looked like
 it worked.
+
+The composer's refused send now keeps its reason above the field, under the words it is about, and the reason is
+`send_refusal` (`plain_reason`, so no URL), with a test asserting both halves: the sentence names the server's own reason
+for a refusal that has one, and a transport failure loses its URL and its "os error". The path is reachable without any
+trick - `MESSAGE_MAX_BYTES` is 4000 and the field does not stop a longer paste - so the drive for this is a long paste and
+Enter, which is what 0.12.39's proof will use.

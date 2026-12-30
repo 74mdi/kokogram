@@ -1,3 +1,21 @@
+Kokogram 0.12.39 keeps the reason a message did not leave the composer with the message.
+
+What is new:
+
+- A send the core refused - the words longer than a message may be, a session that is gone, a client that was busy - left
+  the words in the composer and put the reason in the notice that closes itself in a few seconds. The person was left with
+  a message that did not go, the reason gone, and no sign of which of those it was. The reason now sits directly above the
+  field, under the words it is about, and stays until a send goes through.
+- The reason is said in a person's terms: "that message was not sent: message is longer than 4000 bytes". The URL and the
+  connection error go to the log, as they do on the blocked and device cards.
+
+What was and was not run:
+
+- The drive for this build has not been run yet at the time this cut was made; the page is updated with what it showed once
+  it has run.
+- The other three failures that still end in the closing notice - a delete the core refused, a copy that failed, and the
+  start-with-computer toggle - are unchanged by this cut.
+
 Kokogram 0.12.38 opens the privacy switches where the device actually is, and says when it could not ask.
 
 What is new:
