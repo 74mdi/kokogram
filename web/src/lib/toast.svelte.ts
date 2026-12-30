@@ -14,6 +14,14 @@ class Toasts {
     this.timer = setTimeout(() => this.close(), TOAST_MS);
   }
 
+  /** A failure, which stays until it is dismissed: a line that vanishes after four seconds leaves the person believing
+   *  the thing happened. Same surface, no timer. */
+  problem(message: string): void {
+    clearTimeout(this.timer);
+    this.message = message;
+    this.serial++;
+  }
+
   close(): void {
     clearTimeout(this.timer);
     this.message = '';

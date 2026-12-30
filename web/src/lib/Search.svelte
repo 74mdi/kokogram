@@ -31,9 +31,24 @@
     void store.messages;
     if (!q.trim()) return;
     const mine = ++seq;
-    void store.search(q).then((found) => {
-      if (mine === seq) hits = found;
-    });
+    void store.search(q).then(
+      (found) => {
+        if (mine === seq) hits = found;
+      },
+      (e) => {
+        // A search that failed is not a search that found nothing.
+        if (mine !== seq) return;
+        hits = [];
+        searchErr = e instanceof Error ? e.message : 'the messages on this device could not be read';
+      },
+    );
+  });
+
+  let searchErr = $state('');
+  $effect(() => {
+    // A new term clears the last failure, so the line belongs to the search that produced it.
+    void q;
+    searchErr = '';
   });
 
   const name = (id: number) => {
@@ -65,7 +80,11 @@
           </button>
         </li>
       {:else}
-        {#if q.trim()}<li class="note">Nothing matches "{q.trim()}".</li>{/if}
+        {#if searchErr}
+          <li class="note" role="alert">could not search the messages on this device: {searchErr}</li>
+        {:else if q.trim()}
+          <li class="note">Nothing matches "{q.trim()}".</li>
+        {/if}
       {/each}
     </ul>
   </dialog>

@@ -5,7 +5,21 @@
 
   let { user, changed = false, onclose }: { user: string; changed?: boolean; onclose: () => void } = $props();
   let numbers = $state<{ device: number; number: string }[]>([]);
-  onMount(() => void store.safetyNumbers(user).then((n) => (numbers = n)));
+  // On a security surface a failed ask must not read as "nothing to compare": the person came here to check a contact,
+  // and "no keys yet" is a claim about the account that this screen would be making without an answer.
+  let numbersKnown = $state(false);
+  let numbersErr = $state('');
+  async function loadNumbers() {
+    numbersErr = '';
+    try {
+      numbers = await store.safetyNumbers(user);
+      numbersKnown = true;
+    } catch (e) {
+      numbersKnown = false;
+      numbersErr = 'could not ask the server for the safety numbers: ' + (e instanceof Error ? e.message : 'the server could not be reached');
+    }
+  }
+  onMount(() => void loadNumbers());
   async function accept() {
     await store.acceptKeyChange(user);
     onclose();
@@ -21,7 +35,14 @@
     {:else}
       <p class="note">Compare these numbers with {user}, in person or by a call. If they match on both phones, nobody is in the middle.</p>
     {/if}
-    {#each numbers as n (n.device)}<p class="safety" dir="ltr">{n.number}</p>{:else}<p class="note">No keys to compare yet. They appear after the first message.</p>{/each}
+    {#if numbersKnown}
+      {#each numbers as n (n.device)}<p class="safety" dir="ltr">{n.number}</p>{:else}<p class="note">No keys to compare yet. They appear after the first message.</p>{/each}
+    {:else if numbersErr}
+      <p class="note" role="alert">{numbersErr}</p>
+      <div class="seg"><button onclick={() => void loadNumbers()}>try again</button></div>
+    {:else}
+      <p class="note">asking the server for the safety numbers</p>
+    {/if}
     {#if changed}<button class="btn" onclick={accept}>Accept the new key</button>{/if}
   </dialog>
 </div>

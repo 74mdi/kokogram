@@ -18,6 +18,7 @@
   import { slot } from './identity';
   import { linkText } from './link';
   import { presenceDot } from './presence';
+  import { toast } from './toast.svelte';
   import type { ChatInfo } from './protocol';
 
   // What the dot's line says. Never "sending later" with nothing in the outbox: see link.ts.
@@ -25,6 +26,16 @@
 
   let draft = $state('');
   let picked = $state<Img | null>(null);
+  /// A chat action that failed says so and stays said: the menu closing with nothing changed is the person believing it
+  /// worked. The notice has no timer, unlike the copy confirmations.
+  async function chatAction(f: () => Promise<void>, what: string) {
+    try {
+      await f();
+    } catch (e) {
+      toast.problem(what + ': ' + (e instanceof Error ? e.message : 'the server could not be reached'));
+    }
+  }
+
   async function pick(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
     const f = input.files?.[0];
@@ -230,7 +241,7 @@
       {#if showArchived}
         {#each store.archived as c (c.id)}
           {@const na = store.unread[c.id] ?? 0}
-          <div class="chan arch"><span>{title(c)}</span>{#if na > 0}<b class="badge" class:quiet={c.muted} aria-label="{na} unread">{na}</b>{/if}<button class="mini" onclick={() => void store.setChat(c.id, { archived: false })}>Restore</button></div>
+          <div class="chan arch"><span>{title(c)}</span>{#if na > 0}<b class="badge" class:quiet={c.muted} aria-label="{na} unread">{na}</b>{/if}<button class="mini" onclick={() => void chatAction(() => store.setChat(c.id, { archived: false }), 'that chat was not restored')}>Restore</button></div>
         {/each}
       {/if}
     {/if}
@@ -259,10 +270,10 @@
           <button class="ic tog" aria-label="More chat actions" aria-haspopup="menu" aria-expanded={actions} onclick={() => (actions = !actions)}><Icon name="more" /></button>
           {#if actions}
             <div class="top-menu" role="menu" aria-label="Chat actions">
-              <button role="menuitem" onclick={() => { actions = false; void store.setChat(chat.id, { pinned: !chat.pinned }); }}><Icon name="pin" /><span>{chat.pinned ? 'Unpin chat' : 'Pin chat'}</span></button>
-              <button role="menuitem" onclick={() => { actions = false; void store.setChat(chat.id, { muted: !chat.muted }); }}><Icon name="bell-off" /><span>{chat.muted ? 'Unmute chat' : 'Mute chat'}</span></button>
+              <button role="menuitem" onclick={() => { actions = false; void chatAction(() => store.setChat(chat.id, { pinned: !chat.pinned }), chat.pinned ? 'that chat was not unpinned' : 'that chat was not pinned'); }}><Icon name="pin" /><span>{chat.pinned ? 'Unpin chat' : 'Pin chat'}</span></button>
+              <button role="menuitem" onclick={() => { actions = false; void chatAction(() => store.setChat(chat.id, { muted: !chat.muted }), chat.muted ? 'that chat was not unmuted' : 'that chat was not muted'); }}><Icon name="bell-off" /><span>{chat.muted ? 'Unmute chat' : 'Mute chat'}</span></button>
               {#if chat.kind === 'group'}<button role="menuitem" onclick={() => { actions = false; members = true; }}><Icon name="members" /><span>View members</span></button>{/if}
-              <button role="menuitem" onclick={() => { actions = false; void store.setChat(chat.id, { archived: true }); }}><Icon name="back" /><span>Archive chat</span></button>
+              <button role="menuitem" onclick={() => { actions = false; void chatAction(() => store.setChat(chat.id, { archived: true }), 'that chat was not archived'); }}><Icon name="back" /><span>Archive chat</span></button>
             </div>
           {/if}
         </div>
