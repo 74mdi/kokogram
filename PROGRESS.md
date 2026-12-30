@@ -1951,3 +1951,9 @@ The composer's refused send now keeps its reason above the field, under the word
 for a refusal that has one, and a transport failure loses its URL and its "os error". The path is reachable without any
 trick - `MESSAGE_MAX_BYTES` is 4000 and the field does not stop a longer paste - so the drive for this is a long paste and
 Enter, which is what 0.12.39's proof will use.
+
+0.12.39 is proven on the published AppImage (sha256 271714ed2b1c43fb20f7d5f4feecbfdc3ded76a4479e952ea363f33ff2a937c6,
+checked against the published SHA256SUMS, marker "proof 10:29:05 shipped-0.12.39"). 4200 bytes pasted, Enter pressed, and the
+frame taken eight seconds later - after the notice that used to carry this would have closed - still shows the words in the
+field with "that message was not sent: message is longer than 4000 bytes" above them. The second frame is the one that
+matters here, and it is the one in the report.
