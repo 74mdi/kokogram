@@ -2019,3 +2019,9 @@ change-password left the card gone and the reason in a notice that closed. Both 
 sign-out and image-save report their failures in a notice that stays. `Msg::Done`, the generic arm that carried every
 failure into that notice, has no producers left and is gone. This is the end of the sweep the composer started: nothing in
 the desktop client reports a failure through a notice that closes itself.
+
+0.12.44 is proven on the published AppImage (sha256 740d3944bec0d267fa9c803fdab07270a826a1ea3dd01a74196c9fbb36cf6dad,
+checked against the published SHA256SUMS; the drive's provenance block is kept whole in /tmp/drive44.log and names the
+AppImage and the extracted binary it ran, marker "proof 12:19:47 shipped-0.12.44" typed in the app's window). With the server
+stopped and /healthz confirmed down, the delete-account card stays up with the username still in the field and "the account
+was not deleted: the server could not be reached" in it, fourteen seconds later.
