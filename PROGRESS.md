@@ -2061,3 +2061,11 @@ whether it got it, and both halves pass `-Pandroid.injected.androidTest.leaveApk
 stable option) so the app and its data stay in place between them. The online half had already passed on the device:
 PrivacyOnlineDeviceTest.theSwitchesShowWhatTheAccountHas drew the account's own values, typing off, with no failure
 sentence.
+
+The Android session token is written with `commit()` now, because it was being lost. The emulator run that finally asked
+the question in the right place (52773586176) had each half write what the app's own store held: the online half wrote
+"server=http://10.0.2.2:18090 user=pv2457664 token=64 chars" and the offline half, in its own process, found "none". The
+token was saved with `apply()`, which hands the write to a background thread, so a process that is stopped before that
+thread runs keeps nothing - which on a phone is a person who signs in, has the app killed, and opens it to a login screen.
+Android is the only client with this path: it opens the core with `persist_token = false` and keeps the token in
+Keystore-backed preferences, while iOS opens it with `true` and the core persists it. `docs/decisions.md` records it.

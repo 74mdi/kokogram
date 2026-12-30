@@ -1341,3 +1341,18 @@ The defaults are all off now: nothing is sent until the account says otherwise. 
 these on, starting while the server is unreachable, sends nothing of that kind until the next successful read. That is the
 right way round for a privacy switch - the wrong way round spends someone's choice, and the card says why the switches read
 off ("could not ask the server which settings this account has"), so it is not a mystery.
+## The Android session token is written synchronously
+
+Android is the only client that keeps the session token outside the core: it opens the core with `persist_token = false`
+and stores the token itself in Keystore-backed preferences, because the core's own store is a plain file. iOS opens the
+core with `persist_token = true` and has no equivalent path.
+
+That store wrote with `apply()`, which hands the write to a background thread. Run 52773586176 measured what that costs:
+the online half signed in, wrote a 64-character token, and the next process found an empty store - the process had been
+stopped before the write reached disk. On a phone the same thing happens to a person who signs in and has the app killed
+or crash a moment later: they open it to a login screen with no explanation, and nothing in the app can tell them the
+session was written but never saved.
+
+`Store.save` and `Store.clear` now use `commit()`. A token is written once at sign-in and cleared once at sign-out, so the
+few milliseconds a synchronous write costs are the cheapest thing in the app, and a sign-out that did not reach disk would
+leave a session behind - the same mistake in the other direction.
