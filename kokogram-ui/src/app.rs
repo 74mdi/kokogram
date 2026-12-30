@@ -311,6 +311,8 @@ struct App {
     privacy_error: Option<String>,
     /// Why an appearance change has not reached the account, so the other devices have not got it.
     appearance_error: Option<String>,
+    /// Why a profile picture did not reach the account.
+    avatar_error: Option<String>,
     show_archived: bool,
 }
 
@@ -387,6 +389,8 @@ enum Msg {
     SaveName,
     /// Set my profile picture from this file, or take it back with none.
     SetAvatar(Option<PathBuf>),
+    /// A profile picture that was set or removed, and whether the account took it.
+    AvatarSet(Result<(), CoreError>),
     Select(i64),
     JumpTo(i64),
     JumpAt(Option<f32>),
@@ -816,6 +820,7 @@ impl App {
             privacy: (true, true, true),
             privacy_error: None,
             appearance_error: None,
+            avatar_error: None,
             show_archived: false,
         };
         let mut t = Task::batch([app.first_chat(), app.sync_pull(), app.other_devices_task(), app.blocked_task(), Task::done(Msg::TrayInit)]);
@@ -1365,7 +1370,19 @@ impl App {
             }
             Msg::SetAvatar(path) => {
                 let core = self.core.clone();
-                return Task::perform(set_avatar(core, path), Msg::Done);
+                self.avatar_error = None;
+                return Task::perform(set_avatar(core, path), Msg::AvatarSet);
+            }
+            Msg::AvatarSet(r) => {
+                // The card says "Your chats get it, and your other devices". A failure used to go to the notice, which
+                // closes itself, leaving that sentence standing with nothing behind it.
+                self.avatar_error = match r {
+                    Ok(()) => None,
+                    Err(e) => {
+                        eprintln!("set_avatar: {e}");
+                        Some(format!("this picture is not on your account yet: {}", plain_reason(&e)))
+                    }
+                };
             }
             Msg::Select(id) => self.selected_msg = if self.selected_msg == Some(id) { None } else { Some(id) },
             Msg::Reply(id) => {
@@ -2956,6 +2973,9 @@ impl App {
             .push(field("Send read receipts", onoff3(self.privacy.1, 1)))
             .push(field("Send typing indicators", onoff3(self.privacy.2, 2)))
             .push(text("These sync across your devices. Turning them off hides you; you still see people who share theirs.").size(TEXT_XS).color(p.ink3));
+        if let Some(why) = &self.avatar_error {
+            card = card.push(text(why.clone()).size(TEXT_SM).color(p.danger));
+        }
         if let Some(why) = &self.appearance_error {
             card = card.push(text(why.clone()).size(TEXT_SM).color(p.danger));
         }

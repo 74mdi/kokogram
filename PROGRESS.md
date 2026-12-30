@@ -1813,3 +1813,9 @@ of answering:
   step, which failed in this sandbox; the change is type-checked by inspection only.
 
 The desktop card keeps its three states from 0.12.32; this change is the same three states reaching the other clients.
+The profile picture was the fifth of the same shape. Msg::SetAvatar ran set_avatar and sent the result to Msg::Done, so a
+failure went to the notice that closes itself, while the line under the picture reads "Your chats get it, and your other
+devices." The sentence outlived the only word about it. Msg::AvatarSet now keeps the answer: a failed set or remove puts
+"this picture is not on your account yet: <reason>" under the picture row, cleared when a later set or remove goes through.
+No unit test: the change is one message arm and one string, and the check is the build plus the drive on the shipped
+binary, not a test I would be inventing to have one.
