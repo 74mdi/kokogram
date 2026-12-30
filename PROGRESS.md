@@ -1970,3 +1970,9 @@ checked against the published SHA256SUMS, marker "proof 10:49:40 shipped-0.12.40
 sentence. The second witness is the revoked device's own token, which answers "not signed in" - the revoke went through on
 the server, not just in the card. The first attempt at this drive clicked y=384, which is the row below the link, and
 proved nothing; the frames being identical is what said so.
+
+A page carries every section of docs/release-notes.md, so a "the drive for this build has not been run yet" line does not
+stay on the page it was written for: it rides along into every later release until the notes file itself is corrected. I had
+been fixing the page and leaving the file, which put 0.12.37's, 0.12.38's and 0.12.39's "not run yet" lines onto 0.12.40's
+page. The file is corrected now for those three and for 0.12.40, and the pages were rebuilt from it, so what a person reads
+on any of them is what was actually run.

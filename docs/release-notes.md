@@ -11,8 +11,13 @@ What is new:
 
 What was and was not run:
 
-- The drive for this build has not been run yet at the time this cut was made; the page is updated with what it showed once
-  it has run.
+- Proven on the published AppImage from this build, sha256
+  0cb8bada816be4d4fcb035654edf131e400fabc329187cb67a62f24b6c7eca79, verified against the release's SHA256SUMS, marker
+  "proof 10:49:40 shipped-0.12.40": the card lists "unknown device" with "revoke" and "desktop (this device)"; pressing
+  revoke leaves only "desktop (this device)", with no row behind it and no sentence. The second witness is the revoked
+  device's own token, which answers "not signed in" afterwards - the device really went.
+- The failed-revoke sentence ("that device was not revoked: <reason>") is not proven by that drive: it needs the server
+  stopped between opening the card and pressing revoke, which is its own drive.
 
 Kokogram 0.12.39 keeps the reason a message did not leave the composer with the message.
 
@@ -27,8 +32,10 @@ What is new:
 
 What was and was not run:
 
-- The drive for this build has not been run yet at the time this cut was made; the page is updated with what it showed once
-  it has run.
+- Proven on the published AppImage from this build, sha256
+  271714ed2b1c43fb20f7d5f4feecbfdc3ded76a4479e952ea363f33ff2a937c6, verified against the release's SHA256SUMS, marker
+  "proof 10:29:05 shipped-0.12.39": 4200 bytes are pasted into the composer and Enter is pressed. The frame taken eight
+  seconds later still shows the words in the field and "that message was not sent: message is longer than 4000 bytes".
 - The other three failures that still end in the closing notice - a delete the core refused, a copy that failed, and the
   start-with-computer toggle - are unchanged by this cut.
 
@@ -47,8 +54,11 @@ What was and was not run:
 
 - The 0.12.37 drive showed the sentence was there and the switches were not: with the account's typing indicators off and
   the server stopped, the restarted app drew "on" for both switches. That is what this cut changes.
-- The drive for this build has not been run yet at the time this cut was made; the page is updated with what it showed
-  once it has run.
+- Proven on the published AppImage from this build, sha256
+  c7b2e696cd90672cc84f803958000e8d6a297a0f75b58a911d29ad5df0716849, verified against the release's SHA256SUMS, marker
+  "proof 09:53:57 shipped-0.12.38": online the card shows typing indicators off with no sentence; after the server is
+  stopped, /healthz confirmed down and the app started again, it reads "could not ask the server which settings this
+  account has: the server could not be reached" with "try again" above three switches, all off.
 - The desktop is the only client with these switches. Android, iOS and the web client do not draw them, and the ffi method
   returns the failure for a client that adds them.
 
@@ -72,8 +82,11 @@ What was and was not run:
 - The defect was proven on the published 0.12.36 AppImage: with the account's typing indicators off and the server up, the
   card shows "off"; after stopping the server, confirming /healthz down and starting the app again, the same card showed
   every switch on while the two cards below said they could not ask.
-- The fix's own drive on this build has not been run yet at the time this cut was made; the page is updated with what that
-  drive showed once it has run.
+- The fix's own drive on the published AppImage from this build (sha256
+  f5b457d84c79e7cd00c1002fd5c5737d2f0de9e24d06bdc566ddd97565eae21a, verified against the release's SHA256SUMS, marker
+  "proof 09:37:26 shipped-0.12.37") showed the sentence where it belongs and the switches still wrong: with the account's
+  typing indicators off and the server stopped, the restarted app drew "on" for both switches, because the card kept
+  opening on this device's old all-on defaults. That is fixed in 0.12.38.
 - The Kotlin bindings are regenerated and `compileDebugKotlin` passes. No Android, iOS or web screen draws these switches
   yet; the desktop is the only client with them.
 
