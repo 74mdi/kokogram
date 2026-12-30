@@ -1849,3 +1849,16 @@ cannot fire for the network case at all.
 
 The lesson is the one from the earlier list: I called it the same shape from the call site without reading what the core
 does with the result. The read that would have settled it was `set_avatar`'s body, and it took one grep.
+
+Linked devices, the same defect on a card that had no arm at all. Proven on the shipped 0.12.35 AppImage before the fix:
+with the server stopped and /healthz confirmed down, Settings -> Linked devices was a heading with nothing under it
+(/tmp/desk-dev35/shipped-2-offline.png), while the same card online listed the unknown device, "desktop (this device)" and
+"revoke all other devices" (/tmp/desk-dev35/shipped-1-online.png). The Blocked card directly above it was saying the truth
+at the same moment ("could not ask the server who is blocked"), so this was the one card still turning a failed ask into an
+empty list: `Msg::Devices(r) => self.devices = r.unwrap_or_default()`.
+
+The fix keeps the list that last arrived and says why the new ask did not: a failed ask shows "could not ask the server
+which devices are linked: <reason>" with "try again" above the list, and a first ask still in flight says "asking the server
+which devices are linked" instead of nothing. Neither reads as "no devices are linked", which is a claim about the account
+that a failed ask never established. The decision lives in `devices_line`, unit-tested in both directions (a failed ask with
+an empty list, a failed ask with a list still on screen, in flight, and answered).

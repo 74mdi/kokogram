@@ -313,6 +313,9 @@ struct App {
     appearance_error: Option<String>,
     /// Why a profile picture did not reach the account.
     avatar_error: Option<String>,
+    /// Whether the device list came from the server, and why it did not.
+    devices_known: bool,
+    devices_ask_error: Option<String>,
     show_archived: bool,
 }
 
@@ -455,6 +458,8 @@ enum Msg {
     SetPrivacy(u8, bool),
     /// The appearance change this device just made, and whether the account took it.
     AppearanceSet(Result<(), CoreError>),
+    /// Ask again which devices are on the account, after a failed ask.
+    DevicesRetry,
     /// A privacy save that came back, with the three switches as they were before it was asked for.
     PrivacySet((bool, bool, bool), Result<(), CoreError>),
     RevokeDevice(i64),
@@ -666,6 +671,25 @@ enum BlockedLine {
     Listed,
 }
 
+/// What the Linked devices section can say about the list under it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum DevicesLine {
+    /// The ask failed. Carries the sentence, so a heading with nothing under it never reads as "no devices linked".
+    Failed(String),
+    Asking,
+    Known(usize),
+}
+
+fn devices_line(known: bool, ask_error: Option<&str>, count: usize) -> DevicesLine {
+    if let Some(why) = ask_error {
+        return DevicesLine::Failed(why.to_string());
+    }
+    if !known {
+        return DevicesLine::Asking;
+    }
+    DevicesLine::Known(count)
+}
+
 fn blocked_line(known: bool, ask_error: Option<&str>, list: &[String]) -> BlockedLine {
     if let Some(why) = ask_error {
         return BlockedLine::Failed(why.to_string());
@@ -821,6 +845,8 @@ impl App {
             privacy_error: None,
             appearance_error: None,
             avatar_error: None,
+            devices_known: false,
+            devices_ask_error: None,
             show_archived: false,
         };
         let mut t = Task::batch([app.first_chat(), app.sync_pull(), app.other_devices_task(), app.blocked_task(), Task::done(Msg::TrayInit)]);
@@ -885,6 +911,14 @@ impl App {
     /// The people this account has blocked, asked for once a session is up. It used to be asked only when Settings
     /// opened, so a chat with a blocked person looked ordinary - and offered to block them again - until the person
     /// happened to visit Settings in that session.
+    fn devices_task(&self) -> Task<Msg> {
+        if !self.signed_in {
+            return Task::none();
+        }
+        let core = self.core.clone();
+        Task::perform(async move { core.devices().await }, Msg::Devices)
+    }
+
     fn blocked_task(&self) -> Task<Msg> {
         if !self.signed_in {
             return Task::none();
@@ -1528,6 +1562,8 @@ impl App {
                     // air, which is the same lie in the other direction.
                     self.blocked_known = false;
                     self.blocked_ask_error = None;
+                    self.devices_known = false;
+                    self.devices_ask_error = None;
                     let core = self.core.clone();
                     let core2 = self.core.clone();
                     let core3 = self.core.clone();
@@ -1780,7 +1816,22 @@ impl App {
                     }
                 };
             }
-            Msg::Devices(r) => self.devices = r.unwrap_or_default(),
+            Msg::Devices(Ok(v)) => {
+                self.devices = v;
+                self.devices_known = true;
+                self.devices_ask_error = None;
+            }
+            Msg::Devices(Err(e)) => {
+                // The list below is the last one that arrived. An empty card is not "no devices are linked": that is a
+                // claim about the account, and this ask did not get an answer.
+                eprintln!("devices(): {e}");
+                self.devices_ask_error = Some(format!("could not ask the server which devices are linked: {}", plain_reason(&e)));
+            }
+            Msg::DevicesRetry => {
+                self.devices_ask_error = None;
+                self.devices_known = false;
+                return self.devices_task();
+            }
             Msg::OtherDevices(r) => {
                 // A server that will not say leaves this silent: a warning about a device the person may not have is
                 // worse than the silence it warns about.
@@ -3022,6 +3073,18 @@ impl App {
                 }
                 dc = dc.push(r);
             }
+            match devices_line(self.devices_known, self.devices_ask_error.as_deref(), self.devices.len()) {
+                DevicesLine::Failed(why) => {
+                    // The list below is the last one that arrived, if any. An empty card is not "no devices are
+                    // linked": that is a claim about the account, and this ask did not get an answer.
+                    dc = dc.push(text(why).size(TEXT_SM).color(p.danger).width(Fill));
+                    dc = dc.push(button(text("try again").size(TEXT_SM).color(p.accent)).on_press(Msg::DevicesRetry).padding([2.0, SPACE_2]).style(move |_, st| btn_style(p, false, false, r_sm(), st)));
+                }
+                DevicesLine::Asking => {
+                    dc = dc.push(text("asking the server which devices are linked").size(TEXT_SM).color(p.ink3));
+                }
+                DevicesLine::Known(_) => {}
+            }
             if self.devices.iter().filter(|d| !d.current).count() > 0 {
                 dc = dc.push(button(text("revoke all other devices").size(TEXT_SM).color(p.danger)).on_press(Msg::RevokeOthers).padding([4.0, 0.0]).style(move |_, st| btn_style(p, false, false, r_sm(), st)));
             }
@@ -3377,7 +3440,7 @@ fn menu_height(rows: usize) -> f32 {
 
 #[cfg(test)]
 mod picture_refusal_tests {
-    use super::{blocked_line, blocked_list_refusal, picture_refusal, privacy_settled, BlockedLine};
+    use super::{blocked_line, blocked_list_refusal, devices_line, picture_refusal, privacy_settled, BlockedLine, DevicesLine};
     use kokogram_client_core::CoreError;
 
     #[test]
@@ -3431,6 +3494,20 @@ mod picture_refusal_tests {
         let with_a_block = vec!["alice".to_string()];
         assert_eq!(blocked_line(true, Some(&why), &with_a_block), BlockedLine::Failed(why.clone()));
         assert_eq!(blocked_line(false, Some(&why), &[]), BlockedLine::Failed(why));
+    }
+
+    #[test]
+    fn a_failed_device_ask_does_not_say_no_devices_are_linked() {
+        let why = "could not ask the server which devices are linked: the server could not be reached";
+        // Failed with an empty list is the shipped defect: the card was a heading with nothing under it.
+        assert_eq!(devices_line(false, Some(why), 0), DevicesLine::Failed(why.to_string()));
+        // Failed with an earlier list still on screen keeps the sentence above that list.
+        assert_eq!(devices_line(true, Some(why), 2), DevicesLine::Failed(why.to_string()));
+        // No answer yet is not "none linked" either.
+        assert_eq!(devices_line(false, None, 0), DevicesLine::Asking);
+        // Only an answer from the server lets the list speak for itself.
+        assert_eq!(devices_line(true, None, 2), DevicesLine::Known(2));
+        assert_eq!(devices_line(true, None, 0), DevicesLine::Known(0));
     }
 
     #[test]
