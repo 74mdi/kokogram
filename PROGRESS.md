@@ -1731,3 +1731,9 @@ that empty list as "nobody is blocked". Carrying the three states across is not 
 to a result, its uniffi bindings are regenerated for Kotlin and Swift, and each client's settings surface needs the same
 three sentences (failed with the reason and a way to try again, asking, nobody) instead of the single one it draws today.
 Work for 0.12.32, listed here so it is not mistaken for done.
+The third state was caught without faking the timing: the server process is stopped with SIGSTOP, so it accepts the
+connection and never answers, and Settings is opened while the ask hangs. On the shipped 0.12.30 the Blocked card reads
+"nobody blocked" in that state too (/tmp/desk-bkl32/shipped-3a-settings-asking.png) - the card answers before the answer
+exists. With SIGCONT the same open dialog fills in "alice  unblock" without being reopened
+(shipped-3b-settings-answered.png), which is what the fixed card has to do from "asking the server who is blocked".
+The drive (desktop/e2e-style, /tmp/typed28.sh) now catches all three: down, hung, answered.
