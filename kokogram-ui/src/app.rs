@@ -307,6 +307,8 @@ struct App {
     blocked_known: bool,
     blocked_ask_error: Option<String>,
     privacy: (bool, bool, bool),
+    /// Why the three privacy switches went back to where they were, while the switches are showing it.
+    privacy_error: Option<String>,
     show_archived: bool,
 }
 
@@ -445,6 +447,8 @@ enum Msg {
     BlockResult(String, bool, Result<(), CoreError>, Result<Vec<String>, CoreError>),
     PrivacyGot((bool, bool, bool)),
     SetPrivacy(u8, bool),
+    /// A privacy save that came back, with the three switches as they were before it was asked for.
+    PrivacySet((bool, bool, bool), Result<(), CoreError>),
     RevokeDevice(i64),
     RevokeOthers,
     ShowArchived(bool),
@@ -667,6 +671,19 @@ fn blocked_line(known: bool, ask_error: Option<&str>, list: &[String]) -> Blocke
     BlockedLine::Listed
 }
 
+/// The three switches after a save has come back: unchanged when it worked, and back where the account still has them
+/// when it did not, with the reason kept beside them.
+fn privacy_settled(
+    asked: (bool, bool, bool),
+    before: (bool, bool, bool),
+    result: &Result<(), CoreError>,
+) -> ((bool, bool, bool), Option<String>) {
+    match result {
+        Ok(()) => (asked, None),
+        Err(e) => (before, Some(format!("these settings did not change: {}", plain_reason(e)))),
+    }
+}
+
 /// What Settings says when it could not learn who is blocked. The list under it is either the last list that did arrive or
 /// nothing at all, so the sentence has to say which of those the person is looking at.
 fn blocked_list_refusal(e: &CoreError) -> String {
@@ -793,6 +810,7 @@ impl App {
             blocked_known: false,
             blocked_ask_error: None,
             privacy: (true, true, true),
+            privacy_error: None,
             show_archived: false,
         };
         let mut t = Task::batch([app.first_chat(), app.sync_pull(), app.other_devices_task(), app.blocked_task(), Task::done(Msg::TrayInit)]);
@@ -1771,6 +1789,14 @@ impl App {
                 return self.blocked_task();
             }
             Msg::PrivacyGot(v) => self.privacy = v,
+            Msg::PrivacySet(before, r) => {
+                // A switch that failed was left showing a value the server never took, and the only word about it was a
+                // notice that closes itself. The switches go back to what the account still has, and the reason stays
+                // where they are.
+                let (shown, why) = privacy_settled(self.privacy, before, &r);
+                self.privacy = shown;
+                self.privacy_error = why;
+            }
             Msg::SetPrivacy(which, on) => {
                 let (mut a, mut b, mut c) = self.privacy;
                 match which {
@@ -1778,9 +1804,11 @@ impl App {
                     1 => b = on,
                     _ => c = on,
                 }
+                let before = self.privacy;
                 self.privacy = (a, b, c);
+                self.privacy_error = None;
                 let core = self.core.clone();
-                return Task::perform(async move { core.settings_set(a, b, c).await }, Msg::Done);
+                return Task::perform(async move { core.settings_set(a, b, c).await }, move |r| Msg::PrivacySet(before, r));
             }
             Msg::RevokeDevice(id) => {
                 let core = self.core.clone();
@@ -2912,6 +2940,9 @@ impl App {
             .push(field("Send read receipts", onoff3(self.privacy.1, 1)))
             .push(field("Send typing indicators", onoff3(self.privacy.2, 2)))
             .push(text("These sync across your devices. Turning them off hides you; you still see people who share theirs.").size(TEXT_XS).color(p.ink3));
+        if let Some(why) = &self.privacy_error {
+            card = card.push(text(why.clone()).size(TEXT_SM).color(p.danger));
+        }
         // Blocked users.
         {
             let mut bc = Column::new().spacing(SPACE_1);
@@ -3303,7 +3334,7 @@ fn menu_height(rows: usize) -> f32 {
 
 #[cfg(test)]
 mod picture_refusal_tests {
-    use super::{blocked_line, blocked_list_refusal, picture_refusal, BlockedLine};
+    use super::{blocked_line, blocked_list_refusal, picture_refusal, privacy_settled, BlockedLine};
     use kokogram_client_core::CoreError;
 
     #[test]
@@ -3329,6 +3360,24 @@ mod picture_refusal_tests {
         let e = CoreError::Invalid("That picture format is not supported.".into());
         let said = picture_refusal(&e);
         assert!(said.contains("png, jpeg, webp, gif, bmp or tiff work here"), "{said}");
+    }
+
+    #[test]
+    fn a_switch_that_did_not_take_goes_back_and_says_why() {
+        let before = (true, true, true);
+        let asked = (true, true, false);
+        let (shown, why) = privacy_settled(asked, before, &Err(CoreError::Network("http://127.0.0.1:18099/api/settings: Connection refused (os error 111)".into())));
+        assert_eq!(shown, before, "the switch shows what the account still has");
+        assert_eq!(why.as_deref(), Some("these settings did not change: the server could not be reached"));
+    }
+
+    #[test]
+    fn a_switch_that_took_keeps_its_value_and_says_nothing() {
+        let before = (true, true, true);
+        let asked = (true, true, false);
+        let (shown, why) = privacy_settled(asked, before, &Ok(()));
+        assert_eq!(shown, asked);
+        assert_eq!(why, None);
     }
 
     #[test]
