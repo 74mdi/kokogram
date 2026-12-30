@@ -5,8 +5,9 @@
 
   let { user, changed = false, onclose }: { user: string; changed?: boolean; onclose: () => void } = $props();
   let numbers = $state<{ device: number; number: string }[]>([]);
-  // On a security surface a failed ask must not read as "nothing to compare": the person came here to check a contact,
-  // and "no keys yet" is a claim about the account that this screen would be making without an answer.
+  // The numbers come from this browser's own store, not the server, so the wording is about this browser. On a
+  // security surface a failed read must not read as "nothing to compare": the person came here to check a contact, and
+  // "no keys yet" is a claim this screen would be making without having read anything.
   let numbersKnown = $state(false);
   let numbersErr = $state('');
   async function loadNumbers() {
@@ -16,7 +17,7 @@
       numbersKnown = true;
     } catch (e) {
       numbersKnown = false;
-      numbersErr = 'could not ask the server for the safety numbers: ' + (e instanceof Error ? e.message : 'the server could not be reached');
+      numbersErr = 'could not read the safety numbers this browser holds: ' + (e instanceof Error ? e.message : 'the browser did not answer');
     }
   }
   onMount(() => void loadNumbers());
@@ -41,7 +42,7 @@
       <p class="note" role="alert">{numbersErr}</p>
       <div class="seg"><button onclick={() => void loadNumbers()}>try again</button></div>
     {:else}
-      <p class="note">asking the server for the safety numbers</p>
+      <p class="note">reading the safety numbers this browser holds</p>
     {/if}
     {#if changed}<button class="btn" onclick={accept}>Accept the new key</button>{/if}
   </dialog>
