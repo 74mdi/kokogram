@@ -293,11 +293,6 @@ struct App {
     /// A pin, mute or archive the server refused: the chat, which of the three, and the sentence. It used to be thrown
     /// away with `let _ =`, so a mute that failed looked exactly like a mute that worked.
     flag_error: Option<(i64, u8, String)>,
-    /// A picture that was not sent, and the picture with its caption kept so it can be sent again. A failed send used to
-    /// clear the caption out of the composer and say so in a toast that expired, which left the words gone and the
-    /// picture unsent with nothing on screen to say why.
-    picture_error: Option<(i64, String)>,
-    picture_pending: Option<(i64, std::path::PathBuf, String, Option<i64>)>,
     /// What the members card was last asked to do, so a refusal says what did not happen and to whom. A removal is
     /// refused in the server's own words ("not found", "only the group owner can do that"), which do not say that a
     /// removal was what failed.
@@ -395,10 +390,8 @@ enum Msg {
     Flag(u8),
     /// A pin, mute or archive that was asked for: the chat, which one, whether it was turning on, and the answer.
     FlagResult(i64, u8, bool, Result<(), CoreError>),
-    /// The answer to sending a picture.
-    PictureDone(i64, Result<(), CoreError>),
-    /// Send the picture that did not go, again, with the caption it had.
-    PictureRetry,
+    /// The answer to sending a picture: the chat, the path that was chosen, and what the core said.
+    PictureDone(i64, std::path::PathBuf, String, Option<i64>, Result<(), CoreError>),
     UndoDelete,
     CancelCompose,
     Scrolled(f32),
@@ -749,8 +742,6 @@ impl App {
             dialog_error: None,
             block_error: None,
             flag_error: None,
-            picture_error: None,
-            picture_pending: None,
             group_verb: None,
             last_sent: None,
             devices: vec![],
@@ -1255,12 +1246,11 @@ impl App {
                     return Task::none();
                 }
                 let (core, caption, reply) = (self.core.clone(), self.input.trim().to_string(), self.reply.take());
-                self.input.clear();
-                // Kept until the answer comes back: a send that fails puts the caption and the reply back and leaves the
-                // picture one press away, rather than a toast that expires over an empty field.
-                self.picture_pending = Some((ch, path.clone(), caption.clone(), reply));
-                self.picture_error = None;
-                return Task::perform(send_picture(core, ch, caption, path, reply), move |r| Msg::PictureDone(ch, r));
+                // The caption stays in the field until the core has it: a send that fails immediately leaves the words
+                // where the person typed them, and the card comes back with the reason and the path still in it.
+                let kept = path.clone();
+                let said = caption.clone();
+                return Task::perform(send_picture(core, ch, caption, path, reply), move |r| Msg::PictureDone(ch, kept.clone(), said.clone(), reply, r));
             }
             Msg::SaveImage(id) => return Task::perform(save_picture(self.core.clone(), id), Msg::Done),
             Msg::CopyImage(id) => return Task::perform(copy_picture(self.core.clone(), id), Msg::Copied),
@@ -1363,39 +1353,29 @@ impl App {
                     );
                 }
             }
-            Msg::PictureDone(ch, r) => match r {
+            Msg::PictureDone(ch, path, caption, reply, r) => match r {
                 Ok(()) => {
-                    // A retry sends the caption that was put back in the field; leaving it there would offer the same
-                    // words a second time as a separate message.
-                    if let Some((_, _, caption, _)) = self.picture_pending.clone() {
-                        if !caption.is_empty() && self.input.trim() == caption {
-                            self.input.clear();
-                        }
+                    if !caption.is_empty() && self.input.trim() == caption {
+                        self.input.clear();
                     }
-                    self.picture_error = None;
-                    self.picture_pending = None;
                 }
                 Err(e) => {
-                    eprintln!("send_picture({ch}) failed: {e}");
-                    if let Some((_, _, caption, reply)) = self.picture_pending.clone() {
-                        if self.input.trim().is_empty() {
-                            self.input = caption;
-                        }
-                        if self.reply.is_none() {
-                            self.reply = reply;
-                        }
+                    if self.reply.is_none() {
+                        self.reply = reply;
                     }
-                    self.picture_error = Some((ch, picture_refusal(&e)));
+                    // A picture that reaches the outbox is queued, not failed - the row says "sending" and the core
+                    // carries it when the server is back. What arrives here is the immediate kind: a path that is not a
+                    // picture, a core that is busy, a session that is gone. Those are the card's business, so the card
+                    // comes back with the path still in it and the reason in its own words, where the toast used to be
+                    // the only sign and the words the person had typed went with it.
+                    eprintln!("send_picture({ch}, {}): {e}", path.display());
+                    if self.current == Some(ch) {
+                        self.dialog = Some(Dialog::Attach);
+                        self.dialog_text = path.display().to_string();
+                        self.attach_note = Some(picture_refusal(&e));
+                    }
                 }
             },
-            Msg::PictureRetry => {
-                if let (Some(ch), Some((pending_ch, path, caption, reply))) = (self.current, self.picture_pending.clone()) {
-                    if pending_ch == ch {
-                        self.picture_error = None;
-                        return Task::perform(send_picture(self.core.clone(), ch, caption, path, reply), move |r| Msg::PictureDone(ch, r));
-                    }
-                }
-            }
             Msg::FlagResult(ch, which, on, r) => {
                 self.state = self.core.state();
                 match r {
@@ -2588,24 +2568,6 @@ impl App {
                         text(why).size(TEXT_SM).color(p.danger),
                         button(text("try again").size(TEXT_SM).color(p.accent))
                             .on_press(Msg::Flag(which))
-                            .padding([2.0, SPACE_2])
-                            .style(move |_, st| btn_style(p, false, false, r_sm(), st)),
-                    ]
-                    .spacing(SPACE_2)
-                    .align_y(iced::Center),
-                )
-                .padding([SPACE_1, SPACE_3]),
-            );
-        }
-        if let Some((_, why)) = self.picture_error.clone().filter(|(c, _)| *c == ch) {
-            // Where the picture was sent from, with the caption still in the field below it and the picture one press
-            // away: the send failed, the words are not lost, and the thing to do next is on screen.
-            col = col.push(
-                container(
-                    row![
-                        text(why).size(TEXT_SM).color(p.danger),
-                        button(text("try again").size(TEXT_SM).color(p.accent))
-                            .on_press(Msg::PictureRetry)
                             .padding([2.0, SPACE_2])
                             .style(move |_, st| btn_style(p, false, false, r_sm(), st)),
                     ]

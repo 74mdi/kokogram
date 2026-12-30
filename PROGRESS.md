@@ -1663,3 +1663,19 @@ The display race that ate two mention drives is fixed in the harness rather than
 `desktop/e2e/app.sh` waits for the old Xvfb to exit before it removes the socket. Removing /tmp/.X11-unix/X99 while a
 dying server still held it made the next Xvfb fail to bind, and the app died with XOpenDisplayFailed. Two consecutive
 drives have run clean since.
+A picture that is not a picture. On 0.12.29, bob types a caption, opens the attach card, gives it a text file and presses
+send: the card closes, a toast says "That picture format is not supported.", and the caption is gone from the composer.
+Six seconds later the toast is gone too, so nothing on screen says a picture was not sent or that the words went with it.
+The card now comes back with the path still in its field, the reason in its own words under the field ("that picture was
+not sent: that picture format is not supported."), and the caption still in the composer; the caption is only cleared
+once the core has the message. Two unit tests pin the sentence, one of them failing if a URL appears in it.
+
+The first reading of that path was wrong and the correction matters: a picture send does not fail at the network - the
+core queues it, the chat shows the row with "sending", and it goes when the server is back. What reaches the UI is the
+immediate kind (a path that is not a picture, a busy core, a lost session), which is the card's business, not a composer
+row with a retry that could never help.
+
+The mention corner was re-taken on the published 0.12.29 AppImage, which carries 3320a2c: "mention @alice" above the
+composer and the composer's top-left corner square, where 0.12.28 curved it in. The frame itself is byte-identical to the
+debug one, which proves nothing on its own; the run's marker frame (MARK=proof 01:01:32 shipped-0.12.29, sha256 4e4da4e0)
+and its provenance line are what tie it to the published binary.
