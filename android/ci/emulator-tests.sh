@@ -5,7 +5,29 @@
 # is cut in half ("Syntax error: end of file unexpected"). The whole run lives here instead, where bash reads it as
 # one script. A device that answers adb is not a device that has booted, so the boot is waited for rather than asked
 # about once, and a boot that never finishes fails the job loudly.
+#
+# The pictures are pulled from here, while the emulator is alive and the app is still installed. They used to be
+# pulled by a workflow step after this script, and that step never produced one file in four runs: by then the action
+# has killed the emulator ("error: device offline") and Gradle has uninstalled the app whose files it read.
 set -euo pipefail
+
+SHOTS="${RUNNER_TEMP:-/tmp}/screens"
+mkdir -p "$SHOTS"
+: > "$SHOTS/frames.txt"
+
+# pull_frame <name>: copy one picture out of the app's own files directory, and record the outcome either way, so a
+# frame that is missing is named as missing instead of leaving the artifact empty and the run looking like it tried.
+# run-as, not adb pull: on Android 11+ adb cannot read the app's external files directory, so a picture written
+# there would exist on the device and read as missing here.
+pull_frame() {
+  local name="$1"
+  if adb exec-out run-as app.kokogram cat "files/$name" > "$SHOTS/$name" 2>/dev/null && [ -s "$SHOTS/$name" ]; then
+    echo "frame $name taken ($(wc -c < "$SHOTS/$name") bytes)" | tee -a "$SHOTS/frames.txt"
+  else
+    rm -f "$SHOTS/$name"
+    echo "frame $name not taken" | tee -a "$SHOTS/frames.txt"
+  fi
+}
 
 adb wait-for-device
 booted=""
@@ -25,20 +47,33 @@ echo "emulator booted"
 cd "$(dirname "$0")/.."
 # A device test that fails says why here: the app's own crash file and the log around it. Without this the only
 # evidence is one line of JUnit output, which is what "no compose hierarchies found in the app" was last time.
+#
 # The privacy card has two halves and they need different worlds: one with the account answering, one with the server
-# gone. The offline half runs below, after this script has stopped the server.
-if ! ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.notClass=app.kokogram.PrivacyOfflineDeviceTest; then
+# gone. The offline half runs below, after this script has stopped the server. It needs the session the online half's
+# sign-in saved, and Gradle deletes that session when it uninstalls the app at the end of a connected run - which is
+# exactly why the offline half sat forty seconds waiting for a session that could not arrive. The flag is AGP's own
+# stable option (BooleanOption.ANDROID_TEST_LEAVE_APKS_INSTALLED_AFTER_RUN, default false), and it keeps the app and
+# its data in place between the two runs.
+LEAVE=-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+
+if ! ./gradlew connectedDebugAndroidTest --no-daemon "$LEAVE" -Pandroid.testInstrumentationRunnerArguments.notClass=app.kokogram.PrivacyOfflineDeviceTest; then
   echo "::group::the app's own crash log, if it wrote one"
   adb shell run-as app.kokogram cat files/last-crash.txt 2>/dev/null || echo "(none)"
   echo "::endgroup::"
   echo "::group::logcat, filtered to this app and crashes"
   adb logcat -d -v brief 2>/dev/null | grep -Ei "kokogram|AndroidRuntime|FATAL|Compose|ActivityTaskManager.*MainActivity" | tail -300 || true
   echo "::endgroup::"
+  # A half that failed still shows what it drew: pull before the exit takes the device away.
+  pull_frame pin-sheet.png
+  pull_frame privacy-online.png
   exit 1
 fi
+pull_frame pin-sheet.png
+pull_frame privacy-online.png
 
-# The same card with the server gone. The online half above left a session on the device; this half runs in its own
-# process, with the host's server stopped, so the app's ask really fails.
+# The same card with the server gone: the switches must not be drawn as the account's, and the card must say it could
+# not ask. The online half above left a session on the device; this half runs in its own process, with the host's
+# server stopped, so the app's ask really fails.
 echo "stopping the server for the offline half"
 pkill -f 'server/src/main.ts' || true
 sleep 2
@@ -48,10 +83,12 @@ else
   echo "::error::the server is still answering, so the offline half would prove nothing"
   exit 1
 fi
-if ! ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=app.kokogram.PrivacyOfflineDeviceTest; then
+if ! ./gradlew connectedDebugAndroidTest --no-daemon "$LEAVE" -Pandroid.testInstrumentationRunnerArguments.class=app.kokogram.PrivacyOfflineDeviceTest; then
   echo "::group::logcat for the offline half"
   adb logcat -d -v brief 2>/dev/null | grep -Ei "kokogram|AndroidRuntime|FATAL|Compose" | tail -200 || true
   echo "::endgroup::"
+  pull_frame privacy-offline.png
   exit 1
 fi
+pull_frame privacy-offline.png
 echo "both halves of the privacy card ran"
