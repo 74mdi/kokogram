@@ -1,3 +1,37 @@
+Kokogram 0.12.47 photographs the pin switch, and gives the iPhone the privacy switches.
+
+What is new:
+
+- iOS Settings has a Privacy section: "Show when I am online", "Send read receipts" and "Send typing indicators", with the
+  same sentences as the desktop, the web client and Android. "asking the server which settings this account has" while the
+  ask is out; "could not ask the server which settings this account has: <reason>" with "try again" when it fails; and a
+  save the account refused moves the switch back and says "these settings did not change: <reason>". iOS was obeying the
+  account all along - the gate is in the core, which refuses receipts and typing unless the account allows them - so what
+  the phone lacked was a way to see and change the values, not obedience to them.
+- The emulator job produces every picture it claims. The pin test's picture could never be pulled off the device: the suite
+  runs under AndroidX Test Orchestrator with a clean app per test, so the file it wrote was deleted by a later test. The
+  test already streams the same bytes through logcat, and the job now rebuilds the picture from there.
+- A required frame that is missing fails the run, and says which one: "these frames were not taken: <names>".
+
+What was and was not run:
+
+- The pin frame, from run 52805256972, and the job's own record of it, verbatim, both lines about the same picture:
+  "frame pin-sheet.png not taken (not a PNG: cat: files/pin-sheet.png: No such file or directory)" and
+  "frame pin-sheet.png taken (103359 bytes, rebuilt from logcat)". The file really was not on the device and the picture
+  really exists; the second line says where it came from. It shows the chat options sheet with "pinned" on, "muted" and
+  "archived" off, and the test's own log line in the same run reads "wrote pin-sheet.png, 100149 bytes, roots=1".
+- The guard, in the same breath: run 52802509999 failed on "these frames were not taken: pin-sheet.png" because the
+  rebuild was calling the reassembler at a path it does not live at. The guard turned my bug into a red run instead of a
+  green run with no picture. The reassembler was also proven locally in both directions before any run: a whole picture
+  reassembles byte-identically from brief, threadtime and raw logcat, and a lost chunk fails with "missing chunks: [0]"
+  and writes no file.
+- The privacy card's two states, from the same green run 52805256972: the account's own values with no failure line, and
+  with the server stopped, "could not ask the server which settings this account has: ... Connection refused (os error
+  111)" with "try again". Both are emulator frames from commit 5adfe2e's tree, not from the published APK.
+- iOS compiles: the compile job on the commit is green (run 52803755649). No frame of the iOS switches exists - there is no
+  macOS and no simulator on the machine these notes were written on - and no device test drives them.
+- The desktop and web clients are unchanged since 0.12.45.
+
 Kokogram 0.12.46 draws the privacy switches on Android, and stops a sign-in from being lost.
 
 What is new:
