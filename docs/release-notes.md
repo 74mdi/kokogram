@@ -9,9 +9,10 @@ What is new:
 
 What was and was not run:
 
-- Driven on a build of this tree before the cut: the autostart entry is made unwritable, the toggle is pressed, and the
-  frame shows the whole sentence wrapped in three lines beside the card, with the switch still on. The published build of
-  this cut is proven separately and the page is updated with what that showed.
+- Driven on a build of this tree before the cut, and proven on the published AppImage from this build: sha256
+  0fab2069ae9156618e7e02a72c7b8030e22f1934ae31d723d4060b18bf31e5b8, verified against the release's SHA256SUMS, marker
+  "proof 11:56:32 shipped-0.12.43". The autostart entry is made unwritable, the toggle is pressed, and twelve seconds later
+  the frame shows the whole sentence wrapped in three lines beside the card, the switch still on, and the notice still up.
 - On a window narrow enough for the card to take the whole width there is no strip to put the notice in; it draws above the
   card in that case, which is why both changes are in this cut rather than only the width.
 

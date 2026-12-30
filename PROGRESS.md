@@ -1999,3 +1999,8 @@ wide and centred and the notice ran under it - "start with the computer was not 
 beside the card so the sentence wraps, and draws it above the card as well. Driven on a build of this tree before the cut:
 the whole sentence is visible in three lines beside the card with the switch still on. Two cuts for one placement because
 the first one was reasoned from the layout and the second from the frame; the frame is the one that settles it.
+
+0.12.43 is proven on the published AppImage (sha256 0fab2069ae9156618e7e02a72c7b8030e22f1934ae31d723d4060b18bf31e5b8,
+checked against the published SHA256SUMS, marker "proof 11:56:32 shipped-0.12.43"): the autostart entry made unwritable, the
+toggle pressed, and twelve seconds later the whole sentence is readable in three lines beside the card with the switch still
+on. That closes the notice family on the desktop: the notice is readable, it stays, and it says what happened in words.
