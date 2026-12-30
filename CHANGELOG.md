@@ -4,6 +4,12 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.44] - 2026-12-30
+
+- The delete-account and change-password cards stay up until the server answers, and a failure says so in the card. Signing
+  out and saving a picture report a failure in a notice that stays. Nothing left in the desktop client reports a failure
+  through a notice that closes itself.
+
 ## [0.12.43] - 2026-12-30
 
 - A notice with a card open sits in the strip beside the card, wrapped to that width, and is drawn above the card, so the

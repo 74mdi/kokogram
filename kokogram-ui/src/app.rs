@@ -429,7 +429,6 @@ enum Msg {
     /// A click beside a dialog. Different from the card's own close control: a refusal holds the card against this, so a
     /// stray click cannot take the only explanation of why the chat was not made.
     DialogOutside,
-    Done(Result<(), CoreError>),
     Chat(Result<i64, CoreError>),
     GroupCreated(Result<i64, CoreError>),
     GroupMembers(String),
@@ -476,6 +475,14 @@ enum Msg {
     /// A privacy save that came back, with the three switches as they were before it was asked for.
     PrivacySet((bool, bool, bool), Result<(), CoreError>),
     RevokeDevice(i64),
+    /// Signing out came back.
+    SignedOut(Result<(), CoreError>),
+    /// Saving a picture to disk came back.
+    ImageSaved(Result<(), CoreError>),
+    /// Deleting the account came back.
+    AccountDeleted(Result<(), CoreError>),
+    /// Changing the password came back.
+    PasswordChanged(Result<(), CoreError>),
     /// A revoke came back, with the list as the server has it after the answer (only when the revoke went through).
     DeviceRevoked(Result<(), CoreError>, Option<Result<Vec<DeviceInfo>, CoreError>>),
     RevokeOthers,
@@ -643,6 +650,11 @@ fn err(e: CoreError) -> String {
 /// Whether the notice closes itself. Only the confirmations do; a failure waits to be dismissed.
 fn notice_expires(sticky: bool, age: Option<std::time::Duration>) -> bool {
     !sticky && age.is_some_and(|a| a > NOTICE_TTL)
+}
+
+/// What the app says when an action did not happen, in the person's terms. The transport detail goes to the log.
+fn action_refusal(what: &str, e: &CoreError) -> String {
+    format!("{what}: {}", plain_reason(e))
 }
 
 fn send_refusal(e: &CoreError) -> String {
@@ -1268,7 +1280,7 @@ impl App {
                 // Nobody is looking at anything once this window is signed out, and the next account must not inherit it.
                 self.core.set_foreground(None);
                 let core = self.core.clone();
-                return Task::perform(async move { core.sign_out().await }, Msg::Done);
+                return Task::perform(async move { core.sign_out().await }, Msg::SignedOut);
             }
             Msg::Open(ch) => return self.open(ch),
             Msg::OpenImage(id) => {
@@ -1436,7 +1448,7 @@ impl App {
                 let said = caption.clone();
                 return Task::perform(send_picture(core, ch, caption, path, reply), move |r| Msg::PictureDone(ch, kept.clone(), said.clone(), reply, r));
             }
-            Msg::SaveImage(id) => return Task::perform(save_picture(self.core.clone(), id), Msg::Done),
+            Msg::SaveImage(id) => return Task::perform(save_picture(self.core.clone(), id), Msg::ImageSaved),
             Msg::CopyImage(id) => return Task::perform(copy_picture(self.core.clone(), id), Msg::Copied),
             Msg::Copied(r) => match r {
                 Ok(()) => self.copied = Some(("Image copied".into(), Instant::now())),
@@ -1777,8 +1789,10 @@ impl App {
                         if v != self.me() {
                             return Task::none();
                         }
-                        self.dialog = None;
-                        return Task::perform(async move { core.delete_account(&v).await }, Msg::Done);
+                        // The card stays until the answer comes back: closing it first leaves a failed deletion with
+                        // nothing on screen to say it did not happen.
+                        self.dialog_error = None;
+                        return Task::perform(async move { core.delete_account(&v).await }, Msg::AccountDeleted);
                     }
                     Some(Dialog::ChangePassword) => {
                         let next = self.pw_next.clone();
@@ -1786,8 +1800,8 @@ impl App {
                             self.notice = Some("passwords are at least 8 characters".into());
                             return Task::none();
                         }
-                        self.dialog = None;
-                        return Task::perform(async move { core.change_password(&v, &next).await }, Msg::Done);
+                        self.dialog_error = None;
+                        return Task::perform(async move { core.change_password(&v, &next).await }, Msg::PasswordChanged);
                     }
                     Some(Dialog::NewPhrase) => {
                         if v.len() < 8 {
@@ -1829,10 +1843,29 @@ impl App {
                     _ => {}
                 }
             }
-            Msg::Done(r) => {
+            Msg::SignedOut(r) => {
                 if let Err(e) = r {
-                    self.notice = Some(err(e));
+                    eprintln!("sign_out(): {e}");
+                    self.notice = Some(action_refusal("you are still signed in on this device", &e));
+                    self.notice_sticky = true;
                 }
+            }
+            Msg::ImageSaved(r) => {
+                if let Err(e) = r {
+                    eprintln!("save_picture(): {e}");
+                    self.notice = Some(action_refusal("that picture was not saved", &e));
+                    self.notice_sticky = true;
+                }
+            }
+            Msg::AccountDeleted(Ok(())) => self.dialog = None,
+            Msg::AccountDeleted(Err(e)) => {
+                eprintln!("delete_account(): {e}");
+                self.dialog_error = Some(action_refusal("the account was not deleted", &e));
+            }
+            Msg::PasswordChanged(Ok(())) => self.dialog = None,
+            Msg::PasswordChanged(Err(e)) => {
+                eprintln!("change_password(): {e}");
+                self.dialog_error = Some(action_refusal("the password was not changed", &e));
             }
             Msg::Chat(r) => match r {
                 Ok(ch) => {
@@ -3453,12 +3486,18 @@ impl App {
                 card = card.push(row![icon(TRASH, SIZE_ICON, p.danger), text("delete account").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
                 card = card.push(text("This deletes your account, your devices and your messages for good, on every device. Type your username to confirm.").size(TEXT_BASE).color(p.ink2));
                 card = card.push(text_input("your username", &self.dialog_text).id("dialog-input").on_input(Msg::DialogIn).on_submit(Msg::DialogOk).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
+                if let Some(why) = &self.dialog_error {
+                    card = card.push(text(why.clone()).size(TEXT_SM).color(p.danger));
+                }
                 card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel)), self.pbtn(TRASH, "delete for good", Some(Msg::DialogOk))].spacing(SPACE_2).align_y(iced::Center));
             }
             Dialog::ChangePassword => {
                 card = card.push(row![icon(LOCK, SIZE_ICON, p.ink2), text("change password").size(TEXT_MD).font(MEDIUM).color(p.ink)].spacing(SPACE_2).align_y(iced::Center));
                 card = card.push(text_input("current password", &self.dialog_text).id("dialog-input").on_input(Msg::DialogIn).secure(true).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
                 card = card.push(text_input("new password", &self.pw_next).on_input(Msg::PwNext).on_submit(Msg::DialogOk).secure(true).padding(11).size(TEXT_BASE).style(move |_, s| field_style(p, s)));
+                if let Some(why) = &self.dialog_error {
+                    card = card.push(text(why.clone()).size(TEXT_SM).color(p.danger));
+                }
                 card = card.push(row![space().width(Fill), self.ibtn(CLOSE, "close", Some(Msg::DialogCancel)), self.pbtn(CHECK, "save", Some(Msg::DialogOk))].spacing(SPACE_2).align_y(iced::Center));
             }
             Dialog::NewPhrase => {
@@ -3605,7 +3644,7 @@ fn menu_height(rows: usize) -> f32 {
 
 #[cfg(test)]
 mod picture_refusal_tests {
-    use super::{blocked_line, blocked_list_refusal, devices_line, notice_expires, picture_refusal, privacy_line, privacy_settled, send_refusal, BlockedLine, DevicesLine, PrivacyLine, NOTICE_TTL};
+    use super::{action_refusal, blocked_line, blocked_list_refusal, devices_line, notice_expires, picture_refusal, privacy_line, privacy_settled, send_refusal, BlockedLine, DevicesLine, PrivacyLine, NOTICE_TTL};
     use kokogram_client_core::CoreError;
 
     #[test]
@@ -3659,6 +3698,16 @@ mod picture_refusal_tests {
         let with_a_block = vec!["alice".to_string()];
         assert_eq!(blocked_line(true, Some(&why), &with_a_block), BlockedLine::Failed(why.clone()));
         assert_eq!(blocked_line(false, Some(&why), &[]), BlockedLine::Failed(why));
+    }
+
+    #[test]
+    fn an_action_that_did_not_happen_keeps_the_servers_words_and_loses_the_transport() {
+        let refused = CoreError::Server("wrong password".into());
+        assert_eq!(action_refusal("the password was not changed", &refused), "the password was not changed: wrong password");
+        let net = CoreError::Network("http://127.0.0.1:18099/api/password: Connection refused (os error 111)".into());
+        let said = action_refusal("the account was not deleted", &net);
+        assert!(!said.contains("http"), "{said}");
+        assert!(!said.contains("os error"), "{said}");
     }
 
     #[test]

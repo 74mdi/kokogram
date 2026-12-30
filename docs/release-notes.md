@@ -1,3 +1,22 @@
+Kokogram 0.12.44 keeps the card up until the answer comes back for the actions that cannot be undone.
+
+What is new:
+
+- Deleting the account and changing the password closed their card before the server had answered. A failure then left
+  nothing on screen but a notice that closes itself, and the card with the words in it was gone - for the two actions a
+  person is most likely to want to retry. The card stays now, with the reason in it: "the account was not deleted:
+  <reason>" or "the password was not changed: <reason>", in the person's terms, with the transport detail in the log.
+- Signing out and saving a picture to disk had the same shape in the notice: a failure now stays until it is dismissed, and
+  says "you are still signed in on this device: <reason>" or "that picture was not saved: <reason>".
+- With that, nothing in the desktop client reports a failure through a notice that closes itself, and the generic
+  message that carried them all is gone.
+
+What was and was not run:
+
+- The drive for this build has not been run yet at the time this cut was made; the page is updated with what it showed once
+  it has run.
+- The sentences are `action_refusal`, tested: the server's own words survive, a URL and "os error" do not.
+
 Kokogram 0.12.43 puts a notice in the strip beside an open card, and draws it above the card.
 
 What is new:

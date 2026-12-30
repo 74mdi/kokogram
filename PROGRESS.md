@@ -2013,3 +2013,9 @@ and the marker frame, where the marker is typed into the app's own window. I had
 output with `rg` and attached the content frame, so the attachment could equally have been the dev build. From now on a
 shipped proof carries the marker frame and the provenance lines quoted, not a content frame alone, and the drive log is kept
 whole instead of grepped.
+
+The two actions that cannot be undone closed their card before the server answered: a failed delete-account or
+change-password left the card gone and the reason in a notice that closed. Both cards stay now and say why in place, and
+sign-out and image-save report their failures in a notice that stays. `Msg::Done`, the generic arm that carried every
+failure into that notice, has no producers left and is gone. This is the end of the sweep the composer started: nothing in
+the desktop client reports a failure through a notice that closes itself.
