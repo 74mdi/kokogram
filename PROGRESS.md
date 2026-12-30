@@ -2039,3 +2039,12 @@ Still owed: a browser screenshot of the card. Chrome in this sandbox refuses to 
 are not allowed"), and serving the built site beyond loopback was refused because the static handler I wrote passed decoded
 paths to the filesystem without confining them to the site directory. Next attempt: confine the paths, serve on loopback, and
 if the browser is still refused, say so and keep the tests as the evidence.
+
+The web privacy card is proven with pixels: /tmp/desk-web45-2-privacy-online.png (On, On, Off against an account with typing
+off), /tmp/desk-web45-3-privacy-offline.png ("could not ask the server which settings this account has: Can't reach the
+server." with "try again", switches reading Off), and /tmp/desk-web45-4-marker.png (marker typed into the app's composer).
+The served build is git b50aaac, the 0.12.45 tag commit. The earlier "browser requests are not allowed" was not a proxy
+policy: port 8080 on this box is answered by a sandbox service, and I was loading that. Serving the build from the drive
+itself on a free loopback port, opening /app/ rather than the marketing page, and pinning kokogram.server to the API in
+storage is what made it render. 0.12.45's run finished green (android, linux, ios/tests, ios/ipa, publish, verdict; compile
+skipped by design on a tag).

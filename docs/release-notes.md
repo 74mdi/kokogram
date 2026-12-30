@@ -18,10 +18,12 @@ What was and was not run:
   installed by default and was fetched from its own release page. `npm run check` reports 0 errors and 0 warnings, and the
   whole web test suite passes: 22 files, 92 tests, including the end-to-end test that a hidden tab does not tell the other
   person a message was read - the test that fails if the receipt gate is wrong.
-- No browser screenshot of the switches: this sandbox refuses a browser's requests to a server on localhost, and serving the
-  built site beyond loopback was refused as unsafe because the static handler did not confine request paths to the site
-  directory. The visual arm is therefore open and is the next thing to close; what is proven here is the build, the type
-  check and the tests.
+- Proven on the built web client from this tag's tree (git b50aaac5f760be5fbe3a5d87833e8aa5f1899744, served from
+  the production build, driven in Chrome): with the account's typing indicators off, the card shows On, On, Off with no
+  sentence; with the server stopped, /healthz confirmed down and the page reloaded, it reads "could not ask the server
+  which settings this account has: Can't reach the server." with "try again", and the switches below read Off - this tab's
+  own state rather than the account's values. The marker "proof 12:22:00 web-0.12.45" was typed into the app's composer in
+  the same session. Frames: /tmp/desk-web45-2-privacy-online.png, -3-privacy-offline.png, -4-marker.png.
 - Android and iOS still do not draw these switches.
 
 Kokogram 0.12.44 keeps the card up until the answer comes back for the actions that cannot be undone.
