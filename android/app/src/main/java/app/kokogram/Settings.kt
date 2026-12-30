@@ -106,8 +106,6 @@ fun AppearanceSheet(m: Model) {
     // The OS can switch notifications off behind our back, so read it each time the sheet opens.
     val osAllowed = remember { NotificationManagerCompat.from(ctx).areNotificationsEnabled() }
     val scope = rememberCoroutineScope()
-    // Opening the sheet asks the account which settings it has, the way the desktop card does.
-    LaunchedEffect(Unit) { m.loadPrivacy() }
 
     BackHandler(onBack = close)
     Column(Modifier.fillMaxSize().background(c.bg)) {

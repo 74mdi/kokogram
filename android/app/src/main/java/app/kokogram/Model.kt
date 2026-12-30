@@ -366,6 +366,12 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
         }
     }
 
+    /** Opening the settings tab asks the account which settings it has, the way the desktop card does when it opens. */
+    fun openSettings() {
+        settingsOpen = true
+        viewModelScope.launch { loadPrivacy() }
+    }
+
     /** Asks the account which settings it has. A failed ask says so; it never draws this phone's values as the account's. */
     suspend fun loadPrivacy() {
         privacyKnown = false

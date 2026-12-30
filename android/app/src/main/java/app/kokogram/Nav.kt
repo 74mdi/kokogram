@@ -203,7 +203,7 @@ private fun BottomBar(m: Model) = HomeBottomBar(
     m.settingsOpen,
     onChats = { m.settingsOpen = false; m.open(null) },
     onNew = { m.newChatOpen = true },
-    onSettings = { m.settingsOpen = true },
+    onSettings = { m.openSettings() },
 )
 
 @Composable

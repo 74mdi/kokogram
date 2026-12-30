@@ -82,7 +82,7 @@ fun KokogramApp(model: Model) {
                     }
                     when (event.key) {
                         Key.N -> { model.newChatOpen = true; true }
-                        Key.Comma -> { model.settingsOpen = true; true }
+                        Key.Comma -> { model.openSettings(); true }
                         else -> false
                     }
                 },
