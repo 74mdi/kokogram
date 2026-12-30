@@ -2165,5 +2165,5 @@ ipa attached to the same tag, and the run now reads `completed success` with and
 and ios/verdict green and ios/compile skipped by design. Published hashes from its own SHA256SUMS: AppImage
 6c3a46536dea37977208142ce2e52752fc1175f7481b476bf20b2b0a3318e4ed, APK
 0eee2108fd70caf14f37be51ff490b05dc7889cb1d890471a523d186cbc5f2ed, ipa
-4a6b5c56e6a5d1e1d9f9cbcbe5b0a1bd5b0dc0c4bc1b0e6f6e5c0c2d6a9e4f0f (see the release's SHA256SUMS for the exact line).
+1dc8294122033ae051e75cf47f9f4cf3ca0fae3af841ee36eac83b906f4eae92.
 It carries the five web Settings and chat-surface fixes of this batch; the guards named in its notes stay guards.
