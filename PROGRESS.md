@@ -2004,3 +2004,12 @@ the first one was reasoned from the layout and the second from the frame; the fr
 checked against the published SHA256SUMS, marker "proof 11:56:32 shipped-0.12.43"): the autostart entry made unwritable, the
 toggle pressed, and twelve seconds later the whole sentence is readable in three lines beside the card with the switch still
 on. That closes the notice family on the desktop: the notice is readable, it stays, and it says what happened in words.
+
+A content frame does not identify a build, and I reported one as if it did. 0.12.43's after-12s frame is byte-identical
+(9222cf21) across three independent runs - the dev build at 11:39, the published build at 11:56 and again at 11:59 - because
+the render is deterministic and the state is the same. The build identity lives in two places and neither was in what I sent:
+the provenance block the drive prints (the AppImage path, its sha256, and the running process's exe inside the extraction),
+and the marker frame, where the marker is typed into the app's own window. I had filtered the provenance out of my own drive
+output with `rg` and attached the content frame, so the attachment could equally have been the dev build. From now on a
+shipped proof carries the marker frame and the provenance lines quoted, not a content frame alone, and the drive log is kept
+whole instead of grepped.
