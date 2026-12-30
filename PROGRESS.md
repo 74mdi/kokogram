@@ -2167,3 +2167,16 @@ and ios/verdict green and ios/compile skipped by design. Published hashes from i
 0eee2108fd70caf14f37be51ff490b05dc7889cb1d890471a523d186cbc5f2ed, ipa
 1dc8294122033ae051e75cf47f9f4cf3ca0fae3af841ee36eac83b906f4eae92.
 It carries the five web Settings and chat-surface fixes of this batch; the guards named in its notes stay guards.
+
+Chat-surface survey, web. The profile panel was the one with the shape: its Block/Unblock label is a claim about the
+account's blocked list, and with the server unreachable it drew "Block @alice" anyway while the store had already refused
+to answer (`blockedError`, with the old list kept). It now draws the error and "try again" instead of the button, and the
+action's own failure - which used to land in the chat view's error line behind the dialog - is shown in the panel. Frame:
+/tmp/desk-web51-1-profile-blocked-unknown.png. The presence line in the same panel was already right ("you are offline, so
+their presence cannot be checked"), and so is the composer's "alice has no device that can receive encrypted messages yet".
+Two surfaces were read and not driven: the group panel's add and remove go through `act()` with an error line, and the
+member count reads from the chat object. Message actions turned out different from what the code reading suggested: a
+delete marks the message deleted locally and puts it in the outbox, so with the server down the message disappears with no
+line - `engine.delete` only throws when the message is not mine, which is why `store.error` never fired in the drive. That
+is the outbox working as designed (the queue retries, engine.ts:255), but nothing on screen says the delete has not reached
+the other devices yet. Recorded as an observation for a decision, not changed.
