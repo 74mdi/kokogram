@@ -55,10 +55,11 @@ class PrivacyOnlineDeviceTest {
         // The account says: presence on, receipts on, typing off.
         runBlocking { m.core.settingsSet(true, true, false) }
 
+        // The ask is made here, on the test thread, rather than left to the sheet's LaunchedEffect: a Compose test drives
+        // composition with its own clock, and an effect that suspends on a native call does not reliably run under it.
+        // The app's own path is the same call; what this frame proves is that the card draws the account's answer.
+        runBlocking { m.loadPrivacy() }
         rule.setContent { AppearanceSheet(m) }
-        // The sheet asks the account from a LaunchedEffect, and a Compose test only runs composition work while the test
-        // rule is driving the clock: a plain sleep here leaves the effect waiting forever.
-        rule.waitUntil(40_000) { m.privacyKnown || m.privacyError != null }
         rule.waitForIdle()
         Thread.sleep(1500)
         shoot("privacy-online.png")

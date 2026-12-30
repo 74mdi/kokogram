@@ -9,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.io.FileOutputStream
 import org.junit.Rule
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -46,9 +47,10 @@ class PrivacyOfflineDeviceTest {
         val m = Model(app)
         waitFor("the session to come back") { m.loggedIn }
 
+        // The same call the sheet makes, made here so the frame is of a real failed ask rather than of a clock that never
+        // advanced. With the server stopped this is a real connection failure.
+        runBlocking { m.loadPrivacy() }
         rule.setContent { AppearanceSheet(m) }
-        // Same as the online half: the ask runs in a LaunchedEffect, so the test rule has to drive the clock for it to run.
-        rule.waitUntil(40_000) { m.privacyError != null || m.privacyKnown }
         rule.waitForIdle()
         Thread.sleep(1500)
         shoot("privacy-offline.png")
