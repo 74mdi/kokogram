@@ -2077,3 +2077,12 @@ sizes and names the one it did not get, with the reason. The last blocker was An
 leave the data alone (`-Pandroid.testInstrumentationRunnerArguments.clearPackageData=false`), which is where the session
 it restores lives. The session itself was a real app defect: `Store.save` wrote asynchronously, so a process that died
 before the write landed kept nothing - fixed with `commit()`.
+
+0.12.46 is published. Tag v0.12.46 on commit c46a936, release run 52783435783 green: android, ios/ipa, ios/tests, linux,
+publish and ios/verdict all success, ios/compile skipped by design on a tag. The release page
+(https://github.com/74mdi/kokogram/releases/tag/v0.12.46) opens with the 0.12.46 section rather than an older one, and
+carries the APK (arm64), the AppImage, the deb, the rpm, the flatpak and the iOS ipa. Published hashes from its own
+SHA256SUMS: AppImage 657a1db18945e9e0bf89eb377e949271ce5991599ee0f8f04ae5da21cb0ae387, APK
+ba6a7190ece46bfc4fd842258f76aac8263f04f79882ede40c5c97016f9f88e6. The Android frames in the notes come from the emulator
+job at c7025f5 (x86_64 emulator build), not from the published arm64 APK, and the notes say so; iOS still draws none of
+the three privacy switches.
