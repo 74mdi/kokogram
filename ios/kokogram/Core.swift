@@ -69,6 +69,17 @@ final class Core {
         }
     }
 
+    /// The same contract for a call that answers something: the value and the error come back on the main queue.
+    func ask<T>(_ call: @escaping (KokogramCore) throws -> T, done: @escaping (T?, Error?) -> Void) {
+        guard let core = core else { return done(nil, NSError(domain: "kokogram", code: 1)) }
+        calls.async {
+            var value: T?
+            var failure: Error?
+            do { value = try call(core) } catch { failure = error }
+            DispatchQueue.main.async { done(value, failure) }
+        }
+    }
+
     func run(_ call: @escaping (KokogramCore) throws -> Void, done: @escaping (Error?) -> Void) {
         guard let core = core else { return done(NSError(domain: "kokogram", code: 1)) }
         calls.async {
