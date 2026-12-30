@@ -2048,3 +2048,16 @@ policy: port 8080 on this box is answered by a sandbox service, and I was loadin
 itself on a free loopback port, opening /app/ rather than the marketing page, and pinning kokogram.server to the API in
 storage is what made it render. 0.12.45's run finished green (android, linux, ios/tests, ios/ipa, publish, verdict; compile
 skipped by design on a tag).
+
+The Android privacy switches are drawn, and the emulator job that was supposed to photograph them had two harness
+defects, both found in run 52762892704 and both structural rather than flaky. First, the frame step ran after the
+emulator-runner had killed the emulator ("error: device offline"), and Gradle had already uninstalled the app whose files
+it read, so the job had produced no picture in four runs and its `screens` artifact did not exist at all; the device
+pictures shown before came from a local emulator run on this machine, not from the job. Second, Gradle uninstalls the app
+when a connected run ends, so the session the online half saved was gone before the offline half started: that half waited
+forty seconds for a session that could never arrive. Both are fixed in 0a6f242 - the pull lives inside
+`android/ci/emulator-tests.sh` while the emulator is alive, it writes `frames.txt` naming every frame it expected and
+whether it got it, and both halves pass `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` (AGP 8.5.2's
+stable option) so the app and its data stay in place between them. The online half had already passed on the device:
+PrivacyOnlineDeviceTest.theSwitchesShowWhatTheAccountHas drew the account's own values, typing off, with no failure
+sentence.
