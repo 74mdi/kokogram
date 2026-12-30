@@ -86,16 +86,22 @@ mark_frame() {
   local out=$1 y=${2:-692}
   local before=/tmp/mark-before.png
   local mark="proof $(date +%H:%M:%S) $MARK_TAG"
+  local mid=/tmp/mark-mid.png
   scrot -o "$before"
   xdotool mousemove 500 "$y" click 1
   sleep 1
+  # Between the click and the typing: the click itself can change the screen (it dismisses an open card, which dims the
+  # chat behind it), and only the typing is the marker. Comparing against this frame is what makes the guard about the
+  # marker rather than about the click.
+  scrot -o "$mid"
   xdotool type --delay 60 "$mark"
   sleep 2
   scrot -o "$out"
-  # A marker frame is only worth anything if the marker is in it. With no chat open the click lands on nothing and the
-  # typing goes nowhere, and a frame identical to the one before it would otherwise be passed off as this run's proof.
-  if cmp -s "$before" "$out"; then
-    echo "MARK FAILED: nothing changed on screen - no chat open to type into?"
+  # A marker frame is only worth anything if the marker is in it. A whole-screen comparison passed a frame with no marker
+  # in it twice on the picture drive: once with no chat open, and once when the click dismissed an open card and the typing
+  # had nowhere to go. markcheck.py compares the composer field, which is where the marker is typed and the only place it
+  # can show.
+  if ! python3 "$(dirname "${BASH_SOURCE[0]}")/markcheck.py" "$mid" "$out"; then
     return 1
   fi
   echo "MARK=$mark"
