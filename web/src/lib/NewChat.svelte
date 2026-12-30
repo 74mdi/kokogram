@@ -13,13 +13,26 @@
   let busy = $state(false);
   let input: HTMLInputElement | undefined = $state();
   let seq = 0;
+  // A search that failed is not a search that found nobody. The rejection used to be dropped, so the panel said "No users
+  // match." for a server it could not reach, and the previous hits stayed there for Enter to act on. The failure is a
+  // line now, the stale list is cleared, and the same search can be asked again.
+  let searchErr = $state('');
+  async function runSearch(term: string, mine: number) {
+    searchErr = '';
+    try {
+      const r = await store.searchUsers(term);
+      if (mine === seq) hits = r;
+    } catch (e) {
+      if (mine !== seq) return;
+      hits = [];
+      searchErr = 'could not look up people: ' + (e instanceof Error ? e.message : 'the server could not be reached');
+    }
+  }
   onMount(() => input?.focus());
   $effect(() => {
     const term = q.trim();
     const mine = ++seq;
-    const t = setTimeout(() => {
-      store.searchUsers(term).then((r) => mine === seq && (hits = r), () => {});
-    }, 120);
+    const t = setTimeout(() => void runSearch(term, mine), 120);
     return () => clearTimeout(t);
   });
   async function open(who: string) {
@@ -66,7 +79,18 @@
     {#if group && chosen.length}
       <div class="pick">{#each chosen as n}<button onclick={() => (chosen = chosen.filter((x) => x !== n))} aria-label="Remove {n}">{n} <Icon name="close" /></button>{/each}</div>
     {/if}
-    <div class="pick">{#each hits.filter((n) => !group || (n !== store.me && !chosen.includes(n))) as n}<button onclick={() => (group ? choose(n) : open(n))}>{n}{n === store.me ? ' (you)' : ''}</button>{:else}<p class="note">No users match.</p>{/each}</div>
+    <div class="pick">
+      {#each hits.filter((n) => !group || (n !== store.me && !chosen.includes(n))) as n}
+        <button onclick={() => (group ? choose(n) : open(n))}>{n}{n === store.me ? ' (you)' : ''}</button>
+      {:else}
+        {#if searchErr}
+          <p class="note" role="alert">{searchErr}</p>
+          <button class="mini" onclick={() => void runSearch(q.trim(), ++seq)}>try again</button>
+        {:else}
+          <p class="note">No users match.</p>
+        {/if}
+      {/each}
+    </div>
     {#if error}<p class="err" role="alert">{error}</p>{/if}
     {#if group}
       <button class="btn" disabled={busy || name.trim() === '' || chosen.length === 0 || chosen.length > 7} onclick={create}>Create group</button>

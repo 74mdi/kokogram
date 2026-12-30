@@ -13,13 +13,25 @@
   const members = $derived(chat.members ?? []);
   const owner = $derived(chat.owner === store.me);
   onMount(() => input?.focus());
+  // Same rule as the new-chat panel: a failed lookup says so instead of showing nothing, and the hits from the last
+  // successful one are cleared so Enter cannot add somebody the search did not just find.
+  let searchErr = $state('');
+  async function runSearch(term: string, mine: number) {
+    searchErr = '';
+    try {
+      const r = await store.searchUsers(term);
+      if (mine === seq) hits = r.filter((n) => !members.includes(n));
+    } catch (e) {
+      if (mine !== seq) return;
+      hits = [];
+      searchErr = 'could not look up people: ' + (e instanceof Error ? e.message : 'the server could not be reached');
+    }
+  }
   $effect(() => {
     const term = q.trim();
     const mine = ++seq;
     if (!owner) return;
-    const t = setTimeout(() => {
-      store.searchUsers(term).then((r) => mine === seq && (hits = r.filter((n) => !members.includes(n))), () => {});
-    }, 120);
+    const t = setTimeout(() => void runSearch(term, mine), 120);
     return () => clearTimeout(t);
   });
   async function act(f: () => Promise<void>, done = false) {
@@ -51,7 +63,16 @@
         <label class="fname" for="gadd">Add someone</label>
         <input id="gadd" bind:this={input} bind:value={q} autocomplete="off" onkeydown={(e) => e.key === 'Enter' && hits[0] && act(() => store.addGroupMember(chat.id, hits[0]!))} />
       </div>
-      <div class="pick">{#each hits as n}<button onclick={() => act(() => store.addGroupMember(chat.id, n))}>{n}</button>{/each}</div>
+      <div class="pick">
+        {#each hits as n}
+          <button onclick={() => act(() => store.addGroupMember(chat.id, n))}>{n}</button>
+        {:else}
+          {#if searchErr}
+            <p class="note" role="alert">{searchErr}</p>
+            <button class="mini" onclick={() => void runSearch(q.trim(), ++seq)}>try again</button>
+          {/if}
+        {/each}
+      </div>
     {/if}
     {#if !owner}<button class="btn" onclick={() => act(() => store.removeGroupMember(chat.id, store.me), true)}>Leave group</button>{/if}
     {#if error}<p class="err" role="alert">{error}</p>{/if}
