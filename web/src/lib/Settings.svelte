@@ -31,11 +31,39 @@
     recoveryBusy = false;
   }
 
+  // A failed ask is not an empty answer. The devices list used to be filled by a promise whose rejection was dropped,
+  // so a browser that could not reach the server drew the Devices section with no devices in it - the screen saying the
+  // account has one device, which it had not asked. The same shape sat on the push control: a failed ask left it
+  // reading "Turn on" whether alerts were on or not.
   let devices = $state<DeviceInfo[]>([]);
-  onMount(() => void store.devices().then((d) => (devices = d), () => {}));
+  let devicesKnown = $state(false);
+  let devicesErr = $state('');
+  async function loadDevices() {
+    devicesErr = '';
+    try {
+      devices = await store.devices();
+      devicesKnown = true;
+    } catch (e) {
+      devicesKnown = false;
+      devicesErr = 'could not ask the server which devices this account has: ' + (e instanceof Error ? e.message : 'the server could not be reached');
+    }
+  }
+  onMount(() => void loadDevices());
   let push = $state(false);
+  let pushKnown = $state(false);
+  let pushAskErr = $state('');
   let pushErr = $state('');
-  onMount(() => void pushEnabled().then((v) => (push = v), () => {}));
+  async function loadPush() {
+    pushAskErr = '';
+    try {
+      push = await pushEnabled();
+      pushKnown = true;
+    } catch (e) {
+      pushKnown = false;
+      pushAskErr = 'could not ask this browser whether alerts are on: ' + (e instanceof Error ? e.message : 'the browser did not answer');
+    }
+  }
+  onMount(() => void loadPush());
   async function togglePush() {
     pushErr = '';
     try {
@@ -240,9 +268,16 @@
       {#if pushSupported()}
         <div class="field">
           <span class="fname" id="s-push">When the app is closed</span>
-          <div class="seg" role="group" aria-labelledby="s-push">
-            <button aria-pressed={push} onclick={togglePush}>{push ? 'On, tap to turn off' : 'Turn on'}</button>
-          </div>
+          {#if pushKnown}
+            <div class="seg" role="group" aria-labelledby="s-push">
+              <button aria-pressed={push} onclick={togglePush}>{push ? 'On, tap to turn off' : 'Turn on'}</button>
+            </div>
+          {:else if pushAskErr}
+            <p class="note" role="alert">{pushAskErr}</p>
+            <div class="seg"><button onclick={() => void loadPush()}>try again</button></div>
+          {:else}
+            <p class="note">asking this browser whether alerts are on</p>
+          {/if}
           {#if pushErr}<p class="note" role="alert">{pushErr}</p>{/if}
           <p class="note">A generic "New message" alert when the app is closed. It never carries a name or text.</p>
         </div>
@@ -268,9 +303,16 @@
 
     <h3 class="group">Devices</h3>
     <div class="field">
-      {#each devices as d (d.id)}
-        <p class="note">{d.name}{d.current ? ' (this one)' : ''}, last active {new Date(d.last_active).toLocaleDateString()}</p>
-      {/each}
+      {#if devicesKnown}
+        {#each devices as d (d.id)}
+          <p class="note">{d.name}{d.current ? ' (this one)' : ''}, last active {new Date(d.last_active).toLocaleDateString()}</p>
+        {/each}
+      {:else if devicesErr}
+        <p class="note" role="alert">{devicesErr}</p>
+        <div class="seg"><button onclick={() => void loadDevices()}>try again</button></div>
+      {:else}
+        <p class="note">asking the server which devices this account has</p>
+      {/if}
       <p class="note">Each device has its own keys. Messages are sealed once per device.</p>
     </div>
   </dialog>
