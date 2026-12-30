@@ -1920,3 +1920,18 @@ off and no sentence. After the server is stopped, /healthz confirmed down and th
 "could not ask the server which settings this account has: the server could not be reached" with "try again" above three
 switches, all off, which is what that device is actually doing. Both frames are in /tmp/desk-priv38, the sentence frame
 being shipped-2b-restart-offline-privacy.png.
+
+The next surface, surveyed rather than started, so the next run does not rediscover it. The self-closing notice (`self.notice`)
+is still where four failures end up, and `err()` is `CoreError`'s own Display, which for a transport failure carries the URL
+and "Connection refused (os error 111)" - the transport detail the blocked and device cards were changed to keep in the log:
+
+- `Msg::CommitDelete` (app.rs ~1488): a delete the core refused says why in the notice and the message stays. The reason is
+  gone in a few seconds; the message staying is the only lasting sign.
+- `Msg::send` (app.rs ~1377): a send the core refused leaves the words in the composer and puts the reason in the notice.
+- `Msg::Copied` (app.rs ~1404): copying an image failed.
+- `Msg::SetAutoStart` (~1280): "Could not change start with computer: <raw error>".
+
+Two sites that looked like the same shape are not: sign-in failures (`Msg::Authed`) and recovery-phrase failures
+(`Msg::PhraseMade`) write to the same field, and that field is drawn inside the sign-in form as well as in the notice
+(app.rs 2332), so those reasons stay on screen while the form does. Any fix for the four above should keep that split in
+mind rather than moving all of them.
