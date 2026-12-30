@@ -166,6 +166,32 @@
 
     <p class="note">Saved on your account so your other devices follow. Only these three choices are stored, never messages.</p>
 
+    <h3 class="group">Privacy</h3>
+    <div class="field">
+      {#if store.privacyError}
+        <p class="note" role="alert">{store.privacyError}</p>
+        <div class="seg"><button onclick={() => void store.refreshPrivacy()}>try again</button></div>
+      {:else if !store.privacyKnown}
+        <p class="note">asking the server which settings this account has</p>
+      {/if}
+      <span class="fname" id="s-presence">Show when I am online</span>
+      <div class="seg" role="group" aria-labelledby="s-presence">
+        <button aria-pressed={store.privacy.presence} onclick={() => void store.setPrivacy('presence', true)}>On</button>
+        <button aria-pressed={!store.privacy.presence} onclick={() => void store.setPrivacy('presence', false)}>Off</button>
+      </div>
+      <span class="fname" id="s-receipts">Send read receipts</span>
+      <div class="seg" role="group" aria-labelledby="s-receipts">
+        <button aria-pressed={store.privacy.read_receipts} onclick={() => void store.setPrivacy('read_receipts', true)}>On</button>
+        <button aria-pressed={!store.privacy.read_receipts} onclick={() => void store.setPrivacy('read_receipts', false)}>Off</button>
+      </div>
+      <span class="fname" id="s-typing">Send typing indicators</span>
+      <div class="seg" role="group" aria-labelledby="s-typing">
+        <button aria-pressed={store.privacy.typing} onclick={() => void store.setPrivacy('typing', true)}>On</button>
+        <button aria-pressed={!store.privacy.typing} onclick={() => void store.setPrivacy('typing', false)}>Off</button>
+      </div>
+      <p class="note">These sync across your devices. Turning them off hides you; you still see people who share theirs.</p>
+    </div>
+
     <h3 class="group">Shortcuts</h3>
     <p class="note">Ctrl/⌘ N opens a new chat. Ctrl/⌘ , opens settings. Escape closes an open panel. Enter sends a message; Shift+Enter adds a line.</p>
 

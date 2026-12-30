@@ -2025,3 +2025,17 @@ checked against the published SHA256SUMS; the drive's provenance block is kept w
 AppImage and the extracted binary it ran, marker "proof 12:19:47 shipped-0.12.44" typed in the app's window). With the server
 stopped and /healthz confirmed down, the delete-account card stays up with the username still in the field and "the account
 was not deleted: the server could not be reached" in it, fourteen seconds later.
+
+The web client now has the privacy switches, and the gap I had been reporting as "the web was never built here" is closed:
+`scripts/crypto-wasm.mjs` needs wasm-bindgen 0.2.130, which is not installed; the prebuilt musl tarball from its own release
+page unpacks to `~/.local/bin/wasm-bindgen` and the wasm step then builds in 30 seconds. `npm run check` is clean and the
+whole suite passes (22 files, 92 tests), including engine.visibility.e2e, which fails if a hidden tab sends a read receipt -
+that test caught my first version, where the gate lived only in the store and the engine kept sending.
+
+The switches are in the engine, not just the card: typing and receipts are gated on the account's settings, they start off,
+and the engine reads them at connect. The card has the desktop's three states and sentences.
+
+Still owed: a browser screenshot of the card. Chrome in this sandbox refuses to reach a server on localhost ("browser requests
+are not allowed"), and serving the built site beyond loopback was refused because the static handler I wrote passed decoded
+paths to the filesystem without confining them to the site directory. Next attempt: confine the paths, serve on loopback, and
+if the browser is still refused, say so and keep the tests as the evidence.

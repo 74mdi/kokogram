@@ -4,6 +4,12 @@ All notable changes to Kokogram are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [semantic versioning](https://semver.org/).
 
+## [0.12.45] - 2026-12-30
+
+- The web client draws the three privacy switches with the desktop's states and sentences, and its engine no longer sends
+  typing frames or read receipts the account has turned off. The web build and its 92 tests run here for the first time;
+  a browser screenshot of the card is still owed.
+
 ## [0.12.44] - 2026-12-30
 
 - The delete-account and change-password cards stay up until the server answers, and a failure says so in the card. Signing

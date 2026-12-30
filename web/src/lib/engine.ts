@@ -208,8 +208,21 @@ export class Engine {
 
   private async afterConnect(): Promise<void> {
     await this.ensureKeys();
+    // The gate belongs to the engine, so the engine asks: a tab whose store has not spoken yet still must not tell the
+    // other person that you are typing or that you read something the account has turned off.
+    await this.loadPrivacy();
     await this.refreshState();
     await this.flush();
+  }
+
+  /** Reads the account's privacy settings into the gate. A failure leaves them off and the store says why. */
+  async loadPrivacy(): Promise<void> {
+    try {
+      const p = await this.api.settings();
+      this.privacy = { presence: !!p.presence, read_receipts: !!p.read_receipts, typing: !!p.typing };
+    } catch {
+      // Off until an answer arrives; the settings card reports the failure it saw.
+    }
   }
 
   private onFrame(m: ServerMsg): void {
@@ -857,7 +870,9 @@ export class Engine {
     if (newest && (await this.db.setReadUpto(chat, newest.id))) {
       await this.queue(chat, 'read', '', null, () => ({ kind: 'read', upto: { author: newest.author, id: newest.client_id } }));
       // Tell the other person, unless this is a note to yourself or a group, which has no single reader.
-      if (!this.groupMembers(chat) && this.chatPeer(chat) !== me) {
+      // The receipt tells the other person you read it, which is what the account's setting is about. The read marker
+      // above still goes to your own devices: that is your own state, not a claim to anyone else.
+      if (this.privacy.read_receipts && !this.groupMembers(chat) && this.chatPeer(chat) !== me) {
         await this.queue(chat, 'receipt', '', null, () => ({ kind: 'receipt', upto: { author: newest.author, id: newest.client_id } }));
       }
     }
@@ -871,7 +886,18 @@ export class Engine {
   history = (chat: number, before: number | null, limit: number) => this.db.history(chat, before, limit);
   unread = (chat: number): Promise<number> => this.db.unread(chat, this.username ?? '');
 
+  /**
+   * The account's three privacy settings, as this tab last heard them. They start off and stay off until the account
+   * answers: a tab that has not been told may not tell the other person that you are typing or that you read something.
+   */
+  private privacy = { presence: false, read_receipts: false, typing: false };
+
+  setPrivacy(p: { presence: boolean; read_receipts: boolean; typing: boolean }): void {
+    this.privacy = { ...p };
+  }
+
   typing(chat: number): void {
+    if (!this.privacy.typing) return;
     this.conn?.send({ t: 'Typing', chat_id: chat });
   }
 

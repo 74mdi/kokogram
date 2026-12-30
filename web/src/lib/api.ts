@@ -101,6 +101,9 @@ export class Api {
     if (!r.devices[0]) throw new ApiError(404, 'That device has no keys.');
     return r.devices[0];
   };
+  /** The three privacy settings, as the account has them. */
+  settings = () => this.call<{ presence: boolean; read_receipts: boolean; typing: boolean }>('GET', '/api/settings');
+  saveSettings = (b: { presence: boolean; read_receipts: boolean; typing: boolean }) => this.call<unknown>('PUT', '/api/settings', b);
   appearanceGet = () => this.call<{ appearance: { theme: string; shape: string; accent: string } | null }>('GET', '/api/appearance');
   appearancePut = (a: { theme: string; shape: string; accent: string }) => this.call<unknown>('PUT', '/api/appearance', a);
   pushAdd = (b: { kind: string; endpoint: string; p256dh?: string; auth?: string }) => this.call<unknown>('POST', '/api/push', b);

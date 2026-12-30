@@ -1,3 +1,29 @@
+Kokogram 0.12.45 gives the web client the privacy switches, with the desktop's three states and sentences.
+
+What is new:
+
+- The web client had no privacy settings at all: the account could say you do not send read receipts or typing indicators,
+  and the browser sent both anyway, because nothing in it had ever asked. Settings now has a Privacy group with the three
+  switches, and they behave the way the desktop's do: "could not ask the server which settings this account has: <reason>"
+  with "try again" when the ask fails, "asking the server which settings this account has" while the first answer is on its
+  way, and the account's own values once it answers. A save that did not take puts the switch back and says "these settings
+  did not change: <reason>".
+- The gate is in the engine, not only in the card: typing frames and read receipts are not sent unless the account's
+  settings allow them, they start off until an answer arrives, and the engine reads them when it connects, so a tab whose
+  settings card was never opened still respects them.
+
+What was and was not run:
+
+- The web client builds in this sandbox for the first time: the wasm crypto step needed wasm-bindgen 0.2.130, which is not
+  installed by default and was fetched from its own release page. `npm run check` reports 0 errors and 0 warnings, and the
+  whole web test suite passes: 22 files, 92 tests, including the end-to-end test that a hidden tab does not tell the other
+  person a message was read - the test that fails if the receipt gate is wrong.
+- No browser screenshot of the switches: this sandbox refuses a browser's requests to a server on localhost, and serving the
+  built site beyond loopback was refused as unsafe because the static handler did not confine request paths to the site
+  directory. The visual arm is therefore open and is the next thing to close; what is proven here is the build, the type
+  check and the tests.
+- Android and iOS still do not draw these switches.
+
 Kokogram 0.12.44 keeps the card up until the answer comes back for the actions that cannot be undone.
 
 What is new:

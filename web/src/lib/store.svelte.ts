@@ -4,6 +4,8 @@ import { ui, adopt, setPusher, isDefault } from './ui.svelte';
 import { ApiError, serverBase } from './api';
 import type { LinkState } from './connection';
 import { Engine, type EngineEvent } from './engine';
+
+import { askRefusal, PRIVACY_OFF, reverted, saveRefusal, type Privacy } from './privacy';
 import { initCrypto, type Img } from './e2e';
 import { openStore, type Msg, type OutRow } from './idb';
 import { NOTIFY_KEY, loadNotify, noteSupported, noteWanted, notifyText, saveNotify, showNote, type NotifyPrefs } from './notify';
@@ -63,6 +65,11 @@ class Store {
   blocked = $state<string[]>([]);
   /** Why the blocked list is not known, when asking failed. Null once an answer has arrived. */
   blockedError = $state<string | null>(null);
+  /** The account's three privacy settings, as the last answer had them. Off until the account says otherwise. */
+  privacy = $state<Privacy>({ ...PRIVACY_OFF });
+  /** Whether the switches came from the account, and why they did not. */
+  privacyKnown = $state(false);
+  privacyError = $state<string | null>(null);
   /** Alerts from a background tab: on or off, and whether they carry the sender and the message. */
   notifyPrefs = $state<NotifyPrefs>(loadNotify(typeof localStorage === 'undefined' ? null : localStorage.getItem(NOTIFY_KEY)));
   /** A new account has not yet said it saved its recovery phrase, so the app shows it first. */
@@ -177,6 +184,7 @@ class Store {
     await this.refreshUnread();
     await this.refreshQueued();
     await this.refreshBlocked();
+    await this.refreshPrivacy();
     await this.checkOtherDevices();
     setPusher((u) => void e.api.appearancePut(u).catch(() => {}));
     try {
@@ -463,6 +471,36 @@ class Store {
 
   isBlocked(name: string): boolean {
     return this.blocked.includes(name);
+  }
+
+  /** Asks the account which settings it has. A failed ask says so; it never draws this tab's values as the account's. */
+  async refreshPrivacy(): Promise<void> {
+    this.privacyError = null;
+    this.privacyKnown = false;
+    try {
+      const p = await this.client.settings();
+      this.privacy = { presence: !!p.presence, read_receipts: !!p.read_receipts, typing: !!p.typing };
+      this.engine?.setPrivacy(this.privacy);
+      this.privacyKnown = true;
+    } catch (e) {
+      this.privacyError = askRefusal(e);
+    }
+  }
+
+  /** Turns one switch: it moves at once, goes back if the account did not take it, and says why. */
+  async setPrivacy(which: 'presence' | 'read_receipts' | 'typing', on: boolean): Promise<void> {
+    const before = { ...this.privacy };
+    const next = { ...before, [which]: on };
+    this.privacy = next;
+    this.privacyError = null;
+    this.engine?.setPrivacy(next);
+    try {
+      await this.client.saveSettings(next);
+    } catch (e) {
+      this.privacy = reverted(before);
+      this.engine?.setPrivacy(this.privacy);
+      this.privacyError = saveRefusal(e);
+    }
   }
 
   async refreshBlocked(): Promise<void> {
