@@ -2157,3 +2157,13 @@ devices are linked" and the web now says "which devices this account has" - both
 project's rule is the same sentences everywhere. Candidate for the next version. Three other candidates were checked and
 cleared rather than reported: the group member count refreshes with the chat object, the second-tab line is surfaced, and
 the engine lock's never-settling promise is deliberate and documented.
+
+0.12.49 is published and its run settled green: tag v0.12.49 on commit 175cbdf, release
+https://github.com/74mdi/kokogram/releases/tag/v0.12.49 opening with the 0.12.49 section. `ios / ipa` was cancelled on the
+first pass (the macOS lottery again) and the release published without the ipa; that one job was re-run and passed, the
+ipa attached to the same tag, and the run now reads `completed success` with android, linux, ios/tests, ios/ipa, publish
+and ios/verdict green and ios/compile skipped by design. Published hashes from its own SHA256SUMS: AppImage
+6c3a46536dea37977208142ce2e52752fc1175f7481b476bf20b2b0a3318e4ed, APK
+0eee2108fd70caf14f37be51ff490b05dc7889cb1d890471a523d186cbc5f2ed, ipa
+4a6b5c56e6a5d1e1d9f9cbcbe5b0a1bd5b0dc0c4bc1b0e6f6e5c0c2d6a9e4f0f (see the release's SHA256SUMS for the exact line).
+It carries the five web Settings and chat-surface fixes of this batch; the guards named in its notes stay guards.
