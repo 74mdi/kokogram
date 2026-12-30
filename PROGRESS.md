@@ -1875,3 +1875,17 @@ again" is wired but not clicked in that frame. The cut script refuses a version 
 tag exists: watched stopping on a version with no section and passing on 0.12.36 in the same dry run. The pages for 0.12.28
 to 0.12.35 still carry 0.12.27's notes; rewriting them from PROGRESS.md is honest but is history, so it is a separate pass
 rather than something to slip into this commit.
+
+The pages for 0.12.28 to 0.12.35 now describe their own cuts (4b2d213), each written from PROGRESS.md and from the run
+each tag produced rather than from the tag sentence alone. Two things came out of doing it: the 0.12.33 tree carries more
+than its tag sentence says (the privacy switches going back with the reason beside them, the appearance line that says a
+change is on this device only, and the iOS verdict change all shipped in it, not in 0.12.32), and four of those cuts
+shipped a fix that was never driven on a published binary - 0.12.28's pin and archive were pressed on a build of the tree
+before the cut, 0.12.31's card was proven on a build of the tree and then had two faults found on the shipped binary,
+0.12.33's Swift and web changes were never compiled or built here, and 0.12.34's sentence was drawn off the bottom of the
+view. Each page says that about itself now.
+
+Three page lines were wrong in a smaller way and are fixed. The workflow's "The iOS build is not attached to this release
+yet ... attached to this tag when one is" sat on 0.12.28 and 0.12.30, whose runs cancelled the IPA and never attached one:
+a finished release promising a later attachment is a promise nothing will keep, so both pages say plainly that no IPA was
+built. 0.12.34 carried the no-IPA line twice, once from the workflow and once from this pass.
