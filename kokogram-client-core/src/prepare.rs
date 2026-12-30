@@ -182,3 +182,33 @@ mod tests {
         assert!(avatar(&[]).is_err());
     }
 }
+
+#[cfg(test)]
+mod format_tests {
+    use super::picture;
+    use image::{DynamicImage, ImageFormat, RgbaImage};
+
+    fn encoded(f: ImageFormat) -> Vec<u8> {
+        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(8, 8, image::Rgba([10, 200, 30, 255])));
+        let mut out = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut out, f).expect("encode");
+        out.into_inner()
+    }
+
+    // The sentence someone sees when their picture is refused names these formats. This is what makes those names true
+    // rather than a guess about what the image crate was built with.
+    #[test]
+    fn every_format_the_app_names_decodes() {
+        for (f, name) in [
+            (ImageFormat::Png, "png"),
+            (ImageFormat::Jpeg, "jpeg"),
+            (ImageFormat::WebP, "webp"),
+            (ImageFormat::Gif, "gif"),
+            (ImageFormat::Bmp, "bmp"),
+            (ImageFormat::Tiff, "tiff"),
+        ] {
+            let bytes = encoded(f);
+            assert!(picture(&bytes).is_ok(), "{name} should decode");
+        }
+    }
+}

@@ -627,7 +627,15 @@ fn flag_refusal(which: u8, on: bool, e: &CoreError) -> String {
 /// What the chat says when a picture did not go. The words the person typed with it are still in the field and the
 /// picture is one press away, so the sentence only has to say what happened, in the same plain words as the rest.
 fn picture_refusal(e: &CoreError) -> String {
-    format!("that picture was not sent: {}", plain_reason(e))
+    let why = plain_reason(e);
+    // "That picture format is not supported" tells someone what went wrong and nothing about what would work. The
+    // formats named here are the ones this build can decode (the image crate features in kokogram-client-core), and
+    // prepare.rs has a test that decodes a picture in each of them, so the sentence is not a promise nobody checked.
+    let about_the_file = why.contains("format is not supported") || why.contains("not a picture") || why.contains("cannot be read");
+    if about_the_file {
+        return format!("that picture was not sent: {why} png, jpeg, webp, gif, bmp or tiff work here.");
+    }
+    format!("that picture was not sent: {why}")
 }
 
 fn block_refusal(who: &str, blocking: bool, e: &CoreError) -> String {
@@ -3241,9 +3249,25 @@ mod picture_refusal_tests {
     }
 
     #[test]
-    fn a_picture_that_was_not_a_picture_keeps_the_servers_reason() {
+    fn a_picture_that_was_not_a_picture_keeps_the_servers_reason_and_names_what_works() {
         let e = CoreError::Invalid("That file is not a picture.".into());
-        assert_eq!(picture_refusal(&e), "that picture was not sent: That file is not a picture.");
+        assert_eq!(
+            picture_refusal(&e),
+            "that picture was not sent: That file is not a picture. png, jpeg, webp, gif, bmp or tiff work here."
+        );
+    }
+
+    #[test]
+    fn an_unsupported_format_names_the_formats_that_work() {
+        let e = CoreError::Invalid("That picture format is not supported.".into());
+        let said = picture_refusal(&e);
+        assert!(said.contains("png, jpeg, webp, gif, bmp or tiff work here"), "{said}");
+    }
+
+    #[test]
+    fn a_reason_that_is_not_about_the_file_does_not_lecture_about_formats() {
+        let e = CoreError::Network("http://127.0.0.1:18099/x: Connection refused (os error 111)".into());
+        assert_eq!(picture_refusal(&e), "that picture was not sent: the server could not be reached");
     }
 }
 
