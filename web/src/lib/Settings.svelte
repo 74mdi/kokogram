@@ -16,7 +16,22 @@
   let recoveryPass = $state('');
   let recoveryErr = $state('');
   let recoveryBusy = $state(false);
-  onMount(() => void store.recoveryPhrase().then((p) => (phrase = p ?? '')));
+  // The phrase read used to drop its failure too: with no answer the section fell through to "This browser does not hold
+  // your recovery phrase", which is a claim about this browser's store made without reading it. Three states, like the
+  // others - and the wording is about this browser, because that is where the phrase is kept, not on the server.
+  let phraseAsked = $state(false);
+  let phraseErr = $state('');
+  async function loadPhrase() {
+    phraseErr = '';
+    phraseAsked = false;
+    try {
+      phrase = (await store.recoveryPhrase()) ?? '';
+    } catch (e) {
+      phraseErr = 'could not read the recovery phrase this browser holds: ' + (e instanceof Error ? e.message : 'the browser did not answer');
+    }
+    phraseAsked = true;
+  }
+  onMount(() => void loadPhrase());
   async function makePhrase(e: SubmitEvent) {
     e.preventDefault();
     recoveryErr = '';
@@ -45,7 +60,7 @@
       devicesKnown = true;
     } catch (e) {
       devicesKnown = false;
-      devicesErr = 'could not ask the server which devices this account has: ' + (e instanceof Error ? e.message : 'the server could not be reached');
+      devicesErr = 'could not ask the server which devices are linked: ' + (e instanceof Error ? e.message : 'the server could not be reached');
     }
   }
   onMount(() => void loadDevices());
@@ -291,6 +306,11 @@
         <div class="seg"><button aria-pressed={shown} onclick={() => (shown = !shown)}>{shown ? 'Hide' : 'Show'}</button></div>
         {#if shown}<Phrase {phrase} />{/if}
         <p class="note">It restores access only, not message history.</p>
+      {:else if phraseErr}
+        <p class="note" role="alert">{phraseErr}</p>
+        <div class="seg"><button onclick={() => void loadPhrase()}>try again</button></div>
+      {:else if !phraseAsked}
+        <p class="note">reading the recovery phrase this browser holds</p>
       {:else}
         <p class="note">This browser does not hold your recovery phrase. It is kept only on the device that made it. Make a new one with your password. The old phrase stops working.</p>
         <form class="stack" onsubmit={makePhrase}>
@@ -311,7 +331,7 @@
         <p class="note" role="alert">{devicesErr}</p>
         <div class="seg"><button onclick={() => void loadDevices()}>try again</button></div>
       {:else}
-        <p class="note">asking the server which devices this account has</p>
+        <p class="note">asking the server which devices are linked</p>
       {/if}
       <p class="note">Each device has its own keys. Messages are sealed once per device.</p>
     </div>
