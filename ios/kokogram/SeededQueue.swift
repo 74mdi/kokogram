@@ -37,7 +37,11 @@ enum SeededQueue {
     /// Writes the state when the launch asked for it. Returns whether the state is actually there.
     @discardableResult
     static func applyIfAsked() -> Bool {
-        guard ProcessInfo.processInfo.arguments.contains(argument) else {
+        // Either argument asks for the fixture: the chat-named form is the same seed into a chat the account has, and a
+        // launch carrying only that one cleared the store and seeded nothing the first time it ran - the app was right to
+        // stay silent and the test failed at its own line, which is what a fixture that does nothing should look like.
+        let asked = ProcessInfo.processInfo.arguments
+        guard asked.contains(argument) || asked.contains(argumentIn) else {
             // A launch that was not asked to seed clears whatever an earlier one left, so a fixture that outlived its run
             // cannot break the next test in the same simulator. A launch that was asked and could not seed does not clear
             // the state it half made: it puts the marker back and says why, so the app stays silent and the test fails at
@@ -51,7 +55,6 @@ enum SeededQueue {
         // open is what names it: the chat is looked up by the peer the run asked for, and a peer this account has no chat
         // with seeds nothing and says so rather than quietly using the default chat.
         var chatId: Int64 = 900000000
-        let asked = ProcessInfo.processInfo.arguments
         if let i = asked.firstIndex(of: argumentIn) {
             let peer = asked.count > i + 1 ? asked[i + 1] : ""
             var found: Int64?
