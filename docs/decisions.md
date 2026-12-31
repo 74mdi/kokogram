@@ -1189,6 +1189,24 @@ before the screen had settled. Each looked right where it was written, because e
 after it. The check for a new marker is two questions: which completion could this move into, and what does it read there
 to know the effect happened?
 
+### A scene's instrument must not destroy its evidence, and a fixture must build a state the app cannot leave
+
+Two ways a scene can lie, both found by the queue-notice scene on 2026-12-31, each after a run that looked like the app
+failing.
+
+XCTest treats an alert presented by the app under test as an interruption: the default handler taps its cancel button the
+moment any other query runs against the app. Three runs asked for a label, found nothing, and had the app's own
+queue-check reading `shown=true` - the alert had been presented and the harness dismissed it before the assertion could
+read it. A test that is about an alert asks for the alert: `app.alerts`, its static texts, a photograph while it is up, and
+a dismissal the test performs itself.
+
+And a fixture must build a state the app cannot leave on its own. The seeded queued row was written for chat 1, the
+notes-to-self chat, and the queue sent it within seconds: `unsealed_rows` was 1 when the fixture seeded and 0 when the
+notice was read, so the line on screen was about a missing marker and nothing else. The desktop drive this fixture comes
+from has no server, so its row simply stays queued; a scene running against a live server has to seed a row the app cannot
+send. The run now fails by name when the queue-check does not report one unsealed row, which is what makes a green scene
+mean it photographed what the fixture built.
+
 ### A message that is held or dropped has to be said out loud, on whatever screen the person is on
 
 A changed safety number holds everything to that person; a message that will not decrypt is dropped. Silence in either
