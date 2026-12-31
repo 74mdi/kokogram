@@ -2708,3 +2708,9 @@ The resolution half is framed now, not only asserted: the test emits two picture
 (`kokogram-shot-waiting`, `kokogram-shot-done`), and the emulator script reassembles each into its own file
 (`waiting-row.png`, `waiting-done.png`), naming either one as missing if the logcat does not carry it whole. Two tags rather
 than one stream, because the reassembler puts one picture per stream back together and a second emission would collide.
+
+iOS has a frame of the waiting row now, as a render rather than a simulator capture: `ChatCellRenderTests` draws the real
+`MessageCell` with `PendingRow.state(failed:waiting:)`, so the picture carries the same sentence the app draws, and it lands
+in the test target's renders directory the way the read-marker render does. There is no UI test target on iOS - the only
+test target is a unit-test bundle - so a simulator capture of the whole screen is a new target, not a scene, and that is
+stated rather than implied. The iOS job runs the tests on every push, so this is compiled and run by CI rather than by me.
