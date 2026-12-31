@@ -1251,6 +1251,12 @@ account has one macOS allowance and it goes to whoever asks when a slot frees. S
 the answer is to ask again at a different minute, and to run the tests on `macos-13` (an Intel machine is handed out far
 more readily and compiles the same Swift) rather than to conclude that iOS cannot be verified here.
 
+`macos-13` is retired now, so asking again is what is left, and how often matters: on 2026-12-31 two dispatches inside
+twenty minutes were both refused - every job in each run ended "cancelled" with no runner and no steps - while the
+account's allowance was going to the other apps waiting on it. After two refusals in a row, wait a couple of hours rather
+than a couple of minutes. A refused run proves nothing about the app, and a run whose jobs never started should never be
+read as a failed scene.
+
 ## The update path, audited on every client
 
 What each client says about a release being available, and whether it can act on it:
