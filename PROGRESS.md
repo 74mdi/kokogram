@@ -2844,3 +2844,8 @@ cancelled job, not a break, and no code is left unverified: 7deb240 and 47451c0 
 only, and the current tree's own ios run covers the rest.
 
 The lesson is the same one the refused-runner note carries: read the run list with the jobs, never the status line alone.
+
+ios run **52990446211** (f7ae472, docs only) reads `verdict=failure` for the same reason as the refusals above: its tests
+job was never acquired - "The job was not acquired by Runner of type hosted even after multiple attempts" - with GitHub's
+own notice about macOS arm64 capacity in the same run. Nothing in that commit touches Swift. The current tree's Swift is
+proven by ios run 52989477775 (ac8ac07), tests success.
