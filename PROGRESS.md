@@ -2204,3 +2204,13 @@ line reading "offline") and /tmp/after2-delete-3-delete-failed.png (working tree
 picture. Not driven: the queue draining while the screen is open, which should clear the line on the outbox event; and the
 desktop has the same gap - its rows say "sending" for a queued picture but nothing for a queued delete - which is the first
 item for the desktop survey.
+
+Desktop chat-surface survey, read against the same shapes. Already right, with the line that does it: sending and editing
+(1409-1429, the words stay in the field and `send_refusal` says why), a delete that fails (1543, "that message was not
+deleted: <reason>"), the devices card (`devices_line`), the blocked card (`blocked_line`, `blocked_ask_error`), the group
+card's add and remove (`member_refusal`), and the notice rule (`notice_sticky`: only confirmations close themselves). One
+gap, the same one the web had: a delete that is *queued* rather than failed shows as "message deleted" with nothing saying
+it is still going out, and the core's `delete` drops the queue result (`let _ = self.inner.queue(...)`, core.rs:1621). A
+queued picture on the desktop says "sending" (2905), so the wording exists; what is missing is the state. Closing it means
+the core has to answer "which deletes are still queued for this chat" - a core method plus the FFI surface - so it is a
+decision rather than a patch, and it is the next item.
