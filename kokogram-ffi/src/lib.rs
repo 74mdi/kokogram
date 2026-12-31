@@ -216,6 +216,13 @@ pub struct FfiOutboxItem {
     pub failed: bool,
 }
 
+/// A message waiting for something that is not the network, and the reason in a person's words.
+#[derive(uniffi::Record)]
+pub struct FfiWaiting {
+    pub client_id: String,
+    pub reason: String,
+}
+
 #[derive(uniffi::Record)]
 pub struct FfiSession {
     pub server: String,
@@ -423,6 +430,18 @@ impl KokogramCore {
     /// Puts a message the server refused back in the queue. False when there was nothing refused to retry.
     pub fn retry_send(&self, client_id: String) -> bool {
         self.core.retry_send(&client_id)
+    }
+
+    /// Why messages are waiting, by client id, for one chat or all of them. A row here is queued, not failed: it goes by
+    /// itself when the reason stops being true, so the screen draws it as waiting rather than as a failure.
+    pub fn outbox_waiting(&self, chat_id: Option<i64>) -> Vec<FfiWaiting> {
+        self.core.outbox_waiting(chat_id).into_iter().map(|(client_id, reason)| FfiWaiting { client_id, reason }).collect()
+    }
+
+    /// Takes a message out of the queue and off the screen. For a message that can neither go nor be retried - one waiting
+    /// for someone who may never install the app - this is the only thing a person can do with it.
+    pub fn discard_send(&self, client_id: String) -> bool {
+        self.core.discard_send(&client_id)
     }
 
     /// Queues the message and returns its client id. Delivery is retried until the server accepts or refuses it.
