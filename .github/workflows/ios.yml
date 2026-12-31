@@ -66,11 +66,11 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           mkdir -p renders
-          find "$HOME/Library/Developer/CoreSimulator/Devices" -name 'waiting-*.png' -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
+          find "$HOME/Library/Developer/CoreSimulator/Devices" \( -name 'waiting-*.png' -o -name 'queue-notice-*.png' \) -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
           ls -l renders || true
           # Two frames, named individually: the row waiting, and the same words after the other person opened the app on a
           # device. A green run with one picture is the thing this job exists to stop claiming.
-          for f in waiting-row waiting-done; do
+          for f in waiting-row waiting-done queue-notice; do
             if ! ls renders/$f-*.png >/dev/null 2>&1; then
               echo "no $f frame was written; the UI test's own output above says which step it could not take"
               exit 1
@@ -110,6 +110,12 @@ jobs:
         run: |
           xcodegen generate
           xcodebuild -project kokogram.xcodeproj -scheme kokogram -sdk iphoneos -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: the release app carries no test fixture
+        run: |
+          app=ios/build/Build/Products/Release-iphoneos/kokogram.app/kokogram
+          # SeededQueue is compiled under #if DEBUG, and this is the check that says so about the binary rather than about
+          # the source: a release build that ever carried the fixture argument would let a launch flag rewrite a database.
+          if strings "$app" | grep -q 'seed-unsealed-queue'; then echo "::error::the release app carries the queue fixture argument"; exit 1; fi
       - name: check the app really targets iOS 12
         run: |
           app=ios/build/Build/Products/Release-iphoneos/kokogram.app/kokogram

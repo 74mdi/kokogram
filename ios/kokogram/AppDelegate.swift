@@ -5,6 +5,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        #if DEBUG
+        // Debug builds only, and only when a run asks for it by name: see SeededQueue. Release builds do not contain it.
+        SeededQueue.applyIfAsked()
+        #endif
         let win = UIWindow(frame: UIScreen.main.bounds)
         win.rootViewController = UINavigationController(rootViewController: LoginViewController())
         win.makeKeyAndVisible()
