@@ -2703,3 +2703,8 @@ the same picture.
 Compiled with `:app:compileDebugAndroidTestKotlin`; not run on an emulator from here, so the nightly run is what will prove
 it. The resolution half is asserted in the test but not framed - the reassembler puts one picture per logcat stream back
 together, and a second emission would collide with the first.
+
+The resolution half is framed now, not only asserted: the test emits two pictures on two logcat tags
+(`kokogram-shot-waiting`, `kokogram-shot-done`), and the emulator script reassembles each into its own file
+(`waiting-row.png`, `waiting-done.png`), naming either one as missing if the logcat does not carry it whole. Two tags rather
+than one stream, because the reassembler puts one picture per stream back together and a second emission would collide.

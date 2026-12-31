@@ -94,7 +94,7 @@ class WaitingRowTest {
             "a waiting message is not a failure and must not be drawn as one",
             rule.onAllNodesWithText("not sent", substring = true).fetchSemanticsNodes().isEmpty(),
         )
-        shot("waiting-row-$stamp")
+        shot("waiting-row-$stamp", "kokogram-shot-waiting")
 
         // The other person opens Kokogram on a device. Nobody presses anything on this phone from here on.
         val alice = KokogramCore.open(null, false)
@@ -105,8 +105,8 @@ class WaitingRowTest {
             "once it has gone there is nothing waiting",
             rule.onAllNodesWithText("waiting").fetchSemanticsNodes().isEmpty(),
         )
-        // The second half is asserted rather than framed: the picture pipeline reassembles one picture per logcat
-        // stream, and a second emission would collide with the first. The waiting row is the frame that was missing.
+        // The second frame, on its own logcat tag: one stream per picture, so the two do not collide in the reassembler.
+        shot("waiting-done-$stamp", "kokogram-shot-done")
         alice.close()
     }
 
@@ -115,7 +115,7 @@ class WaitingRowTest {
      * bounded base64 chunks, because adb cannot read the app's files on Android 11+ and the orchestrator wipes them
      * between tests. A capture that fails fails the test - a swallowed exception here reads exactly like a missing frame.
      */
-    private fun shot(name: String) {
+    private fun shot(name: String, tag: String) {
         try {
             val roots = rule.onAllNodes(isRoot()).fetchSemanticsNodes()
             check(roots.isNotEmpty()) { "no compose root was found to capture" }
@@ -130,14 +130,14 @@ class WaitingRowTest {
             val b64 = android.util.Base64.encodeToString(png, android.util.Base64.NO_WRAP)
             val chunk = 3000
             val parts = (b64.length + chunk - 1) / chunk
-            android.util.Log.i("kokogram-shot-waiting", "b64 begin $parts ${png.size}")
+            android.util.Log.i(tag, "b64 begin $parts ${png.size}")
             for (i in 0 until parts) {
                 val piece = b64.substring(i * chunk, minOf(b64.length, (i + 1) * chunk))
-                android.util.Log.i("kokogram-shot-waiting", "b64 $i/$parts $piece")
+                android.util.Log.i(tag, "b64 $i/$parts $piece")
             }
-            android.util.Log.i("kokogram-shot-waiting", "b64 end")
+            android.util.Log.i(tag, "b64 end")
         } catch (e: Throwable) {
-            android.util.Log.e("kokogram-shot-waiting", "the $name picture failed: $e", e)
+            android.util.Log.e(tag, "the $name picture failed: $e", e)
             throw AssertionError("the $name picture was not written: $e", e)
         }
     }
