@@ -38,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
 class PendingMessageTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun draw(content: String, failed: Boolean, waiting: String? = null, onRetry: () -> Unit = {}, onDiscard: () -> Unit = {}) {
+    private fun draw(content: String, failed: Boolean, waiting: String? = null, onRetry: () -> Unit = {}, onDiscard: () -> Unit = {}, waitingForLink: Boolean = false) {
         rule.setContent {
             KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
                 Column(Modifier.fillMaxSize().background(Kokogram.colors.bg)) {
@@ -47,7 +47,7 @@ class PendingMessageTest {
                     // looks like a working picture: a decoder reading the pixel words in the wrong byte order turns a
                     // monochrome screen into a blue one and nothing about the image says so.
                     androidx.compose.foundation.layout.Box(Modifier.size(6.dp).background(KNOWN))
-                    PendingItem(content, failed, waiting, onRetry, onDiscard)
+                    PendingItem(content, failed, waiting, onRetry, onDiscard, waitingForLink)
                 }
             }
         }
@@ -121,6 +121,24 @@ class PendingMessageTest {
         rule.onNodeWithText("discard").performClick()
         assertEquals(1, discarded)
         rule.onNodeWithText("waiting words").assertExists()
+    }
+
+    /**
+     * The web client says "waiting for the connection" on a queued row while the dot is not online, and the same
+     * sentence belongs here: a dim row with the word "sending" on it is a claim the phone cannot back while it has no
+     * link. It must not be confused with "waiting", which is a message blocked by a reason and carries a discard.
+     */
+    @Test
+    fun aQueuedMessageWithNoLinkSaysWhatItWaitsForInsteadOfSending() {
+        var retried = 0
+        var discarded = 0
+        draw("held words", failed = false, onRetry = { retried++ }, onDiscard = { discarded++ }, waitingForLink = true)
+        rule.onNodeWithText("waiting for the connection").assertExists()
+        assertTrue("nothing is on its way, so it must not say sending", rule.onAllNodesWithText("sending").fetchSemanticsNodes().isEmpty())
+        assertTrue("it has not failed", rule.onAllNodesWithText("not sent", substring = true).fetchSemanticsNodes().isEmpty())
+        assertTrue("and it is not the blocked-by-a-reason row, which carries a discard", rule.onAllNodesWithText("discard").fetchSemanticsNodes().isEmpty())
+        assertEquals(0, retried)
+        assertEquals(0, discarded)
     }
 
     @Test

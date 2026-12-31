@@ -102,7 +102,10 @@ fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
                 // without this the words were gone with nothing but a banner that goes away.
                 val waiting = m.waiting(m.chatId ?: 0L)
                 items(m.pending.asReversed(), key = { "out-${it.clientId}" }) { item ->
-                    PendingItem(item.content, item.failed, waiting[item.clientId], onRetry = { m.retry(item.clientId) }, onDiscard = { m.discard(item.clientId) })
+                    PendingItem(
+                        item.content, item.failed, waiting[item.clientId], onRetry = { m.retry(item.clientId) },
+                        onDiscard = { m.discard(item.clientId) }, waitingForLink = !m.online,
+                    )
                 }
                 items(rows, key = { it.msg.clientId.ifEmpty { it.msg.id.toString() } }) { r ->
                     SwipeToReply(r.msg.deleted.not(), { m.editing = null; m.reply = r.msg }) {
@@ -235,7 +238,7 @@ internal fun MessageItem(
  * the refused one is a control. Tapping it tries again, which is the one thing a person can do about it.
  */
 @Composable
-fun PendingItem(content: String, failed: Boolean, waiting: String?, onRetry: () -> Unit, onDiscard: () -> Unit = {}) {
+fun PendingItem(content: String, failed: Boolean, waiting: String?, onRetry: () -> Unit, onDiscard: () -> Unit = {}, waitingForLink: Boolean = false) {
     val c = Kokogram.colors
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Text(content, KokogramType.base, if (failed) c.ink2 else c.ink3, maxLines = 6)
@@ -262,6 +265,11 @@ fun PendingItem(content: String, failed: Boolean, waiting: String?, onRetry: () 
             // The reason is a line of its own: beside the status it runs off the end of a phone and takes the discard with
             // it, which is the one control a waiting row has.
             Text(waiting, KokogramType.xs, c.ink3, Modifier.padding(top = 1.dp), maxLines = 3)
+        } else if (waitingForLink) {
+            // The same fact the dot beside the title carries: nothing is on its way because this phone has no link. It is
+            // not the "waiting" above, which is a message blocked by a reason a person can act on, and it is not a
+            // failure, so it is neither a control nor the danger colour. The queue drains by itself when the link returns.
+            Text("waiting for the connection", KokogramType.xs, c.ink3, Modifier.padding(top = 2.dp))
         } else {
             Text("sending", KokogramType.xs, c.ink3, Modifier.padding(top = 2.dp))
         }
