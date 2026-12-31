@@ -99,8 +99,14 @@ class WaitingRowTest {
         // The other person opens Kokogram on a device. Nobody presses anything on this phone from here on.
         val alice = KokogramCore.open(null, false)
         runBlocking { alice.signIn(server, other, "password123", false, "second") }
-        // The row goes by itself: the message becomes a message, with the words that were typed.
-        waitForText(text, 60_000)
+        // The row goes by itself: the outbox empties without anyone pressing anything. Waiting on the words would prove
+        // nothing - the pending row draws the same words the sent message does, so a text match cannot tell the two
+        // states apart, which is exactly how this test passed its wait and then failed its own assertion on the emulator.
+        rule.waitUntil(60_000) { model.pending.isEmpty() }
+        assertTrue(
+            "the words are a message in the chat now",
+            rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty(),
+        )
         assertTrue(
             "once it has gone there is nothing waiting",
             rule.onAllNodesWithText("waiting").fetchSemanticsNodes().isEmpty(),

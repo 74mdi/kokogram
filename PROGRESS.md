@@ -2714,3 +2714,9 @@ iOS has a frame of the waiting row now, as a render rather than a simulator capt
 in the test target's renders directory the way the read-marker render does. There is no UI test target on iOS - the only
 test target is a unit-test bundle - so a simulator capture of the whole screen is a new target, not a scene, and that is
 stated rather than implied. The iOS job runs the tests on every push, so this is compiled and run by CI rather than by me.
+
+The first emulator run of the scene failed, and it was the test's fault, not the app's: `once it has gone there is nothing
+waiting` failed because the assertion could not tell the two states apart - the pending row draws the same words the sent
+message does, so `waitForText(text)` was satisfied by the row that had not gone yet. The test waits on `model.pending`
+being empty now, which is the state itself rather than a text that appears in both. The other twelve instrumented tests in
+that run passed, and the run says so; the fixed version is dispatched as a new emulator run.
