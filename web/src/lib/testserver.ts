@@ -27,7 +27,15 @@ export interface TestServer {
 export async function startServer(slot: number): Promise<TestServer> {
   const dir = mkdtempSync(join(tmpdir(), 'kokogram-web-e2e-'));
   const port = 31000 + slot * 1000 + (process.pid % 900);
-  const child: ChildProcess = spawn('bun', [join(__dirname, '../../../server/src/main.ts')], { env: { ...process.env, KOKOGRAM_BIND: `127.0.0.1:${port}`, KOKOGRAM_DB: join(dir, 'server.db') }, stdio: 'ignore' });
+  const child: ChildProcess = spawn('bun', [join(__dirname, '../../../server/src/main.ts')], { env: {
+      ...process.env,
+      KOKOGRAM_BIND: `127.0.0.1:${port}`,
+      KOKOGRAM_DB: join(dir, 'server.db'),
+      // The suite registers an account per client and one more per queue test, all from one address, so the server's
+      // default registration burst is lower than the suite needs: without this the later tests fail with "slow down",
+      // which looks like a rate limit in the product and is only the harness.
+      KOKOGRAM_REG_BURST: '100',
+    }, stdio: 'ignore' });
   const url = `http://127.0.0.1:${port}`;
   await until('server', async () => {
     try {

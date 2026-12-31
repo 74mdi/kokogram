@@ -7,10 +7,17 @@ import type { Msg, OutRow, Store } from './idb';
 import type { AppState, InEnvelope, OutEnvelope, ServerMsg } from './protocol';
 import { AVATAR_MAX_BYTES, AVATAR_SIDE, IMAGE_TEXT, MESSAGE_MAX_BYTES } from './rules';
 import { sealingKey } from './keystore';
+import { openRow, plainRow, queueKey, resealQueue, sealRow } from './queue';
 import { cleanPhrase, newPhrase, verifier } from './recovery';
 
 /** One-time prekeys uploaded per batch, and the level below which the device tops them up. */
 const OTK_LOW = 25;
+/**
+ * How many times one flush may ask for another pass before it is treated as a loop. Every pass handles every waiting row,
+ * so a real queue settles in one or two; the bound exists so a queue that cannot settle stops and says so rather than
+ * spinning until the tab runs out of memory.
+ */
+const FLUSH_PASS_LIMIT = 8;
 
 export type EngineEvent =
   | { t: 'link'; state: LinkState }
@@ -99,6 +106,8 @@ export class Engine {
     this.username = s.username;
     this.state = (await this.db.kvGet<AppState>('state')) ?? null;
     this.key = await sealingKey(this.db);
+    this.queueSubkey = null;
+    await this.openQueue();
     await this.loadIdentity();
     this.connect();
     return true;
@@ -146,6 +155,8 @@ export class Engine {
     this.identity = null;
     this.ownDevice = null;
     this.key = await sealingKey(this.db);
+    this.queueSubkey = null;
+    await this.openQueue();
     this.api.token = r.token;
     this.username = r.username;
     await this.db.kvSet('session', { username: r.username, token: r.token } satisfies Saved);
@@ -305,7 +316,7 @@ export class Engine {
   private async syncName(): Promise<void> {
     const mine = await this.db.kvGet<{ name: string | null; ts: number }>('name-mine');
     if (!mine || !this.state) return;
-    const pending = (await this.db.outboxAll()).filter((o) => o.kind === 'name');
+    const pending = (await this.outboxAll()).filter((o) => o.kind === 'name');
     for (const c of this.state.chats) {
       const queued = pending.filter((o) => o.chat_id === c.id);
       if (queued.some((o) => o.content === String(mine.ts)) || (await this.db.kvGet<string>(`name-sent:${c.id}`)) === String(mine.ts)) continue;
@@ -345,7 +356,7 @@ export class Engine {
   private async syncAvatar(): Promise<void> {
     const mine = await this.db.kvGet<{ image: Img | null; ts: number }>('avatar-mine');
     if (!mine || !this.state) return;
-    const pending = (await this.db.outboxAll()).filter((o) => o.kind === 'avatar');
+    const pending = (await this.outboxAll()).filter((o) => o.kind === 'avatar');
     for (const c of this.state.chats) {
       const queued = pending.filter((o) => o.chat_id === c.id);
       if (queued.some((o) => o.content === String(mine.ts)) || (await this.db.kvGet<string>(`avatar-sent:${c.id}`)) === String(mine.ts)) continue;
@@ -420,6 +431,67 @@ export class Engine {
     return { get: (k) => this.db.kvGet(k), set: (k, v) => this.db.kvSet(k, v), del: (k) => this.db.kvDel(k) };
   }
 
+  // ---- the sealed queue ----
+
+  private queueSubkey: Uint8Array | null = null;
+
+  private get sealKey(): Uint8Array | null {
+    return this.key ? (this.queueSubkey ??= queueKey(this.key)) : null;
+  }
+
+  /** A queued row as it goes to disk, and as it comes back. Everything else in this file sees the text. */
+  private putOut(row: OutRow): Promise<void> {
+    const key = this.sealKey;
+    // Only reachable before the device key has loaded, which is before there is an account to queue anything for.
+    if (!key) return Promise.reject(new Error('a queued message cannot be stored before this device key is loaded'));
+    return this.db.outboxPut(sealRow(key, row));
+  }
+
+  private async outboxAll(): Promise<OutRow[]> {
+    const key = this.sealKey;
+    const rows = await this.db.outboxAll();
+    // Before there is a key there is nothing sealed to open either; a reader asking then gets the rows as stored.
+    return key ? rows.map((row) => openRow(key, row)) : rows;
+  }
+
+  /**
+   * Records the envelopes a row is waiting to send. The row's sealed body is written once, when it is queued, and this
+   * touches only `prepared`: a later pass that re-sealed the text would give the same words a new ciphertext, which is
+   * how a queue turns into a loop that never settles.
+   */
+  private async markPrepared(clientId: string, envs: NonNullable<OutRow['prepared']>): Promise<void> {
+    const stored = (await this.db.outboxAll()).find((row) => row.client_id === clientId);
+    if (!stored) return;
+    await this.db.outboxPut({ ...stored, prepared: envs });
+  }
+
+  /**
+   * Seals whatever a build before this one left in the clear and records whether this browser's queue is sealed. The
+   * answer is stored rather than worked out on every read, the way the native clients keep it.
+   */
+  private async openQueue(): Promise<void> {
+    const key = this.sealKey;
+    if (!key) {
+      await this.db.kvDel('queue-sealed');
+      return;
+    }
+    const sealed = await resealQueue(this.db, key);
+    if (sealed) await this.db.kvSet('queue-sealed', '1');
+    else await this.db.kvDel('queue-sealed');
+  }
+
+  /**
+   * Whether this browser's queue is sealed at rest. The same test the core runs on its own file: the record written when
+   * a scan found nothing in the clear is still there, and a scan taken now still finds nothing in the clear. The record
+   * alone would be a claim about a scan that may have looked at no rows at all, and a scan alone could be reading a
+   * database the record was never written for.
+   */
+  async queueSealed(): Promise<boolean> {
+    const recorded = (await this.db.kvGet<string>('queue-sealed')) === '1';
+    const rows = await this.db.outboxAll();
+    return recorded && rows.every((row) => !plainRow(row));
+  }
+
   /** The usernames in a group chat, you included, or null for any other chat. */
   private groupMembers(chat: number): string[] | null {
     const c = this.state?.chats.find((x) => x.id === chat);
@@ -434,10 +506,10 @@ export class Engine {
     if (kind !== 'read' && this.groupMembers(chat)) {
       // Hand the group key to any device that lacks it first. It sends nothing when everyone already has it.
       const keyId = `${this.nonce}-${this.counter++}`;
-      await this.db.outboxPut({ client_id: keyId, chat_id: chat, kind: 'gkey', content: '', reply_to: null, payload: '', prepared: null, created: Date.now() * 1000 + (this.counter % 1000) });
+      await this.putOut({ client_id: keyId, chat_id: chat, kind: 'gkey', content: '', reply_to: null, payload: '', prepared: null, created: Date.now() * 1000 + (this.counter % 1000) });
     }
     const clientId = `${this.nonce}-${this.counter++}`;
-    await this.db.outboxPut({ client_id: clientId, chat_id: chat, kind, content, ...(image ? { image } : {}), reply_to: replyTo, payload: JSON.stringify(payload(clientId)), prepared: null, created: Date.now() * 1000 + (this.counter % 1000) });
+    await this.putOut({ client_id: clientId, chat_id: chat, kind, content, ...(image ? { image } : {}), reply_to: replyTo, payload: JSON.stringify(payload(clientId)), prepared: null, created: Date.now() * 1000 + (this.counter % 1000) });
     // Every kind, not only messages: a queued delete is work waiting to go out, and the status line and the deleted row
     // both read the outbox when this fires. Only emitting for messages is why a queued delete used to change nothing on
     // screen.
@@ -584,7 +656,15 @@ export class Engine {
       return this.flushing;
     }
     this.flushing = (async () => {
+      let passes = 0;
       do {
+        // A pass that keeps asking for another one is a loop, not progress. The bound is far above what a queue of any
+        // real size needs (each pass handles every waiting row), and hitting it stops the loop and says so instead of
+        // spinning until the tab dies.
+        if (++passes > FLUSH_PASS_LIMIT) {
+          console.error(`kokogram: the queue asked for ${passes} passes without settling; stopping until something changes`);
+          break;
+        }
         this.flushAgain = false;
         await this.flushOnce();
       } while (this.flushAgain);
@@ -601,7 +681,7 @@ export class Engine {
   }
 
   private async flushOnce(): Promise<void> {
-    for (const o of await this.db.outboxAll()) {
+    for (const o of await this.outboxAll()) {
       if (!this.online || !this.conn) return;
       let envs = o.prepared;
       if (!envs) {
@@ -616,7 +696,7 @@ export class Engine {
           this.retrySoon();
           return;
         }
-        await this.db.outboxPut({ ...o, prepared: envs });
+        await this.markPrepared(o.client_id, envs);
       }
       if (envs.length === 0) await this.complete(o.client_id);
       else this.conn.send({ t: 'Send', chat_id: o.chat_id, client_id: o.client_id, envelopes: envs });
@@ -632,7 +712,7 @@ export class Engine {
   }
 
   private async outboxGet(clientId: string): Promise<OutRow | undefined> {
-    return (await this.db.outboxAll()).find((o) => o.client_id === clientId);
+    return (await this.outboxAll()).find((o) => o.client_id === clientId);
   }
 
   /** The server took the item, or nobody else needed it: a sent message joins the history now. */
@@ -663,16 +743,16 @@ export class Engine {
     // A delete waiting in the outbox is work that has not gone out, exactly like a message waiting to send. Counting only
     // messages made the connection line say "offline" while a delete sat there unsent, and the deleted message read as
     // simply gone.
-    return this.db.outboxAll().then((all) => all.filter((o) => o.kind === 'msg' || o.kind === 'delete').length);
+    return this.outboxAll().then((all) => all.filter((o) => o.kind === 'msg' || o.kind === 'delete').length);
   }
 
   pending(chat: number): Promise<OutRow[]> {
-    return this.db.outboxAll().then((all) => all.filter((o) => o.kind === 'msg' && o.chat_id === chat));
+    return this.outboxAll().then((all) => all.filter((o) => o.kind === 'msg' && o.chat_id === chat));
   }
 
   /** The client ids of messages in this chat whose delete is still waiting to go out, so the row can say so. */
   pendingDeletes(chat: number): Promise<string[]> {
-    return this.db.outboxAll().then((all) =>
+    return this.outboxAll().then((all) =>
       all
         .filter((o) => o.kind === 'delete' && o.chat_id === chat)
         .map((o) => {

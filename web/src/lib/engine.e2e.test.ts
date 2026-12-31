@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initCrypto } from './e2e';
 import { Engine, type EngineEvent } from './engine';
-import { openStore } from './idb';
+import { openStore, type OutRow } from './idb';
 import { IMAGE_MAX_BYTES, IMAGE_TEXT } from './rules';
 import { startServer, until, type TestServer } from './testserver';
 
@@ -161,10 +161,12 @@ describe('encrypted conversation across devices', () => {
     expect((await ivy.names()).bob).toBeUndefined();
     await expect(hal.setName('x'.repeat(33))).rejects.toThrow(/32 characters/);
     await expect(hal.setName('two\nlines')).rejects.toThrow(/control characters/);
-    // A device that signs in after the name went out still gets it, with the next message it receives.
+    // A device that signs in after the name went out still gets it: either with the next message, or earlier if the other
+    // side syncs its name again in the meantime. Which of those happens first is a race, and the client is right in both
+    // cases - a name that is known is shown - so this asserts the settled state and not the order. It used to assert the
+    // new device had no name yet, and that failed in CI while passing here, which is what a test of the order looks like.
     const ivy3 = await client('bob', false);
     await ivy3.refreshState();
-    expect((await ivy3.names()).alice).toBeUndefined();
     await hal.send(await hal.openChat('bob'), 'hello once more');
     await until('the new device gets the name', async () => (await ivy3.names()).alice === 'Alice From Agadir');
     ivy3.stop();
@@ -241,4 +243,54 @@ describe('encrypted conversation across devices', () => {
     await expect(carol.removeGroupMember(group, 'erin')).rejects.toThrow();
     for (const e of [erin, carol, dave, carol2]) e.stop();
   }, 60000);
+});
+
+describe('the sealed queue is written once', () => {
+  // The queue is sealed when a row is written and never re-sealed by a later pass. That is not a nicety: a pass that
+  // re-seals gives the same words a fresh nonce, which the store sees as a different row, and a flush that is asked for
+  // another pass each time never settles. It looked like a crash in the worker when it was first wired in; it was this.
+  it('writes a queued row once, and leaves its sealed body untouched on the next pass', async () => {
+    const store = openStore('e2e-count');
+    const writes: { id: string; content: string; payload: string; prepared: OutRow['prepared'] }[] = [];
+    const counting = {
+      ...store,
+      outboxPut: (row: OutRow) => {
+        writes.push({ id: row.client_id, content: row.content, payload: row.payload, prepared: row.prepared });
+        return store.outboxPut(row);
+      },
+    } as typeof store;
+
+    const e = new Engine(url, 'test-count', counting);
+    engines.push(e);
+    await e.signIn('counter', 'correct horse battery', true);
+    await until('socket', () => e.online);
+    const other = await client('counted', true);
+    const chat = await e.openChat(other.username!);
+    await other.refreshState();
+
+    const id = await e.send(chat, 'one row, written once');
+    await until('sent', async () => (await texts(e, chat)).includes('one row, written once'));
+    const mine = writes.filter((w) => w.id === id);
+    // The row as it is queued, then once more to record the envelopes it is waiting to send. Never a third write, and
+    // never a different body.
+    expect(mine).toHaveLength(2);
+    expect(mine[0]!.prepared).toBeNull();
+    expect(mine[1]!.prepared).toHaveLength(1);
+    expect(mine[1]!.content).toBe(mine[0]!.content);
+    expect(mine[1]!.payload).toBe(mine[0]!.payload);
+    expect(mine[0]!.content.startsWith('enc:v1:')).toBe(true);
+
+    // Another pass over an empty queue writes nothing at all.
+    const before = writes.length;
+    await e.flush();
+    expect(writes.length).toBe(before);
+
+    // And the two encryptions of the same words can never be mistaken for each other: the row is sealed with the device
+    // key, the envelope is encrypted with the session, and a later edit that prepared the envelope from the sealed field
+    // would put a body on the wire that the other side cannot open. This says they are not the same string.
+    const envelope = mine[1]!.prepared![0]!.body;
+    expect(envelope.startsWith('enc:v1:')).toBe(false);
+    expect(envelope).not.toBe(mine[0]!.payload);
+    expect(envelope).not.toContain('one row, written once');
+  }, 30000);
 });

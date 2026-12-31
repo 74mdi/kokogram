@@ -12,7 +12,7 @@ import { NOTIFY_KEY, loadNotify, noteSupported, noteWanted, notifyText, saveNoti
 import { decryptNotice } from './notice';
 import { countedChats, totalUnread } from './unread';
 import { Latest } from './latest';
-import { DEVICE_NOTICE, deviceNoticeKey, deviceNoticeWanted, otherDevices } from './devices';
+import { DEVICE_NOTICE, QUEUE_SEAL_NOTICE, deviceNoticeKey, deviceNoticeWanted, otherDevices, queueNoticeKey, queueNoticeWanted } from './devices';
 import type { ChatInfo } from './protocol';
 import { IMAGE_TEXT, chatOrder } from './rules';
 
@@ -84,6 +84,8 @@ class Store {
   noticeChat = $state<number | null>(null);
   /** Shown once on a device that is not the only one on the account: see devices.ts. */
   deviceNotice = $state('');
+  /** Said once per account when this browser cannot confirm its queue of unsent messages is sealed. */
+  queueNotice = $state('');
   private engine: Engine | null = null;
   private shown: Record<number, number> = {};
 
@@ -190,6 +192,7 @@ class Store {
     await this.refreshBlocked();
     await this.refreshPrivacy();
     await this.checkOtherDevices();
+    await this.checkQueueSeal();
     // The answer is kept: the line under those controls says the change is saved on the account, so a push that did not
     // land has to say it stayed here.
     setPusher((u) =>
@@ -336,6 +339,38 @@ class Store {
   }
 
   /** Tells a new device, once, that the account has another one which may be holding messages for it. */
+  /**
+   * Says so, once, when the engine cannot confirm this browser's queue is sealed at rest. The answer comes from the file
+   * itself, not from an assumption about the build, and a sealed queue says nothing at all.
+   */
+  private async checkQueueSeal(): Promise<void> {
+    const me = this.me;
+    if (!me) return;
+    let told = false;
+    try {
+      told = localStorage.getItem(queueNoticeKey(me)) !== null;
+    } catch {
+      /* private mode: the line shows again next time, which is the harmless way to be wrong */
+    }
+    let sealed = true;
+    try {
+      sealed = await this.engine!.queueSealed();
+    } catch {
+      // A queue the engine cannot answer for is not one to vouch for.
+      sealed = false;
+    }
+    this.queueNotice = queueNoticeWanted(sealed, told) ? QUEUE_SEAL_NOTICE : '';
+  }
+
+  dismissQueueNotice(): void {
+    this.queueNotice = '';
+    try {
+      localStorage.setItem(queueNoticeKey(this.me), '1');
+    } catch {
+      /* private mode */
+    }
+  }
+
   private async checkOtherDevices(): Promise<void> {
     const me = this.me;
     if (!me) return;

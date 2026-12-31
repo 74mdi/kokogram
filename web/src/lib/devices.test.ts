@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deviceNoticeWanted, deviceNoticeKey, otherDevices, type Device } from './devices';
+import { QUEUE_SEAL_NOTICE, deviceNoticeWanted, deviceNoticeKey, otherDevices, queueNoticeKey, queueNoticeWanted, type Device } from './devices';
 
 const device = (id: number, current: boolean, created: number): Device => ({ id, name: `d${id}`, created, last_active: created, current });
 
@@ -24,5 +24,28 @@ describe('when the notice is worth showing', () => {
   it('keeps a separate mark per account, so one account cannot silence another', () => {
     expect(deviceNoticeKey('sam')).not.toBe(deviceNoticeKey('alex'));
     expect(deviceNoticeKey('sam')).toContain('sam');
+  });
+});
+
+describe('the queue seal notice', () => {
+  it('is said when the queue is not sealed, and only once', () => {
+    expect(queueNoticeWanted(false, false)).toBe(true);
+    expect(queueNoticeWanted(false, true)).toBe(false);
+  });
+
+  it('says nothing when the queue is sealed: silence is the signal', () => {
+    expect(queueNoticeWanted(true, false)).toBe(false);
+    expect(queueNoticeWanted(true, true)).toBe(false);
+  });
+
+  it('is marked per account, so one account cannot silence another', () => {
+    expect(queueNoticeKey('alice')).not.toBe(queueNoticeKey('bob'));
+  });
+
+  it('says what is true in that state and what clears it, and never tells the person to update', () => {
+    expect(QUEUE_SEAL_NOTICE).toContain('could not seal the messages this device has not sent yet');
+    expect(QUEUE_SEAL_NOTICE).toContain('opening the app again clears this');
+    expect(QUEUE_SEAL_NOTICE.toLowerCase()).not.toContain('update');
+    expect(QUEUE_SEAL_NOTICE.toLowerCase()).not.toContain('newer');
   });
 });

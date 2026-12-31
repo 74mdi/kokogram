@@ -224,3 +224,28 @@ pub fn normalize_recovery_phrase(phrase: &str) -> Result<String, JsError> {
 pub fn recovery_verifier(phrase: &str) -> Result<String, JsError> {
     crate::recovery::verifier(phrase).map_err(|e| JsError::new(&e.to_string()))
 }
+
+// ---- the queue seal ----
+// A message that has not gone out yet is the one piece of text the client has to keep, so the web client writes its queue
+// sealed with these, and the native clients write it with the same functions through kokogram-client-core. The page
+// supplies the nonce because the wasm build has no operating-system randomness.
+
+/// The subkey the queue is sealed under, derived from the device's 32-byte storage key.
+#[wasm_bindgen(js_name = payloadKey)]
+pub fn payload_key(storage_key: &[u8]) -> Result<Vec<u8>, JsError> {
+    Ok(crate::seal::payload_key(&key32(storage_key)?).to_vec())
+}
+
+/// Seals one queued payload. `nonce` is twelve bytes from the page's generator and must never repeat under one key.
+#[wasm_bindgen(js_name = sealPayload)]
+pub fn seal_payload(key: &[u8], nonce: &[u8], plain: &str) -> Result<String, JsError> {
+    let n: [u8; crate::seal::NONCE_LEN] =
+        nonce.try_into().map_err(|_| JsError::new("the sealing nonce must be 12 bytes"))?;
+    crate::seal::seal(&key32(key)?, &n, plain).ok_or_else(|| JsError::new("the queued message could not be sealed"))
+}
+
+/// Reads one stored payload back. A row written before the queue was sealed comes back as it is.
+#[wasm_bindgen(js_name = openPayload)]
+pub fn open_payload(key: &[u8], stored: &str) -> Result<String, JsError> {
+    crate::seal::open(&key32(key)?, stored).map_err(|e| JsError::new(&e.to_string()))
+}
