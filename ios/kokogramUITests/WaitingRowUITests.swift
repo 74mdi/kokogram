@@ -117,6 +117,14 @@ final class WaitingRowUITests: XCTestCase {
                            "a waiting message must not be drawn as a failure")
         }
 
+        // The keyboard goes before the picture: it takes a third of the frame, and the row is what the frame is for. The
+        // chat table dismisses it on a drag (`keyboardDismissMode` is `.interactive`), so this is the app's own gesture and
+        // not a test-only way out. Three tries, then the frame is taken anyway - a photograph with the keyboard in it costs
+        // nothing, and a gate here would cost a run.
+        for _ in 0..<3 where app.keyboards.firstMatch.exists {
+            app.tables.firstMatch.swipeDown()
+        }
+
         // The picture, attached to the result and also written where the workflow can find it.
         let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         func frame(_ name: String) throws {
