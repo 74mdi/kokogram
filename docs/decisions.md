@@ -1655,3 +1655,21 @@ Two rules come out of it. A bound belongs on every request that can hang, not on
 defect was never about which request it was. And when a message cannot be queued at all - the browser's storage refusing
 the write - the app says so in words rather than in the browser's own name, and puts the text back in the composer: a
 message that is nowhere must not look like one that is on its way.
+
+## A fixture that can only make one state can only prove one picture
+
+The queue-seal notice offers to open the chat holding the messages this device could not seal, and for two releases no
+frame showed that offer being taken. The reason was in the fixture, not the app: it seeds the unsent row into chat
+`900000000`, a chat the account does not have, because a row for a real chat is sent before anyone can photograph it - the
+third run of the scene seeded chat 1 and the queue emptied it into the notes-to-self chat. That default is right for the
+notice, whose state is a row that cannot go anywhere. It is wrong for the action, which only exists when the row is in a
+chat the account has.
+
+So the fixture takes `-seed-unsealed-queue-in <peer>` and looks the chat up by peer, refusing to seed at all when the account
+has no chat with that name: a fixture that quietly fell back to the default chat would produce a green run and a picture of
+the wrong state. The scene seeds into a chat whose peer has no device, which is the only chat that is both real and unable
+to drain the row. Two frames, named apart - offered, and opened - because one of them alone leaves half the claim
+unpictured, and the workflow fails by name when either is missing.
+
+The rule underneath: when a picture is missing, read the fixture before the app. A fixture with one hard-coded state proves
+that state and nothing near it.

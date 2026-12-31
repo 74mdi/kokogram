@@ -20,6 +20,14 @@ import SQLite3
 enum SeededQueue {
     static let argument = "-seed-unsealed-queue"
 
+    /// The same fixture, into the chat this account has with the peer named after this argument.
+    ///
+    /// The default chat is one the account does not have, which is what keeps the row queued. The notice only offers to
+    /// open the chat holding the messages when that chat is one the account has, so a picture of that action needs a row
+    /// in a real chat - and a real chat is only safe to seed into when the peer has no device, or the queue sends the row
+    /// before anyone can photograph it.
+    static let argumentIn = "-seed-unsealed-queue-in"
+
     private static var dir: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("kokogram")
     }
@@ -39,8 +47,25 @@ enum SeededQueue {
         }
         try? FileManager.default.createDirectory(atPath: dir.path, withIntermediateDirectories: true)
         // Open once so the schema exists - a database that has never been opened has no outbox table to seed - and drop
-        // it again: the app's own open is what has to find the fixture.
-        _ = try? KokogramCore.open(dataDir: dir.path, persistToken: true)
+        // it again: the app's own open is what has to find the fixture. When the row is asked for in a real chat, the same
+        // open is what names it: the chat is looked up by the peer the run asked for, and a peer this account has no chat
+        // with seeds nothing and says so rather than quietly using the default chat.
+        var chatId: Int64 = 900000000
+        let asked = ProcessInfo.processInfo.arguments
+        if let i = asked.firstIndex(of: argumentIn) {
+            let peer = asked.count > i + 1 ? asked[i + 1] : ""
+            var found: Int64?
+            if let core = try? KokogramCore.open(dataDir: dir.path, persistToken: true) {
+                found = core.state()?.chats.first(where: { $0.peer == peer })?.id
+            }
+            guard let id = found else {
+                note("SEED this account has no chat with '\(peer)', so there was nothing to seed into")
+                return false
+            }
+            chatId = id
+        } else {
+            _ = try? KokogramCore.open(dataDir: dir.path, persistToken: true)
+        }
         var db: OpaquePointer?
         guard sqlite3_open(path, &db) == SQLITE_OK, let db else {
             note("SEED could not open \(path)")
@@ -54,13 +79,15 @@ enum SeededQueue {
         // The columns the outbox actually has. Naming two that it does not was the whole reason this fixture seeded
         // nothing while looking like it had.
         let statements = [
-            // The chat id is one this account does not have, on purpose. The desktop drive that this fixture comes from
-            // has no server at all, so its queued row simply stays queued; here the app is online, and a row for a real
-            // chat is sent before anyone can photograph it - the third run of the scene seeded chat 1, the queue sent it
-            // to the notes-to-self chat, and the notice's state was gone by the time it was read. `prepare` cannot find
-            // a chat it does not have and leaves the row alone.
+            // By default the chat id is one this account does not have, on purpose. The desktop drive that this fixture
+            // comes from has no server at all, so its queued row simply stays queued; here the app is online, and a row for
+            // a real chat is sent before anyone can photograph it - the third run of the scene seeded chat 1, the queue
+            // sent it to the notes-to-self chat, and the notice's state was gone by the time it was read. `prepare` cannot
+            // find a chat it does not have and leaves the row alone. `-seed-unsealed-queue-in <peer>` names a real chat
+            // instead, for the one picture that needs one: the notice offering to open the chat it is about. It is only
+            // safe against a peer with no device, because that is what stops the queue sending the row.
             "INSERT OR REPLACE INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created) " +
-                "VALUES('seeded-fixture',900000000,'msg','the words that never got sealed',NULL," +
+                "VALUES('seeded-fixture',\(chatId),'msg','the words that never got sealed',NULL," +
                 "'{\"text\":\"the words that never got sealed\"}',NULL,1)",
             "CREATE TRIGGER IF NOT EXISTS seal_refused BEFORE UPDATE ON outbox BEGIN SELECT RAISE(ABORT,'refused'); END",
             "DELETE FROM kv WHERE k='queue-sealed'",

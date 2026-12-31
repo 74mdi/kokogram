@@ -97,6 +97,15 @@ jobs:
             echo "no queue-notice frame was written; the UI test's own output above says which step it could not take"
             exit 1
           fi
+          # The notice's offer to open the chat it is about, and the chat it opened, named apart: either frame on its own
+          # would leave the other half of the claim unpictured, and a name that matched both would let one stand in for the
+          # other. Both are seeded into a chat the account has, with a peer who has no device, so the row stays queued.
+          for f in queue-notice-open-chat-offered queue-notice-open-chat-opened; do
+            if ! ls renders/$f-*.png >/dev/null 2>&1; then
+              echo "no $f frame was written; the notice's open-chat action has no picture in this run"
+              exit 1
+            fi
+          done
           exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()

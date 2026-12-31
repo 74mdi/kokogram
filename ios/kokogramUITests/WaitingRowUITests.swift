@@ -148,19 +148,4 @@ final class WaitingRowUITests: XCTestCase {
         try writeFrame("waiting-done-\(stamp)")
     }
 
-    /// Puts an account on the server without a device: registering over HTTP makes no device, which is the whole point.
-    private func registerOnly(server: String, name: String) throws {
-        var req = URLRequest(url: URL(string: "\(server)/api/register")!)
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = "{\"username\":\"\(name)\",\"password\":\"password123\"}".data(using: .utf8)
-        let done = expectation(description: "register")
-        var code = 0
-        URLSession.shared.dataTask(with: req) { _, response, _ in
-            code = (response as? HTTPURLResponse)?.statusCode ?? 0
-            done.fulfill()
-        }.resume()
-        wait(for: [done], timeout: 20)
-        XCTAssertEqual(code, 200, "registering \(name) returned \(code), so this run would prove nothing")
-    }
 }

@@ -145,6 +145,93 @@ final class QueueNoticeUITests: XCTestCase {
         }
     }
 
+    /// The notice offers the way to the chat it is about, and takes it.
+    ///
+    /// The notice names the cure - send or discard the messages - and the row that lets a person do that is inside a chat.
+    /// A warning that gives no way to take it gets dismissed, so the notice offers the chat when every unsent message is in
+    /// one, and this is the picture of that offer being taken. The chat has to be one the account has, and the row has to
+    /// stay queued, which is only true of a chat whose peer has no device: the fixture is seeded into that chat by name, and
+    /// refuses to seed at all when the account has no chat with it.
+    ///
+    /// The frames are named for this test, and separately for offered and opened, so neither can stand in for the other.
+    func testCTheNoticeOffersTheChatItIsAbout() throws {
+        let stamp = String(Int(Date().timeIntervalSince1970)).suffix(7)
+        let server = ProcessInfo.processInfo.environment["KOKOGRAM_SERVER"] ?? "http://127.0.0.1:18090"
+        let other = "no\(stamp)"
+        // Someone who has never opened Kokogram on a device: the queue cannot reach them, so a message to them stays queued
+        // and the chat stays in this account's list.
+        try registerOnly(server: server, name: other)
+
+        let app = XCUIApplication()
+        try signedIn(app, name: "qo\(stamp)")
+
+        step("start a chat with the person who has no device") {
+            let add = app.navigationBars.buttons["Add"].exists ? app.navigationBars.buttons["Add"] : app.navigationBars.buttons.element(boundBy: 0)
+            XCTAssertTrue(add.waitForExistence(timeout: 30), "the chat list offered no add item")
+            add.tap()
+            let alert = app.alerts.firstMatch
+            XCTAssertTrue(alert.waitForExistence(timeout: 10), "the add item opened no alert")
+            let name = alert.textFields.firstMatch
+            XCTAssertTrue(name.waitForExistence(timeout: 10), "the new chat alert had no username field")
+            name.tap()
+            name.typeText(other)
+            let open = alert.buttons["open"]
+            XCTAssertTrue(open.waitForExistence(timeout: 10), "the new chat alert had no 'open'")
+            open.tap()
+        }
+
+        step("open the chat from the list") {
+            let row = app.cells.staticTexts[other].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 30), "the chat list never showed a row for \(other)")
+            row.tap()
+        }
+
+        step("send a message that will wait") {
+            let field = app.textFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 20), "the composer was not there to type in")
+            field.tap()
+            field.typeText("queued before the seal \(stamp)\n")
+        }
+        // The chat is the one the row goes into, so this is the precondition the fixture needs as well as the state the
+        // picture is about.
+        XCTAssertTrue(app.navigationBars.staticTexts[other].waitForExistence(timeout: 30),
+                      "the chat with \(other) never opened, so there was no chat to seed into")
+
+        // The launch under test: the same account, the fixture seeded into that chat.
+        app.terminate()
+        // The app's own argument name, typed here because the UI test bundle is a separate module from the app: the
+        // fixture it names is compiled out of every release build, and the packaged app's job checks the binary for it.
+        app.launchArguments = ["-seed-unsealed-queue-in", other]
+        app.launch()
+        clearSystemAlerts()
+
+        // Asked for first, before any other query: XCTest dismisses an app's own alert as an interruption on the next
+        // query it makes, and the alert is the thing this test reads.
+        let alert = notice(app, timeout: 90)
+        step("see the notice") {
+            XCTAssertTrue(alert.exists, "the app never said it could not seal the queue: either the relaunch did not reach the chat list, or the notice was not presented")
+            XCTAssertTrue(saidIn(alert).contains { $0.contains(wanted) },
+                          "the notice did not carry the words every client says; it said \(saidIn(alert))")
+        }
+
+        let open = alert.buttons["open chat"]
+        XCTAssertTrue(open.exists, "the notice offered no way to the chat holding the unsent messages; it offered \(alert.buttons.allElementsBoundByIndex.map { $0.label })")
+        try writeFrame("queue-notice-open-chat-offered-\(stamp)")
+
+        step("take the offer") { open.tap() }
+        step("see the chat it opened") {
+            XCTAssertTrue(app.navigationBars.staticTexts[other].waitForExistence(timeout: 30),
+                          "the notice's 'open chat' did not open the chat with \(other)")
+        }
+        try writeFrame("queue-notice-open-chat-opened-\(stamp)")
+
+        // The fixture goes with this test: a launch that is not asked to seed clears the row and the refusing trigger.
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        _ = waitForChatList(app, timeout: 30)
+    }
+
     /// The same app, the same flow, no fixture: the queue is sealed, so there is nothing to say and it must say nothing.
     /// This is the test that fails if the line is ever shown by a build whose queue is sealed.
     func testBSealedQueueSaysNothing() throws {

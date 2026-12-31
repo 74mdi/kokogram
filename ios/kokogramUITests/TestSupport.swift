@@ -70,6 +70,23 @@ extension XCTestCase {
                        "a system alert was still in front of the app when the scene was about to wait")
     }
 
+    /// Puts an account on the server without a device: registering over HTTP makes no device, which is the whole point of
+    /// every scene that needs someone the queue cannot reach.
+    func registerOnly(server: String, name: String) throws {
+        var req = URLRequest(url: URL(string: "\(server)/api/register")!)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = "{\"username\":\"\(name)\",\"password\":\"password123\"}".data(using: .utf8)
+        let done = expectation(description: "register")
+        var code = 0
+        URLSession.shared.dataTask(with: req) { _, response, _ in
+            code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 20)
+        XCTAssertEqual(code, 200, "registering \(name) returned \(code), so this run would prove nothing")
+    }
+
     /// Leaves the session an earlier test in the same simulator kept, so a test that wants the sign-in form gets it.
     ///
     /// The app resumes a session it already holds, which is what a person gets too. The way out is the app's own: the
