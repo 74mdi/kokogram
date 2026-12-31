@@ -251,11 +251,11 @@ describe('the sealed queue is written once', () => {
   // another pass each time never settles. It looked like a crash in the worker when it was first wired in; it was this.
   it('writes a queued row once, and leaves its sealed body untouched on the next pass', async () => {
     const store = openStore('e2e-count');
-    const writes: { id: string; content: string; payload: string; prepared: boolean }[] = [];
+    const writes: { id: string; content: string; payload: string; prepared: OutRow['prepared'] }[] = [];
     const counting = {
       ...store,
       outboxPut: (row: OutRow) => {
-        writes.push({ id: row.client_id, content: row.content, payload: row.payload, prepared: row.prepared !== null });
+        writes.push({ id: row.client_id, content: row.content, payload: row.payload, prepared: row.prepared });
         return store.outboxPut(row);
       },
     } as typeof store;
@@ -274,8 +274,8 @@ describe('the sealed queue is written once', () => {
     // The row as it is queued, then once more to record the envelopes it is waiting to send. Never a third write, and
     // never a different body.
     expect(mine).toHaveLength(2);
-    expect(mine[0]!.prepared).toBe(false);
-    expect(mine[1]!.prepared).toBe(true);
+    expect(mine[0]!.prepared).toBeNull();
+    expect(mine[1]!.prepared).toHaveLength(1);
     expect(mine[1]!.content).toBe(mine[0]!.content);
     expect(mine[1]!.payload).toBe(mine[0]!.payload);
     expect(mine[0]!.content.startsWith('enc:v1:')).toBe(true);
@@ -284,5 +284,13 @@ describe('the sealed queue is written once', () => {
     const before = writes.length;
     await e.flush();
     expect(writes.length).toBe(before);
+
+    // And the two encryptions of the same words can never be mistaken for each other: the row is sealed with the device
+    // key, the envelope is encrypted with the session, and a later edit that prepared the envelope from the sealed field
+    // would put a body on the wire that the other side cannot open. This says they are not the same string.
+    const envelope = mine[1]!.prepared![0]!.body;
+    expect(envelope.startsWith('enc:v1:')).toBe(false);
+    expect(envelope).not.toBe(mine[0]!.payload);
+    expect(envelope).not.toContain('one row, written once');
   }, 30000);
 });
