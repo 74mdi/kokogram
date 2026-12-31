@@ -25,7 +25,10 @@ What was and was not run:
 - Android: an instrumented test builds the same state in the app's own database file and signs in through the app's own
   path, and asserts the app decides to say the words. It passes on the emulator. It does not photograph the bar; the bar
   is the one the other notices use.
-- iOS: the same state, seeded by a debug-only launch argument, driven through the app's own screens on a simulator.
+- iOS: not proven in this release. The state is seeded by a debug-only launch argument and a UI test drives the app's own
+  screens on a simulator, but the run is not green: the line did not appear in the seeded state, and the fixture left a
+  trigger in the app's database that broke the next test in the same run. Until that run is green, this release makes no
+  claim about the iOS app; the line is in its code and is not shown to be drawn.
 - Not run: iOS on a phone. Not proven yet: that a release build of the iOS app does not contain the fixture's launch
   argument - the check for that runs at the next release and has not run.
 - On the web, queued messages are stored as you typed them, and the app cannot tell you that - it has no way to seal them
