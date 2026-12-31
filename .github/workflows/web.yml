@@ -68,6 +68,17 @@ jobs:
           npx vite preview --host 127.0.0.1 --port 4181 --strictPort &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4181/app/ >/dev/null && break; sleep 1; done
           KOKOGRAM_E2E_SERVER=http://127.0.0.1:18098 KOKOGRAM_E2E_SITE=http://127.0.0.1:4181 KOKOGRAM_DB=/tmp/devices.db node e2e/devices.mjs
+      # The link that goes silent: reconnecting, then offline, then back on its own when the frames resume. Its own server
+      # and site because it holds a socket open and stops its frames, which no other suite may do to a shared server. The
+      # browser's own offline switch is not usable here - it leaves an open WebSocket running, and a run built on it measured
+      # nothing at all.
+      - working-directory: web
+        run: |
+          rm -f /tmp/slowlink.db
+          KOKOGRAM_CORS_ORIGIN=http://127.0.0.1:4175 KOKOGRAM_BIND=127.0.0.1:18092 KOKOGRAM_DB=/tmp/slowlink.db bun ../server/src/main.ts &
+          npx vite preview --host 127.0.0.1 --port 4175 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4175/app/ >/dev/null && curl -sf http://127.0.0.1:18092/healthz >/dev/null && break; sleep 1; done
+          KOKOGRAM_E2E_SERVER=http://127.0.0.1:18092 KOKOGRAM_E2E_SITE=http://127.0.0.1:4175 node e2e/slowlink.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
