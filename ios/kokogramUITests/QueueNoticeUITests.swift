@@ -18,6 +18,10 @@ import XCTest
 /// used to outlive the test and break the next one.
 ///
 /// A picture from this run is a picture of a DEBUG build with a seeded fixture, and any note that carries it says so.
+///
+/// The notice is an alert, and XCTest dismisses an app's own alert as an interruption the moment any other query runs
+/// against the app: three runs of this scene asked for a label, got an empty screen, and had the app's own queue-check
+/// saying `shown=true`. It is waited for as an alert now, read, photographed and dismissed by the test.
 final class QueueNoticeUITests: XCTestCase {
     private let wanted = "could not seal the messages this device has not sent yet"
 
@@ -78,8 +82,21 @@ final class QueueNoticeUITests: XCTestCase {
         app.launch()
     }
 
-    private func line(_ app: XCUIApplication) -> XCUIElement {
-        app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", wanted)).firstMatch
+    /// The notice, looked for as an alert rather than as a label somewhere in the app.
+    ///
+    /// XCTest's default interruption handling treats an alert presented by the app under test as an interruption: the
+    /// moment any other query runs, it taps the alert's cancel button and the alert is gone. Three runs of this scene
+    /// found nothing that way while the app had already shown the line - the queue-check file said `shown=true` and the
+    /// screen was empty by the time it was asked. So the alert is waited for as an alert, read, photographed and then
+    /// dismissed by the test itself.
+    private func notice(_ app: XCUIApplication, timeout: TimeInterval) -> XCUIElement {
+        let alert = app.alerts.firstMatch
+        guard alert.waitForExistence(timeout: timeout) else { return alert }
+        return alert
+    }
+
+    private func saidIn(_ alert: XCUIElement) -> [String] {
+        alert.staticTexts.allElementsBoundByIndex.map { $0.label }
     }
 
     func testADeviceThatCannotSealItsQueueSaysSo() throws {
@@ -94,8 +111,11 @@ final class QueueNoticeUITests: XCTestCase {
         }
 
         // The line: the words every client says, in the same shape as the other-device notice.
+        let alert = notice(app, timeout: 60)
         step("see the line") {
-            XCTAssertTrue(line(app).waitForExistence(timeout: 60), "the app never said it could not seal the queue")
+            XCTAssertTrue(alert.exists, "the app never said it could not seal the queue")
+            XCTAssertTrue(saidIn(alert).contains { $0.contains(wanted) },
+                          "the notice did not carry the words every client says; it said \(saidIn(alert))")
         }
 
         let shot = XCUIScreen.main.screenshot()
@@ -109,6 +129,10 @@ final class QueueNoticeUITests: XCTestCase {
         let out = dir.appendingPathComponent("queue-notice-\(stamp).png")
         try shot.pngRepresentation.write(to: out)
         print("FRAME \(out.path)")
+
+        // Dismissed by the test, not by an interruption handler that happens to fire first: the alert is the thing this
+        // test is about, and it goes away when this test says so.
+        alert.buttons["later"].tap()
     }
 
     /// The same app, the same flow, no fixture: the queue is sealed, so there is nothing to say and it must say nothing.
@@ -122,7 +146,9 @@ final class QueueNoticeUITests: XCTestCase {
             XCTAssertTrue(waitForChatList(app), "the chat list never came back")
         }
         // The list is up, so the notice had its chance to be shown. Twenty seconds is far longer than the same code takes
-        // to draw it in the other test.
-        XCTAssertFalse(line(app).waitForExistence(timeout: 20), "a sealed queue said something, so the line means nothing")
+        // to draw it in the other test, and an alert is what would appear: a label query here would also pass on a notice
+        // that had already been dismissed by an interruption handler.
+        let alert = notice(app, timeout: 20)
+        XCTAssertFalse(alert.exists, "a sealed queue said something, so the line means nothing: \(saidIn(alert))")
     }
 }

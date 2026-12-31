@@ -2953,3 +2953,26 @@ silent and the test fails at the line rather than passing on a state nothing mad
 One more thing this run settles: the `waiting-row` pair was written again, on a different commit, and reads the same - the
 row under the message, then the message stored with the row gone. The scene has now been re-run after a change and agreed
 with itself, which the earlier single pair could not show.
+
+Third run (**53024140612** on fd6adf3, `waiting-row` 19:24:14 to 19:35:36) took the instrument further and the scene
+still did not produce its frame. What it did prove:
+
+```
+SEED ok: 1 queued row(s) hold their text in the clear
+QUEUE-CHECK sealed=false unsealed_rows=0 account=qn8745387 already_told=false
+QUEUE-SHOWN shown=true
+```
+
+The fixture works now - the lock was the problem and `seed.txt` is what said so. The notice was shown: `shown=true` comes
+from the presentation's completion and the alert really was presented. And the test still saw nothing for sixty seconds,
+because XCTest treats an alert presented by the app under test as an interruption and taps its cancel button the moment
+any other query runs. Three runs asked for a label on a screen whose notice had just been dismissed by the harness.
+
+`unsealed_rows=0` at check time against `1` at seed time is the other half: the fixture seeded chat 1, which on this
+account is the notes-to-self chat, and the queue sent the row before anyone could photograph it. The desktop's drive has
+no server at all, so its row stays queued; here it had to be a row the app cannot send.
+
+So: the notice is waited for as an alert, read, photographed and dismissed by the test itself; the fixture's row is for a
+chat the account does not have, where `prepare` cannot find a chat and leaves the row alone; and the workflow now fails the
+run by name if the queue-check does not report one unsealed row, so a scene can no longer photograph a state the fixture
+did not build.

@@ -54,8 +54,13 @@ enum SeededQueue {
         // The columns the outbox actually has. Naming two that it does not was the whole reason this fixture seeded
         // nothing while looking like it had.
         let statements = [
+            // The chat id is one this account does not have, on purpose. The desktop drive that this fixture comes from
+            // has no server at all, so its queued row simply stays queued; here the app is online, and a row for a real
+            // chat is sent before anyone can photograph it - the third run of the scene seeded chat 1, the queue sent it
+            // to the notes-to-self chat, and the notice's state was gone by the time it was read. `prepare` cannot find
+            // a chat it does not have and leaves the row alone.
             "INSERT OR REPLACE INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created) " +
-                "VALUES('seeded-fixture',1,'msg','the words that never got sealed',NULL," +
+                "VALUES('seeded-fixture',900000000,'msg','the words that never got sealed',NULL," +
                 "'{\"text\":\"the words that never got sealed\"}',NULL,1)",
             "CREATE TRIGGER IF NOT EXISTS seal_refused BEFORE UPDATE ON outbox BEGIN SELECT RAISE(ABORT,'refused'); END",
             "DELETE FROM kv WHERE k='queue-sealed'",

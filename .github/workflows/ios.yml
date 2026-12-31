@@ -75,6 +75,14 @@ jobs:
           # What the app decided, in its own words, beside what the screen showed. A simulator app's stdout never reaches
           # this log, so the line is written to a file and read here.
           for f in renders/queue-check*.txt renders/seed.txt; do [ -f "$f" ] && { echo "--- $f"; cat "$f"; echo; }; done
+          # A frame is only worth something if the state in it was built. The fixture's own count has to be there, and a
+          # scan that found no unsealed row means the notice is about a missing marker and nothing else - which is the
+          # state the third run photographed before anyone noticed.
+          if ! grep -q 'unsealed_rows=1' renders/queue-check*.txt 2>/dev/null; then
+            echo "the seeded queue-check does not report one unsealed row, so the notice's state was not built:"
+            grep -h 'unsealed_rows' renders/queue-check*.txt 2>/dev/null || echo "no queue-check file was written"
+            exit 1
+          fi
           # Two frames, named individually: the row waiting, and the same words after the other person opened the app on a
           # device. A green run with one picture is the thing this job exists to stop claiming.
           for f in waiting-row waiting-done queue-notice; do
