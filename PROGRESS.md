@@ -2473,3 +2473,22 @@ anything is claimed about the refused row, and before this hook is trusted.
 Next: run the drive with the server's request log on and the core's own `kokogram: flush step=...` lines captured together,
 and see whether a Send frame leaves the client at all. If it does not, that is the bug and the refused-row work waits
 behind it. The `outbox_state` change and its test stand on their own; the frame does not exist yet.
+
+The sharpest question answered from the core's own log, and the answer is no: a row is not marked sent from the local
+store step in general. Three drives, three different outcomes, each named by the core itself:
+
+- `flush step=prepare_failed ... reason=alice has no device that can receive encrypted messages yet` - sending to someone
+  who has never signed in from a client. The row stays in the outbox, nothing is transmitted, and nothing marks it failed,
+  because it will go when that person has a device. This is why no Send frame ever reached the server in the drives: the
+  recipient had no device to carry it, so there was no envelope to send.
+- `flush step=nobody_to_send` then `complete step=stored` - the note-to-self chat on a single-device account. There is
+  genuinely nobody to send to, so the message is completed locally. That is not a message shown as sent without being
+  transmitted; it is a message with no destination, and the app's own notice says a message to another device is not
+  copied here.
+- The ordinary case - a recipient with a device - is the one that produces a Send frame, and it is the one the drives never
+  reached.
+
+So the hook was aimed at the right dispatcher and never got a frame to reject, and the label work stands. The real gap the
+drives did find is different: a message to someone who has no device sits in the outbox as "sending" indefinitely, and the
+core knows why (`prepare_failed`) while no client says it. The web says it in the composer before a send ("alice has no
+device that can receive encrypted messages yet"); the desktop's row does not say it at all.
