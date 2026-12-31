@@ -37,10 +37,20 @@ enum SeededQueue {
     /// Writes the state when the launch asked for it. Returns whether the state is actually there.
     @discardableResult
     static func applyIfAsked() -> Bool {
-        // Either argument asks for the fixture: the chat-named form is the same seed into a chat the account has, and a
-        // launch carrying only that one cleared the store and seeded nothing the first time it ran - the app was right to
-        // stay silent and the test failed at its own line, which is what a fixture that does nothing should look like.
+        // An argument this fixture does not know is a failure, not a launch that did not ask for it.
+        //
+        // The first version of the chat-named form matched one name and treated every other launch as "not asked", which
+        // cleared the store and seeded nothing: the app was right to stay silent, and the scene failed three steps later at
+        // "the app never said it could not seal the queue" with no SEED line anywhere. A default that swallows an unknown
+        // input hides the mistake that produced it. So a -seed- argument that is not one of the two below is reported with
+        // its name, seeds nothing, and leaves whatever was there alone - the same branch as a fixture that was asked and
+        // could not, and the workflow fails the run on that line by name.
         let asked = ProcessInfo.processInfo.arguments
+        let known = [argument, argumentIn]
+        if let unknown = asked.first(where: { $0.hasPrefix("-seed-") && !known.contains($0) }) {
+            note("SEED unrecognised argument \(unknown): this fixture knows \(known.joined(separator: " and ")) and will not guess")
+            return false
+        }
         guard asked.contains(argument) || asked.contains(argumentIn) else {
             // A launch that was not asked to seed clears whatever an earlier one left, so a fixture that outlived its run
             // cannot break the next test in the same simulator. A launch that was asked and could not seed does not clear

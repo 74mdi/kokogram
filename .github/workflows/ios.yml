@@ -75,6 +75,15 @@ jobs:
           # What the app decided, in its own words, beside what the screen showed. A simulator app's stdout never reaches
           # this log, so the line is written to a file and read here.
           for f in renders/queue-check*.txt renders/seed.txt; do [ -f "$f" ] && { echo "--- $f"; cat "$f"; echo; }; done
+          # A fixture that was asked to seed and did not says so in its own file, and that is a failed run rather than a
+          # scene that quietly photographed an app with nothing seeded: an argument it does not know, a chat this account
+          # does not have, a statement the database refused. Only "SEED ok:" is a seed.
+          seedfail=$(grep -h '^SEED ' renders/seed.txt 2>/dev/null | grep -v '^SEED ok:' || true)
+          if [ -n "$seedfail" ]; then
+            echo "the fixture reported a failure instead of a seed, so nothing in this run was seeded:"
+            echo "$seedfail"
+            exit 1
+          fi
           # A frame is only worth something if the state in it was built. The fixture's own count has to be there, and a
           # scan that found no unsealed row means the notice is about a missing marker and nothing else - which is the
           # state the third run photographed before anyone noticed.
