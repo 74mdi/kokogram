@@ -4,8 +4,14 @@ import XCTest
 ///
 /// This is the only route to a picture of an iOS screen: the unit-test bundle can render a view, and a render is evidence
 /// that the view compiles, not that the app draws it. Every step here goes through the app's own screens - the sign-in
-/// form, the chat list, the composer - and nothing is injected, so a test-only hook in the app is not needed and the
-/// no-probe-code check on main stays satisfied.
+/// form, the recovery gate, the chat list, the composer - and nothing is injected, so a test-only hook in the app is not
+/// needed and the no-probe-code check on main stays satisfied.
+///
+/// Every control named here was read out of the app's own source rather than guessed: "create account" is the register
+/// button in LoginViewController, the recovery gate is a switch beside "I saved my recovery phrase" and a "Continue"
+/// button, the chat list's add item is the system .add bar button (label "Add"), a new chat is an alert with a username
+/// field and an "open" action, and the composer sends on the keyboard's return key because its field is a UITextField
+/// with returnKeyType .send. The first run of this scene failed on "register", which the app has never had.
 ///
 /// The run names itself in the message text and in the picture's name with one clock stamp, so two runs cannot produce the
 /// same frame and nobody has to say which run a picture came from.
@@ -32,7 +38,7 @@ final class WaitingRowUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        // The sign-in form: the three fields in order, then the button that makes the account.
+        // The sign-in form: server, username, password, then the button that makes the account.
         step("find the sign-in form") {
             XCTAssertTrue(app.textFields.element(boundBy: 0).waitForExistence(timeout: 30), "no server field appeared")
         }
@@ -44,52 +50,63 @@ final class WaitingRowUITests: XCTestCase {
         let secure = app.secureTextFields.element(boundBy: 0)
         secure.tap()
         secure.typeText("password123")
-        step("tap register") {
-            let register = app.buttons["register"]
-            XCTAssertTrue(register.waitForExistence(timeout: 10), "no button reading 'register'")
-            register.tap()
+        step("tap create account") {
+            let create = app.buttons["create account"]
+            XCTAssertTrue(create.waitForExistence(timeout: 10), "no button reading 'create account'")
+            create.tap()
         }
 
-        // A new account is shown its recovery phrase and nothing opens until it says it saved it.
+        // A new account is shown its recovery phrase and nothing opens until the switch beside "I saved my recovery
+        // phrase" is on: the Continue button is disabled until then.
         step("pass the recovery gate") {
-            let saved = app.buttons["I saved my recovery phrase"]
-            XCTAssertTrue(saved.waitForExistence(timeout: 30), "the recovery phrase screen did not offer 'I saved my recovery phrase'")
+            let saved = app.switches.firstMatch
+            XCTAssertTrue(saved.waitForExistence(timeout: 60), "the recovery phrase screen did not offer its switch")
             saved.tap()
-            let cont = app.buttons["continue"]
-            if cont.waitForExistence(timeout: 10) { cont.tap() }
+            let cont = app.buttons["Continue"]
+            XCTAssertTrue(cont.waitForExistence(timeout: 10), "the recovery gate offered no 'Continue'")
+            XCTAssertTrue(cont.isEnabled, "'Continue' stayed disabled after the switch was turned on")
+            cont.tap()
         }
 
-        step("open a chat with the person who has no device") {
-            let plus = app.buttons["+"].firstMatch
-            XCTAssertTrue(plus.waitForExistence(timeout: 30), "the chat list offered no '+' to start a chat")
-            plus.tap()
-            let name = app.textFields.element(boundBy: 0)
-            XCTAssertTrue(name.waitForExistence(timeout: 10), "the new chat card had no name field")
+        // A new chat is the alert behind the add item: a username field and an "open" action. The app does not navigate
+        // to the chat from there, so the list's own row is what opens it.
+        step("start a chat with the person who has no device") {
+            let add = app.navigationBars.buttons["Add"].exists ? app.navigationBars.buttons["Add"] : app.navigationBars.buttons.element(boundBy: 0)
+            XCTAssertTrue(add.waitForExistence(timeout: 30), "the chat list offered no add item")
+            add.tap()
+            let alert = app.alerts.firstMatch
+            XCTAssertTrue(alert.waitForExistence(timeout: 10), "the add item opened no alert")
+            let name = alert.textFields.firstMatch
+            XCTAssertTrue(name.waitForExistence(timeout: 10), "the new chat alert had no username field")
             name.tap()
             name.typeText(other)
-            // The card looks the name up on the server; the row that comes back carries the name.
-            let hit = app.staticTexts[other].firstMatch
-            XCTAssertTrue(hit.waitForExistence(timeout: 30), "looking up \(other) offered no row to open")
-            hit.tap()
+            let open = alert.buttons["open"]
+            XCTAssertTrue(open.waitForExistence(timeout: 10), "the new chat alert had no 'open'")
+            open.tap()
+        }
+
+        step("open the chat from the list") {
+            let row = app.cells.staticTexts[other].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 30), "the chat list never showed a row for \(other)")
+            row.tap()
         }
 
         let text = "waiting on \(stamp)"
         step("type and send") {
-            let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.element(boundBy: 0)
+            let field = app.textFields.firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 20), "the composer was not there to type in")
             field.tap()
-            field.typeText(text)
-            let send = app.buttons["send"]
-            XCTAssertTrue(send.waitForExistence(timeout: 10), "no send button")
-            send.tap()
+            // The field is a UITextField with returnKeyType .send, so the keyboard's return key is the send.
+            field.typeText(text + "\n")
         }
 
+        // The row draws one line on iOS: "waiting · this will go when <name> opens Kokogram on a device".
+        let reason = "this will go when \(other) opens Kokogram on a device"
         step("see the row say it is waiting") {
-            let waiting = app.staticTexts["waiting"]
-            XCTAssertTrue(waiting.waitForExistence(timeout: 60), "the row never said waiting")
-            let reason = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "this will go when \(other) opens Kokogram on a device")).firstMatch
-            XCTAssertTrue(reason.waitForExistence(timeout: 20), "the row did not say who it is waiting for")
-            XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'not sent'")).firstMatch.exists,
+            let row = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", reason)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 60), "the row never said \(reason)")
+            XCTAssertTrue(row.label.hasPrefix("waiting"), "the row said \"\(row.label)\" instead of starting with waiting")
+            XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "not sent")).firstMatch.exists,
                            "a waiting message must not be drawn as a failure")
         }
 
