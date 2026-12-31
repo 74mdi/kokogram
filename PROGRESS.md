@@ -3090,3 +3090,10 @@ brand-new account met the unsealed-queue notice, which is the cry-wolf the line 
 it because XCTest's interruption handling dismissed that notice on the next query, which is why 0.12.59's run looked clean.
 `clear_all` now vacuums and writes the record when the file holds no unsealed text, the same rule the open follows, and
 `a_wiped_store_says_its_queue_is_sealed` pins it.
+
+Rig note, alongside the others: XCTest dismisses an alert presented by the app under test as an interruption on the next
+query, and that is a standing property of the harness, not a surprise. Any assertion about a notice being *absent* - or about
+a notice being present - has to be made before anything else queries the app, which is what the queue-notice test's
+environment assertion and its "notice first" ordering do. It has now hidden a notice twice in one night: once from a test
+that was looking for it, and once from the run that looked clean because the harness had already dismissed the first-sign-up
+notice.

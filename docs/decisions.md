@@ -1176,6 +1176,19 @@ waiting for belonged to a screen that never loaded.
 The rule in the other direction is unchanged and not in conflict: when the core reports `SignedOut` there is no session
 left to resume, so the client returns to the sign-in screen with the reason the core gave.
 
+### A missing record is not a bad state
+
+A record that is absent is evidence that nothing has happened yet, not evidence that something went wrong, and a check that
+defaults to the alarming reading fires on every fresh install, every migration and every wipe. On 2026-12-31 a brand-new
+account was told its queue could not be sealed, about messages it had never queued: signing up wipes the store, including
+the queue-seal record, and `queue_sealed` reads a missing record as "cannot confirm". The line was right for a file that
+should have had a record and did not; it was wrong for a file that had just been emptied.
+
+The rule: a warning fires only on a state something actually observed, and a store that has just been emptied is a state to
+write down rather than a state to warn about - `clear_all` now writes the seal record the open would have written. Where a
+missing record really is alarming, the code that reads it says why, and it does not borrow the alarm of a case it cannot
+tell apart.
+
 ### A generated sentence that can be false is worse than no sentence
 
 A line nobody wrote is trusted precisely because it was derived rather than chosen, so a derived line that can be wrong is
