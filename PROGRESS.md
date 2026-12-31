@@ -3,7 +3,31 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-12-29 (0.12.23 published: a chat the server refuses keeps its card and says why. Driven from the downloaded AppImage, SHA256 e7d812e9...c2977 checked against the release's own SHA256SUMS: the control click closes a fresh card, the same click and Esc leave a refused one standing, the retry after the block is lifted opens the chat, and the message arrives on a second signed-in client with its notification)
+Last updated: 2026-12-31 (0.12.55 published: a message waiting for someone who has not opened the app goes the moment they
+do. The row's promise had nothing keeping it - the clients look again when the server says something changed, and the
+server said nothing when a device appeared - so a device publishing its keys now tells the people who share a chat with
+that person. Found by an emulator scene, fixed in the server, proved on a screen: the waiting row, and the same words as
+a message after the second account signed in on a device of its own, on Android and on iOS)
+
+The waiting row is now proved on every client that has a screen, in both halves. On the Android emulator, run 52935291953
+is green: 13 of 13 instrumented tests, and every frame taken - the row saying "waiting" with "discard" beside it and "this
+will go when <name> opens Kokogram on a device" under it, and then the same words as a message in the chat after the other
+account signed in on a device of its own, with nobody touching the phone. On iOS the same scene drives the app's own
+screens on a simulator - the sign-in form, the recovery gate, the chat list, the composer - takes the waiting row, then
+signs the second account in from inside the test through a second core and takes the frame after the row goes. Both runs
+name themselves: the message text, the sentence and the picture's file name carry one clock stamp.
+
+Three defects came out of that scene, and each one was invisible to the tests that came before it. The server never told a
+client that a device had appeared, so the row's sentence was a promise nothing kept. The Android app updated its pending
+list on `OutboxChanged` but drew the waiting reason through a different piece of state, so a reason that arrived after the
+row was drawn was never drawn - the screen said "sending" for twenty seconds while the core had already decided. And the
+emulator job's `privacy-online.png` had been silently missing for four runs because the orchestrator wipes the app's data
+between tests, so the file it wrote was gone by the time the job pulled it; it streams through logcat now, like the pin
+sheet and the waiting row, and a frame that cannot be read back fails the run by name. `docs/decisions.md` has the sweep
+of every event against what redraws it, and the rule for the next one.
+
+What the phone found, the other clients had right: iOS reloads the row on the same event and the desktop asks the queue on
+every draw, so the gap could only show on Android. That is the argument for the emulator scene existing at all.
 
 The Android app's own screens are driven on the emulator now: `AppFlowTest` signs up, passes the recovery gate, opens
 the note to self, types a message, sends it, finds it on the screen, then long presses it, edits it through the same

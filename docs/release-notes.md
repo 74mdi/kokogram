@@ -1,3 +1,36 @@
+Kokogram 0.12.55 makes a message that is waiting for someone actually go when that person opens the app.
+
+What is new:
+
+- 0.12.54 drew a message to someone who had never opened Kokogram on a device as a quiet row saying "this will go when
+  <name> opens Kokogram on a device", and it did not go. The clients look again when the server tells them something
+  changed, and the server told them about chats, groups, blocks and settings but never about a device appearing. A device
+  publishing its keys now tells the people who share a chat with that person, so the sentence is true on every client: the
+  row goes by itself, with nothing pressed, the moment they sign in somewhere.
+- On Android the row also failed to redraw when that reason arrived: the app updated its pending list when the queue
+  changed, and the row read its reason through a different piece of state, so a row already on screen kept saying
+  "sending" after the core had decided there was nobody to send to. It redraws now.
+- A note on 0.12.54's seal, which its own page can be read as overstating: a queue written by an earlier build stays
+  exactly as it was until the app is opened on that device. Updating alone does not re-seal it, and the text of an unsent
+  message stays readable in the old file until the first launch after the update. The re-seal happens at that launch.
+
+What was and was not run:
+
+- The event is photographed on a phone rather than argued. On the Android emulator the row says "waiting" with "discard"
+  beside it and "this will go when <name> opens Kokogram on a device" under it, and a second frame shows the same words as
+  a message in the chat after the other account signed in on a device of its own. That run is green: 13 of 13
+  instrumented tests, every frame taken.
+- On iOS the same scene drives the app's own screens on a simulator - the sign-in form, the recovery gate, the chat list,
+  the composer - and the run is green with both frames: the row waiting, and the row gone after the test signed the second
+  account in from inside itself.
+- Every frame names its own run: the message text, the sentence and the picture's file name carry one clock stamp, so two
+  runs cannot produce the same picture and nobody has to say which run one came from.
+- The server has a route test for the notification and its audience: a device publishing its keys tells everyone who
+  shares a chat with that user, and does not tell someone who shares none. Removing the notification makes the first test
+  fail, which is how it is known to guard anything. 106 server tests pass.
+- Not run: iOS on a phone. iOS sign-in and the waiting row are driven on a simulator, not on a device.
+- No follow feature exists in any client, so an accepted follow against a live server has still not been tried.
+
 Kokogram 0.12.54 does not leave the text of an unsent message in the clear on the disk, and says who a message is
 waiting for.
 
