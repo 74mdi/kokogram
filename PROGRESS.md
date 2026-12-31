@@ -2214,3 +2214,30 @@ it is still going out, and the core's `delete` drops the queue result (`let _ = 
 queued picture on the desktop says "sending" (2905), so the wording exists; what is missing is the state. Closing it means
 the core has to answer "which deletes are still queued for this chat" - a core method plus the FFI surface - so it is a
 decision rather than a patch, and it is the next item.
+
+A queued delete on the desktop now says so, and a change that cannot be queued is no longer applied in silence. The
+core's `delete` and `edit` marked the message first and then dropped the queue result (`let _ =`), so a queue that could
+not store anything left the message deleted or edited on this screen and never sent anywhere, with nothing said - the
+failure mode the person keeps finding. Both now queue first and apply only after the queue took the row, so a failure
+comes back as an error the client already shows ("that message was not deleted: <reason>"). The core also answers
+`pending_deletes(chat_id)`, exported through the FFI, and the desktop draws "still going out" beside "message deleted"
+for those rows - the same words the web uses - refreshed from the queue itself, so the line clears when the queue drains.
+
+Proved: the desktop, driven by the same script twice with one binary difference. Before, on the released
+kokogram-0.12.49-x86_64.AppImage (sha256 6c3a4653...e4ed, checked against that release's SHA256SUMS in the run's own
+output): send a note in the self chat, kill the server, delete the message - the row reads "message deleted" and nothing
+else, /tmp/desk-mdel/before-6-after-9s.png. After, on this tree's build: the same steps, the row reads
+"message deleted  still going out", /tmp/desk-mdel/after-6-after-9s.png. The comparison can go red against the old build
+and does, because the before frame is the released binary photographed rather than described.
+
+A test that goes red against the old code: `a_delete_that_cannot_be_queued_leaves_the_message_and_says_so` takes the
+outbox away and asserts a delete comes back as an error with the message still there. Run against the v0.12.49 tree in a
+worktree (/tmp/red49), with only the test and its test-only helper added, it fails on "a delete that cannot be queued is
+not a delete" - the old code returned Ok and marked the message deleted. On this tree it passes, as does
+`a_queued_delete_is_known_to_be_pending_until_it_goes_out`, which is the label's own state: the target while the row is
+in the outbox, nothing once it goes. Suite 64 core tests, the desktop's own 49.
+
+Limits: not driven - the queue draining while the row is on screen, which should clear the line on the outbox event; only
+the stuck case is photographed. The Android and iOS clients do not call `pending_deletes` yet and were not rebuilt, so
+they still show a queued delete as simply gone; that is the next client work, not a claim made here. The web was not
+touched in this batch: it already says "still going out" from its own outbox answer.

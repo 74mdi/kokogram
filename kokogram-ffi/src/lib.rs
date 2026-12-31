@@ -448,6 +448,12 @@ impl KokogramCore {
         Ok(self.core.delete(id)?)
     }
 
+    /// The messages in this chat whose delete is still waiting to go out. A client draws these as "sending" beside
+    /// "message deleted": the other devices still show the message until the queue drains.
+    pub fn pending_deletes(&self, chat_id: i64) -> Vec<String> {
+        self.core.pending_deletes(chat_id)
+    }
+
     pub fn typing(&self, chat_id: i64) {
         self.core.typing(chat_id)
     }

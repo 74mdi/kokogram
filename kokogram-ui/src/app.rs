@@ -225,6 +225,9 @@ struct App {
     msgs: Vec<Message>,
     /// The newest message of mine in the open chat that the other person has read.
     peer_read: Option<i64>,
+    /// The messages in the open chat whose delete has not gone out yet. Their row says "still going out" beside
+    /// "message deleted": the other devices still show the message until the queue drains.
+    pending_deletes: Vec<String>,
     window: usize,
     typing: Vec<(i64, String, Instant)>,
     selected_msg: Option<i64>,
@@ -846,6 +849,7 @@ impl App {
             current: None,
             msgs: vec![],
             peer_read: None,
+            pending_deletes: Vec::new(),
             window: WINDOW_STEP,
             typing: vec![],
             selected_msg: None,
@@ -1132,8 +1136,15 @@ impl App {
     fn refresh_msgs(&mut self) {
         if let Some(ch) = self.current {
             self.msgs = self.core.cached(ch, None, self.window);
-        self.peer_read = self.core.peer_read(ch);
+            self.peer_read = self.core.peer_read(ch);
         }
+        self.refresh_pending_deletes();
+    }
+
+    /// Asks the core which deletes in the open chat are still in the outbox. The answer is the queue's, not this
+    /// window's guess, so it clears by itself when the queue drains.
+    fn refresh_pending_deletes(&mut self) {
+        self.pending_deletes = self.current.map(|ch| self.core.pending_deletes(ch)).unwrap_or_default();
     }
 
     fn touch(&self) -> bool {
@@ -2174,7 +2185,13 @@ impl App {
                     kokogram_platform::notify::show(&title, &body);
                 }
             }
-            Event::OutboxChanged { .. } | Event::ChatRead { .. } => {}
+            Event::OutboxChanged { chat_id } => {
+                // A queued delete says so from the moment it is queued until the queue drains: both ends arrive here.
+                if chat_id == 0 || Some(chat_id) == self.current {
+                    self.refresh_pending_deletes();
+                }
+            }
+            Event::ChatRead { .. } => {}
             Event::Receipt { chat_id } => {
                 if Some(chat_id) == self.current {
                     self.peer_read = self.core.peer_read(chat_id);
@@ -2681,7 +2698,13 @@ impl App {
         let phone = self.touch();
         let ucol = user_color(p, &m.author);
         let body_text: Element<Msg> = if m.deleted {
-            text("message deleted").size(TEXT_BASE).color(p.ink3).into()
+            // The other devices still show the message until the delete reaches them, so a delete still in the
+            // outbox says so. Same words as the web client.
+            let mut t = row![text("message deleted").size(TEXT_BASE).color(p.ink3)];
+            if self.pending_deletes.iter().any(|c| c == &m.client_id) {
+                t = t.push(text("still going out").size(TEXT_XS).color(p.ink2));
+            }
+            t.spacing(SPACE_2).align_y(iced::Center).into()
         } else {
             let picture = self.picture_of(m.id);
             let mut t = row![];

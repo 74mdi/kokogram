@@ -189,6 +189,13 @@ impl Cache {
         Ok(Cache(Mutex::new(c)))
     }
 
+    /// Takes the outbox away, for the test that a change which cannot be queued is not applied. A disk that cannot
+    /// take the row is the case: the server being away is not a failure, it is the queue working.
+    #[cfg(test)]
+    pub(crate) fn break_outbox(&self) -> bool {
+        self.c().execute("DROP TABLE outbox", []).is_ok()
+    }
+
     fn c(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -370,6 +377,15 @@ impl Cache {
     /// The display name sends still waiting for a chat.
     pub fn outbox_names(&self, chat_id: i64) -> Vec<OutRow> {
         self.outbox_rows("WHERE kind='name' AND chat_id=?1", &chat_id)
+    }
+
+    /// The rows waiting to go out for one chat of one kind, oldest first.
+    pub fn outbox_kind(&self, chat_id: i64, kind: &str) -> Vec<OutRow> {
+        let c = self.c();
+        let Ok(mut s) = c.prepare("SELECT client_id,chat_id,kind,content,reply_to,payload,prepared FROM outbox WHERE kind=?2 AND chat_id=?1 ORDER BY created, rowid") else { return vec![] };
+        s.query_map(rusqlite::params![chat_id, kind], |r| Ok(OutRow { client_id: r.get(0)?, chat_id: r.get(1)?, kind: r.get(2)?, content: r.get(3)?, reply_to: r.get(4)?, payload: r.get(5)?, prepared: r.get(6)? }))
+            .map(|it| it.flatten().collect())
+            .unwrap_or_default()
     }
 
     pub fn outbox_remove(&self, client_id: &str) -> bool {

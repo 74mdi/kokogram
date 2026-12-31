@@ -364,7 +364,8 @@ impl Inner {
             // Nothing left this machine. Say so here rather than clearing the composer over an empty outbox.
             return Err(CoreError::Invalid("the message could not be stored to send".into()));
         }
-        if kind == "msg" {
+        if matches!(kind, "msg" | "edit" | "delete") {
+            // Every kind a row can draw as pending, so a queued change and the drain that clears it both refresh it.
             self.emit(Event::OutboxChanged { chat_id });
         }
         self.kick_flush();
@@ -1544,6 +1545,20 @@ impl Core {
         self.inner.cache.outbox(chat_id)
     }
 
+    /// The messages in this chat whose delete is still waiting to go out. The row says "sending" beside "message
+    /// deleted" for these: the other devices still show the message until the queue drains.
+    pub fn pending_deletes(&self, chat_id: i64) -> Vec<String> {
+        self.inner
+            .cache
+            .outbox_kind(chat_id, "delete")
+            .iter()
+            .filter_map(|o| match serde_json::from_str::<Payload>(&o.payload) {
+                Ok(Payload::Delete { target }) => Some(target),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// Queues a message, seals it per device and sends it when connected. Returns its client id. Retries are idempotent.
     pub fn send(&self, chat_id: i64, content: &str, reply_to: Option<i64>) -> Result<String, CoreError> {
         let inner = &self.inner;
@@ -1602,23 +1617,28 @@ impl Core {
     }
 
     /// Edits your own message here at once and tells the other devices as soon as there is a connection.
+    /// Queued before it is applied: a queue that cannot store anything leaves the message as it was and says so,
+    /// rather than changed on this screen and never sent to the other devices.
     pub fn edit(&self, id: i64, content: &str) -> Result<(), CoreError> {
         Self::check_text(content)?;
         let m = self.own_message(id)?;
         let at = now_secs();
+        let target = m.client_id.clone();
+        let text = content.to_string();
+        self.inner.queue(m.chat_id, "edit", "", None, move |_| Payload::Edit { target, text, ts: at })?;
         self.inner.cache.set_content(id, content, at);
         self.inner.emit(Event::MessagesChanged { chat_id: m.chat_id });
-        let text = content.to_string();
-        let _ = self.inner.queue(m.chat_id, "edit", "", None, move |_| Payload::Edit { target: m.client_id, text, ts: at });
         Ok(())
     }
 
-    /// Deletes your own message here at once and on the other devices as soon as there is a connection.
+    /// Deletes your own message here at once and on the other devices as soon as there is a connection. Queued before
+    /// it is marked, for the same reason as an edit.
     pub fn delete(&self, id: i64) -> Result<(), CoreError> {
         let m = self.own_message(id)?;
+        let target = m.client_id.clone();
+        self.inner.queue(m.chat_id, "delete", "", None, move |_| Payload::Delete { target })?;
         self.inner.cache.mark_deleted(id);
         self.inner.emit(Event::MessagesChanged { chat_id: m.chat_id });
-        let _ = self.inner.queue(m.chat_id, "delete", "", None, move |_| Payload::Delete { target: m.client_id });
         Ok(())
     }
 
@@ -2035,6 +2055,33 @@ mod tests {
         assert!(c.cached(1, None, 10)[0].deleted);
         assert_eq!(c.inner.cache.outbox_all().len(), 2, "both changes wait for a connection");
         assert!(c.outbox(None).is_empty(), "control items do not show as sending messages");
+    }
+
+    #[test]
+    fn a_delete_that_cannot_be_queued_leaves_the_message_and_says_so() {
+        let c = Core::open(None, false).unwrap();
+        c.restore_session("http://127.0.0.1:1".into(), "alice".into(), "t".into());
+        let mine = c.inner.cache.put_message(&Message { id: 0, chat_id: 1, author: "alice".into(), client_id: "a".into(), content: "first".into(), reply_to: None, created: 1, edited: None, deleted: false }).unwrap();
+        assert!(c.inner.cache.break_outbox());
+        assert!(matches!(c.delete(mine), Err(CoreError::Invalid(_))), "a delete that cannot be queued is not a delete");
+        assert!(!c.cached(1, None, 10)[0].deleted, "the message is still there, because nothing is on its way to the other devices");
+        assert!(matches!(c.edit(mine, "second"), Err(CoreError::Invalid(_))));
+        assert_eq!(c.cached(1, None, 10)[0].content, "first", "the words are what they were");
+    }
+
+    #[test]
+    fn a_queued_delete_is_known_to_be_pending_until_it_goes_out() {
+        let c = Core::open(None, false).unwrap();
+        c.restore_session("http://127.0.0.1:1".into(), "alice".into(), "t".into());
+        let mine = c.inner.cache.put_message(&Message { id: 0, chat_id: 1, author: "alice".into(), client_id: "a".into(), content: "first".into(), reply_to: None, created: 1, edited: None, deleted: false }).unwrap();
+        c.delete(mine).unwrap();
+        assert!(c.cached(1, None, 10)[0].deleted);
+        assert_eq!(c.pending_deletes(1), vec!["a".to_string()], "the row can say the delete has not gone out yet");
+        assert!(c.pending_deletes(2).is_empty(), "another chat has no pending delete");
+        // The queue draining is the outbox row going: the line goes with it.
+        let row = c.inner.cache.outbox_kind(1, "delete").into_iter().next().unwrap();
+        assert!(c.inner.cache.outbox_remove(&row.client_id));
+        assert!(c.pending_deletes(1).is_empty());
     }
 
     #[test]

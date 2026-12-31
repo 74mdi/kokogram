@@ -1356,3 +1356,19 @@ session was written but never saved.
 `Store.save` and `Store.clear` now use `commit()`. A token is written once at sign-in and cleared once at sign-out, so the
 few milliseconds a synchronous write costs are the cheapest thing in the app, and a sign-out that did not reach disk would
 leave a session behind - the same mistake in the other direction.
+
+## A change is queued before it is applied
+
+`delete` and `edit` used to apply the change locally and then drop the queue result (`let _ = ...queue(...)`). Offline that
+is right - the queue stores the row and the change lands when the connection is back - but it also swallowed the one
+failure that matters: an outbox that cannot take the row (a full disk, a corrupt database). The message was then gone
+from this screen and had never been sent anywhere, and nothing said so.
+
+Both now queue first and apply only if the queue took the row. The failure surfaces where the action was taken, in words
+the clients already use ("that message was not deleted: <reason>"), and the message stays where it was. The ordering is
+the whole fix: the local state follows the durable one, never the other way round.
+
+The same ordering question is why a queued delete needed a way to be seen: the queue is the only place that knows the
+delete has not gone out. The core answers `pending_deletes(chat_id)` from the outbox rows themselves, so the row's line
+clears when the queue drains rather than when a timer says it should, and the web and the desktop both say "still going
+out" from that answer.
