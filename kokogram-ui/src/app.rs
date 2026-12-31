@@ -2578,7 +2578,18 @@ impl App {
                 ChatKind::Dm => DM,
             };
             let last = self.core.cached(c.id, None, 1).into_iter().next();
-            let preview = last.as_ref().map(|m| if m.deleted { "message deleted".to_string() } else { m.content.lines().next().unwrap_or_default().chars().take(64).collect() }).unwrap_or_default();
+            let preview = last
+                .as_ref()
+                .map(|m| {
+                    if m.deleted {
+                        // The list and the row have to say the same thing. A delete still in the outbox has not reached
+                        // the other devices, and a preview that says the message is gone claims more than the row does.
+                        if self.core.pending_deletes(c.id).iter().any(|p| p == &m.client_id) { "message deleted, still going out".to_string() } else { "message deleted".to_string() }
+                    } else {
+                        m.content.lines().next().unwrap_or_default().chars().take(64).collect()
+                    }
+                })
+                .unwrap_or_default();
             // A picture says more in a 32 pixel square than the word for it does, so the row shows the picture itself.
             let thumb = last.as_ref().filter(|m| !m.deleted).and_then(|m| self.picture_of(m.id));
             let mut copy = column![text(label).size(TEXT_BASE).color(tint).font(if unread > 0 { MEDIUM } else { FAMILY }).wrapping(text::Wrapping::None)].spacing(1);

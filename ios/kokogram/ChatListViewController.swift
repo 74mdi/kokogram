@@ -232,7 +232,13 @@ final class ChatListViewController: UITableViewController {
         let unread = Core.shared.core?.unread(chatId: c.id) ?? 0
         cell.textLabel?.text = ChatListViewController.title(c)
         let latest = Core.shared.core?.cached(chatId: c.id, before: nil, limit: 1).last
-        var preview = latest.map { $0.deleted ? "message deleted" : String($0.content.split(separator: "\n", maxSplits: 1).first ?? "") } ?? ""
+        // The list and the row say the same thing: a delete still in the outbox has not reached the other devices, and a
+        // preview that says the message is gone claims more than the row does.
+        var preview = latest.map { m -> String in
+            guard m.deleted else { return String(m.content.split(separator: "\n", maxSplits: 1).first ?? "") }
+            let pending = (Core.shared.core?.pendingDeletes(chatId: c.id) ?? []).contains(m.clientId)
+            return pending ? "message deleted, still going out" : "message deleted"
+        } ?? ""
         // A picture says more in a 32 point square than the word for it does.
         if let latest = latest, !latest.deleted, let pic = Core.shared.core?.picture(messageId: latest.id), let img = UIImage(data: pic.bytes) {
             cell.imageView?.image = img

@@ -177,7 +177,12 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
     fun preview(chat: Long): String {
         unreadTick
         val message = core.cached(chat, null, 1u).firstOrNull() ?: return ""
-        return if (message.deleted) "message deleted" else message.content.lineSequence().firstOrNull().orEmpty()
+        // The list and the row have to say the same thing: a delete still in the outbox has not reached the other
+        // devices, and a preview that says the message is gone claims more than the row does.
+        if (message.deleted) {
+            return if (core.pendingDeletes(chat).contains(message.clientId)) "message deleted, still going out" else "message deleted"
+        }
+        return message.content.lineSequence().firstOrNull().orEmpty()
     }
 
     private var typingJob: kotlinx.coroutines.Job? = null

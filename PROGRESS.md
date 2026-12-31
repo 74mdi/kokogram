@@ -2295,3 +2295,18 @@ output - the row reads "message deleted" and nothing else. After: `kokogram-0.12
 364cf475...0a1a1, checked the same way - the same steps, the row reads "message deleted  still going out". The earlier
 after-frame was this tree's own build; it was honest as a frame but it was not the published binary, and a pair that is
 release to release is what a person can check for themselves by installing both.
+
+The chat list preview was the same claim one widget over, and the after-frame caught it: the row read "message deleted
+still going out" while the sidebar under "bob (you)" read "message deleted", in the same window. The preview is built from
+its own path (`cached(chat, None, 1)` and a `deleted` test) and never asked the queue, so it was not stale - it was
+missing the queued state, which made it false for as long as the queue was stuck and right again once it drained.
+
+All three clients that have a preview now ask the core the same question the row does: the desktop's chat row, Android's
+`Model.preview` and iOS's chat-list cell say "message deleted, still going out" while the delete is in the outbox and
+"message deleted" once it has gone. The web has no message preview in its chat list, so there was nothing to change there.
+
+Proved on the desktop with the working tree's build, three frames from one script: the sidebar and the row agreeing while
+the delete is queued (/tmp/desk-mdel/fix-6-after-9s.png), and then - with the server brought back after the delete - both
+surfaces back to "message deleted" on their own, 12 and 27 seconds later (/tmp/desk-mdel/drain-9-drained-27s.png). That
+also closes the limit this project has been repeating since the queued-delete work started: the drain is now driven on the
+desktop, not just described. Android's unit suite passes with the preview change (111 tests, 0 failures, 1 skipped).
