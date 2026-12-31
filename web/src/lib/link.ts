@@ -9,5 +9,6 @@ export function linkText(link: LinkState, queued: number): string {
   if (link === 'connecting') return 'connecting';
   if (link === 'auth') return 'sign in again';
   if (link === 'offline') return queued > 0 ? 'offline, sending later' : 'offline';
+  if (link === 'reconnecting') return queued > 0 ? 'reconnecting, sending later' : 'reconnecting';
   return '';
 }

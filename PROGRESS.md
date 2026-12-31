@@ -2793,3 +2793,20 @@ SWITCH TO REMEMBER: the iOS waiting-row scene runs from `ios.yml`'s `waiting-row
 `if: github.event_name == 'workflow_dispatch'`. The moment that job has produced a frame, change that gate to also allow the
 nightly - `if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'` - and nothing else. That is the
 whole switch, and it is here rather than in a commit message because it is the kind of line that gets lost between batches.
+
+## The dot that kept saying online (web)
+
+Measured, not reasoned: with a peer chat open, the page's socket was held open and stopped carrying frames in both
+directions, which is what a phone losing signal looks like. At the old timings (a ping every 20 s, a 10 s deadline for the
+pong) the app went on saying online for **37.1 s**. The browser's own offline switch is not a way to measure this: it does
+not tear down a WebSocket that is already open, so a first run using it said "never offline in 60 s" while the app was
+genuinely still connected. That run was a bad test, not a finding.
+
+Now: a ping every 10 s with a 5 s deadline. The first silent probe says **reconnecting** and probes again at once; the
+second says offline and reconnects with backoff. A link that answers the second probe goes back to online without ever
+being called offline, which is the case a train gives you. Worst case: reconnecting by 15 s, offline by 20 s.
+
+A queued row now says **"waiting for the connection"** while the link is not online, so the row and the dot carry the same
+fact. That sentence is web-only for now: Android's plain queued row says "sending" (its "waiting" is the blocked-by-a-reason
+case, with a discard), and iOS says nothing on a queued row. Bringing both to this sentence is open work, and until it is
+done the clients do not say the same thing here.

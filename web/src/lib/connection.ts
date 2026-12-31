@@ -1,15 +1,25 @@
 import { backoffDelay } from './backoff';
 import { decodeServer, encodeClient, PROTOCOL_VERSION, type ClientMsg, type ServerMsg } from './protocol';
 
-export type LinkState = 'connecting' | 'online' | 'offline' | 'auth';
+// 'reconnecting' is one missed probe on a socket that is still open: a bad link, not yet a dead one. Saying 'offline'
+// there would make the app cry wolf on a train; saying 'online' would be the lie the 37-second measurement found.
+export type LinkState = 'connecting' | 'reconnecting' | 'online' | 'offline' | 'auth';
 
 export interface Handlers {
   onFrame(m: ServerMsg): void;
   onState(s: LinkState): void;
 }
 
-const PING_EVERY = 20_000;
-const PONG_WITHIN = 10_000;
+// A silent socket is named at PING_EVERY + PONG_WITHIN and given up on at PING_EVERY + 2 * PONG_WITHIN. Measured at
+// 20 s and 10 s, on a socket that stayed open and stopped carrying frames, the app went on saying online for 37.1 s:
+// the dot claimed a link that was not there while messages sat in the outbox. Ten and five, with a second probe before
+// giving up, say reconnecting by 15 s and offline by 20 s, and a link that is merely slow is never called offline.
+export const PING_EVERY = 10_000;
+export const PONG_WITHIN = 5_000;
+/** When the app first admits the link is not answering, in milliseconds. */
+export const UNPROVEN_AFTER = PING_EVERY + PONG_WITHIN;
+/** The longest the app can keep claiming a link that has gone silent, in milliseconds. */
+export const OFFLINE_AFTER = PING_EVERY + 2 * PONG_WITHIN;
 
 /**
  * One WebSocket with reconnect. Reconnects with jittered backoff, reconnects at once when the
@@ -21,6 +31,9 @@ export class Connection {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private ping: ReturnType<typeof setInterval> | null = null;
   private pongTimer: ReturnType<typeof setTimeout> | null = null;
+  private missed = 0;
+  // Null until the first report: the store starts from its own default and must hear the first state too.
+  private state: LinkState | null = null;
   private stopped = true;
   private ready = false;
 
@@ -50,12 +63,17 @@ export class Connection {
     return true;
   }
 
+  private setState(s: LinkState): void {
+    if (this.state === s) return;
+    this.state = s;
+    this.h.onState(s);
+  }
+
   private kick = (): void => {
     if (this.stopped || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
     if (this.ws?.readyState === WebSocket.OPEN && this.ready) {
       // Prove the link is alive after sleep or a network change.
-      this.armPong();
-      this.ws.send(encodeClient({ t: 'Ping' }));
+      this.probe();
       return;
     }
     if (this.timer) clearTimeout(this.timer);
@@ -69,18 +87,33 @@ export class Connection {
     if (this.pongTimer) clearTimeout(this.pongTimer);
     this.timer = this.ping = this.pongTimer = null;
     this.ready = false;
+    this.missed = 0;
+  }
+
+  private probe(): void {
+    this.armPong();
+    this.ws?.send(encodeClient({ t: 'Ping' }));
   }
 
   private armPong(): void {
     if (this.pongTimer) return;
     this.pongTimer = setTimeout(() => {
       this.pongTimer = null;
+      this.missed++;
+      if (this.missed === 1) {
+        // One silent probe is a bad link. Probe again at once and say reconnecting: a slow phone that answers the
+        // second probe is never called offline, and a socket that answers neither is.
+        this.setState('reconnecting');
+        this.probe();
+        return;
+      }
+      this.setState('offline');
       this.ws?.close();
     }, PONG_WITHIN);
   }
 
   private open(): void {
-    this.h.onState('connecting');
+    this.setState('connecting');
     const ws = new WebSocket(this.url);
     ws.binaryType = 'arraybuffer';
     this.ws = ws;
@@ -96,20 +129,22 @@ export class Connection {
       if (m.t === 'Pong') {
         if (this.pongTimer) clearTimeout(this.pongTimer);
         this.pongTimer = null;
+        // The link answered, so whatever it was, it is back.
+        this.missed = 0;
+        if (this.state === 'reconnecting') this.setState('online');
         return;
       }
       if (m.t === 'Welcome') {
         this.ready = true;
         this.attempt = 0;
-        this.ping = setInterval(() => {
-          this.armPong();
-          this.ws?.send(encodeClient({ t: 'Ping' }));
-        }, PING_EVERY);
-        this.h.onState('online');
+        this.missed = 0;
+        if (this.ping) clearInterval(this.ping);
+        this.ping = setInterval(() => this.probe(), PING_EVERY);
+        this.setState('online');
       }
       if (m.t === 'Error' && m.code === 'auth') {
         this.stopped = true;
-        this.h.onState('auth');
+        this.setState('auth');
         ws.close();
         return;
       }
@@ -120,7 +155,7 @@ export class Connection {
       this.clear();
       this.ws = null;
       if (this.stopped) return;
-      this.h.onState('offline');
+      this.setState('offline');
       this.timer = setTimeout(() => this.open(), backoffDelay(this.attempt++));
     };
   }

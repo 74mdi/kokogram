@@ -294,7 +294,7 @@
         <Row {m} id={m.id} flash={flash === m.id} pendingDelete={store.pendingDeletes.includes(m.client_id)} quote={q} mention={chat?.kind === 'group' ? store.me : undefined} onimage={(v) => (image = v)} onquote={() => m.reply_to !== null && jump(m.reply_to)} onreply={() => { replyTo = m.id; editing = null; area?.focus(); }} mine={m.author === store.me} read={m.id === lastReadMine} onedit={() => { editing = m.id; replyTo = null; draft = m.content; }} ondelete={() => store.remove(m.id)} />
       {/each}
       {#each store.pending as p (p.client_id)}
-        <Row m={{ author: store.me, content: p.content, image: p.image, created: Math.floor(p.created / 1e6), edited: null, deleted: false }} mention={chat?.kind === 'group' ? store.me : undefined} mine={false} dim />
+        <Row m={{ author: store.me, content: p.content, image: p.image, created: Math.floor(p.created / 1e6), edited: null, deleted: false }} mention={chat?.kind === 'group' ? store.me : undefined} mine={false} dim waiting={store.link !== 'online'} />
       {/each}
     </ol>
     <p class="typing" aria-live="polite">{typers.length ? typers.join(', ') + (typers.length > 1 ? ' are typing' : ' is typing') : ''}</p>

@@ -7,6 +7,10 @@ describe('the connection line', () => {
     expect(linkText('offline', 1)).toBe('offline, sending later');
     expect(linkText('offline', 3)).toBe('offline, sending later');
   });
+  it('names a link that is not answering yet without calling it offline', () => {
+    expect(linkText('reconnecting', 0)).toBe('reconnecting');
+    expect(linkText('reconnecting', 2)).toBe('reconnecting, sending later');
+  });
   it('says nothing while it is online, and names the other two states', () => {
     expect(linkText('online', 0)).toBe('');
     expect(linkText('online', 2)).toBe('');
