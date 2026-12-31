@@ -1,3 +1,34 @@
+Kokogram 0.12.50 shows a delete that has not gone out yet, on every client, and stops applying a change it could not queue.
+
+What is new:
+
+- A message deleted while the server is unreachable used to read as simply gone, on every client, while the other devices
+  still showed it. The delete is durable - it waits in the outbox and lands when the connection is back - so the row now
+  says so: "message deleted" with "still going out" beside it, the same sentence on the web, the desktop, Android and iOS.
+  The line comes from the queue itself and goes when the queue drains, not on a timer.
+- The core applied a delete or an edit locally and then threw away the queue's answer, so a queue that could not store the
+  row - a full disk, a corrupt database - left the message deleted or edited on this screen and never sent anywhere, with
+  nothing said. Both now queue first and apply only after the queue took the row, so that failure comes back as an error
+  the client already shows ("that message was not deleted: <reason>") and the message stays where it was.
+- iOS said "(deleted)" where the other three said "message deleted". One sentence now.
+
+What was and was not run:
+
+- Proven on the desktop, driven twice by the same script with one binary difference. Before, on the released 0.12.49
+  AppImage (sha256 6c3a4653...e4ed, checked against that release's SHA256SUMS in the run's own output): send a note in the
+  self chat, kill the server, delete it - the row reads "message deleted" and nothing else. After, on this tree's build:
+  the same steps, the row reads "message deleted  still going out".
+- A test that goes red against the old code: with the outbox taken away, a delete must come back as an error with the
+  message still there. Run against the 0.12.49 tree it fails on "a delete that cannot be queued is not a delete"; on this
+  tree it passes. The Rust workspace suite passes (20 suites), the desktop's 49 and the Android unit suite's 111 with one
+  skipped, and both the Android and the iOS jobs compiled this tree on CI.
+- Not proved, and not claimed: the queue draining while the row is on screen is not driven on any client - only the stuck
+  case is photographed. There is no Android device frame for the queued state: the instrumented flow deletes against the
+  server the CI job starts on the host, and a test cannot stop a server it does not own, so the Android evidence is the
+  render harness's two rows rather than a phone. And on iOS a delete that fails is still swallowed - the call is written
+  as `try?`, and that screen has no notice surface to show a reason in; it is the next item, written down rather than
+  guessed at.
+
 Kokogram 0.12.49 stops the web client answering for asks that failed, in five more places.
 
 What is new:
