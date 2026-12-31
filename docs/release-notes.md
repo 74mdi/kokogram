@@ -1,3 +1,47 @@
+Kokogram 0.12.59 says what a queued message is waiting for, on every client, and fixes the iOS app opening on a
+sign-in form it did not need.
+
+What is new:
+
+- A message that has not gone out yet says why, in one sentence on all four clients: "waiting - this will go when <name>
+  opens Kokogram on a device" while the other person has no device to receive it, and "waiting for the connection" when
+  this device has no link. Before this, the row was unexplained on Android, iOS and the desktop, and the web said
+  something different.
+- The connection has two stages: the first missed check says reconnecting, the second says offline. A link being
+  rechecked is no longer reported as this device being offline - not on the dot, not in its accessible name, and not in
+  the profile line, which says the presence cannot be checked while the link is being rechecked.
+- The web's state line names the request rather than the server: "Messages aren't loading." when the list could not be
+  fetched, while the dot still tells the connection's own story. A fetch that never answers is bounded at 30 seconds
+  instead of leaving the old list on screen for ever.
+- The browser says when it could not save a message - "This browser could not save the message, so it was not sent." -
+  and the words stay in the composer.
+- On iOS, a launch that already holds a session opens on the chats. Until now the app opened on the sign-in form every
+  time, holding a session it never looked at, which also meant a device's queued messages only moved after someone typed
+  their password.
+- On iOS, the queue-seal and other-device notices are marked told only once they are on screen, and each keeps its own
+  title. A notice marked told when it had only been asked for spent an account's one chance at it on an alert nobody saw.
+
+What was and was not run:
+
+- The iOS scene ran on a simulator and produced its first frames: the waiting row under a message to someone with no
+  device, the same message stored with the row gone once that device opened the app, and the queue-seal notice on the chat
+  list. All three tests passed - ios run 53035284866, waiting-row job, 20:46:14 to 20:57:22.
+- The state behind that notice was built rather than staged, and the run says so in its own file: "SEED ok: 1 queued
+  row(s) hold their text in the clear", "QUEUE-CHECK sealed=false unsealed_rows=1 account=qn8750361 already_told=false",
+  "QUEUE-SHOWN shown=true". The job now fails by name if the unsealed row is not there, so a green scene means the
+  fixture built the state it photographed.
+- That run's conclusion reads failure, and the failure is not the scene: the tests job in the same run was never acquired
+  by a runner - the capacity refusal this repository has hit all day, with no steps run - and the verdict job reports it.
+  The waiting-row job itself passed.
+- Web: the unit suite and the real-browser suites against a real server passed on this tree (ci run 53012961327),
+  including a slow-link run that prints the states it went through: online -> reconnecting -> offline -> connecting ->
+  online, at 13 s, 17 s and 18 s.
+- Android: the build and the unit tests run on every push and passed (ci 53012961327, android-tests).
+- Desktop: cargo test -p kokogram-ui passed (53 tests) and the workspace suite passed.
+- Not run: any physical iPhone or iPad. Every iOS frame in this release is from a simulator. The walk that photographs
+  the queue-seal notice behind the notification permission dialog is on main and has not run yet; it is not part of this
+  release's evidence.
+
 Kokogram 0.12.58 tells a person when the part of the browser app that encrypts their messages did not load.
 
 What is new:
