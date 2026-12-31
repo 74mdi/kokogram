@@ -2266,3 +2266,18 @@ own. The queued state needs the server gone between the send and the delete, so 
 to run that flow twice - once with the server up, once with it stopped - rather than a new assertion inside the test.
 Written down rather than worked around, because a test that pretended to go offline while the server answered would be
 the exact shape of proof this project refuses.
+
+Open item, iOS: a delete that fails shows nothing. `holdDelete` ends its five second hold with
+`try? Core.shared.core?.delete(id: id)` - the `try?` throws the reason away - and then clears the undo strip and reloads.
+Since the core change, that call can fail in a way it could not before (an outbox that cannot take the row), and the
+message now correctly stays where it was; what is missing is the sentence.
+
+What it would need, and why it is not written yet: the honest surface is the one already on the screen at that moment -
+the composer placeholder plus the left bar button that says "undo" while the delete is held. On failure that strip should
+stay, say "that message was not deleted: <reason>" in the same words the web and the desktop use, and offer the delete
+again rather than closing itself. Placing and sizing that needs a built app to look at: the strip shares the composer line
+with the send control, the reason is a variable-length sentence, and the whole point of this family of fix is that a
+surface must not claim something it does not know. Writing it blind and shipping it in a release is exactly the guess the
+last two batches were about, so it waits for a macOS run that can look at it. Android already has the same failure shown
+in its own error line (`Model.kt`'s `catch (e: Exception) { error = clean(e) }`), and the web and the desktop have
+theirs - iOS is the one client where the reason has nowhere to go.
