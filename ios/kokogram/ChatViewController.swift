@@ -18,6 +18,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private var heldTimer: Timer?
     /// Newest message id of yours the other person has read in this chat, nil when they have read none.
     private var peerRead: Int64?
+    /// The messages in this chat whose delete has not gone out yet. The row says "still going out" beside "message
+    /// deleted" for these: the other devices still show the message until the queue drains. The answer is the core's,
+    /// asked again on every reload, so the line clears when the queue drains rather than on a timer.
+    private var pendingDeletes: Set<String> = []
     private var bottom = NSLayoutConstraint()
 
     init(chatId: Int64, name: String) {
@@ -241,6 +245,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         if !messages.isEmpty { table.scrollToRow(at: IndexPath(row: messages.count - 1, section: 0), at: .bottom, animated: false) }
         core.markRead(chatId: chatId)
         peerRead = core.peerRead(chatId: chatId)
+        pendingDeletes = Set(core.pendingDeletes(chatId: chatId))
         refreshBlock()
     }
 
@@ -304,8 +309,24 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         cell.setPicture(picture)
         cell.onPicture = picture.map { image in { [weak self] in self?.present(ImageViewerViewController(image: image), animated: Theme.shouldAnimate) } }
         if m.deleted {
-            cell.body.text = "(deleted)"
-            cell.body.textColor = p.ink
+            // Same words as the web, the desktop and Android: a row that says something different on each client is a
+            // row a person has to read twice. A delete still in the outbox says so, because the other devices still
+            // show the message until it reaches them.
+            if pendingDeletes.contains(m.clientId) {
+                let line = NSMutableAttributedString(string: "message deleted", attributes: [
+                    .font: cell.body.font as Any, .foregroundColor: p.ink3,
+                ])
+                let size = (cell.body.font?.pointSize ?? 15) - 2
+                line.append(NSAttributedString(string: "  still going out", attributes: [
+                    .font: UIFont.systemFont(ofSize: size), .foregroundColor: p.ink2,
+                ]))
+                cell.body.attributedText = line
+            } else {
+                // The cell is reused: a plain text set leaves an old attributed line behind.
+                cell.body.attributedText = nil
+                cell.body.text = "message deleted"
+                cell.body.textColor = p.ink3
+            }
         } else if picture != nil && m.content == "[image]" {
             // A picture sent without a caption carries only this placeholder text for clients that cannot draw it.
             cell.body.attributedText = nil
