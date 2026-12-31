@@ -2406,3 +2406,16 @@ alone, it would have called the tests "not due" on a push to main and waved a re
 something it does not know, which is the fault it exists to catch. The separate `compile` job is gone, because the tests
 build the same app for the same simulator and a job that cannot fail on its own is not worth the scarcest runner on the
 account. A push to main now costs one macOS runner and returns "the tests ran and passed" or the reason they did not.
+
+Tests where the bugs were. The core gets `a_queued_delete_survives_a_restart`: delete while the server is unreachable,
+close the core, open it again on the same database, and the message is still the tombstone it was with the delete still
+waiting to go out - so a pending delete is durable rather than a process's memory. 65 core tests.
+
+iOS gets the two rules behind tonight's fixes as their own types, so a test can assert them without a screen, a core or a
+server: `PendingRow` ("sending" for a message on its way, "not sent, tap to try again" for a refused one, and only the
+second is a control) and `Composer.tookDraft` (the draft is cleared only when the core took it, so a refused send or edit
+leaves the words where the person can try again). Five tests over them, in `OutboxRowTests`.
+
+Named as guards rather than proofs: the old code had no rule for these to fail against - the outbox rows did not exist and
+the composer's rule was inline in the send path - so they cannot go red against the old build the way the core's tests do.
+The behaviour they describe is proved where it can go red, in the three core tests named above and in the desktop frames.

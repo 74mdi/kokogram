@@ -2085,6 +2085,27 @@ mod tests {
     }
 
     #[test]
+    fn a_queued_delete_survives_a_restart() {
+        let dir = std::env::temp_dir().join(format!("kokogram-pending-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.to_str().unwrap();
+        {
+            let c = Core::open(Some(path), false).unwrap();
+            c.restore_session("http://127.0.0.1:1".into(), "alice".into(), "t".into());
+            let id = c.inner.cache.put_message(&Message { id: 0, chat_id: 1, author: "alice".into(), client_id: "a".into(), content: "first".into(), reply_to: None, created: 1, edited: None, deleted: false }).unwrap();
+            c.delete(id).unwrap();
+            assert_eq!(c.pending_deletes(1), vec!["a".to_string()]);
+        }
+        // The app is closed and opened again on the same database: the delete is still waiting, not lost with the process.
+        let c = Core::open(Some(path), false).unwrap();
+        c.restore_session("http://127.0.0.1:1".into(), "alice".into(), "t".into());
+        assert!(c.cached(1, None, 10)[0].deleted, "the message is still the tombstone it was");
+        assert_eq!(c.pending_deletes(1), vec!["a".to_string()], "and the delete is still waiting to go out");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn the_sealing_key_stays_put_and_is_private() {
         let dir = std::env::temp_dir().join(format!("kokogram-key-{}", std::process::id()));
         let d = dir.to_str().unwrap();

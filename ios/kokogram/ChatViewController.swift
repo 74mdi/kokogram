@@ -372,7 +372,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         cell.author.textColor = pal.ink2
         cell.body.text = p.content
         cell.body.textColor = pal.ink2
-        cell.showState(p.failed ? "not sent, tap to try again" : "sending", color: p.failed ? pal.danger : pal.ink3)
+        cell.showState(PendingRow.state(failed: p.failed), color: p.failed ? pal.danger : pal.ink3)
         cell.selectionStyle = .none
         return cell
     }
@@ -381,7 +381,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         if indexPath.row >= messages.count {
             let p = pending[indexPath.row - messages.count]
             tableView.deselectRow(at: indexPath, animated: false)
-            if p.failed, Core.shared.core?.retrySend(clientId: p.clientId) == true { reload() }
+            if PendingRow.isRetry(failed: p.failed), Core.shared.core?.retrySend(clientId: p.clientId) == true { reload() }
             return
         }
         let m = messages[indexPath.row]
@@ -439,12 +439,11 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         // first and swallow the reason, so a message the core refused - text past the limit, an outbox that cannot store
         // the row - was gone with nothing said. Every other client keeps the words and says why; here they at least stay
         // where the person can try again. The sentence still has nowhere to go on this screen: PROGRESS records that.
-        do {
+        let took = Composer.tookDraft {
             if let id = editId { try core.edit(id: id, content: text); editId = nil }
             else { _ = try core.send(chatId: chatId, content: text, replyTo: replyTo) }
-        } catch {
-            return false
         }
+        guard took else { return false }
         textField.text = ""
         replyTo = nil
         Theme.placeholder(textField, "message")
