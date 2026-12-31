@@ -2332,3 +2332,21 @@ says otherwise, and it is only half the fix - the words stay, the reason still h
 item above. Still swallowed elsewhere on iOS and not touched: `setChatFlags(archived:)` in the chat list and
 `blocked()` in `refreshBlock`, the second of which is deliberate - a failed ask there leaves the composer open rather than
 claiming nobody is blocked, which is the right way round.
+
+iOS failures with nowhere to go: one item, four call sites, listed here so it stays one thing rather than four
+discoveries. The surface they all want is the one described above - a notice that can hold a sentence and does not close
+itself - so nothing else on this list gets a fix before that exists.
+
+- `delete` (`ChatViewController.swift:382`, in `holdDelete`) - open, and the worst of them: the core refuses the delete
+  and the message stays, which is right, but the strip closes and nothing says why. This is the reason the notice is
+  wanted at all.
+- `setChatFlags(archived:)` (`ChatListViewController.swift:279`) - open: a failed archive says nothing. The row does stay
+  where it was, so it makes no false claim, but the tap did nothing and the person is not told.
+- `blocked()` (`ChatViewController.swift:259`, in `refreshBlock`) - deliberately silent and staying that way: a failed ask
+  leaves the composer open rather than claiming nobody is blocked. Silence in the safe direction, which is the right way
+  round for a check whose answer is a permission.
+- `devices()` (`ChatListViewController.swift:33`, in `warnAboutOtherDevices`) - deliberately silent, and the code already
+  says why: a notice that might be wrong is worse than the silence it is warning about. Also the safe direction.
+- `send` and `edit` (`textFieldShouldReturn`) - fixed at c7b50a6 in the half that was destructive: the words are cleared
+  only once the core took them, so a refused message stays in the field. The reason still has nowhere to go, so they are
+  on this list too until the notice exists.
