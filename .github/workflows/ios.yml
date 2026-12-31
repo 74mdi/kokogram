@@ -33,7 +33,10 @@ jobs:
   waiting-row:
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
-    timeout-minutes: 45
+    # Queue time counts against this, and the pool of macOS runners is shared: on 2026-12-31 the scene waited 44 minutes
+    # for a runner and was cancelled by this limit without running a single step, which reads as a failed scene in the
+    # log and proves nothing. The build itself takes about twelve minutes, so the rest is slack for the queue.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       # The shared action, not a hand-rolled copy of it: it brings xcodegen and the generated Swift bindings, which are
