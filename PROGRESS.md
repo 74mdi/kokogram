@@ -2281,3 +2281,17 @@ surface must not claim something it does not know. Writing it blind and shipping
 last two batches were about, so it waits for a macOS run that can look at it. Android already has the same failure shown
 in its own error line (`Model.kt`'s `catch (e: Exception) { error = clean(e) }`), and the web and the desktop have
 theirs - iOS is the one client where the reason has nowhere to go.
+
+A wake is not a guarantee on a box that can pause underneath it. The 0.12.50 cut finished at 01:01Z, I set a wake for
+01:15Z to report the publish, and the sandbox paused; when it came back the wake was gone and no run of mine had happened,
+so a release that had been public since 01:07Z went unreported for fifty minutes and had to be asked for. The rule from
+that: anything time-critical - a publish, a release gate, a deadline - is checked directly before the turn ends, not
+handed to a wake to bring me back to it. A wake is right for something that can wait; it is not a promise that I will be
+running when it matters.
+
+The desktop pair is now release to release, which is the version of it that should have gone out first. Before:
+`kokogram-0.12.49-x86_64.AppImage`, sha256 6c3a4653...e4ed checked against that release's SHA256SUMS in the run's own
+output - the row reads "message deleted" and nothing else. After: `kokogram-0.12.50-x86_64.AppImage`, sha256
+364cf475...0a1a1, checked the same way - the same steps, the row reads "message deleted  still going out". The earlier
+after-frame was this tree's own build; it was honest as a frame but it was not the published binary, and a pair that is
+release to release is what a person can check for themselves by installing both.
