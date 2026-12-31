@@ -783,6 +783,22 @@ impl Inner {
         }
     }
 
+    /// What a person is told when the server refuses a message. The server's own words are in the log and stop there: a
+    /// refusal that reaches a screen has to say what happened in the app's voice, and a database error's text is not a
+    /// sentence anybody can act on. Every client shows this string, so the mapping lives here rather than in each of them.
+    fn refusal_sentence(code: &str, server_message: &str) -> String {
+        let why = match code {
+            "invalid" if server_message.contains("too large") => "this message is too large for the other devices to take",
+            "invalid" if server_message.contains("envelopes") => "this message had to go in more parts than the server allows",
+            "invalid" => "the server would not take this message",
+            "forbidden" => "you cannot send to this chat",
+            "not_found" => "this chat is gone",
+            "conflict" | "db" | "internal" => "the server could not store the message",
+            _ => "the server would not take this message",
+        };
+        why.to_string()
+    }
+
     /// The most envelopes one Send may carry, as the server last said. Before the server says anything the
     /// queue is still sent one envelope at a time rather than in one frame that could be refused.
     fn envelope_cap(&self) -> usize {
@@ -906,9 +922,12 @@ impl Inner {
                     None => (client_id.clone(), None),
                 };
                 let client_id = base;
+                // The server's sentence is in the log line above and stops there: what reaches a screen is the app's own
+                // words, mapped from the code, with a fallback that says what happened without exposing what is inside.
+                let why = Self::refusal_sentence(&code, &message);
                 let message = match part {
-                    Some(n) => format!("part {} of {}: {message}", n + 1, self.cache.kv_get(&format!("parts:{client_id}")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0)),
-                    None => message,
+                    Some(n) => format!("part {} of {}: {why}", n + 1, self.cache.kv_get(&format!("parts:{client_id}")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0)),
+                    None => why,
                 };
                 if code == "rate" {
                     // A rate limit is not a refusal: the item stays queued and goes out again shortly.
@@ -1891,6 +1910,17 @@ impl Core {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_refusal_reaches_the_screen_in_our_words_and_not_the_servers() {
+        assert_eq!(super::Inner::refusal_sentence("invalid", "the server refused this message"), "the server would not take this message");
+        assert_eq!(super::Inner::refusal_sentence("invalid", "this message is too large to send to all the devices"), "this message is too large for the other devices to take");
+        assert_eq!(super::Inner::refusal_sentence("forbidden", "forbidden"), "you cannot send to this chat");
+        assert_eq!(super::Inner::refusal_sentence("db", "SQLITE_CONSTRAINT: UNIQUE constraint failed"), "the server could not store the message");
+        let unknown = super::Inner::refusal_sentence("weird", "rqlite returned 500 at /db/execute");
+        assert!(!unknown.contains("rqlite") && !unknown.contains("500"), "an unknown code never pastes the server's text: {unknown}");
+        assert!(!unknown.is_empty(), "and it still says something");
+    }
+
     use super::*;
 
     #[test]

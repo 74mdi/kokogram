@@ -2541,3 +2541,21 @@ shows the same after a retry that was refused again, with the core logging a sec
 shows the message stored with a time, the composer still empty and the notice gone. The click is located by the accent
 colour of "try again" in the frame taken just before it, so it lands on the control rather than on a remembered position -
 the earlier attempt missed because the button had moved to the second line.
+
+The banner was saying the server's sentence. `Event::SendFailed` carried whatever the server put in its rejection, so a
+person read "Message not sent: <the server's words>" - and a database rejection would have put a SQLite constraint name on
+the screen. The mapping is now in the core, one place, so every client gets it: `refusal_sentence(code, server_message)`
+turns the codes the server actually sends ("invalid", "forbidden", "not_found", "conflict", "db"/"internal") into the app's
+own sentences, and anything unrecognised becomes "the server would not take this message". The server's text stays in the
+log line above it. Pinned by `a_refusal_reaches_the_screen_in_our_words_and_not_the_servers`, which checks that an unknown
+code's server text (a made-up rqlite 500) does not appear in what a person would see. Core unit tests 66 pass.
+
+Open and not diagnosed: `cargo test -p kokogram-client-core --release` with every test binary at once showed 9 of 10 e2e
+tests failing, while `--test e2e` on its own passes 10 of 10 in 9.65s. Either the e2e tests cannot run beside the unit
+tests or something is flaky under load. Recorded, not explained.
+
+The published 0.12.52 asset was driven end to end: `/tmp/desk-52`, marker `rel52-5-marker.png`, AppImage sha256
+`fe89560e7287dab2dbfc23a5f1de125449d24089d2a9ba7dc865b0c8fff647ca`. `rel52-1-refused.png` is the stuck state on the
+released asset, `rel52-2-retry-refused.png` a retry refused again, `rel52-4-retry-sent.png` the message stored with a time,
+the field empty and the banner gone. Its banner reads "Message not sent: the server refused this message", which is the
+server's own sentence - the fault this commit fixes, so it ships in 0.12.53, not in the tag already pushed.
