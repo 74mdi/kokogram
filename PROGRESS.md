@@ -2678,3 +2678,13 @@ pass either way, so it now writes a payload long enough to fill pages of its own
 0.12.54 carries the queue change line and the waiting row on all three clients. The notes sentence about the queue being
 plain text is now wrong on purpose-of-history: 0.12.53 and before stored it in the clear, 0.12.54 does not, and the note
 says both - what it was, and what it is now.
+
+0.12.54 is published: https://github.com/74mdi/kokogram/releases/tag/v0.12.54, AppImage sha256
+`9a8563beef8d6360c76c3d6db9fad51c3b5dea98cadc5e9b065909b86f572987` (release SHA256SUMS, GitHub's asset digest and the
+downloaded file agree). Release run 52916678957: android, linux, publish green; iOS tests green, ipa skipped.
+
+The sealed queue is proved on that released asset rather than in tests alone: a message queued to someone with no device
+(`flush step=prepare_waiting`), then the client's own database read as bytes - `kokogram-cache.db`, its `-wal` and `-shm`
+all mode 600, and `grep` for the message text returns 0 in every one of them. After a restart on the same asset the message
+is still there and still waiting (`/tmp/desk-seal/seal-restart.png`), and the frame carries the run's own clock stamp in the
+message text ("sealed on 0.12.54 20261231T064052Z"), so it names its run without anyone having to say which one it was.
