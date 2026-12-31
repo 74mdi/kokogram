@@ -293,11 +293,22 @@ impl Cache {
             Ok(mut s) => s.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map(|it| it.flatten().collect()).unwrap_or_default(),
             Err(_) => return,
         };
+        let mut sealed_any = false;
         for (client_id, content, plain) in rows {
             let sealed = self.seal_payload(&plain);
             if !sealed.is_empty() {
                 let _ = c.execute("UPDATE outbox SET payload=?, content=? WHERE client_id=?", params![sealed, self.seal_payload(&content), client_id]);
+                sealed_any = true;
             }
+        }
+        if sealed_any {
+            // An UPDATE does not erase what it replaced: SQLite leaves the old bytes in the page it wrote and marks the
+            // room free, so the plaintext a person wrote can still be found in the file after the row no longer holds it.
+            // The migration is the one moment the plaintext was guaranteed to be on disk, so the file is rewritten once,
+            // here, rather than left to a later write that may never come.
+            let _ = c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
+            let _ = c.execute_batch("VACUUM");
+            let _ = c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
         }
     }
 
@@ -711,9 +722,12 @@ mod tests {
         // What the build before this one left behind: the payload in the clear, in a database with the same schema.
         {
             let c = Cache::open(path).unwrap();
+            // Long enough to fill pages of its own, so the re-seal frees the page the plaintext was on instead of
+            // overwriting it in place. A short row would let this pass whether or not the file is rewritten.
+            let long = format!("the old words {}", "and more of them ".repeat(300));
             c.c().execute(
-                "INSERT INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created) VALUES('old','1','msg','the old words',NULL,'{\"text\":\"the old words\"}',NULL,1)",
-                [],
+                "INSERT INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created) VALUES('old','1','msg',?1,NULL,?2,NULL,1)",
+                rusqlite::params![long, format!("{{\"text\":\"{long}\"}}")],
             ).unwrap();
             let _ = c.c().execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
         }
@@ -722,7 +736,7 @@ mod tests {
         let c = Cache::open_with_key(path, [9u8; 32]).unwrap();
         let row = c.outbox_get("old").expect("a queued message written by the old build must still be there");
         assert!(row.payload.contains("the old words"), "and it has to be the same words, or it cannot be sent: {}", row.payload);
-        assert_eq!(row.content, "the old words");
+        assert!(row.content.starts_with("the old words"), "the display copy has to survive the migration too: {}", &row.content[..40.min(row.content.len())]);
         let _ = c.c().execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
         drop(c);
         assert!(!holds(&std::fs::read(path).unwrap(), b"the old words"), "after the first open the file no longer holds it either");

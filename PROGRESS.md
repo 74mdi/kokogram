@@ -2664,3 +2664,13 @@ on its first run because sealing only `payload` left the words readable in `cont
 test catches and a reading of the code does not. `a_database_written_before_the_change_keeps_its_queued_messages` writes a
 database the way the old build did, asserts the file really does hold the text first, then opens it with a key and asserts
 the row is still there, still the same words, and no longer in the file. Core unit tests 69, e2e 10, all passing.
+
+The migration compacts the file, because an UPDATE does not erase what it replaced: SQLite leaves the old bytes in the page
+and marks the room free, so a message written in the clear by an older build can still be found in the file after its row
+is sealed. When anything was re-sealed, the database is checkpointed, VACUUMed and checkpointed again, once, at the moment
+the plaintext is known to have been on disk.
+
+The test is only worth something if it would fail without that, so it was made to fail: with the VACUUM line disabled the
+migration test panics at "after the first open the file no longer holds it either", and passes with it restored. The
+fixture had to be made big enough for the point to exist at all - a short row is overwritten in place and the test would
+pass either way, so it now writes a payload long enough to fill pages of its own.
