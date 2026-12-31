@@ -76,7 +76,7 @@ final class ChatListViewController: UITableViewController {
             DispatchQueue.main.async {
                 // The same rule as the queue-seal line: marked told only once it is actually on screen. Presenting from
                 // the list itself while something else was up dropped this alert and spent the one chance it gets.
-                if self.warn(text) { OtherDevice.markTold(account: account) }
+                if self.warn(text, title: "another device") { OtherDevice.markTold(account: account) }
             }
         }, done: { _ in })
     }
@@ -188,13 +188,16 @@ final class ChatListViewController: UITableViewController {
 
     /// One place for the things a person has to be told about, whichever screen they are on.
     /// Shows the line, and says whether it is actually on screen: a caller that marks something told has to know.
+    ///
+    /// The title stays the caller's: sharing the presentation path is worth a lot, but "another device" tells a person
+    /// what the alert is about before they read a word of the body, and a shared one would have flattened that.
     @discardableResult
-    private func warn(_ text: String, open peer: String? = nil) -> Bool {
+    private func warn(_ text: String, title: String = "kokogram", open peer: String? = nil) -> Bool {
         // The list is under the chat when one is open, so the alert goes on the navigation stack rather than on the
         // list: presenting from a controller that is not on screen is how an alert goes missing.
         let host = navigationController ?? self
         guard host.presentedViewController == nil else { return false }
-        let a = UIAlertController(title: "kokogram", message: text, preferredStyle: .alert)
+        let a = UIAlertController(title: title, message: text, preferredStyle: .alert)
         if let peer = peer, let chat = chats.first(where: { $0.peer == peer }) {
             a.addAction(UIAlertAction(title: "open chat", style: .default) { [weak self] _ in
                 self?.navigationController?.pushViewController(
