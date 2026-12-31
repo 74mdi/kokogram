@@ -438,7 +438,10 @@ export class Engine {
     }
     const clientId = `${this.nonce}-${this.counter++}`;
     await this.db.outboxPut({ client_id: clientId, chat_id: chat, kind, content, ...(image ? { image } : {}), reply_to: replyTo, payload: JSON.stringify(payload(clientId)), prepared: null, created: Date.now() * 1000 + (this.counter % 1000) });
-    if (kind === 'msg') this.emit({ t: 'outbox', chat });
+    // Every kind, not only messages: a queued delete is work waiting to go out, and the status line and the deleted row
+    // both read the outbox when this fires. Only emitting for messages is why a queued delete used to change nothing on
+    // screen.
+    this.emit({ t: 'outbox', chat });
     void this.flush();
     return clientId;
   }
@@ -657,11 +660,31 @@ export class Engine {
 
   /** How many of this person's own messages are waiting to go out. The status line needs it to say what it is doing. */
   queued(): Promise<number> {
-    return this.db.outboxAll().then((all) => all.filter((o) => o.kind === 'msg').length);
+    // A delete waiting in the outbox is work that has not gone out, exactly like a message waiting to send. Counting only
+    // messages made the connection line say "offline" while a delete sat there unsent, and the deleted message read as
+    // simply gone.
+    return this.db.outboxAll().then((all) => all.filter((o) => o.kind === 'msg' || o.kind === 'delete').length);
   }
 
   pending(chat: number): Promise<OutRow[]> {
     return this.db.outboxAll().then((all) => all.filter((o) => o.kind === 'msg' && o.chat_id === chat));
+  }
+
+  /** The client ids of messages in this chat whose delete is still waiting to go out, so the row can say so. */
+  pendingDeletes(chat: number): Promise<string[]> {
+    return this.db.outboxAll().then((all) =>
+      all
+        .filter((o) => o.kind === 'delete' && o.chat_id === chat)
+        .map((o) => {
+          try {
+            const p = JSON.parse(o.payload) as { target?: unknown };
+            return typeof p?.target === 'string' ? p.target : '';
+          } catch {
+            return '';
+          }
+        })
+        .filter((t) => t !== ''),
+    );
   }
 
   // ---- receiving ----

@@ -285,7 +285,7 @@
     <ol class="msgs" bind:this={list} {onscroll} aria-live="polite" aria-relevant="additions" aria-label="Message list">
       {#each msgs as m (m.id)}
         {@const q = m.reply_to === null ? null : (byId.get(m.reply_to) ?? null)}
-        <Row {m} id={m.id} flash={flash === m.id} quote={q} mention={chat?.kind === 'group' ? store.me : undefined} onimage={(v) => (image = v)} onquote={() => m.reply_to !== null && jump(m.reply_to)} onreply={() => { replyTo = m.id; editing = null; area?.focus(); }} mine={m.author === store.me} read={m.id === lastReadMine} onedit={() => { editing = m.id; replyTo = null; draft = m.content; }} ondelete={() => store.remove(m.id)} />
+        <Row {m} id={m.id} flash={flash === m.id} pendingDelete={store.pendingDeletes.includes(m.client_id)} quote={q} mention={chat?.kind === 'group' ? store.me : undefined} onimage={(v) => (image = v)} onquote={() => m.reply_to !== null && jump(m.reply_to)} onreply={() => { replyTo = m.id; editing = null; area?.focus(); }} mine={m.author === store.me} read={m.id === lastReadMine} onedit={() => { editing = m.id; replyTo = null; draft = m.content; }} ondelete={() => store.remove(m.id)} />
       {/each}
       {#each store.pending as p (p.client_id)}
         <Row m={{ author: store.me, content: p.content, image: p.image, created: Math.floor(p.created / 1e6), edited: null, deleted: false }} mention={chat?.kind === 'group' ? store.me : undefined} mine={false} dim />

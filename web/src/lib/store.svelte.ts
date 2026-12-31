@@ -53,6 +53,8 @@ class Store {
   /** Per chat: the newest message of yours the other person has read. */
   peerRead = $state<Record<number, number>>({});
   pending = $state<OutRow[]>([]);
+  /** Client ids of messages in this chat whose delete has not reached the server yet. A pending, not a failure. */
+  pendingDeletes = $state<string[]>([]);
   /** Messages of the person's own that are still in the outbox. The connection line says "sending later" only for these. */
   queued = $state(0);
   hasMore = $state<Record<number, boolean>>({});
@@ -361,6 +363,7 @@ class Store {
 
   private async refreshPending(): Promise<void> {
     this.pending = this.chatId === null ? [] : await this.engine!.pending(this.chatId);
+    this.pendingDeletes = this.chatId === null ? [] : await this.engine!.pendingDeletes(this.chatId);
   }
 
   /** The name a chat goes by in the list, the header and an alert. */
