@@ -2251,3 +2251,11 @@ which is exactly what happened first. Compile-checked: `:app:compileDebugKotlin`
 this is compile-only, not a photograph.
 
 iOS says the same two things. A deleted row read "(deleted)" - a sentence no other client used - and now reads "message deleted", with "still going out" beside it while the core still has the delete in its outbox. The pending set is asked again on every reload, and iOS already reloads on both the messages and outbox events for the open chat, so the line clears the same way it does on the desktop. Not built: there is no macOS here, so this is a source change reviewed by reading, and the iOS job that would compile it runs on a tag. Two things on iOS are still open and are the next work there, not claimed: the delete failure is swallowed by `try? Core.shared.core?.delete(id: id)` in `holdDelete`, which now matters because the core can return an error, and there is no notice surface in that screen to show it in - that needs a built app to place honestly, not a blind edit.
+
+Android's row, drawn rather than described. The deleted row moved into `DeletedBody(pending)` so a render test can draw both
+states without a chat around them: `delete-still-going-out.png` ("message deleted  still going out") and
+`delete-gone.png` ("message deleted"), both through the render harness's known-colour guard, which refuses a frame whose
+colour shifted. These are renders from the JVM render harness, not device screenshots - the emulator drive for this is
+still to do, and a render proves the row's words and layout, not what a phone does with a live queue. Unit suite: 111
+tests, 0 failures, 1 skipped (`:app:testDebugUnitTest`, which needs `-Dkokogram.native.dir` for the native library on this
+machine; without it one render test fails on a link error rather than on anything in the code).

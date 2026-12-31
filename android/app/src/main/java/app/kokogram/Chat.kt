@@ -274,19 +274,26 @@ private fun Quote(q: FfiMessage, onClick: () -> Unit) {
     }
 }
 
+/**
+ * A deleted message's row. The other devices still show the message until the delete reaches them, so a delete still in
+ * the outbox says so - the same words as the web, the desktop and iOS. Its own composable so a render test can draw both
+ * states without a chat around them.
+ */
+@Composable
+internal fun DeletedBody(pending: Boolean) {
+    val c = Kokogram.colors
+    if (!pending) { Text("message deleted", KokogramType.base, c.ink3); return }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("message deleted", KokogramType.base, c.ink3)
+        Spacer(Modifier.width(6.dp))
+        Text("still going out", KokogramType.xs, c.ink2)
+    }
+}
+
 @Composable
 private fun Body(m: Model?, msg: FfiMessage, mention: String?, rtl: Boolean, pending: Boolean = false, onLongPress: () -> Unit) {
     val c = Kokogram.colors
-    if (msg.deleted) {
-        // The other devices still show the message until the delete reaches them, so a delete still in the outbox says
-        // so. Same words as the web and the desktop.
-        if (!pending) return Text("message deleted", KokogramType.base, c.ink3)
-        return Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("message deleted", KokogramType.base, c.ink3)
-            Spacer(Modifier.width(6.dp))
-            Text("still going out", KokogramType.xs, c.ink2)
-        }
-    }
+    if (msg.deleted) return DeletedBody(pending)
     val ink = if (msg.id <= 0) c.ink2 else c.ink
     val text = remember(msg.content, msg.edited, c) {
         buildAnnotatedString {
