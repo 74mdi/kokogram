@@ -92,10 +92,14 @@ class AppFlowTest {
                     .none { it.config.getOrNull(SemanticsProperties.EditableText) != null }
             }
         } catch (e: Throwable) {
-            val rows = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes()
-            val inField = rows.any { it.config.getOrNull(SemanticsProperties.EditableText) != null }
+            val nodes = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes()
+            val inField = nodes.any { it.config.getOrNull(SemanticsProperties.EditableText) != null }
+            // A node in the field matches the text too, so "a row is present" has to leave the field out. The first
+            // version of this message counted them together and could not tell "the send never happened" from "the send
+            // happened and the field kept the words", which are different defects with different fixes.
+            val sentRows = nodes.count { it.config.getOrNull(SemanticsProperties.EditableText) == null }
             fail(
-                "the composer kept the sent text for twenty seconds: rowPresent=${rows.isNotEmpty()} fieldHoldsIt=$inField " +
+                "the composer kept the sent text for twenty seconds: sentRows=$sentRows fieldHoldsIt=$inField " +
                     "error=${model.error} online=${model.online} chatId=${model.chatId}",
             )
         }
