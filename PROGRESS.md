@@ -2259,3 +2259,10 @@ colour shifted. These are renders from the JVM render harness, not device screen
 still to do, and a render proves the row's words and layout, not what a phone does with a live queue. Unit suite: 111
 tests, 0 failures, 1 skipped (`:app:testDebugUnitTest`, which needs `-Dkokogram.native.dir` for the native library on this
 machine; without it one render test fails on a link error rather than on anything in the code).
+
+Why Android has a render and not a phone frame for this: the instrumented flow that deletes a message (`AppFlowTest`)
+runs against the real server the CI job starts on the host at 10.0.2.2:18090, and a test cannot stop a server it does not
+own. The queued state needs the server gone between the send and the delete, so proving it on a device needs the workflow
+to run that flow twice - once with the server up, once with it stopped - rather than a new assertion inside the test.
+Written down rather than worked around, because a test that pretended to go offline while the server answered would be
+the exact shape of proof this project refuses.
