@@ -418,6 +418,9 @@ enum Msg {
     /// Puts a message the server refused back in the queue. The row that offers it is the only control a refused message
     /// has, so this is the click that retries it.
     RetrySend(String),
+    /// Takes a message out of the queue for good: the one thing a person can do with a message that can neither go nor
+    /// be retried.
+    DiscardSend(String),
     CommitDelete(i64),
     /// Pin, mute or archive the open chat: 0, 1, 2.
     Flag(u8),
@@ -668,9 +671,13 @@ fn action_refusal(what: &str, e: &CoreError) -> String {
 /// way anywhere, so it says so. The words "not sent" are the claim Android and iOS make too; the desktop stops there
 /// because its control is the "try again" button beside them, and a line that also said "tap to try again" would point at
 /// itself while the thing to press sat next to it.
-fn outbox_state(failed: bool) -> &'static str {
+fn outbox_state(failed: bool, waiting: bool) -> &'static str {
     if failed {
         "not sent"
+    } else if waiting {
+        // Waiting is not sending: nothing is on its way anywhere yet. It is not failing either, so it is neither the
+        // danger colour nor the claim that the message is moving.
+        "waiting"
     } else {
         "sending"
     }
@@ -1557,6 +1564,11 @@ impl App {
                     self.editing = Some(id);
                     self.reply = None;
                     self.selected_msg = None;
+                }
+            }
+            Msg::DiscardSend(client_id) => {
+                if !self.core.discard_send(&client_id) {
+                    self.send_error = Some("that message is no longer waiting to be sent".into());
                 }
             }
             Msg::RetrySend(client_id) => {
@@ -2972,6 +2984,7 @@ impl App {
         for m in &self.msgs[start..] {
             list = list.push(self.message_row(m));
         }
+        let waiting: std::collections::HashMap<String, String> = self.core.outbox_waiting(Some(ch)).into_iter().collect();
         for o in self.core.outbox(Some(ch)) {
             // A row that has not been acked yet says so: dim words alone look like a message that went. The status is a
             // line of its own under the message, never inside it - on one baseline the message, the reason and the button
@@ -2979,7 +2992,8 @@ impl App {
             // "try again" button because a refused message is the one thing here the person can do something about.
             let pad = [2.0, SPACE_3 + if phone { 0.0 } else { self.gutter() }];
             let body = text(o.content.clone()).size(TEXT_BASE).color(p.ink2);
-            let mut status = row![text(outbox_state(o.failed)).size(TEXT_XS).color(if o.failed { p.danger } else { p.ink2 })]
+            let waiting = waiting.get(&o.client_id).cloned();
+            let mut status = row![text(outbox_state(o.failed, waiting.is_some())).size(TEXT_XS).color(if o.failed { p.danger } else { p.ink2 })]
                 .spacing(SPACE_2)
                 .align_y(iced::Center);
             if o.failed {
@@ -2987,6 +3001,22 @@ impl App {
                 status = status.push(
                     button(text("try again").size(TEXT_XS).color(p.accent))
                         .on_press(Msg::RetrySend(retry))
+                        .padding([1.0, SPACE_2])
+                        .style(move |_, st| btn_style(p, false, false, r_sm(), st)),
+                );
+            }
+            // The reason the row is waiting, in the quiet colour and in a person's words: it names who the message is
+            // waiting for and what will make it go, and it is not a failure sentence because nothing has failed.
+            if let Some(why) = &waiting {
+                status = status.push(text(why.clone()).size(TEXT_XS).color(p.ink3));
+            }
+            // A message that is waiting for someone who may never install the app can neither go nor be retried, so it
+            // has to be removable: a message that can neither send nor be deleted is worse than one that failed.
+            if o.failed || waiting.is_some() {
+                let gone = o.client_id.clone();
+                status = status.push(
+                    button(text("delete").size(TEXT_XS).color(p.ink3))
+                        .on_press(Msg::DiscardSend(gone))
                         .padding([1.0, SPACE_2])
                         .style(move |_, st| btn_style(p, false, false, r_sm(), st)),
                 );
@@ -3734,9 +3764,11 @@ mod picture_refusal_tests {
 
     #[test]
     fn a_refused_message_says_so_and_is_not_drawn_as_sending() {
-        assert_eq!(outbox_state(false), "sending", "a message on its way says sending");
-        assert_eq!(outbox_state(true), "not sent", "a refused message is not still on its way");
-        assert!(!outbox_state(true).contains("tap"), "the reason does not point at itself: the control is the button beside it");
+        assert_eq!(outbox_state(false, false), "sending", "a message on its way says sending");
+        assert_eq!(outbox_state(true, false), "not sent", "a refused message is not still on its way");
+        assert_eq!(outbox_state(false, true), "waiting", "a message waiting for someone's device is not on its way either");
+        assert_ne!(outbox_state(false, true), outbox_state(false, false), "and it does not claim to be moving");
+        assert!(!outbox_state(true, false).contains("tap"), "the reason does not point at itself: the control is the button beside it");
     }
 
     #[test]

@@ -228,6 +228,10 @@ enum Prep {
     Retry,
     /// This item can never be sent. The text tells the user why.
     Fail(String),
+    /// Nothing is wrong with the message: it is waiting for something that is not the network, and it will go when that
+    /// arrives. The text says what it is waiting for, in a person's terms, because the row shows it as a wait and not as
+    /// a failure, and a wait nobody can explain is the same as a failure with worse manners.
+    Wait(String),
 }
 
 /// The sealing key lives next to the database with owner-only permissions, so a copied database file alone
@@ -624,7 +628,10 @@ impl Inner {
                 Err(_) => return Err(Prep::Retry),
             };
             if list.is_empty() && must_have_device == Some(u.as_str()) {
-                return Err(Prep::Fail(format!("{u} has no device that can receive encrypted messages yet")));
+                // Not a failure and not the person's fault: she has never signed in, so there is nothing to encrypt to
+                // yet. The row says so and stays queued; the flush tries again whenever the queue is kicked, so the
+                // message goes by itself the moment she opens Kokogram on a device.
+                return Err(Prep::Wait(format!("this will go when {u} opens Kokogram on a device")));
             }
             targets.extend(list.into_iter().filter(|d| !(*u == me && d.device_id == own)).map(|d| (u.clone(), d.device_id, d.identity_key)));
         }
@@ -739,6 +746,12 @@ impl Inner {
                             me.kick_flush();
                         });
                         return;
+                    }
+                    Err(Prep::Wait(reason)) => {
+                        eprintln!("kokogram: flush step=prepare_waiting id={} kind={} reason={reason}", o.client_id, o.kind);
+                        self.cache.outbox_wait(&o.client_id, &reason);
+                        self.emit(Event::OutboxChanged { chat_id: o.chat_id });
+                        continue;
                     }
                     Err(Prep::Fail(message)) => {
                         eprintln!("kokogram: flush step=prepare_failed id={} kind={} reason={message}", o.client_id, o.kind);
@@ -1562,6 +1575,26 @@ impl Core {
 
     pub fn outbox(&self, chat_id: Option<i64>) -> Vec<OutboxItem> {
         self.inner.cache.outbox(chat_id)
+    }
+
+    /// Why a message is waiting, by client id, for the chat or for all of them. A row here is queued, not failed: it
+    /// goes by itself when the reason stops being true, and until then the screen says who it is waiting for.
+    pub fn outbox_waiting(&self, chat_id: Option<i64>) -> Vec<(String, String)> {
+        self.inner.cache.outbox_waiting(chat_id)
+    }
+
+    /// Takes a message out of the queue and off the screen. For a message that can neither go nor be retried - one
+    /// waiting for someone who may never install the app - this is the only thing the person can do with it, and a
+    /// message that can neither send nor be removed is worse than one that failed, because a failure is over.
+    pub fn discard_send(&self, client_id: &str) -> bool {
+        let chat = self.inner.cache.outbox_chat(client_id);
+        if !self.inner.cache.outbox_remove(client_id) {
+            return false;
+        }
+        if let Some(chat_id) = chat {
+            self.inner.emit(Event::OutboxChanged { chat_id });
+        }
+        true
     }
 
     /// The messages in this chat whose delete is still waiting to go out. The row says "sending" beside "message

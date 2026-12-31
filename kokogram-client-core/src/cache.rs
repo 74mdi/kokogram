@@ -186,6 +186,16 @@ impl Cache {
         if !has_failed {
             let _ = c.execute("ALTER TABLE outbox ADD COLUMN failed INTEGER NOT NULL DEFAULT 0", []);
         }
+        // Why a row is waiting, when the reason is not "the network is down": today, that the person it is for has no
+        // device yet. Its own column rather than a sentence in `failed`, because a wait is not a failure: the row is still
+        // queued, it goes the moment the reason stops being true, and the screen draws it as waiting.
+        let has_waiting: bool = c
+            .prepare("SELECT 1 FROM pragma_table_info('outbox') WHERE name='waiting'")
+            .and_then(|mut s| s.exists([]))
+            .unwrap_or(false);
+        if !has_waiting {
+            let _ = c.execute("ALTER TABLE outbox ADD COLUMN waiting TEXT", []);
+        }
         Ok(Cache(Mutex::new(c)))
     }
 
@@ -414,6 +424,21 @@ impl Cache {
         let Ok(mut s) = c.prepare("SELECT client_id,chat_id,content,reply_to,failed FROM outbox WHERE kind='msg' AND (?1 IS NULL OR chat_id=?1) ORDER BY created, rowid") else { return vec![] };
         let arg = chat;
         s.query_map([&arg as &dyn rusqlite::ToSql], |r| Ok(OutboxItem { client_id: r.get(0)?, chat_id: r.get(1)?, content: r.get(2)?, reply_to: r.get(3)?, failed: r.get::<_, i64>(4)? != 0 }))
+            .map(|it| it.flatten().collect())
+            .unwrap_or_default()
+    }
+
+    /// Says why a row is waiting for something that is not the network. The row stays queued and the flush keeps trying
+    /// it, so the wait ends by itself the moment the reason does.
+    pub fn outbox_wait(&self, client_id: &str, reason: &str) {
+        let _ = self.c().execute("UPDATE outbox SET waiting=? WHERE client_id=?", params![reason, client_id]);
+    }
+
+    /// The rows that are waiting, with the reason, for one chat or all of them.
+    pub fn outbox_waiting(&self, chat: Option<i64>) -> Vec<(String, String)> {
+        let c = self.c();
+        let Ok(mut s) = c.prepare("SELECT client_id,waiting FROM outbox WHERE kind='msg' AND waiting IS NOT NULL AND (?1 IS NULL OR chat_id=?1)") else { return vec![] };
+        s.query_map([&chat as &dyn rusqlite::ToSql], |r| Ok((r.get(0)?, r.get(1)?)))
             .map(|it| it.flatten().collect())
             .unwrap_or_default()
     }

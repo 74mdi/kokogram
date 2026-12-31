@@ -2582,3 +2582,15 @@ The fix is a third state, not a sentence: `Prep::Wait(reason)` for the no-device
 "waiting for alice" with "this will go when alice opens Kokogram on a device" under it in the quiet colour and no button,
 a wait that resolves when a device appears, and an explicit failure if it can never resolve. Before it counts: the chat
 list preview and the unread badges must not count a waiting row as delivered, checked on frames.
+
+The waiting state is in: `Prep::Wait(reason)` for the no-device case, a `waiting` column on the outbox row, `outbox_waiting`
+for the screen, `discard_send` to take a waiting message back, and the desktop row drawing "waiting" in the quiet colour
+with the reason and a "delete" beside it. Driven on a build of this tree (`/tmp/desk-wait`, MSG "waiting on 0.12.54"):
+`wait-1-refused.png` shows the row as "waiting  this will go when alice opens Kokogram on a device  delete", with the
+core logging "flush step=prepare_waiting ... reason=this will go when alice opens Kokogram on a device", and
+`wait-1b-deleted.png` shows the row gone after the delete was clicked at the position the frame showed it. Desktop tests
+51 pass.
+
+Not yet done: the same state and sentence on Android and iOS (it needs the FFI surface for `outbox_waiting` and
+`discard_send`), and the count check the row has to pass - the chat list preview and the unread badges must not count a
+waiting row as delivered. Both next.

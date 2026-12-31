@@ -1389,3 +1389,26 @@ before the message reaches the outbox - there is no row to hold them, so `draft_
 
 The cost is that a person who wanted to fix a word and send again has to select the text in the row instead of finding it
 in the field. That is the trade the other messengers made too, and the alternative is two copies that can disagree.
+
+## A message waiting for a device is a wait, not a failure, and it can be taken back
+
+A message to someone who has never signed in on a device came back from `prepare()` as `Prep::Fail`, so `fail_outbox`
+marked the row failed, the screen drew "not sent" in the danger colour with a "try again" that could never work, and the
+banner said "Message not sent: alice has no device that can receive encrypted messages yet". Nothing had failed: there was
+no device to encrypt to yet, and the message would go the moment there was one.
+
+The third state is `Prep::Wait(reason)`. The row stays queued, keeps its place in the flush, and carries the reason in its
+own column rather than in `failed`. The screen draws it as "waiting" in the quiet colour with the reason in a person's
+words - "this will go when alice opens Kokogram on a device" - and no retry, because pressing cannot help. It resolves by
+itself when a device appears, because the flush tries it again on every kick. If the reason can never stop being true, that
+is a failure and has to become one explicitly rather than sitting there.
+
+A waiting message can neither go nor be retried, so it also has to be removable: the row carries "delete", which drops it
+from the outbox and the chat. A message that can neither send nor be deleted is worse than one that failed, because a
+failure is at least over.
+
+On what the wait means for the message itself: nothing new, and that is checked rather than assumed. `queue()` stores the
+payload - the plaintext `Payload::Msg` with the text in it - in the outbox table, and it is sealed per device only at
+flush time. So every queued message already sits there in the clear until it sends, offline queues included; a waiting
+message is the same thing for longer. What the wait changes is that "for longer" can now mean for ever, which is why the
+delete control is part of the state rather than an extra.
