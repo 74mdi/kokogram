@@ -368,3 +368,33 @@ jobs:
               ;;
           esac
           exit 1
+      # A release page that says nothing about a missing IPA looks complete to anyone who does not know an iPhone file was
+      # expected. The sentence used to be written by the release workflow, which cannot know why there is none: on 0.12.59
+      # it claimed "the macOS runner was not available" for a tree whose release build simply did not compile, so the page
+      # was wrong the moment it was written. Only this job knows the ipa job's outcome, and it asks the page - the asset
+      # list - before it says anything, because the ipa job is continue-on-error and its status is not what a reader sees.
+      - name: the release page says why there is no IPA
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          ipa='${{ needs.ipa.result }}'
+          for _ in $(seq 1 15); do gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && break; sleep 20; done
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null || { echo "::error::no release page for $tag to write the reason onto"; exit 1; }
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -q '\.ipa$'; then
+            echo "the IPA is on the release, so there is nothing to explain"
+            exit 0
+          fi
+          case "$ipa" in
+            cancelled) line='The iOS build is not attached to this release yet: the macOS runner was not available. It is attached to this tag when one is.' ;;
+            failure) line='This release has no IPA: the packaged iOS app did not build from this tree. The fix is in the next release, and the desktop and Android files are unaffected.' ;;
+            *) line="This release has no IPA: the packaged app job ended '$ipa'." ;;
+          esac
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json body -q .body > body.md
+          # One sentence at a time: an older one is replaced rather than piled up beside it.
+          { grep -v '^The iOS build is not attached to this release yet' body.md | grep -v '^This release has no IPA' || true; } > body2.md
+          printf '\n%s\n' "$line" >> body2.md
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file body2.md
+          echo "wrote onto $tag: $line"

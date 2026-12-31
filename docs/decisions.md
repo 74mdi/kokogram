@@ -1176,6 +1176,18 @@ waiting for belonged to a screen that never loaded.
 The rule in the other direction is unchanged and not in conflict: when the core reports `SignedOut` there is no session
 left to resume, so the client returns to the sign-in screen with the reason the core gave.
 
+### A generated sentence that can be false is worse than no sentence
+
+A line nobody wrote is trusted precisely because it was derived rather than chosen, so a derived line that can be wrong is
+worse than silence: the reader has no reason to doubt it. On 0.12.59 the release workflow appended "the macOS runner that
+builds it was not available" to a page whose packaged app had not built because the tree did not compile in Release - a
+sentence that was false the moment it was written, produced by a job that could not know.
+
+The rule: generate a sentence only from something the generator can see. That job could see that `dist/` held no `.ipa` and
+nothing else, so it now says nothing, and the sentence is written by the one job that knows the packaged-app job's outcome -
+which asks the release's own asset list first, because that is what a reader sees. It is the same family as a check that
+cannot fail: a claim that cannot be wrong because nothing checks it.
+
 ### A marker records an effect, so it is written after the effect
 
 Anything that records "this was shown", "this was told" or "this was delivered" is a claim about something that happened,

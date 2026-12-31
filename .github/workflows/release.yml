@@ -156,13 +156,14 @@ jobs:
           (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
           # The notes say what is actually on the release, derived from the files that are here rather than written by
           # hand, so the page and the assets cannot disagree. No date: the IPA is attached to this tag when a macOS
-          # runner appears, and a promised day that passes would be worse than no day at all. The sentence is added
-          # unconditionally, because no IPA can be here yet, and the ios workflow takes it back out when it attaches one.
+          # runner appears, and a promised day that passes would be worse than no day at all.
+          #
+          # Nothing is said here about a missing IPA, because this job cannot know why there is none. It used to claim the
+          # runner was not available, and on 0.12.59 that was false - the app did not compile in Release - so the page
+          # carried a wrong reason from the moment it was published. The ios workflow's verdict job writes that sentence
+          # now, because it is the only place that knows the packaged-app job's outcome.
           notes=$(mktemp)
           cat docs/release-notes.md > "$notes"
-          if ! ls dist/*.ipa >/dev/null 2>&1; then
-            printf '\nThe iOS build is not attached to this release yet: the macOS runner that builds it was not available. It is attached to this tag when one is.\n' >> "$notes"
-          fi
           # If the release already exists, this run is attaching what it has to it - which is how an IPA that missed its
           # tag gets onto the same release later without moving the tag or cutting a new version.
           if gh release view "$VERSION" >/dev/null 2>&1; then
