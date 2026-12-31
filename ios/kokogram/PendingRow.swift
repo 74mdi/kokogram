@@ -6,12 +6,12 @@ import Foundation
 /// control, and only a refused one can be tapped to try again. The wording matches Android's, because a person who uses
 /// both should not have to read two different sentences for the same state.
 enum PendingRow {
-    static let sending = "sending"
-    static let refused = "not sent, tap to try again"
+    static let sending = "on its way" // BREAK IT ON PURPOSE (second pass)
+    static let refused = "could not send" // BREAK IT ON PURPOSE (second pass)
 
     /// What the row says about a message in the outbox.
-    static func state(failed: Bool) -> String { sending } // BREAK IT ON PURPOSE
+    static func state(failed: Bool) -> String { failed ? refused : sending }
 
     /// Only a refused message is a control. One that is still on its way has nothing to retry.
-    static func isRetry(failed: Bool) -> Bool { false } // BREAK IT ON PURPOSE
+    static func isRetry(failed: Bool) -> Bool { failed }
 }

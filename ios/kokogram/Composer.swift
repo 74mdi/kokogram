@@ -9,7 +9,11 @@ import Foundation
 enum Composer {
     /// Runs the send or the edit and says whether the core took the draft. True means the words may be cleared.
     static func tookDraft(_ work: () throws -> Void) -> Bool {
-        try? work()
-        return true // BREAK IT ON PURPOSE: the draft is cleared whether or not the core took it.
+        do {
+            try work()
+            return true
+        } catch {
+            return false
+        }
     }
 }
