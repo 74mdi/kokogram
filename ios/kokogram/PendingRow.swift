@@ -10,8 +10,8 @@ enum PendingRow {
     static let refused = "not sent, tap to try again"
 
     /// What the row says about a message in the outbox.
-    static func state(failed: Bool) -> String { failed ? refused : sending }
+    static func state(failed: Bool) -> String { sending } // BREAK IT ON PURPOSE
 
     /// Only a refused message is a control. One that is still on its way has nothing to retry.
-    static func isRetry(failed: Bool) -> Bool { failed }
+    static func isRetry(failed: Bool) -> Bool { false } // BREAK IT ON PURPOSE
 }
