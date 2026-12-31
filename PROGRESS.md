@@ -3,7 +3,10 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-12-31 (0.12.56: a device that cannot seal the messages it has not sent says so, once per account, and
+Last updated: 2026-12-31 (0.12.57: the browser seals its queue of unsent messages with the core's own construction, seals
+what an earlier build left in the clear at open, and says the queue-seal line once per account in the same words as the
+other clients. The release workflow now runs the web workflow and refuses to publish without it, because 0.12.56 went out
+from a tree whose web build did not compile. Still not claimed: iOS, whose seeded run is not green.)
 a sealed queue says nothing at all. The answer comes from the core reading its own database file, not from the build. The
 seal construction moved into the crypto crate so the browser can use the same code, checked against the values a build
 before the move produced. On the web, queued messages are still stored as typed and the app cannot say so yet - that is

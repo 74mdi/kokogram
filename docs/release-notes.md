@@ -1,3 +1,35 @@
+Kokogram 0.12.57 seals the queue in the browser too, and closes the sentence 0.12.56 had to write about the web.
+
+What is new:
+
+- On the web, a message that has not gone out yet is now stored sealed, with the same construction the desktop, Android and
+  iOS apps use: the same key derivation, the same cipher, the same format. It is not a second implementation - the
+  construction lives in the Rust crypto crate and the browser calls it, so a row written by one client opens in another.
+- A queue written by an earlier build is sealed the first time the app opens, and a row that cannot be read stays as it is
+  rather than being thrown away.
+- The web client says the queue-seal line too, once per account, in the same words as the other clients: when it cannot
+  confirm the messages it has not sent are sealed, and nothing at all when it can. The answer is the core's answer: the
+  record written when a scan found nothing in the clear is still there, and a scan taken now still finds nothing.
+- 0.12.56's page said that on the web, queued messages are stored as you typed them and the app cannot tell you that. That
+  is no longer true, and this is the release that changed it.
+
+What was and was not run:
+
+- The web change is proven by its tests rather than by a picture: the unit suite (107 tests) includes one that reads the
+  browser's store back and asserts the plaintext is not in it - it fails if the sealing is removed - one that counts the
+  writes for a queued row (the row is written once, and a later pass may only record the envelopes it is waiting to send),
+  and one that asserts an envelope can never be the row's sealed body. The real-browser suites against the real server run
+  on every push and passed for this change.
+- Not photographed: the queue-seal line on the web. The state it is about - a store that holds text in the clear and will
+  not take the rewrite - cannot be produced truthfully in a browser yet: the web store seals as it writes, and a seal that
+  fails throws rather than storing the words. A frame would have to fake the failure, so there is no frame.
+- The desktop line was photographed on the published 0.12.56 AppImage, and the state behind it is built rather than
+  asserted: a queued row written the way an older build wrote it, plus a trigger that refuses the rewrite.
+- iOS: still not claimed. Its seeded run is not green yet, so nothing here says the line is drawn on an iPhone.
+- No release is cut from a tree whose browser client does not build any more: the release workflow now runs the web
+  workflow and refuses to publish unless it passed. 0.12.56 was published from a tree whose web build was broken - nothing
+  broken shipped, because a release has no web artifact, but the repo was red while its page said nothing about it.
+
 Kokogram 0.12.56 says so when a device cannot seal the messages it has not sent yet, and stays quiet when it can.
 
 What is new:

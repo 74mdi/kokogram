@@ -1513,3 +1513,15 @@ answer to the state the test had actually produced. The fixture now goes in on a
 
 The pair of tests is the point: one asserts the line appears in the state, the other asserts the same app says nothing
 when the queue is sealed. Without the second, a line that was always on would pass the first.
+
+## A release needs the web workflow, and `needs` is not a gate
+
+0.12.56 was published from a tree whose browser client did not compile: the seal moved into the crypto crate with a
+dependency's default features on, those pull `getrandom`, and `getrandom` does not support `wasm32-unknown-unknown`. The
+release workflow's jobs are linux, android and ios; the web job lived in ci.yml; nothing compared the two, so the release
+page went out while the repo was red.
+
+The web job is a workflow of its own now, called by ci.yml on every push and by release.yml. And `publish` checks the
+results in its condition rather than only listing them under `needs`: it runs under `always()`, and a job that runs under
+`always()` with a `needs` list runs whether or not those jobs passed. A gate that looks like one and is not is worse than
+no gate, because it stops anyone from looking.
