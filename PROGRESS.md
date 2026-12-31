@@ -2350,3 +2350,15 @@ itself - so nothing else on this list gets a fix before that exists.
 - `send` and `edit` (`textFieldShouldReturn`) - fixed at c7b50a6 in the half that was destructive: the words are cleared
   only once the core took them, so a refused message stays in the field. The reason still has nowhere to go, so they are
   on this list too until the notice exists.
+
+Correction to the line above: "the web has no message preview in its chat list" was wrong. It has one (`store.preview`,
+drawn in Chat.svelte's chat row) and it dropped deleted messages from it entirely - `if (last && !last.deleted)` - so a
+chat whose last message was deleted showed a bare name while the other three clients said "message deleted". Saying
+nothing is not the same as saying something false, which is why it was not the same defect, but it was still a client
+disagreeing with the others, and I described it as absent rather than empty.
+
+The web now says the same thing as the row: "message deleted, still going out" while the delete is in the outbox and
+"message deleted" once it has gone, from `engine.pendingDeletes(chat)` for that chat. Proved in Chrome against the built
+client with the server killed and the page reloaded: the sidebar under "Note to self" reads "message deleted, still going
+..." with the row reading "message deleted  still going out" (/tmp/webprev50-3-delete-failed.png). `npm run check` 0
+errors and 0 warnings, web suite 22 files / 93 tests.

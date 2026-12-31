@@ -233,7 +233,13 @@ class Store {
     for (const c of countedChats(this.chats, this.archived)) {
       next[c.id] = await this.engine!.unread(c.id);
       const last = (await this.engine!.history(c.id, null, 1))[0];
-      if (last && !last.deleted) {
+      if (last && last.deleted) {
+        // The list and the row have to say the same thing. This used to say nothing at all for a deleted message while
+        // the other clients said "message deleted", and a delete still in the outbox has not reached the other devices,
+        // so the preview says that too.
+        const pending = (await this.engine!.pendingDeletes(c.id)).includes(last.client_id);
+        prev[c.id] = pending ? 'message deleted, still going out' : 'message deleted';
+      } else if (last) {
         if (last.image) pics[c.id] = `data:${last.image.mime};base64,${last.image.data}`;
         // The picture is right there; the word for it adds nothing. A caption still shows.
         const text = last.image && last.content === '[image]' ? '' : last.content.replace(/\s+/g, ' ').slice(0, 80);
