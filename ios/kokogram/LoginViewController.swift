@@ -47,8 +47,22 @@ final class LoginViewController: UIViewController {
             stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 16),
         ])
         Core.shared.open { [weak self] err in
-            if let err = err { self?.status.text = "could not open: \(err)" }
+            if let err = err { self?.status.text = "could not open: \(err)"; return }
+            self?.resumeIfSignedIn()
         }
+    }
+
+    /// A launch that already holds a session opens on the chats. The core restores the account from its own store, so a
+    /// form here asks for a password this device does not need - and the messages it still owes are only sent once the app
+    /// is on the list. Android restores its token before the first screen, and the desktop and the web resume from the
+    /// store they open with; iOS was the one client that opened on a sign-in form holding a session it never looked at.
+    ///
+    /// Nothing is resumed when the screen is entered because the session ended: the core has none, so the form stays and
+    /// the reason the core gave is in `notice`.
+    private func resumeIfSignedIn() {
+        guard Core.shared.core?.session() != nil else { return }
+        let next: UIViewController = Core.shared.core?.recoveryUnconfirmed() == true ? RecoveryViewController() : ChatListViewController()
+        navigationController?.setViewControllers([next], animated: false)
     }
 
     @objc private func applyTheme() {

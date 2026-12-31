@@ -1165,6 +1165,17 @@ When the core reports `SignedOut`, every client returns to the sign-in screen an
 list with no session behind it draws a state the client cannot back: it looks like a working messenger and none of its
 controls can work. The reason is shown because the person did not ask to be signed out and deserves to know why.
 
+### A launch that holds a session opens on the chats
+
+The core restores the account from its own store, so a client that opens on a sign-in form is asking for a password the
+device does not need - and the messages it still owes only move once the app is on the list. Every client resumes:
+Android restores its token before the first screen, and the desktop and the web resume from the store they open with. iOS
+did not, and on 2026-12-31 a scene found it: a seeded relaunch sat on the form for ninety seconds while the notice it was
+waiting for belonged to a screen that never loaded.
+
+The rule in the other direction is unchanged and not in conflict: when the core reports `SignedOut` there is no session
+left to resume, so the client returns to the sign-in screen with the reason the core gave.
+
 ### A message that is held or dropped has to be said out loud, on whatever screen the person is on
 
 A changed safety number holds everything to that person; a message that will not decrypt is dropped. Silence in either
