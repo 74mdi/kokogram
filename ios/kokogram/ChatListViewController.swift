@@ -35,7 +35,12 @@ final class ChatListViewController: UITableViewController {
         // A seeded run prints the answer beside the number of rows it was computed from: "sealed" over an empty scan is
         // the one answer that would look right and mean nothing.
         if ProcessInfo.processInfo.arguments.contains(SeededQueue.argument) {
-            print("QUEUE-CHECK sealed=\(answer.map(String.init) ?? "nil") unsealed_rows=\(SeededQueue.unsealedCount())")
+            // Written to the app's own folder, not printed: a simulator app's stdout does not reach the job's log, so a
+            // print here is invisible exactly when it is needed. The workflow copies this file out beside the frames.
+            let line = "QUEUE-CHECK sealed=\(answer.map(String.init) ?? "nil") unsealed_rows=\(SeededQueue.unsealedCount())"
+            print(line)
+            let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            try? line.write(to: dir.appendingPathComponent("queue-check.txt"), atomically: true, encoding: .utf8)
         }
         #endif
         guard let account = Core.shared.core?.state()?.username, !QueueSeal.told(account: account) else { return }
