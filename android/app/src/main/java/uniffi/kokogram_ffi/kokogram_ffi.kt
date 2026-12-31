@@ -31,6 +31,13 @@ import java.nio.charset.CodingErrorAction
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 // This is a helper for safely working with byte buffers returned from the Rust code.
 // A rust-owned buffer is represented by its capacity, its current length, and a
@@ -1073,32 +1080,32 @@ fun uniffi_kokogram_ffi_fn_constructor_kokogramcore_open(`dataDir`: RustBuffer.B
 ): Pointer
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_accept_key_change(`ptr`: Pointer,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_add_group_member(`ptr`: Pointer,`chatId`: Long,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): Unit
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_appearance_get(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-): RustBuffer.ByValue
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_appearance_set(`ptr`: Pointer,`theme`: RustBuffer.ByValue,`shape`: RustBuffer.ByValue,`accent`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): Unit
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_add_group_member(`ptr`: Pointer,`chatId`: Long,`username`: RustBuffer.ByValue,
+): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_appearance_get(`ptr`: Pointer,
+): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_appearance_set(`ptr`: Pointer,`theme`: RustBuffer.ByValue,`shape`: RustBuffer.ByValue,`accent`: RustBuffer.ByValue,
+): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_avatar(`ptr`: Pointer,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_block(`ptr`: Pointer,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): Unit
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_blocked(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-): RustBuffer.ByValue
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_block(`ptr`: Pointer,`username`: RustBuffer.ByValue,
+): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_blocked(`ptr`: Pointer,
+): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_cached(`ptr`: Pointer,`chatId`: Long,`before`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_change_password(`ptr`: Pointer,`current`: RustBuffer.ByValue,`next`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): Unit
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_change_password(`ptr`: Pointer,`current`: RustBuffer.ByValue,`next`: RustBuffer.ByValue,
+): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_confirm_recovery_saved(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_create_group(`ptr`: Pointer,`name`: RustBuffer.ByValue,`members`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_create_group(`ptr`: Pointer,`name`: RustBuffer.ByValue,`members`: RustBuffer.ByValue,
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_delete(`ptr`: Pointer,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_delete_account(`ptr`: Pointer,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): Unit
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_devices(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-): RustBuffer.ByValue
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_delete_account(`ptr`: Pointer,`name`: RustBuffer.ByValue,
+): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_devices(`ptr`: Pointer,
+): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_discard_send(`ptr`: Pointer,`clientId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_display_name(`ptr`: Pointer,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1113,9 +1120,9 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_my_display_name(`ptr`: Pointer,un
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_network_changed(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_new_recovery_phrase(`ptr`: Pointer,`password`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): RustBuffer.ByValue
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_open_chat(`ptr`: Pointer,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_new_recovery_phrase(`ptr`: Pointer,`password`: RustBuffer.ByValue,
+): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_open_chat(`ptr`: Pointer,`username`: RustBuffer.ByValue,
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_outbox(`ptr`: Pointer,`chatId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -1129,30 +1136,30 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_picture(`ptr`: Pointer,`messageId
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_queue_sealed(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_recover_account(`ptr`: Pointer,`server`: RustBuffer.ByValue,`username`: RustBuffer.ByValue,`phrase`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,`device`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): Unit
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_recovery_is_set(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-): Byte
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_recover_account(`ptr`: Pointer,`server`: RustBuffer.ByValue,`username`: RustBuffer.ByValue,`phrase`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,`device`: RustBuffer.ByValue,
+): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_recovery_is_set(`ptr`: Pointer,
+): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_recovery_phrase(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_recovery_unconfirmed(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_remove_group_member(`ptr`: Pointer,`chatId`: Long,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): Unit
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_remove_group_member(`ptr`: Pointer,`chatId`: Long,`username`: RustBuffer.ByValue,
+): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_restore_session(`ptr`: Pointer,`server`: RustBuffer.ByValue,`username`: RustBuffer.ByValue,`token`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_retry_send(`ptr`: Pointer,`clientId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_revoke_device(`ptr`: Pointer,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
-): Unit
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_revoke_other_devices(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_revoke_device(`ptr`: Pointer,`id`: Long,
+): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_revoke_other_devices(`ptr`: Pointer,
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_safety_numbers(`ptr`: Pointer,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_search(`ptr`: Pointer,`query`: RustBuffer.ByValue,`chatId`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_search_users(`ptr`: Pointer,`query`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): RustBuffer.ByValue
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_search_users(`ptr`: Pointer,`query`: RustBuffer.ByValue,
+): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_send(`ptr`: Pointer,`chatId`: Long,`content`: RustBuffer.ByValue,`replyTo`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_send_picture(`ptr`: Pointer,`chatId`: Long,`caption`: RustBuffer.ByValue,`file`: RustBuffer.ByValue,`replyTo`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1163,30 +1170,30 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_session_token(`ptr`: Pointer,unif
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_avatar(`ptr`: Pointer,`file`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_chat_flags(`ptr`: Pointer,`chatId`: Long,`pinned`: RustBuffer.ByValue,`muted`: RustBuffer.ByValue,`archived`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): Unit
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_chat_flags(`ptr`: Pointer,`chatId`: Long,`pinned`: RustBuffer.ByValue,`muted`: RustBuffer.ByValue,`archived`: RustBuffer.ByValue,
+): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_display_name(`ptr`: Pointer,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_foreground(`ptr`: Pointer,`chatId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_set_visible(`ptr`: Pointer,`visible`: Byte,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_settings_get(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-): RustBuffer.ByValue
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_settings_set(`ptr`: Pointer,`presence`: Byte,`readReceipts`: Byte,`typing`: Byte,uniffi_out_err: UniffiRustCallStatus, 
-): Unit
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_sign_in(`ptr`: Pointer,`server`: RustBuffer.ByValue,`username`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,`register`: Byte,`device`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): Unit
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_sign_out(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-): Unit
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_settings_get(`ptr`: Pointer,
+): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_settings_set(`ptr`: Pointer,`presence`: Byte,`readReceipts`: Byte,`typing`: Byte,
+): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_sign_in(`ptr`: Pointer,`server`: RustBuffer.ByValue,`username`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,`register`: Byte,`device`: RustBuffer.ByValue,
+): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_sign_out(`ptr`: Pointer,
+): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_start_events(`ptr`: Pointer,`listener`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_state(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_typing(`ptr`: Pointer,`chatId`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
-fun uniffi_kokogram_ffi_fn_method_kokogramcore_unblock(`ptr`: Pointer,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): Unit
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_unblock(`ptr`: Pointer,`username`: RustBuffer.ByValue,
+): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_unread(`ptr`: Pointer,`chatId`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_user_online(`ptr`: Pointer,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1333,43 +1340,43 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_accept_key_change() != 57705.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_add_group_member() != 24338.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_add_group_member() != 26517.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_appearance_get() != 50364.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_appearance_get() != 42115.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_appearance_set() != 25865.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_appearance_set() != 33638.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_avatar() != 32917.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_block() != 57957.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_block() != 26967.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_blocked() != 63217.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_blocked() != 33203.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_cached() != 27305.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_change_password() != 23352.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_change_password() != 54362.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_confirm_recovery_saved() != 25874.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_create_group() != 54464.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_create_group() != 8796.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_delete() != 1658.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_delete_account() != 39283.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_delete_account() != 38016.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_devices() != 37510.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_devices() != 27900.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_discard_send() != 51704.toShort()) {
@@ -1393,10 +1400,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_network_changed() != 2559.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_new_recovery_phrase() != 51124.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_new_recovery_phrase() != 65262.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_open_chat() != 34883.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_open_chat() != 51940.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_outbox() != 45853.toShort()) {
@@ -1417,10 +1424,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_queue_sealed() != 2690.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_recover_account() != 52627.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_recover_account() != 29002.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_recovery_is_set() != 13766.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_recovery_is_set() != 4280.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_recovery_phrase() != 57877.toShort()) {
@@ -1429,7 +1436,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_recovery_unconfirmed() != 20952.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_remove_group_member() != 58238.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_remove_group_member() != 109.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_restore_session() != 51954.toShort()) {
@@ -1438,10 +1445,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_retry_send() != 45541.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_revoke_device() != 19754.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_revoke_device() != 149.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_revoke_other_devices() != 17120.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_revoke_other_devices() != 53710.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_safety_numbers() != 54447.toShort()) {
@@ -1450,7 +1457,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_search() != 1027.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_search_users() != 29541.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_search_users() != 7879.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_send() != 21226.toShort()) {
@@ -1468,7 +1475,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_set_avatar() != 17365.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_set_chat_flags() != 29199.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_set_chat_flags() != 14260.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_set_display_name() != 15633.toShort()) {
@@ -1480,16 +1487,16 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_set_visible() != 15377.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_settings_get() != 57225.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_settings_get() != 16976.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_settings_set() != 17768.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_settings_set() != 62715.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_sign_in() != 61260.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_sign_in() != 11909.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_sign_out() != 42884.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_sign_out() != 38292.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_start_events() != 42726.toShort()) {
@@ -1501,7 +1508,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_typing() != 28211.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_unblock() != 36871.toShort()) {
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_unblock() != 29014.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_unread() != 58579.toShort()) {
@@ -1523,6 +1530,46 @@ public fun uniffiEnsureInitialized() {
 }
 
 // Async support
+// Async return type handlers
+
+internal const val UNIFFI_RUST_FUTURE_POLL_READY = 0.toByte()
+internal const val UNIFFI_RUST_FUTURE_POLL_MAYBE_READY = 1.toByte()
+
+internal val uniffiContinuationHandleMap = UniffiHandleMap<CancellableContinuation<Byte>>()
+
+// FFI type for Rust future continuations
+internal object uniffiRustFutureContinuationCallbackImpl: UniffiRustFutureContinuationCallback {
+    override fun callback(data: Long, pollResult: Byte) {
+        uniffiContinuationHandleMap.remove(data).resume(pollResult)
+    }
+}
+
+internal suspend fun<T, F, E: kotlin.Exception> uniffiRustCallAsync(
+    rustFuture: Long,
+    pollFunc: (Long, UniffiRustFutureContinuationCallback, Long) -> Unit,
+    completeFunc: (Long, UniffiRustCallStatus) -> F,
+    freeFunc: (Long) -> Unit,
+    liftFunc: (F) -> T,
+    errorHandler: UniffiRustCallStatusErrorHandler<E>
+): T {
+    try {
+        do {
+            val pollResult = suspendCancellableCoroutine<Byte> { continuation ->
+                pollFunc(
+                    rustFuture,
+                    uniffiRustFutureContinuationCallbackImpl,
+                    uniffiContinuationHandleMap.insert(continuation)
+                )
+            }
+        } while (pollResult != UNIFFI_RUST_FUTURE_POLL_READY);
+
+        return liftFunc(
+            uniffiRustCallWithError(errorHandler, { status -> completeFunc(rustFuture, status) })
+        )
+    } finally {
+        freeFunc(rustFuture)
+    }
+}
 
 // Public interface members begin here.
 
@@ -2217,47 +2264,47 @@ public interface KokogramCoreInterface {
     /**
      * Owner only.
      */
-    fun `addGroupMember`(`chatId`: kotlin.Long, `username`: kotlin.String)
+    suspend fun `addGroupMember`(`chatId`: kotlin.Long, `username`: kotlin.String)
     
-    fun `appearanceGet`(): FfiAppearance?
+    suspend fun `appearanceGet`(): FfiAppearance?
     
-    fun `appearanceSet`(`theme`: kotlin.String, `shape`: kotlin.String, `accent`: kotlin.String)
+    suspend fun `appearanceSet`(`theme`: kotlin.String, `shape`: kotlin.String, `accent`: kotlin.String)
     
     /**
      * The profile picture this user last sent you, if any.
      */
     fun `avatar`(`username`: kotlin.String): FfiPicture?
     
-    fun `block`(`username`: kotlin.String)
+    suspend fun `block`(`username`: kotlin.String)
     
     /**
      * The people this account has blocked. The failure crosses the boundary instead of being flattened into an empty
      * list: an empty list is a fact about the account, and a server that could not be reached is not that fact.
      */
-    fun `blocked`(): List<kotlin.String>
+    suspend fun `blocked`(): List<kotlin.String>
     
     /**
      * Stored messages ending before `before`, oldest first. The server keeps no history.
      */
     fun `cached`(`chatId`: kotlin.Long, `before`: kotlin.Long?, `limit`: kotlin.UInt): List<FfiMessage>
     
-    fun `changePassword`(`current`: kotlin.String, `next`: kotlin.String)
+    suspend fun `changePassword`(`current`: kotlin.String, `next`: kotlin.String)
     
     fun `confirmRecoverySaved`()
     
     /**
      * Makes a group you own with these members (you are added). Returns the chat id.
      */
-    fun `createGroup`(`name`: kotlin.String, `members`: List<kotlin.String>): kotlin.Long
+    suspend fun `createGroup`(`name`: kotlin.String, `members`: List<kotlin.String>): kotlin.Long
     
     fun `delete`(`id`: kotlin.Long)
     
     /**
      * Deletes the account for good. `name` must be the exact username.
      */
-    fun `deleteAccount`(`name`: kotlin.String)
+    suspend fun `deleteAccount`(`name`: kotlin.String)
     
-    fun `devices`(): List<FfiDevice>
+    suspend fun `devices`(): List<FfiDevice>
     
     /**
      * Takes a message out of the queue and off the screen. For a message that can neither go nor be retried - one waiting
@@ -2286,12 +2333,12 @@ public interface KokogramCoreInterface {
     /**
      * Makes a new recovery phrase and returns it. Needs the password. The old phrase stops working.
      */
-    fun `newRecoveryPhrase`(`password`: kotlin.String): kotlin.String
+    suspend fun `newRecoveryPhrase`(`password`: kotlin.String): kotlin.String
     
     /**
      * Opens the dm with `username` (or the note to self for your own name). Idempotent.
      */
-    fun `openChat`(`username`: kotlin.String): kotlin.Long
+    suspend fun `openChat`(`username`: kotlin.String): kotlin.Long
     
     fun `outbox`(`chatId`: kotlin.Long?): List<FfiOutboxItem>
     
@@ -2325,12 +2372,12 @@ public interface KokogramCoreInterface {
     /**
      * Signs in with the recovery phrase and sets a new password. Every other device is signed out.
      */
-    fun `recoverAccount`(`server`: kotlin.String, `username`: kotlin.String, `phrase`: kotlin.String, `password`: kotlin.String, `device`: kotlin.String?)
+    suspend fun `recoverAccount`(`server`: kotlin.String, `username`: kotlin.String, `phrase`: kotlin.String, `password`: kotlin.String, `device`: kotlin.String?)
     
     /**
      * Whether the server has a recovery phrase on file for this account.
      */
-    fun `recoveryIsSet`(): kotlin.Boolean
+    suspend fun `recoveryIsSet`(): kotlin.Boolean
     
     /**
      * The recovery phrase this device holds, if any.
@@ -2345,7 +2392,7 @@ public interface KokogramCoreInterface {
     /**
      * The owner removes `username`, or any member removes themselves to leave.
      */
-    fun `removeGroupMember`(`chatId`: kotlin.Long, `username`: kotlin.String)
+    suspend fun `removeGroupMember`(`chatId`: kotlin.Long, `username`: kotlin.String)
     
     fun `restoreSession`(`server`: kotlin.String, `username`: kotlin.String, `token`: kotlin.String)
     
@@ -2354,9 +2401,9 @@ public interface KokogramCoreInterface {
      */
     fun `retrySend`(`clientId`: kotlin.String): kotlin.Boolean
     
-    fun `revokeDevice`(`id`: kotlin.Long)
+    suspend fun `revokeDevice`(`id`: kotlin.Long)
     
-    fun `revokeOtherDevices`(): kotlin.Long
+    suspend fun `revokeOtherDevices`(): kotlin.Long
     
     /**
      * The safety numbers shared with `username`: `(their device id, 60 digits)`, one per device.
@@ -2368,7 +2415,7 @@ public interface KokogramCoreInterface {
     /**
      * Usernames starting with the text, for the new chat search. Empty when offline.
      */
-    fun `searchUsers`(`query`: kotlin.String): List<kotlin.String>
+    suspend fun `searchUsers`(`query`: kotlin.String): List<kotlin.String>
     
     /**
      * Queues the message and returns its client id. Delivery is retried until the server accepts or refuses it.
@@ -2392,7 +2439,7 @@ public interface KokogramCoreInterface {
     /**
      * Per-user flags on one chat. Pass none to leave a flag alone.
      */
-    fun `setChatFlags`(`chatId`: kotlin.Long, `pinned`: kotlin.Boolean?, `muted`: kotlin.Boolean?, `archived`: kotlin.Boolean?)
+    suspend fun `setChatFlags`(`chatId`: kotlin.Long, `pinned`: kotlin.Boolean?, `muted`: kotlin.Boolean?, `archived`: kotlin.Boolean?)
     
     /**
      * Sets my display name, or clears it with an empty one.
@@ -2412,13 +2459,13 @@ public interface KokogramCoreInterface {
      * No client draws these switches yet. A client that does must carry the failure and say it could not ask, rather
      * than drawing this device's values as the account's.
      */
-    fun `settingsGet`(): FfiPrivacy
+    suspend fun `settingsGet`(): FfiPrivacy
     
-    fun `settingsSet`(`presence`: kotlin.Boolean, `readReceipts`: kotlin.Boolean, `typing`: kotlin.Boolean)
+    suspend fun `settingsSet`(`presence`: kotlin.Boolean, `readReceipts`: kotlin.Boolean, `typing`: kotlin.Boolean)
     
-    fun `signIn`(`server`: kotlin.String, `username`: kotlin.String, `password`: kotlin.String, `register`: kotlin.Boolean, `device`: kotlin.String?)
+    suspend fun `signIn`(`server`: kotlin.String, `username`: kotlin.String, `password`: kotlin.String, `register`: kotlin.Boolean, `device`: kotlin.String?)
     
-    fun `signOut`()
+    suspend fun `signOut`()
     
     /**
      * Starts delivering events to `listener`. Only the first call has an effect.
@@ -2429,7 +2476,7 @@ public interface KokogramCoreInterface {
     
     fun `typing`(`chatId`: kotlin.Long)
     
-    fun `unblock`(`username`: kotlin.String)
+    suspend fun `unblock`(`username`: kotlin.String)
     
     /**
      * Messages from others in the chat that this device has not seen yet.
@@ -2541,40 +2588,68 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     /**
      * Owner only.
      */
-    @Throws(FfiException::class)override fun `addGroupMember`(`chatId`: kotlin.Long, `username`: kotlin.String)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_add_group_member(
-        it, FfiConverterLong.lower(`chatId`),FfiConverterString.lower(`username`),_status)
-}
-    }
-    
-    
-
-    override fun `appearanceGet`(): FfiAppearance? {
-            return FfiConverterOptionalTypeFfiAppearance.lift(
-    callWithPointer {
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_appearance_get(
-        it, _status)
-}
-    }
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `addGroupMember`(`chatId`: kotlin.Long, `username`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_add_group_member(
+                thisPtr,
+                FfiConverterLong.lower(`chatId`),FfiConverterString.lower(`username`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        FfiException.ErrorHandler,
     )
     }
-    
 
     
-    @Throws(FfiException::class)override fun `appearanceSet`(`theme`: kotlin.String, `shape`: kotlin.String, `accent`: kotlin.String)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_appearance_set(
-        it, FfiConverterString.lower(`theme`),FfiConverterString.lower(`shape`),FfiConverterString.lower(`accent`),_status)
-}
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `appearanceGet`() : FfiAppearance? {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_appearance_get(
+                thisPtr,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalTypeFfiAppearance.lift(it) },
+        // Error FFI converter
+        UniffiNullRustCallStatusErrorHandler,
+    )
     }
+
     
-    
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `appearanceSet`(`theme`: kotlin.String, `shape`: kotlin.String, `accent`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_appearance_set(
+                thisPtr,
+                FfiConverterString.lower(`theme`),FfiConverterString.lower(`shape`),FfiConverterString.lower(`accent`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        FfiException.ErrorHandler,
+    )
+    }
 
     
     /**
@@ -2592,33 +2667,51 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     
 
     
-    @Throws(FfiException::class)override fun `block`(`username`: kotlin.String)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_block(
-        it, FfiConverterString.lower(`username`),_status)
-}
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `block`(`username`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_block(
+                thisPtr,
+                FfiConverterString.lower(`username`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        FfiException.ErrorHandler,
+    )
     }
-    
-    
 
     
     /**
      * The people this account has blocked. The failure crosses the boundary instead of being flattened into an empty
      * list: an empty list is a fact about the account, and a server that could not be reached is not that fact.
      */
-    @Throws(FfiException::class)override fun `blocked`(): List<kotlin.String> {
-            return FfiConverterSequenceString.lift(
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_blocked(
-        it, _status)
-}
-    }
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `blocked`() : List<kotlin.String> {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_blocked(
+                thisPtr,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceString.lift(it) },
+        // Error FFI converter
+        FfiException.ErrorHandler,
     )
     }
-    
 
     
     /**
@@ -2636,16 +2729,26 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     
 
     
-    @Throws(FfiException::class)override fun `changePassword`(`current`: kotlin.String, `next`: kotlin.String)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_change_password(
-        it, FfiConverterString.lower(`current`),FfiConverterString.lower(`next`),_status)
-}
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `changePassword`(`current`: kotlin.String, `next`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_change_password(
+                thisPtr,
+                FfiConverterString.lower(`current`),FfiConverterString.lower(`next`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        FfiException.ErrorHandler,
+    )
     }
-    
-    
 
     override fun `confirmRecoverySaved`()
         = 
@@ -2662,17 +2765,25 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     /**
      * Makes a group you own with these members (you are added). Returns the chat id.
      */
-    @Throws(FfiException::class)override fun `createGroup`(`name`: kotlin.String, `members`: List<kotlin.String>): kotlin.Long {
-            return FfiConverterLong.lift(
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_create_group(
-        it, FfiConverterString.lower(`name`),FfiConverterSequenceString.lower(`members`),_status)
-}
-    }
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `createGroup`(`name`: kotlin.String, `members`: List<kotlin.String>) : kotlin.Long {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_create_group(
+                thisPtr,
+                FfiConverterString.lower(`name`),FfiConverterSequenceString.lower(`members`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_i64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_i64(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_i64(future) },
+        // lift function
+        { FfiConverterLong.lift(it) },
+        // Error FFI converter
+        FfiException.ErrorHandler,
     )
     }
-    
 
     
     @Throws(FfiException::class)override fun `delete`(`id`: kotlin.Long)
@@ -2690,29 +2801,47 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     /**
      * Deletes the account for good. `name` must be the exact username.
      */
-    @Throws(FfiException::class)override fun `deleteAccount`(`name`: kotlin.String)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_delete_account(
-        it, FfiConverterString.lower(`name`),_status)
-}
-    }
-    
-    
-
-    
-    @Throws(FfiException::class)override fun `devices`(): List<FfiDevice> {
-            return FfiConverterSequenceTypeFfiDevice.lift(
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_devices(
-        it, _status)
-}
-    }
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `deleteAccount`(`name`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_delete_account(
+                thisPtr,
+                FfiConverterString.lower(`name`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        FfiException.ErrorHandler,
     )
     }
+
     
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `devices`() : List<FfiDevice> {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_devices(
+                thisPtr,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeFfiDevice.lift(it) },
+        // Error FFI converter
+        FfiException.ErrorHandler,
+    )
+    }
 
     
     /**
@@ -2810,33 +2939,49 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     /**
      * Makes a new recovery phrase and returns it. Needs the password. The old phrase stops working.
      */
-    @Throws(FfiException::class)override fun `newRecoveryPhrase`(`password`: kotlin.String): kotlin.String {
-            return FfiConverterString.lift(
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_new_recovery_phrase(
-        it, FfiConverterString.lower(`password`),_status)
-}
-    }
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `newRecoveryPhrase`(`password`: kotlin.String) : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_new_recovery_phrase(
+                thisPtr,
+                FfiConverterString.lower(`password`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        FfiException.ErrorHandler,
     )
     }
-    
 
     
     /**
      * Opens the dm with `username` (or the note to self for your own name). Idempotent.
      */
-    @Throws(FfiException::class)override fun `openChat`(`username`: kotlin.String): kotlin.Long {
-            return FfiConverterLong.lift(
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_open_chat(
-        it, FfiConverterString.lower(`username`),_status)
-}
-    }
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `openChat`(`username`: kotlin.String) : kotlin.Long {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_open_chat(
+                thisPtr,
+                FfiConverterString.lower(`username`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_i64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_i64(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_i64(future) },
+        // lift function
+        { FfiConverterLong.lift(it) },
+        // Error FFI converter
+        FfiException.ErrorHandler,
     )
     }
-    
 
     override fun `outbox`(`chatId`: kotlin.Long?): List<FfiOutboxItem> {
             return FfiConverterSequenceTypeFfiOutboxItem.lift(
@@ -2931,32 +3076,50 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     /**
      * Signs in with the recovery phrase and sets a new password. Every other device is signed out.
      */
-    @Throws(FfiException::class)override fun `recoverAccount`(`server`: kotlin.String, `username`: kotlin.String, `phrase`: kotlin.String, `password`: kotlin.String, `device`: kotlin.String?)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_recover_account(
-        it, FfiConverterString.lower(`server`),FfiConverterString.lower(`username`),FfiConverterString.lower(`phrase`),FfiConverterString.lower(`password`),FfiConverterOptionalString.lower(`device`),_status)
-}
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `recoverAccount`(`server`: kotlin.String, `username`: kotlin.String, `phrase`: kotlin.String, `password`: kotlin.String, `device`: kotlin.String?) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_recover_account(
+                thisPtr,
+                FfiConverterString.lower(`server`),FfiConverterString.lower(`username`),FfiConverterString.lower(`phrase`),FfiConverterString.lower(`password`),FfiConverterOptionalString.lower(`device`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        FfiException.ErrorHandler,
+    )
     }
-    
-    
 
     
     /**
      * Whether the server has a recovery phrase on file for this account.
      */
-    @Throws(FfiException::class)override fun `recoveryIsSet`(): kotlin.Boolean {
-            return FfiConverterBoolean.lift(
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_recovery_is_set(
-        it, _status)
-}
-    }
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `recoveryIsSet`() : kotlin.Boolean {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_recovery_is_set(
+                thisPtr,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_i8(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_i8(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_i8(future) },
+        // lift function
+        { FfiConverterBoolean.lift(it) },
+        // Error FFI converter
+        FfiException.ErrorHandler,
     )
     }
-    
 
     
     /**
@@ -2992,16 +3155,26 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     /**
      * The owner removes `username`, or any member removes themselves to leave.
      */
-    @Throws(FfiException::class)override fun `removeGroupMember`(`chatId`: kotlin.Long, `username`: kotlin.String)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_remove_group_member(
-        it, FfiConverterLong.lower(`chatId`),FfiConverterString.lower(`username`),_status)
-}
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `removeGroupMember`(`chatId`: kotlin.Long, `username`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_remove_group_member(
+                thisPtr,
+                FfiConverterLong.lower(`chatId`),FfiConverterString.lower(`username`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        FfiException.ErrorHandler,
+    )
     }
-    
-    
 
     override fun `restoreSession`(`server`: kotlin.String, `username`: kotlin.String, `token`: kotlin.String)
         = 
@@ -3030,29 +3203,47 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     
 
     
-    @Throws(FfiException::class)override fun `revokeDevice`(`id`: kotlin.Long)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_revoke_device(
-        it, FfiConverterLong.lower(`id`),_status)
-}
-    }
-    
-    
-
-    
-    @Throws(FfiException::class)override fun `revokeOtherDevices`(): kotlin.Long {
-            return FfiConverterLong.lift(
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_revoke_other_devices(
-        it, _status)
-}
-    }
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `revokeDevice`(`id`: kotlin.Long) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_revoke_device(
+                thisPtr,
+                FfiConverterLong.lower(`id`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        FfiException.ErrorHandler,
     )
     }
+
     
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `revokeOtherDevices`() : kotlin.Long {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_revoke_other_devices(
+                thisPtr,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_i64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_i64(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_i64(future) },
+        // lift function
+        { FfiConverterLong.lift(it) },
+        // Error FFI converter
+        FfiException.ErrorHandler,
+    )
+    }
 
     
     /**
@@ -3084,17 +3275,25 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     
     /**
      * Usernames starting with the text, for the new chat search. Empty when offline.
-     */override fun `searchUsers`(`query`: kotlin.String): List<kotlin.String> {
-            return FfiConverterSequenceString.lift(
-    callWithPointer {
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_search_users(
-        it, FfiConverterString.lower(`query`),_status)
-}
-    }
+     */
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `searchUsers`(`query`: kotlin.String) : List<kotlin.String> {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_search_users(
+                thisPtr,
+                FfiConverterString.lower(`query`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceString.lift(it) },
+        // Error FFI converter
+        UniffiNullRustCallStatusErrorHandler,
     )
     }
-    
 
     
     /**
@@ -3171,16 +3370,26 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     /**
      * Per-user flags on one chat. Pass none to leave a flag alone.
      */
-    @Throws(FfiException::class)override fun `setChatFlags`(`chatId`: kotlin.Long, `pinned`: kotlin.Boolean?, `muted`: kotlin.Boolean?, `archived`: kotlin.Boolean?)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_set_chat_flags(
-        it, FfiConverterLong.lower(`chatId`),FfiConverterOptionalBoolean.lower(`pinned`),FfiConverterOptionalBoolean.lower(`muted`),FfiConverterOptionalBoolean.lower(`archived`),_status)
-}
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `setChatFlags`(`chatId`: kotlin.Long, `pinned`: kotlin.Boolean?, `muted`: kotlin.Boolean?, `archived`: kotlin.Boolean?) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_set_chat_flags(
+                thisPtr,
+                FfiConverterLong.lower(`chatId`),FfiConverterOptionalBoolean.lower(`pinned`),FfiConverterOptionalBoolean.lower(`muted`),FfiConverterOptionalBoolean.lower(`archived`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        FfiException.ErrorHandler,
+    )
     }
-    
-    
 
     
     /**
@@ -3229,53 +3438,91 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
      * No client draws these switches yet. A client that does must carry the failure and say it could not ask, rather
      * than drawing this device's values as the account's.
      */
-    @Throws(FfiException::class)override fun `settingsGet`(): FfiPrivacy {
-            return FfiConverterTypeFfiPrivacy.lift(
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_settings_get(
-        it, _status)
-}
-    }
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `settingsGet`() : FfiPrivacy {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_settings_get(
+                thisPtr,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeFfiPrivacy.lift(it) },
+        // Error FFI converter
+        FfiException.ErrorHandler,
     )
     }
-    
 
     
-    @Throws(FfiException::class)override fun `settingsSet`(`presence`: kotlin.Boolean, `readReceipts`: kotlin.Boolean, `typing`: kotlin.Boolean)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_settings_set(
-        it, FfiConverterBoolean.lower(`presence`),FfiConverterBoolean.lower(`readReceipts`),FfiConverterBoolean.lower(`typing`),_status)
-}
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `settingsSet`(`presence`: kotlin.Boolean, `readReceipts`: kotlin.Boolean, `typing`: kotlin.Boolean) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_settings_set(
+                thisPtr,
+                FfiConverterBoolean.lower(`presence`),FfiConverterBoolean.lower(`readReceipts`),FfiConverterBoolean.lower(`typing`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        FfiException.ErrorHandler,
+    )
     }
-    
-    
 
     
-    @Throws(FfiException::class)override fun `signIn`(`server`: kotlin.String, `username`: kotlin.String, `password`: kotlin.String, `register`: kotlin.Boolean, `device`: kotlin.String?)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_sign_in(
-        it, FfiConverterString.lower(`server`),FfiConverterString.lower(`username`),FfiConverterString.lower(`password`),FfiConverterBoolean.lower(`register`),FfiConverterOptionalString.lower(`device`),_status)
-}
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `signIn`(`server`: kotlin.String, `username`: kotlin.String, `password`: kotlin.String, `register`: kotlin.Boolean, `device`: kotlin.String?) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_sign_in(
+                thisPtr,
+                FfiConverterString.lower(`server`),FfiConverterString.lower(`username`),FfiConverterString.lower(`password`),FfiConverterBoolean.lower(`register`),FfiConverterOptionalString.lower(`device`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        FfiException.ErrorHandler,
+    )
     }
-    
-    
 
     
-    @Throws(FfiException::class)override fun `signOut`()
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_sign_out(
-        it, _status)
-}
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `signOut`() {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_sign_out(
+                thisPtr,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        FfiException.ErrorHandler,
+    )
     }
-    
-    
 
     
     /**
@@ -3315,16 +3562,26 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     
 
     
-    @Throws(FfiException::class)override fun `unblock`(`username`: kotlin.String)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(FfiException) { _status ->
-    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_unblock(
-        it, FfiConverterString.lower(`username`),_status)
-}
+    @Throws(FfiException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `unblock`(`username`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_unblock(
+                thisPtr,
+                FfiConverterString.lower(`username`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_kokogram_ffi_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        FfiException.ErrorHandler,
+    )
     }
-    
-    
 
     
     /**
@@ -4981,6 +5238,14 @@ public object FfiConverterSequenceTypeFfiWaiting: FfiConverterRustBuffer<List<Ff
         }
     }
 }
+
+
+
+
+
+
+
+
         /**
          * True when the text has letters and all of them are from a right-to-left script.
          */ fun `isRtl`(`text`: kotlin.String): kotlin.Boolean {
