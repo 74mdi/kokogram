@@ -7,7 +7,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         #if DEBUG
         // Debug builds only, and only when a run asks for it by name: see SeededQueue. Release builds do not contain it.
-        SeededQueue.applyIfAsked()
+        // A launch that was not asked to seed clears whatever an earlier one left, so a fixture that outlived its run
+        // cannot break the next test in the same simulator.
+        if !SeededQueue.applyIfAsked() { SeededQueue.clearLeftover() }
         #endif
         let win = UIWindow(frame: UIScreen.main.bounds)
         win.rootViewController = UINavigationController(rootViewController: LoginViewController())

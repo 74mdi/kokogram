@@ -30,8 +30,16 @@ final class ChatListViewController: UITableViewController {
     /// itself rather than from an assumption about the build, and a sealed queue says nothing at all: silence is the
     /// correct signal, and it is what keeps this line meaningful when it appears.
     private func warnAboutUnsealedQueue() {
+        let answer = Core.shared.core?.queueSealed()
+        #if DEBUG
+        // A seeded run prints the answer beside the number of rows it was computed from: "sealed" over an empty scan is
+        // the one answer that would look right and mean nothing.
+        if ProcessInfo.processInfo.arguments.contains(SeededQueue.argument) {
+            print("QUEUE-CHECK sealed=\(answer.map(String.init) ?? "nil") unsealed_rows=\(SeededQueue.unsealedCount())")
+        }
+        #endif
         guard let account = Core.shared.core?.state()?.username, !QueueSeal.told(account: account) else { return }
-        guard let sealed = Core.shared.core?.queueSealed(),
+        guard let sealed = answer,
               let line = QueueSeal.notice(sealed: sealed, alreadyTold: false) else { return }
         QueueSeal.markTold(account: account)
         warn(line)

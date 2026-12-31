@@ -11,7 +11,11 @@ import XCTest
 ///
 /// The fixture is seeded on a *second* launch, after the account exists. Seeding before sign-up proved nothing: signing up
 /// for a new account wipes the previous account's data, so the seeded row was deleted before the chat list ever asked the
-/// core whether its queue was sealed - which is exactly how the first version of this test failed.
+/// core whether its queue was sealed - which is how the first version of this test failed. The second version failed too,
+/// and for a plainer reason: the fixture's insert named two columns the outbox does not have and threw away the error, so
+/// it seeded nothing and the app was right to stay silent. The app now prints its own answer beside the number of rows it
+/// was computed from, and a launch that is not asked to seed clears whatever a previous one left - the refusing trigger
+/// used to outlive the test and break the next one.
 ///
 /// A picture from this run is a picture of a DEBUG build with a seeded fixture, and any note that carries it says so.
 final class QueueNoticeUITests: XCTestCase {
