@@ -49,8 +49,8 @@ export interface DeviceInfo {
 /**
  * How long one request may stay unanswered. Measured before this existed: with `/api/state` held open and never answered,
  * the page showed the cached chat list for 45 s and said nothing at all - no error, no spinner, no line - so a stalled
- * fetch and a working app looked the same. A bound turns that into the sentence the app already has for a server it
- * cannot reach.
+ * fetch and a working app looked the same. A bound turns a hang into a failure the caller can report; what the state
+ * fetch then says is the store's line, which names the request rather than the server.
  */
 export const REQUEST_LIMIT_MS = 30_000;
 

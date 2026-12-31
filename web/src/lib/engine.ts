@@ -19,6 +19,9 @@ const OTK_LOW = 25;
  */
 const FLUSH_PASS_LIMIT = 8;
 
+/** What the app says when the state it needs did not arrive. It names the request, not the server: see refreshState. */
+export const MESSAGES_NOT_LOADING = "Messages aren't loading.";
+
 export type EngineEvent =
   | { t: 'link'; state: LinkState }
   | { t: 'state' }
@@ -280,8 +283,11 @@ export class Engine {
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) await this.signedOut('Your session ended. Sign in again.');
       // A state that could not be fetched is not a state that is empty: the app goes on showing what it cached, so it has
-      // to say the answer never came rather than looking like a working app with an old list.
-      else this.emit({ t: 'state-failed', message: e instanceof ApiError ? e.message : 'Something went wrong. Try again.' });
+      // to say the answer never came rather than looking like a working app with an old list. The line names the request
+      // and not the server, because the dot beside it is the socket's truth: a green dot with "can't reach the server"
+      // under it reads as a contradiction, and the person then trusts the dot, which is the wrong one for a list that
+      // will not load.
+      else this.emit({ t: 'state-failed', message: MESSAGES_NOT_LOADING });
       return;
     }
     await this.syncAvatar();

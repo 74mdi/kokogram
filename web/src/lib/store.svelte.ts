@@ -3,7 +3,7 @@ import { PUBLIC_SERVER_URL } from '$env/static/public';
 import { ui, adopt, setPusher, isDefault } from './ui.svelte';
 import { ApiError, serverBase } from './api';
 import type { LinkState } from './connection';
-import { Engine, type EngineEvent } from './engine';
+import { Engine, MESSAGES_NOT_LOADING, type EngineEvent } from './engine';
 
 import { askRefusal, deviceOnly, PRIVACY_OFF, reverted, saveRefusal, type Privacy } from './privacy';
 import { initCrypto, type Img } from './e2e';
@@ -32,8 +32,6 @@ function deviceName(): string {
 }
 
 class Store {
-  /** The sentence a state fetch that never came back leaves on screen. Cleared by the next one that does. */
-  static readonly STATE_UNREACHABLE = "Can't reach the server.";
   base = $state('');
   ready = $state(false);
   /** Another tab of this browser owns the keys and the socket. This tab waits for it to close. */
@@ -302,7 +300,7 @@ class Store {
         break;
       case 'state':
         // A state that arrives clears the line about one that did not, and nothing else.
-        if (this.error === Store.STATE_UNREACHABLE) this.error = '';
+        if (this.error === MESSAGES_NOT_LOADING) this.error = '';
         this.syncState();
         await this.refreshUnread();
         this.avatars = await this.engine!.avatars();
