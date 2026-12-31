@@ -2885,3 +2885,39 @@ not acquired by Runner of type hosted even after multiple attempts", with GitHub
 the same run. On 31 December that covers ios run **53008314545** (d0525a9, tests queued 17:27:13 to 17:42:13, 0 steps),
 ios run **52990446211** (f7ae472), and the `waiting-row` job of **53000091837**. None of them ran a test. Before reading a
 red ios run as a Swift break, look at the job's step count.
+
+## 31 December, 18:19 UTC: the scene ran, and the row was photographed
+
+Run **53015730774** (ios.yml --ref main on bf51e2e) was dispatched only after the run list showed a `tests` job actually
+acquiring a runner - ios run 53012961255's tests job took one at 18:00:01 and finished green at 18:03:16, the first real
+acquisition of the day. That is the test that parked the scene at 16:30 applied in the other direction: not "it is late so
+park", and not "I have an attempt left so spend it", but "the queue is moving, so a dispatch is an attempt rather than a
+refusal". `waiting-row` acquired at 18:19:00 and the job ended at 18:31:20.
+
+Green, and it is the first iOS frame in this project: `WaitingRowUITests` passed in 36 s and wrote
+`waiting-row-8741784.png` - the message "waiting on 8741784" with the row "waiting · this will go when nd8741784 opens
+Kokogram on a device" under it - and `waiting-done-8741784.png`, the same message stored with the row gone after the other
+device opened the app. The queued-row sentence is now proved by picture on the fourth client. The `tests` job in the same
+run passed too.
+
+Red: `QueueNoticeUITests.testADeviceThatCannotSealItsQueueSaysSo` at its line 91, after ninety seconds: "the app never said
+it could not seal the queue". No frame and no `queue-check.txt` in the container, so the notice path never ran at all.
+
+## The scene found a client that never resumes
+
+The cause was not in the notice. iOS had no resume path: `AppDelegate` roots `LoginViewController` on every launch and
+nothing read the session the core had already restored, so the seeded relaunch sat on the sign-in form, the chat list never
+loaded, and the notice had no screen to appear on. Android restores its token before the first screen and the desktop and
+the web resume from the store they open with; iOS was the one client holding a session it never looked at, which also meant
+a device's queued messages only moved after someone typed their password. Fixed in bcd2d3c: a launch that holds a session
+opens on the chats, or on the recovery gate when the phrase was never confirmed.
+
+The guard that should have caught it was a string both screens share. "Reach the chat list again" passed by finding the
+word kokogram on the sign-in form, because `LoginViewController` sets the same navigation title. The scenes now wait for the
+list's settings item and for the absence of the sign-in form's fields (0379877), and a scene that still holds the previous
+test's session leaves it through the app's own settings screen rather than a launch argument added for the test.
+
+Worth keeping: the test was written to prove a notice appears, and what it proved was that a client never resumes. It
+touched a launch, a sign-up, a recovery gate, a relaunch and a list before it looked at the line it was written for, and
+the defect was in the part nobody was asserting. That is the argument for scenes that walk more of the app than the thing
+they check.

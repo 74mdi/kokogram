@@ -6,9 +6,13 @@ extension XCTestCase {
     /// is not evidence of the list - on 2026-12-31 a scene waited ninety seconds for a line on a screen it was never on,
     /// and the step that was supposed to prove it had reached the list passed on the sign-in form. The list's settings
     /// item exists on no other screen.
+    /// Present is not enough on its own: a screen that carried the list's settings item and a sign-in field at once would
+    /// pass that half. The list has no server, username or password field, so their absence is the other half of the same
+    /// claim - and a check that can only see the thing it looks for is the check that failed here in the first place.
     @discardableResult
     func waitForChatList(_ app: XCUIApplication, timeout: TimeInterval = 60) -> Bool {
-        app.navigationBars.buttons["settings"].waitForExistence(timeout: timeout)
+        guard app.navigationBars.buttons["settings"].waitForExistence(timeout: timeout) else { return false }
+        return app.textFields.count == 0 && app.secureTextFields.count == 0
     }
 
     /// Leaves the session an earlier test in the same simulator kept, so a test that wants the sign-in form gets it.
