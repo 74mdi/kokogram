@@ -712,6 +712,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Two things in this test are load-bearing and neither is obvious from reading it:
+    ///
+    /// The fixture is long on purpose. A short row is overwritten in place when it is re-sealed, so a test written with one
+    /// passes whether or not the file is ever rewritten and proves nothing about free pages. The payload here fills pages
+    /// of its own, which is what makes the re-seal free the page the plaintext was on.
+    ///
+    /// The compaction in `reseal_payloads` is what makes the last assertion true. With the VACUUM disabled this test fails
+    /// at "after the first open the file no longer holds it either" - checked by doing it - so if that line is ever removed
+    /// for being slow, this test is the thing that will say so.
     #[test]
     fn a_database_written_before_the_change_keeps_its_queued_messages() {
         let dir = std::env::temp_dir().join(format!("koko-migrate-{}", std::process::id()));
