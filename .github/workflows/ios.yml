@@ -85,12 +85,18 @@ jobs:
           fi
           # Two frames, named individually: the row waiting, and the same words after the other person opened the app on a
           # device. A green run with one picture is the thing this job exists to stop claiming.
-          for f in waiting-row waiting-done queue-notice; do
+          for f in waiting-row waiting-done; do
             if ! ls renders/$f-*.png >/dev/null 2>&1; then
               echo "no $f frame was written; the UI test's own output above says which step it could not take"
               exit 1
             fi
           done
+          # The queue-notice frame by its own name: queue-notice-<stamp>.png, not the behind-the-dialog pair, so the
+          # notice test cannot pass on a frame the first-run test took.
+          if ! ls renders/queue-notice-[0-9]*.png >/dev/null 2>&1; then
+            echo "no queue-notice frame was written; the UI test's own output above says which step it could not take"
+            exit 1
+          fi
           exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()

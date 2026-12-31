@@ -3009,3 +3009,12 @@ already answered, the decision lives with the app installation, so removing the 
 app.kokogram.ios`) and installing it again is what returns it to unasked; `simctl privacy` has no notifications service to
 reset on its own. A scene that needs the dialog to appear must therefore start from an uninstalled app or a fresh device,
 not from a scene that has already run.
+
+## A picture of the notice behind the permission dialog, on purpose
+
+The fifth run found the collision by accident. `FirstRunNoticeUITests` now builds it: sign up so the chat list loads and the
+permission dialog appears (left up, and not touched by any query, because a query would make XCTest dismiss it), relaunch
+with the queue seeded, photograph what is in front - the notice behind the dialog - then answer the dialog, wait for
+nothing to be in front of the app, photograph the notice alone, and dismiss it. It runs first, and it ends by handing the
+next scene the environment it expects: permission answered, notice told. Its assertions are only what it needs to walk, and
+the two frames are its evidence.
