@@ -2964,19 +2964,24 @@ impl App {
             // A row that has not been acked yet says so: dim words alone look like a message that went. A row the server
             // refused is not still on its way - it says "not sent, tap to try again", the same words Android and iOS use,
             // and it is a control, because a refused message is the one thing here the person can do something about.
-            let line = row![
+            let mut line = row![
                 text(o.content.clone()).size(TEXT_BASE).color(p.ink2),
                 text(outbox_state(o.failed)).size(TEXT_XS).color(if o.failed { p.danger } else { p.ink2 }),
             ]
             .spacing(SPACE_2)
             .align_y(iced::Center);
-            let padded = container(line).padding([2.0, SPACE_3 + if phone { 0.0 } else { self.gutter() }]);
             if o.failed {
+                // A word in the danger colour says "this failed", not "press me", so the control is a control: the same
+                // "try again" the settings cards use, beside the reason rather than the whole row being secretly pressable.
                 let retry = o.client_id.clone();
-                list = list.push(button(padded).on_press(Msg::RetrySend(retry)).padding(0).width(Fill).style(move |_, st| btn_style(p, false, false, r_row(), st)));
-            } else {
-                list = list.push(padded);
+                line = line.push(
+                    button(text("try again").size(TEXT_XS).color(p.accent))
+                        .on_press(Msg::RetrySend(retry))
+                        .padding([1.0, SPACE_2])
+                        .style(move |_, st| btn_style(p, false, false, r_sm(), st)),
+                );
             }
+            list = list.push(container(line).padding([2.0, SPACE_3 + if phone { 0.0 } else { self.gutter() }]));
         }
         let scroll = scrollable(list).id(MSG_LIST).anchor_bottom().on_scroll(|v| Msg::Scrolled(v.absolute_offset().y)).height(Fill);
         let typing = self.typing.iter().any(|(c, u, _)| *c == ch && *u != self.me());

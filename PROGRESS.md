@@ -2454,3 +2454,7 @@ pins the rule and was proved to bite: with `outbox_state` returning "sending" fo
 
 Not yet driven: a frame of the refused row needs the server to actually refuse a message, which is next - the states are
 covered by the rule and its test, but nobody has photographed this one on a binary.
+
+A refused row has to look like what it is. The first version made the whole row a button, which is a control that does not
+say so - the danger colour reads "this failed", not "press me". The row is plain text now with a "try again" button beside
+it, the same control the settings cards use for a failed switch, so nothing is secretly pressable. 51 desktop tests green.
