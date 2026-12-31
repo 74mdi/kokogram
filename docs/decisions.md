@@ -1448,3 +1448,29 @@ key shows no message text), and it does not change what the waiting row means: t
 which is what sealing later needs.
 
 Not decided here, and not started: this is a decision for the person whose messages they are.
+
+## Which events redraw what, swept after the phone found a state nothing drew
+
+The emulator scene failed with the row saying "sending" for twenty seconds after the core had already decided there was
+nobody to send to. The core had emitted `OutboxChanged` with the reason; the Android app updated its pending list on that
+event, but the row reads its reason through a different piece of state, so nothing redrew it. The same shape can hide
+anywhere a value changes and a reader is subscribed to something else that happens to fire nearby, so every event the core
+emits was read against what draws the state it changes. This is the list, and where each one lands:
+
+| Event | What it changes | What redraws it |
+| --- | --- | --- |
+| `StateChanged` | chats, unread, the whole state | Android `refresh()` (bumps the tick), iOS list `reload()`, desktop `state` + `first_chat` |
+| `MessagesChanged` | messages of a chat, previews, unread | Android tick + `reload()` for the open chat, iOS list and chat `reload()`, desktop `refresh_msgs()` |
+| `OutboxChanged` | the queue: pending rows, their waiting reason, pending deletes, previews | Android: the tick and the pending list (the gap found); iOS chat `reload()`; desktop `refresh_pending_deletes()` and the queue is read on every draw |
+| `ChatRead` | unread counts | Android tick, iOS list `reload()` |
+| `Receipt` | the other person's read mark | Android `peerRead`, iOS chat `reload()`, desktop `peer_read` |
+| `Typing` | the typing line | all three set it directly |
+| `PresenceChanged` | who is online | Android presence tick, desktop reads it on every draw, iOS `refreshStatus()` on connected/disconnected |
+| `SendFailed` | the row's refusal, the notice | Android `error` + pending list, iOS chat `reload()`, desktop sets the row's reason |
+| `KeyChanged` / `DecryptFailed` | the warning | all three set a notice |
+| `Notify` | a notification | Android `ConnectionService`, iOS `Alerts`, desktop the notifier |
+| `SignedOut` | the whole screen | all three |
+
+What the sweep found: one gap, on Android, now fixed. Nothing else read the wrong thing. The rule it leaves behind, for the
+next event added: a value that a screen reads has to be read through the same state the event that changes it touches - not
+a different tick that happens to fire nearby, and not a value read once when the row was built.
