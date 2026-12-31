@@ -102,6 +102,14 @@ class Store {
     return totalUnread(this.unread);
   }
 
+  /**
+   * What a person is told when the encryption module did not load. The engine only exists once it has, and every screen
+   * that signs in, recovers an account or reads a message needs it: without this the form showed a TypeError in the box
+   * where the password goes, which says nothing to anyone.
+   */
+  static readonly NO_CRYPTO =
+    'Kokogram could not load the part of itself that encrypts your messages, so it cannot sign you in yet. Reload the page; if it keeps happening, check your connection.';
+
   async init(): Promise<void> {
     this.base = serverBase(localStorage.getItem(SERVER_KEY), PUBLIC_SERVER_URL ?? '', location.origin);
     // Dev: the vite proxy serves /api and /ws on this origin, so never go cross-origin to the backend.
@@ -118,7 +126,8 @@ class Store {
       if (this.signedIn) await this.afterSignIn();
       this.recoveryPending = this.signedIn && (await this.engine.recoveryUnconfirmed());
     } catch (e) {
-      this.error = e instanceof Error ? e.message : 'Could not start.';
+      // A failed module load is the common case here and it has its own sentence; anything else keeps its own message.
+      this.error = this.engine ? (e instanceof Error ? e.message : 'Could not start.') : Store.NO_CRYPTO;
     }
     this.ready = true;
   }
@@ -149,6 +158,10 @@ class Store {
 
   async auth(mode: 'login' | 'register', username: string, password: string): Promise<void> {
     this.error = '';
+    if (!this.engine) {
+      this.error = Store.NO_CRYPTO;
+      return;
+    }
     try {
       await this.engine!.signIn(username, password, mode === 'register');
       await this.finishAuth();
@@ -160,6 +173,10 @@ class Store {
   /** Signs in with the recovery phrase and a new password. */
   async recover(username: string, phrase: string, password: string): Promise<void> {
     this.error = '';
+    if (!this.engine) {
+      this.error = Store.NO_CRYPTO;
+      return;
+    }
     try {
       await this.engine!.recoverAccount(username, phrase, password);
       await this.finishAuth();
