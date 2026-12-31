@@ -77,3 +77,14 @@ schemes:
     test:
       targets:
         - kokogramUITests
+  # The unit tests keep a scheme of their own: naming schemes at all stops xcodegen making one per target, and the tests
+  # job asks for this one by name - run 52926318131 failed with "does not contain a scheme named kokogramTests", which is
+  # a red main produced by the fix for a red main.
+  kokogramTests:
+    build:
+      targets:
+        kokogram: all
+        kokogramTests: [test]
+    test:
+      targets:
+        - kokogramTests
