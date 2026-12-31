@@ -9,8 +9,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.printToString
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -49,8 +50,14 @@ class WaitingRowTest {
             // A wait that gives up has to say what was on the screen. The first two runs of this test failed with
             // "Condition still not satisfied after 40000 ms" and nothing else, which leaves the next person guessing at
             // which words the row actually drew.
-            val screen = rule.onRoot().printToString(maxDepth = 100)
-            throw AssertionError("no node reading \"$text\" within $timeout ms. The screen said:\n$screen", e)
+            // The words on the screen, one line per node and split into short pieces: the full semantics tree is one
+            // multi-line string, and the emulator's log kept only its first line - "Printing with useUnmergedTree" and
+            // nothing else - which is the same silence this print exists to end.
+            val texts = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+                .flatMap { it.config.getOrNull(SemanticsProperties.Text)?.map { t -> t.text } ?: emptyList() }
+            val screen = texts.joinToString(" | ")
+            for ((i, c) in screen.chunked(300).withIndex()) println("KOKOGRAM-SCREEN ${i + 1}: $c")
+            throw AssertionError("no node reading \"$text\" within $timeout ms; the screen said: $screen", e)
         }
     }
 
@@ -102,7 +109,9 @@ class WaitingRowTest {
 
         val text = "waiting on $stamp"
         rule.onNode(hasSetTextAction()).performTextInput(text)
+        rule.waitForIdle()
         rule.onNodeWithContentDescription("send").performClick()
+        rule.waitForIdle()
 
         waitForText("waiting", 40_000)
         waitForText("this will go when $other opens Kokogram on a device", 20_000)

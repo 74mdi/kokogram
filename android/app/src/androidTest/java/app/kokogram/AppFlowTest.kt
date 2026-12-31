@@ -104,6 +104,9 @@ class AppFlowTest {
             )
         }
         rule.onNodeWithText(text, substring = true).performTouchInput { longClick() }
+        // The menu is drawn after the press: asking for "edit" straight away threw "could not find any node", which
+        // reads as a missing action rather than as a menu that had not opened yet.
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("edit").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("edit").performClick()
         // The composer takes the message being edited from an effect that runs after the click; typing before it
         // lands means it overwrites what was typed. Wait until the field holds the message, then replace it.
