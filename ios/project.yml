@@ -34,7 +34,10 @@ targets:
   kokogramUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [kokogramUITests]
+    # The generated bindings and the core, so the scene can sign a second account in from inside the test - the same thing
+    # the Android scene does with a second core. Without them the runner process has no way to make a device appear, and
+    # the half where the row goes by itself would stay unproved on this client.
+    sources: [kokogramUITests, Generated]
     dependencies:
       - target: kokogram
     settings:
@@ -43,6 +46,9 @@ targets:
         SWIFT_VERSION: "5.0"
         ARCHS: arm64
         TEST_TARGET_NAME: kokogram
+        OTHER_LDFLAGS: ["-lkokogram_ffi"]
+        LIBRARY_SEARCH_PATHS: ["$(SRCROOT)/lib"]
+        SWIFT_INCLUDE_PATHS: ["$(SRCROOT)/Generated"]
   kokogramTests:
     type: bundle.unit-test
     platform: iOS

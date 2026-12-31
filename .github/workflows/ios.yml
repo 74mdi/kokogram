@@ -66,12 +66,16 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           mkdir -p renders
-          find "$HOME/Library/Developer/CoreSimulator/Devices" -name 'waiting-row-*.png' -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
+          find "$HOME/Library/Developer/CoreSimulator/Devices" -name 'waiting-*.png' -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
           ls -l renders || true
-          if ! ls renders/waiting-row-*.png >/dev/null 2>&1; then
-            echo "no waiting-row frame was written; the UI test's own output above says which step it could not take"
-            exit 1
-          fi
+          # Two frames, named individually: the row waiting, and the same words after the other person opened the app on a
+          # device. A green run with one picture is the thing this job exists to stop claiming.
+          for f in waiting-row waiting-done; do
+            if ! ls renders/$f-*.png >/dev/null 2>&1; then
+              echo "no $f frame was written; the UI test's own output above says which step it could not take"
+              exit 1
+            fi
+          done
           exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()

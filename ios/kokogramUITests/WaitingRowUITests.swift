@@ -111,15 +111,35 @@ final class WaitingRowUITests: XCTestCase {
         }
 
         // The picture, attached to the result and also written where the workflow can find it.
-        let shot = XCUIScreen.main.screenshot()
-        let attachment = XCTAttachment(screenshot: shot)
-        attachment.name = "waiting-row-\(stamp)"
-        attachment.lifetime = .keepAlways
-        add(attachment)
         let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let out = dir.appendingPathComponent("waiting-row-\(stamp).png")
-        try shot.pngRepresentation.write(to: out)
-        print("WAITING_ROW_FRAME \(out.path)")
+        func frame(_ name: String) throws {
+            let shot = XCUIScreen.main.screenshot()
+            let attachment = XCTAttachment(screenshot: shot)
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            let out = dir.appendingPathComponent("\(name).png")
+            try shot.pngRepresentation.write(to: out)
+            print("FRAME \(out.path)")
+        }
+        try frame("waiting-row-\(stamp)")
+
+        // The other person opens Kokogram on a device of their own: a second core in this process signs in, which makes a
+        // device and publishes its keys. Nobody touches the phone the row is on from here, and the row has to go by
+        // itself - the same half the Android scene proves, and the reason the bindings are linked into this bundle.
+        step("sign the other person in on a device of their own") {
+            let second = try KokogramCore.open(dataDir: nil, persistToken: false)
+            try second.signIn(server: server, username: other, password: "password123", register: false, device: "second")
+        }
+        step("see the row go by itself") {
+            let still = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", reason)).firstMatch
+            let deadline = Date().addingTimeInterval(60)
+            while Date() < deadline && still.exists { usleep(500_000) }
+            XCTAssertFalse(still.exists, "the row still said it was waiting sixty seconds after the other person opened the app on a device")
+            XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists,
+                          "the words are not in the chat after the row went")
+        }
+        try frame("waiting-done-\(stamp)")
     }
 
     /// Puts an account on the server without a device: registering over HTTP makes no device, which is the whole point.
