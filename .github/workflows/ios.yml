@@ -32,7 +32,7 @@ jobs:
   # produced a frame it moves to the nightly. A render in the unit-test bundle is a render; this is the screenshot.
   waiting-row:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
