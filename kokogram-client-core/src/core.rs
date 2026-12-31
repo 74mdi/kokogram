@@ -1314,7 +1314,8 @@ impl Core {
         // Where the blocking high-water mark is kept, so a device can be asked how many threads its own use holds.
 
         let key = storage_key(data_dir)?;
-        let cache = Cache::open(&path).map_err(|e| CoreError::Internal(e.to_string()))?;
+        // The same key that protects the crypto state seals the outbox, so a copied database file opens neither.
+        let cache = Cache::open_with_key(&path, key).map_err(|e| CoreError::Internal(e.to_string()))?;
         let (events, _) = broadcast::channel(256);
         let (inbox, inbox_rx) = mpsc::unbounded_channel();
         let saved = match (cache.kv_get("server"), cache.kv_get("token"), cache.kv_get("username")) {

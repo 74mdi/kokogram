@@ -18,6 +18,9 @@ serde = { version = "1", features = ["derive"] }
 getrandom = "0.4"
 serde_json = "1"
 sha2 = "0.10"
+# The outbox is sealed with this before it reaches the disk: see docs/decisions.md, "The outbox holds message text
+# in the clear". Same primitive family as the ratchet's, and already in the lock file through vodozemac.
+chacha20poly1305 = "0.10"
 base64 = "0.22"
 # Accept common raster files from native pickers, then normalize them to PNG/JPEG before sealing.
 # SVG/AVIF/HEIC stay out of the native path: SVG is not a bounded raster input and the latter

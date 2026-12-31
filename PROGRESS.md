@@ -2651,3 +2651,16 @@ discard is a trailing swipe - deliberate enough that a waiting message is not lo
 reasons from `outboxWaiting`. Three XCTest cases pin the words and the three rules. Swift cannot be compiled on this
 machine: the iOS job compiles it and runs the tests on the simulator, so this is compile-and-test evidence from CI, not a
 frame and not a run on a phone.
+
+The outbox is sealed at rest, option 2 as decided. Every queued row's `payload` and its display copy `content` are sealed
+with XChaCha-style ChaCha20-Poly1305 under a subkey derived from the same storage key that protects the crypto state
+(SHA-256 over a domain string and the key), and the row is opened again on the way out in one place, so every reader gets
+the message and not the ciphertext. A row written by a build that stored it in the clear has no marker, is read as it is,
+and is re-sealed the first time the database is opened - losing a queued message to a migration would be worse than the
+plaintext row it replaced.
+
+Two tests, both of which failed first for the right reason. `a_queued_message_is_not_readable_in_the_database_file` failed
+on its first run because sealing only `payload` left the words readable in `content`, which is exactly the kind of gap a
+test catches and a reading of the code does not. `a_database_written_before_the_change_keeps_its_queued_messages` writes a
+database the way the old build did, asserts the file really does hold the text first, then opens it with a key and asserts
+the row is still there, still the same words, and no longer in the file. Core unit tests 69, e2e 10, all passing.

@@ -132,7 +132,11 @@ impl Picture {
     }
 }
 
-pub struct Cache(Mutex<Connection>);
+pub struct Cache(Mutex<Connection>, [u8; 32]);
+
+/// A queued payload is sealed before it reaches the disk. The marker says which rows are sealed, so a database written
+/// by a build that stored them in the clear still opens: those rows are read as they are and re-sealed on the way in.
+const SEALED: &str = "enc:v1:";
 
 fn row_msg(r: &rusqlite::Row) -> rusqlite::Result<Message> {
     Ok(Message {
@@ -159,6 +163,16 @@ pub fn fts_query(q: &str) -> Option<String> {
 
 impl Cache {
     pub fn open(path: &str) -> rusqlite::Result<Cache> {
+        // Its own key, thrown away with the process: a test or an in-memory cache gets the same sealing as a real one, so
+        // nothing is exercised on a path the shipped build does not take.
+        let mut key = [0u8; 32];
+        let _ = getrandom::fill(&mut key);
+        Self::open_with_key(path, key)
+    }
+
+    /// The same database, sealed with the key the caller keeps for its crypto state: a copied database file then opens
+    /// nothing, which is the guarantee `docs/crypto.md` describes and the outbox used to be the exception to.
+    pub fn open_with_key(path: &str, storage_key: [u8; 32]) -> rusqlite::Result<Cache> {
         // The queue holds message text in the clear until it is sealed for its devices, so the database is created
         // owner-only rather than with whatever the process's umask happens to be. The app's own data directory is already
         // 0700, but the file mode is the second lock and the only one that travels with the file: a copy, a backup, a
@@ -208,7 +222,83 @@ impl Cache {
         if !has_waiting {
             let _ = c.execute("ALTER TABLE outbox ADD COLUMN waiting TEXT", []);
         }
-        Ok(Cache(Mutex::new(c)))
+        let cache = Cache(Mutex::new(c), storage_key);
+        cache.reseal_payloads();
+        Ok(cache)
+    }
+
+    /// The subkey for the outbox, derived from the storage key so the two are never the same key twice.
+    fn payload_key(&self) -> [u8; 32] {
+        use sha2::{Digest, Sha256};
+        let mut h = Sha256::new();
+        h.update(b"kokogram outbox payload v1");
+        h.update(self.1);
+        h.finalize().into()
+    }
+
+    /// A queued payload as it goes to disk. Empty stays empty: a group-key row has no text to protect.
+    fn seal_payload(&self, plain: &str) -> String {
+        use base64::Engine as _;
+        if plain.is_empty() {
+            return String::new();
+        }
+        use chacha20poly1305::aead::{Aead, KeyInit};
+        let cipher = chacha20poly1305::ChaCha20Poly1305::new((&self.payload_key()).into());
+        let mut nonce = [0u8; 12];
+        if getrandom::fill(&mut nonce).is_err() {
+            // No randomness means no sealed payload; storing it in the clear would be the fault this exists to stop, so
+            // the row keeps a marker that reads back as empty rather than as text. The send then fails loudly in prepare().
+            eprintln!("kokogram: no randomness for the outbox payload nonce");
+            return String::new();
+        }
+        match cipher.encrypt((&nonce).into(), plain.as_bytes()) {
+            Ok(ct) => {
+                let mut all = nonce.to_vec();
+                all.extend_from_slice(&ct);
+                format!("{SEALED}{}", base64::engine::general_purpose::STANDARD.encode(all))
+            }
+            Err(_) => String::new(),
+        }
+    }
+
+    /// A payload read back. A row without the marker was written by a build that stored it in the clear: it is returned as
+    /// it is, which is what keeps an existing queue sendable across the change.
+    fn open_payload(&self, stored: &str) -> String {
+        use base64::Engine as _;
+        let Some(b64) = stored.strip_prefix(SEALED) else { return stored.to_string() };
+        let Ok(all) = base64::engine::general_purpose::STANDARD.decode(b64) else { return String::new() };
+        if all.len() < 13 {
+            return String::new();
+        }
+        use chacha20poly1305::aead::{Aead, KeyInit};
+        let cipher = chacha20poly1305::ChaCha20Poly1305::new((&self.payload_key()).into());
+        let (nonce, ct) = all.split_at(12);
+        match cipher.decrypt(nonce.into(), ct) {
+            Ok(pt) => String::from_utf8(pt).unwrap_or_default(),
+            Err(_) => {
+                // A database sealed under another key is not readable, and saying so is better than sending nothing at
+                // all with no explanation.
+                eprintln!("kokogram: a queued message could not be opened with this device's key");
+                String::new()
+            }
+        }
+    }
+
+    /// Seals every payload a previous build left in the clear, so the file stops holding message text after the first
+    /// open. A row that cannot be read stays as it was: losing a queued message to a migration is worse than a plaintext
+    /// row, and the read path still understands it.
+    fn reseal_payloads(&self) {
+        let c = self.c();
+        let rows: Vec<(String, String, String)> = match c.prepare("SELECT client_id,content,payload FROM outbox WHERE payload<>'' AND payload NOT LIKE 'enc:v1:%'") {
+            Ok(mut s) => s.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map(|it| it.flatten().collect()).unwrap_or_default(),
+            Err(_) => return,
+        };
+        for (client_id, content, plain) in rows {
+            let sealed = self.seal_payload(&plain);
+            if !sealed.is_empty() {
+                let _ = c.execute("UPDATE outbox SET payload=?, content=? WHERE client_id=?", params![sealed, self.seal_payload(&content), client_id]);
+            }
+        }
     }
 
     /// Takes the outbox away, for the test that a change which cannot be queued is not applied. A disk that cannot
@@ -373,7 +463,10 @@ impl Cache {
             // Columns named rather than positional: a column added since (the failed flag) would otherwise shift every
             // value by one and the insert would fail silently behind `OR IGNORE`.
             "INSERT OR IGNORE INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created) VALUES(?,?,?,?,?,?,NULL,strftime('%s','now'))",
-            params![o.client_id, o.chat_id, o.kind, o.content, o.reply_to, o.payload],
+            // The row keeps two copies of the words - `content` for the screen and `payload` for the send - and both go to
+            // disk sealed. Sealing only the payload left the message readable in the content column, which the frame of a
+            // test caught: the file still held the text.
+            params![o.client_id, o.chat_id, o.kind, self.seal_payload(&o.content), o.reply_to, self.seal_payload(&o.payload)],
         ) {
             Ok(_) => true,
             Err(e) => {
@@ -405,9 +498,11 @@ impl Cache {
     pub fn outbox_kind(&self, chat_id: i64, kind: &str) -> Vec<OutRow> {
         let c = self.c();
         let Ok(mut s) = c.prepare("SELECT client_id,chat_id,kind,content,reply_to,payload,prepared FROM outbox WHERE kind=?2 AND chat_id=?1 ORDER BY created, rowid") else { return vec![] };
-        s.query_map(rusqlite::params![chat_id, kind], |r| Ok(OutRow { client_id: r.get(0)?, chat_id: r.get(1)?, kind: r.get(2)?, content: r.get(3)?, reply_to: r.get(4)?, payload: r.get(5)?, prepared: r.get(6)? }))
+        let rows: Vec<OutRow> = s
+            .query_map(rusqlite::params![chat_id, kind], |r| Ok(OutRow { client_id: r.get(0)?, chat_id: r.get(1)?, kind: r.get(2)?, content: r.get(3)?, reply_to: r.get(4)?, payload: r.get(5)?, prepared: r.get(6)? }))
             .map(|it| it.flatten().collect())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        rows.into_iter().map(|mut o| { o.content = self.open_payload(&o.content); o.payload = self.open_payload(&o.payload); o }).collect()
     }
 
     pub fn outbox_remove(&self, client_id: &str) -> bool {
@@ -418,9 +513,16 @@ impl Cache {
         let c = self.c();
         let sql = format!("SELECT client_id,chat_id,kind,content,reply_to,payload,prepared FROM outbox {filter} ORDER BY created, rowid");
         let Ok(mut s) = c.prepare(&sql) else { return vec![] };
-        s.query_map([arg], |r| Ok(OutRow { client_id: r.get(0)?, chat_id: r.get(1)?, kind: r.get(2)?, content: r.get(3)?, reply_to: r.get(4)?, payload: r.get(5)?, prepared: r.get(6)? }))
+        let out: Vec<OutRow> = s
+            .query_map([arg], |r| {
+                let payload: String = r.get(5)?;
+                Ok(OutRow { client_id: r.get(0)?, chat_id: r.get(1)?, kind: r.get(2)?, content: r.get(3)?, reply_to: r.get(4)?, payload, prepared: r.get(6)? })
+            })
             .map(|it| it.flatten().collect())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        // Sealed on the way out, in one place, so every reader gets the payload rather than the ciphertext.
+        let out = out.into_iter().map(|mut o| { o.content = self.open_payload(&o.content); o.payload = self.open_payload(&o.payload); o }).collect();
+        out
     }
 
     /// Everything waiting to go out, oldest first.
@@ -435,9 +537,11 @@ impl Cache {
         let c = self.c();
         let Ok(mut s) = c.prepare("SELECT client_id,chat_id,content,reply_to,failed FROM outbox WHERE kind='msg' AND (?1 IS NULL OR chat_id=?1) ORDER BY created, rowid") else { return vec![] };
         let arg = chat;
-        s.query_map([&arg as &dyn rusqlite::ToSql], |r| Ok(OutboxItem { client_id: r.get(0)?, chat_id: r.get(1)?, content: r.get(2)?, reply_to: r.get(3)?, failed: r.get::<_, i64>(4)? != 0 }))
+        let rows: Vec<OutboxItem> = s
+            .query_map([&arg as &dyn rusqlite::ToSql], |r| Ok(OutboxItem { client_id: r.get(0)?, chat_id: r.get(1)?, content: r.get(2)?, reply_to: r.get(3)?, failed: r.get::<_, i64>(4)? != 0 }))
             .map(|it| it.flatten().collect())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        rows.into_iter().map(|mut o| { o.content = self.open_payload(&o.content); o }).collect()
     }
 
     /// Says why a row is waiting for something that is not the network. The row stays queued and the flush keeps trying
@@ -565,6 +669,65 @@ impl Cache {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn queued(client_id: &str, text: &str) -> OutRow {
+        OutRow { client_id: client_id.into(), chat_id: 1, kind: "msg".into(), content: text.into(), reply_to: None, payload: format!("{{\"id\":\"{client_id}\",\"text\":\"{text}\"}}"), prepared: None }
+    }
+
+    fn holds(bytes: &[u8], needle: &[u8]) -> bool {
+        bytes.windows(needle.len()).any(|w| w == needle)
+    }
+
+    #[test]
+    fn a_queued_message_is_not_readable_in_the_database_file() {
+        let dir = std::env::temp_dir().join(format!("koko-seal-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cache.db");
+        let path = path.to_str().unwrap();
+        let _ = std::fs::remove_file(path);
+        {
+            let c = Cache::open_with_key(path, [7u8; 32]).unwrap();
+            assert!(c.outbox_add(&queued("m1", "the words nobody should read")));
+            // What a reader gets is the payload itself, not the ciphertext: the seal is the disk's business.
+            let back = c.outbox_get("m1").unwrap().payload;
+            assert!(back.contains("the words nobody should read"), "a queued payload reads back as it went in: {back}");
+            let _ = c.c().execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
+        }
+        let bytes = std::fs::read(path).unwrap();
+        assert!(!holds(&bytes, b"nobody should read"), "the database file must not hold the text of a message that has not been sent");
+        // And a fresh open with the same key still has it, so the seal is not a way to lose the queue.
+        let again = Cache::open_with_key(path, [7u8; 32]).unwrap();
+        assert!(again.outbox_get("m1").unwrap().payload.contains("the words nobody should read"), "a queued message survives a restart");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_database_written_before_the_change_keeps_its_queued_messages() {
+        let dir = std::env::temp_dir().join(format!("koko-migrate-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cache.db");
+        let path = path.to_str().unwrap();
+        let _ = std::fs::remove_file(path);
+        // What the build before this one left behind: the payload in the clear, in a database with the same schema.
+        {
+            let c = Cache::open(path).unwrap();
+            c.c().execute(
+                "INSERT INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created) VALUES('old','1','msg','the old words',NULL,'{\"text\":\"the old words\"}',NULL,1)",
+                [],
+            ).unwrap();
+            let _ = c.c().execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
+        }
+        assert!(holds(&std::fs::read(path).unwrap(), b"the old words"), "the fixture has to start as the old build left it, or this proves nothing");
+        // Opening it with a key seals what was there, and the message is still the same message.
+        let c = Cache::open_with_key(path, [9u8; 32]).unwrap();
+        let row = c.outbox_get("old").expect("a queued message written by the old build must still be there");
+        assert!(row.payload.contains("the old words"), "and it has to be the same words, or it cannot be sent: {}", row.payload);
+        assert_eq!(row.content, "the old words");
+        let _ = c.c().execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
+        drop(c);
+        assert!(!holds(&std::fs::read(path).unwrap(), b"the old words"), "after the first open the file no longer holds it either");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn the_database_is_owner_only_because_the_queue_holds_plain_text() {
