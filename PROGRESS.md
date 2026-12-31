@@ -2568,3 +2568,17 @@ fault in one picture - the row claims to be on its way and the words are still i
 
 0.12.52 is published and is not being delivered on its own: it carries the row work but still quotes the server in the
 banner, and 0.12.53 carries both, so one release goes out tonight instead of two about the same surface.
+
+Correction, from a frame rather than from the log. Since 511c101 this file has said a message to someone with no device
+"stays in the outbox, not marked failed". It does not. `prepare()` returns `Prep::Fail` for that case, `fail_outbox` marks
+the row failed and emits `SendFailed`, so on the released 0.12.53 the row reads "not sent  try again" and the banner says
+"Message not sent: alice has no device that can receive encrypted messages yet" (`/tmp/desk-nodev/nodev-1-refused.png`,
+released AppImage sha256 `2bf9c06b37b52a9a2b9ffbbb701ce7e7ef32b93b915ac90507f959cb369f8ddc`, core log
+"flush step=prepare_failed id=18f63d9f233cb0d8-0 kind=msg reason=alice has no device that can receive encrypted messages
+yet"). The retry on that row cannot work. I inferred the state from the log line instead of reading the code that follows
+it.
+
+The fix is a third state, not a sentence: `Prep::Wait(reason)` for the no-device case, a row that stays queued and says
+"waiting for alice" with "this will go when alice opens Kokogram on a device" under it in the quiet colour and no button,
+a wait that resolves when a device appears, and an explicit failure if it can never resolve. Before it counts: the chat
+list preview and the unread badges must not count a waiting row as delivered, checked on frames.
