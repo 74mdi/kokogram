@@ -1525,3 +1525,18 @@ The web job is a workflow of its own now, called by ci.yml on every push and by 
 results in its condition rather than only listing them under `needs`: it runs under `always()`, and a job that runs under
 `always()` with a `needs` list runs whether or not those jobs passed. A gate that looks like one and is not is worse than
 no gate, because it stops anyone from looking.
+
+## A notice is marked told only once it is on screen
+
+Both iOS notices - the unsealed-queue line and the other-device line - marked the account told before asking the screen to
+show them. `warn` drops the alert when something is already presented (a permission prompt, another notice), so a device
+opened at the wrong moment was marked told and never told: the one chance the line gets, spent on nothing. The failure is
+silent by construction, which is why it survived until the drawing path was read line by line.
+
+The rule: the thing that records "this person has been told" is called only with the answer to "was it actually shown".
+`warn` returns that answer, and both notices mark told on `true`. The same shape is worth checking anywhere a marker is
+written before the effect it stands for - the marker is what makes the effect happen exactly once, so writing it early
+turns a retryable failure into a permanent silence.
+
+The shared presentation path takes the title from its caller rather than imposing one: "another device" says what the
+alert is about before the body is read, and sharing the guard must not cost that.
