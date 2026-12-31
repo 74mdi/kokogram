@@ -32,6 +32,8 @@ function deviceName(): string {
 }
 
 class Store {
+  /** The sentence a state fetch that never came back leaves on screen. Cleared by the next one that does. */
+  static readonly STATE_UNREACHABLE = "Can't reach the server.";
   base = $state('');
   ready = $state(false);
   /** Another tab of this browser owns the keys and the socket. This tab waits for it to close. */
@@ -295,7 +297,12 @@ class Store {
         if (e.state === 'online') this.error = '';
         this.presenceTick++;
         break;
+      case 'state-failed':
+        this.error = e.message;
+        break;
       case 'state':
+        // A state that arrives clears the line about one that did not, and nothing else.
+        if (this.error === Store.STATE_UNREACHABLE) this.error = '';
         this.syncState();
         await this.refreshUnread();
         this.avatars = await this.engine!.avatars();

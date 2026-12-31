@@ -34,7 +34,8 @@ export type EngineEvent =
   | { t: 'key-changed'; user: string }
   | { t: 'decrypt-failed'; user: string }
   | { t: 'send-failed'; client_id: string; chat: number; message: string }
-  | { t: 'signed-out'; reason: string };
+  | { t: 'signed-out'; reason: string }
+  | { t: 'state-failed'; message: string };
 
 interface Saved {
   username: string;
@@ -278,6 +279,9 @@ export class Engine {
       this.emit({ t: 'state' });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) await this.signedOut('Your session ended. Sign in again.');
+      // A state that could not be fetched is not a state that is empty: the app goes on showing what it cached, so it has
+      // to say the answer never came rather than looking like a working app with an old list.
+      else this.emit({ t: 'state-failed', message: e instanceof ApiError ? e.message : 'Something went wrong. Try again.' });
       return;
     }
     await this.syncAvatar();

@@ -2820,3 +2820,16 @@ labelled "not compiled locally" when it could have been compiled and tested in a
 toolchain is missing.
 
 The iOS side has no such escape: no Xcode, so Swift is compiled for the first time by the `ios.yml` tests job.
+
+## What cannot be run in this sandbox, and why
+
+`npm run build` and `npm run check` both start with `npm run crypto`, which runs `cargo` and then `wasm-bindgen`. `cargo`
+works once `$HOME/.cargo/bin` is first on `PATH`; `wasm-bindgen` does not exist for this user at all, and the only copy is
+under `/root/.cargo/bin`, which is unreadable here (the same reason a bare `cargo` gives EACCES: `/root/.cargo/bin` comes
+before `/usr/bin` in the default `PATH`). So neither the full build nor `svelte-check` runs locally.
+
+What does run locally: `npx vite build` (skips the crypto step and uses the committed wasm artifact), `npx vitest run`, and
+the Android gradle tests with `JAVA_HOME=~/jdk17 ANDROID_HOME=~/android-sdk`. CI's web job runs the full `npm run check`
+and the build on every push, so the type check is covered there and not here. A green CI is not a full type check of the
+other clients: the Swift is compiled by `ios.yml` and the Kotlin by the android-tests job, and nothing type-checks the
+Rust-to-Swift or Rust-to-Kotlin bindings beyond those compiles.

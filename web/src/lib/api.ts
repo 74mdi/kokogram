@@ -46,6 +46,14 @@ export interface DeviceInfo {
   current: boolean;
 }
 
+/**
+ * How long one request may stay unanswered. Measured before this existed: with `/api/state` held open and never answered,
+ * the page showed the cached chat list for 45 s and said nothing at all - no error, no spinner, no line - so a stalled
+ * fetch and a working app looked the same. A bound turns that into the sentence the app already has for a server it
+ * cannot reach.
+ */
+export const REQUEST_LIMIT_MS = 30_000;
+
 export class Api {
   constructor(public base: string, public token: string | null = null) {}
 
@@ -54,10 +62,16 @@ export class Api {
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (this.token) headers.authorization = 'Bearer ' + this.token;
     let res: Response;
+    // A request that hangs is not a request that finishes late: without this the promise can stand for ever and the app
+    // keeps showing whatever it had cached, with nothing on screen saying the answer never came.
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), REQUEST_LIMIT_MS);
     try {
-      res = await fetch(this.base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      res = await fetch(this.base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl.signal });
     } catch {
       throw new ApiError(0, "Can't reach the server.");
+    } finally {
+      clearTimeout(timer);
     }
     const text = await res.text();
     let json: unknown = null;
