@@ -2362,3 +2362,19 @@ The web now says the same thing as the row: "message deleted, still going out" w
 client with the server killed and the page reloaded: the sidebar under "Note to self" reads "message deleted, still going
 ..." with the row reading "message deleted  still going out" (/tmp/webprev50-3-delete-failed.png). `npm run check` 0
 errors and 0 warnings, web suite 22 files / 93 tests.
+
+The list-drawing pass, first half: where does a client drop a row instead of drawing a state, and is that because there
+is nothing to say or because nobody wrote the state?
+
+- A deleted message: drawn on all four (web Row.svelte, desktop `message_row`, Android `DeletedBody`, iOS
+  `ChatViewController`), and now with the queued state where it applies.
+- The chat list preview: drawn on all four, now with the queued state. The web's was the one that dropped it entirely.
+- A message still in the outbox - a message you sent that has not gone out yet: the web draws it (`{#each store.pending}`),
+  the desktop draws it ("sending"), Android draws it (`items(m.pending.asReversed())`). **iOS does not draw it at all**:
+  there is no `outbox(` call anywhere in the iOS sources, so a message queued while the server is unreachable vanishes
+  from the composer and appears nowhere until it finally sends. That is the same shape as the sidebar preview - the row
+  is dropped rather than drawn as a state - and it is worse, because the words are the person's own and they have just
+  watched them disappear. Next item: draw the outbox on iOS as rows saying "sending", and the refused ones as a state with
+  the reason and a way to try again, the same as Android's "not sent - tap to try again". It needs a built app to place,
+  like the notice, but unlike the notice it is a missing row rather than a missing sentence, so the shape is already
+  settled by the other three clients.
