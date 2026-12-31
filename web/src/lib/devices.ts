@@ -22,3 +22,20 @@ export function deviceNoticeWanted(others: Device[], alreadyTold: boolean): bool
 
 export const DEVICE_NOTICE =
   'Another device is signed in to this account. Messages sent to that device are not copied here, so if you no longer have it, some of them may never reach you.';
+
+/**
+ * What a client says when it cannot confirm its queue is sealed at rest. The same words as the desktop, Android and iOS
+ * clients; silence when the queue is sealed is the correct signal, and it is what keeps the line meaningful.
+ */
+export const QUEUE_SEAL_NOTICE =
+  'Kokogram could not seal the messages this device has not sent yet, so they are readable in its files. Sending or discarding them and opening the app again clears this.';
+
+/** Where the "you have been told" mark for that line lives, per account, so one account does not silence another. */
+export function queueNoticeKey(username: string): string {
+  return `kokogram.queue-notice:${username}`;
+}
+
+/** Said once per account, and only in the state it is about. */
+export function queueNoticeWanted(sealed: boolean, alreadyTold: boolean): boolean {
+  return !sealed && !alreadyTold;
+}

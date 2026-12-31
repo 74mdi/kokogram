@@ -7,7 +7,7 @@ import type { Msg, OutRow, Store } from './idb';
 import type { AppState, InEnvelope, OutEnvelope, ServerMsg } from './protocol';
 import { AVATAR_MAX_BYTES, AVATAR_SIDE, IMAGE_TEXT, MESSAGE_MAX_BYTES } from './rules';
 import { sealingKey } from './keystore';
-import { openRow, queueKey, resealQueue, sealRow } from './queue';
+import { openRow, plainRow, queueKey, resealQueue, sealRow } from './queue';
 import { cleanPhrase, newPhrase, verifier } from './recovery';
 
 /** One-time prekeys uploaded per batch, and the level below which the device tops them up. */
@@ -480,9 +480,16 @@ export class Engine {
     else await this.db.kvDel('queue-sealed');
   }
 
-  /** Whether every queued row this browser holds is sealed. False is the state the composer's notice speaks to. */
+  /**
+   * Whether this browser's queue is sealed at rest. The same test the core runs on its own file: the record written when
+   * a scan found nothing in the clear is still there, and a scan taken now still finds nothing in the clear. The record
+   * alone would be a claim about a scan that may have looked at no rows at all, and a scan alone could be reading a
+   * database the record was never written for.
+   */
   async queueSealed(): Promise<boolean> {
-    return (await this.db.kvGet<string>('queue-sealed')) === '1';
+    const recorded = (await this.db.kvGet<string>('queue-sealed')) === '1';
+    const rows = await this.db.outboxAll();
+    return recorded && rows.every((row) => !plainRow(row));
   }
 
   /** The usernames in a group chat, you included, or null for any other chat. */

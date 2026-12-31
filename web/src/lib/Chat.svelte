@@ -224,6 +224,12 @@
         <button class="mini" onclick={() => store.dismissDeviceNotice()}>Got it</button>
       </div>
     {/if}
+    {#if store.queueNotice}
+      <div class="announce" role="status">
+        <p>{store.queueNotice}</p>
+        <button class="mini" onclick={() => store.dismissQueueNotice()}>Got it</button>
+      </div>
+    {/if}
     {#if store.notice}
       <div class="announce" role="status">
         <p>{store.notice}</p>
