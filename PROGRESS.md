@@ -2559,3 +2559,12 @@ The published 0.12.52 asset was driven end to end: `/tmp/desk-52`, marker `rel52
 released asset, `rel52-2-retry-refused.png` a retry refused again, `rel52-4-retry-sent.png` the message stored with a time,
 the field empty and the banner gone. Its banner reads "Message not sent: the server refused this message", which is the
 server's own sentence - the fault this commit fixes, so it ships in 0.12.53, not in the tag already pushed.
+
+The pair is shot with the build named inside the frame from now on: the drive's message text is "refused on <version>", so
+the row itself says which binary drew it and no two runs can produce the same pixels. The 0.12.51 side is already shot
+that way (`/tmp/pair51/rel51-1-refused.png`, released AppImage sha256
+`ff15c55b42d31e6c5b07b2791482f5d8cd4bf225818935b42ead407b459cea84`): it reads "refused on 0.12.51  sending", which is the
+fault in one picture - the row claims to be on its way and the words are still in the field.
+
+0.12.52 is published and is not being delivered on its own: it carries the row work but still quotes the server in the
+banner, and 0.12.53 carries both, so one release goes out tonight instead of two about the same surface.

@@ -1,3 +1,27 @@
+Kokogram 0.12.53 says a message the server refused in the app's own words, not the server's.
+
+What is new:
+
+- 0.12.52 drew a refused message as a message that did not go: the words on their own line, "not sent" and "try again"
+  under them, one copy of the message, and the reason above the field where the typing happens. The reason was still
+  whatever the server had said, pasted into "Message not sent: ..." - and a database rejection would have put a SQLite
+  constraint name on the screen.
+- The banner now says what happened in words the app owns: "the server would not take this message", "you cannot send to
+  this chat", "this chat is gone", "the server could not store the message", and for a message too large to send to every
+  device, that. Anything the app does not recognise gets the plain sentence. The server's own text stays in the log.
+- The mapping is in the core, so every client inherits it: the same refusal reads the same way on the desktop, on Android
+  and on iOS instead of each client inventing a sentence.
+
+What was and was not run:
+
+- Pinned by a test that hands an unrecognised code a made-up server error and checks that neither the code nor the text
+  reaches what a person would see. Core unit tests 66 pass.
+- Photographed on released assets, each naming its own build in the message it sends: 0.12.51 draws the refused message
+  as a row saying "sending" with the words still in the field, and 0.12.53 draws it as "not sent" with "try again" under
+  it, the field empty, and the banner in the app's words.
+- Not run: iOS on a phone. Not run: iOS sign-in anywhere. No follow feature exists in any client, so an accepted follow
+  against a live server has not been tried.
+
 Kokogram 0.12.52 draws a message the server refused as a message that did not go, and keeps one copy of it.
 
 What is new:
