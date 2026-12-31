@@ -138,6 +138,11 @@ assert.equal(na, nb);
 // A reload keeps the keys and the history: Bob can still decrypt a new message.
 await pb.reload();
 await wait(pb, '.shell');
+// The queue-seal line says nothing when the queue is sealed, and that silence is the half a browser can be in: the store
+// seals as it writes, so the state the line is for cannot be reached here without staging a failure. This asserts the
+// half that is real - a normal session says nothing - so a line that was always on would fail here.
+const queueLines = await pb.evaluate(() => [...document.querySelectorAll('nav.chans .announce p')].filter((e) => e.textContent.includes('could not seal the messages')).length);
+assert.equal(queueLines, 0, 'a sealed queue must say nothing about sealing');
 await pa.fill('#msg', 'after your reload');
 await pa.press('#msg', 'Enter');
 await pb.click(`.chan:has-text("${alice}")`);
