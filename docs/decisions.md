@@ -1545,3 +1545,15 @@ The other clients did not have this defect, and the reason is worth keeping: on 
 (`notice`) that the screen draws whenever it is up, and on the desktop it is `queue_notice` drawn on the next frame, so
 neither can lose it to a presentation conflict. iOS shows a one-shot alert, which is the only one of the three that can be
 dropped - which is why the marker rule matters there and not there only.
+
+## Read the project's own notes before forming a cause
+
+A CI job ended "cancelled" with no steps, and the cause I gave it - its own 45-minute timeout - was wrong. The job's
+annotation said "The job was not acquired by Runner of type hosted even after multiple attempts", and PROGRESS.md already
+had a section called "Why the iOS job keeps being refused" that described exactly this, three refusals in an earlier
+stretch, with the conclusion: it is contention for this account's single macOS allowance, and the answer is to ask again
+at a different minute.
+
+A note that exists and is not read is worse than no note, because it makes a written answer look unknowable. When a failure
+looks familiar, the first search is this repository's own words - PROGRESS.md, docs/decisions.md, the workflow comments -
+and only then the logs.
