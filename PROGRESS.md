@@ -2864,3 +2864,14 @@ queue is known to be moving, and the queue position is worth watching from the r
 
 What is proven: the Swift compiles and the unit tests pass (ios run 52989477775 on ac8ac07, and the `tests` job of
 53000091837 on 9ac7804). What is not: any frame from the simulator, so the three iOS fixes still have no picture.
+
+## The scene is parked until tomorrow
+
+Four refusals on 31 December, the last two being the push runs on 3c9731f (16:56) and 8cde667 (16:59): both `tests` jobs
+spent their acquire window queued and came back cancelled with "The job was not acquired by Runner of type hosted even
+after multiple attempts". Watching those two was the quiet-window check - they never acquired, so a dispatch at that moment
+would have been a fifth refusal rather than an attempt.
+
+So: no scene tonight, no fifth dispatch, and 0.12.59 stays uncut. What is proven is compilation and unit tests on both
+ac8ac07 and 9ac7804; what is missing is a frame. Tomorrow the attempt goes in when the run list shows a `tests` job
+actually acquiring, not on a clock.
