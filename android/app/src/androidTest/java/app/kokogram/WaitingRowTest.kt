@@ -83,6 +83,12 @@ class WaitingRowTest {
         registerOnly(server, other)
         model.startChat(other)
         rule.waitUntil(20_000) { model.chatId != null }
+        // On a phone the chat list is what is on screen, so the new chat has to be opened by its row before there is a
+        // composer to type into. Without this the test typed into whatever field was showing and then waited forty
+        // seconds for a row that was never drawn - the emulator said so at "waiting", not at the send.
+        rule.waitUntil(20_000) { rule.onAllNodesWithText(other).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodesWithText(other)[0].performClick()
+        rule.waitUntil(20_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
 
         val text = "waiting on $stamp"
         rule.onNode(hasSetTextAction()).performTextInput(text)
