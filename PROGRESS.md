@@ -2378,3 +2378,22 @@ is nothing to say or because nobody wrote the state?
   the reason and a way to try again, the same as Android's "not sent - tap to try again". It needs a built app to place,
   like the notice, but unlike the notice it is a missing row rather than a missing sentence, so the shape is already
   settled by the other three clients.
+
+iOS now draws the outbox. A message still on its way is a row of its own - the person's own words under their name with
+"sending" in the state line - and a refused one says "not sent, tap to try again" in the danger colour, the same words as
+Android, and tapping it calls `retrySend(clientId:)`. The rows come from `core.outbox(chatId:)`, read before the table is
+reloaded because both the row count and the scroll depend on how many are queued, and the last row is the newest queued
+message so it is not left below the fold. Compile-only until a macOS run says otherwise; batched with the rest of the iOS
+work in this pass rather than pushed and waited on alone.
+
+The second half of the list-drawing pass, all four clients:
+
+- An empty chat: blank everywhere, and that is the agreed state rather than a missing one - the composer is the next
+  thing on the screen, so there is nothing to say that the screen does not already say.
+- A search with no results against a search that failed: the web and the desktop already separate them (0.12.49). Android
+  and iOS have no results line at all - iOS filters the message list and shows it empty - so neither makes a claim it
+  cannot support. No change.
+- A group whose member list could not be read: the web and the desktop show the failure in the panel. Android and iOS do
+  not swallow anything on that path (the `try?` sweep found four sites on iOS and none of them is this one). No change.
+- The archived list: drawn as a flag on the row and a filter on the list, on every client that has archives. No dropped
+  row.

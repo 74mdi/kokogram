@@ -18,6 +18,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private var heldTimer: Timer?
     /// Newest message id of yours the other person has read in this chat, nil when they have read none.
     private var peerRead: Int64?
+    /// The messages of this chat still waiting in the outbox, oldest first. They are drawn as rows of their own: a
+    /// message that leaves the composer and appears nowhere until it sends is the person's own words vanishing.
+    private var pending: [FfiOutboxItem] = []
     /// The messages in this chat whose delete has not gone out yet. The row says "still going out" beside "message
     /// deleted" for these: the other devices still show the message until the queue drains. The answer is the core's,
     /// asked again on every reload, so the line clears when the queue drains rather than on a timer.
@@ -241,11 +244,16 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         guard let core = Core.shared.core else { return }
         if let q = query { messages = core.search(query: q, chatId: chatId, limit: 100).reversed() }
         else { messages = core.cached(chatId: chatId, before: nil, limit: 100).reversed() }
+        // Read before the table is reloaded: the row count and the scroll both depend on how many are still queued.
+        pending = core.outbox(chatId: chatId)
+        pendingDeletes = Set(core.pendingDeletes(chatId: chatId))
         table.reloadData()
-        if !messages.isEmpty { table.scrollToRow(at: IndexPath(row: messages.count - 1, section: 0), at: .bottom, animated: false) }
+        // The last row is the newest queued message when there is one: a message still on its way is the one the person
+        // just sent, and scrolling to the last delivered message would leave it below the fold.
+        let rows = messages.count + pending.count
+        if rows > 0 { table.scrollToRow(at: IndexPath(row: rows - 1, section: 0), at: .bottom, animated: false) }
         core.markRead(chatId: chatId)
         peerRead = core.peerRead(chatId: chatId)
-        pendingDeletes = Set(core.pendingDeletes(chatId: chatId))
         refreshBlock()
     }
 
@@ -293,9 +301,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         return stack
     }
 
-    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { messages.count }
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { messages.count + pending.count }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        if indexPath.row >= messages.count { return pendingCell(pending[indexPath.row - messages.count]) }
         let m = messages[indexPath.row]
         let cell = MessageCell()
         let p = Theme.palette
@@ -353,7 +362,28 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         return cell
     }
 
+    /// A message this phone is still holding: "sending" while it is on its way, and "not sent, tap to try again" when the
+    /// server refused it - the same words as Android. Only the second is a control.
+    private func pendingCell(_ p: FfiOutboxItem) -> UITableViewCell {
+        let pal = Theme.palette
+        let cell = MessageCell()
+        cell.backgroundColor = pal.bg
+        cell.author.text = Core.shared.core?.state()?.username
+        cell.author.textColor = pal.ink2
+        cell.body.text = p.content
+        cell.body.textColor = pal.ink2
+        cell.showState(p.failed ? "not sent, tap to try again" : "sending", color: p.failed ? pal.danger : pal.ink3)
+        cell.selectionStyle = .none
+        return cell
+    }
+
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        if indexPath.row >= messages.count {
+            let p = pending[indexPath.row - messages.count]
+            tableView.deselectRow(at: indexPath, animated: false)
+            if p.failed, Core.shared.core?.retrySend(clientId: p.clientId) == true { reload() }
+            return
+        }
         let m = messages[indexPath.row]
         guard !m.deleted else { return }
         guard let cell = tableView.cellForRow(at: indexPath) as? MessageCell else { return }
@@ -512,6 +542,13 @@ final class MessageCell: UITableViewCell {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// The line under a message that is not a message yet: "sending", or the refusal.
+    func showState(_ text: String, color: UIColor) {
+        read.text = text
+        read.textColor = color
+        read.isHidden = false
+    }
 
     func showQuote(_ text: String, background: UIColor, color: UIColor, onTap: @escaping () -> Void) {
         quoteLabel.text = text
