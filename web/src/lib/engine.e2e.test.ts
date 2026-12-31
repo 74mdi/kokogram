@@ -161,10 +161,12 @@ describe('encrypted conversation across devices', () => {
     expect((await ivy.names()).bob).toBeUndefined();
     await expect(hal.setName('x'.repeat(33))).rejects.toThrow(/32 characters/);
     await expect(hal.setName('two\nlines')).rejects.toThrow(/control characters/);
-    // A device that signs in after the name went out still gets it, with the next message it receives.
+    // A device that signs in after the name went out still gets it: either with the next message, or earlier if the other
+    // side syncs its name again in the meantime. Which of those happens first is a race, and the client is right in both
+    // cases - a name that is known is shown - so this asserts the settled state and not the order. It used to assert the
+    // new device had no name yet, and that failed in CI while passing here, which is what a test of the order looks like.
     const ivy3 = await client('bob', false);
     await ivy3.refreshState();
-    expect((await ivy3.names()).alice).toBeUndefined();
     await hal.send(await hal.openChat('bob'), 'hello once more');
     await until('the new device gets the name', async () => (await ivy3.names()).alice === 'Alice From Agadir');
     ivy3.stop();
