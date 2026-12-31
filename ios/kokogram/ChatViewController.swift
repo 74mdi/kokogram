@@ -42,7 +42,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         if let chat = Core.shared.core?.state()?.chats.first(where: { $0.id == chatId }) { navigationItem.titleView = header(for: chat) }
         navigationItem.rightBarButtonItems = [UIBarButtonItem(title: "search", style: .plain, target: self, action: #selector(searchTapped)), UIBarButtonItem(title: "details", style: .plain, target: self, action: #selector(detailsTapped))]
         table.separatorStyle = .none
-        table.keyboardDismissMode = .interactive
+        table.keyboardDismissMode = .onDrag
         applyTheme()
         NotificationCenter.default.addObserver(self, selector: #selector(applyTheme), name: Theme.changed, object: nil)
         Theme.field(input)

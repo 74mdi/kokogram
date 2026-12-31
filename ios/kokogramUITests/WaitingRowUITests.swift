@@ -118,9 +118,11 @@ final class WaitingRowUITests: XCTestCase {
         }
 
         // The keyboard goes before the picture: it takes a third of the frame, and the row is what the frame is for. The
-        // chat table dismisses it on a drag (`keyboardDismissMode` is `.interactive`), so this is the app's own gesture and
-        // not a test-only way out. Three tries, then the frame is taken anyway - a photograph with the keyboard in it costs
-        // nothing, and a gate here would cost a run.
+        // chat table dismisses it on a drag (`keyboardDismissMode` is `.onDrag`), so this is the app's own gesture and not
+        // a test-only way out. It was `.interactive` and the three drags below left the keyboard up in two frames: an
+        // interactive dismissal only follows a drag it recognises as a dismissal, and a swipe the table treats as a scroll
+        // is not one. Three tries, then the frame is taken anyway - a photograph with the keyboard in it costs nothing,
+        // and a gate here would cost a run.
         for _ in 0..<3 where app.keyboards.firstMatch.exists {
             app.tables.firstMatch.swipeDown()
         }
