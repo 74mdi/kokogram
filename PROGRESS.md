@@ -2440,3 +2440,17 @@ Proving the guards bite, by breaking each rule on purpose and watching the test 
 A grep of main's history for "TEMPORARY" finds one commit from 2026-12-28, `af06335`, which stubbed the Android sheet's
 header out to find what was eating a tap. It was reverted two commits later (`ec475d9`, "header restored"), and the file
 has no stub in it now - checked, not assumed, because a deliberate break in history is only harmless if the tree is clean.
+
+The desktop's outbox row, the last of the three answers to "did my message go". Every row in the outbox was drawn as
+"sending", including a message the server had refused - a claim that it was on its way when nothing was on its way
+anywhere. Android and iOS have said "not sent, tap to try again" for a refused message for a while; the desktop said
+"sending" and offered nothing to do about it.
+
+Now `outbox_state(failed)` decides the words: "sending" for a message on its way, "not sent, tap to try again" in the
+danger colour for a refused one, and a refused row is a control - `Msg::RetrySend` puts it back in the queue through
+`core.retry_send`, and a click that finds nothing refused says so rather than doing nothing. `a_refused_message_says_so_and_is_not_drawn_as_sending`
+pins the rule and was proved to bite: with `outbox_state` returning "sending" for both cases the test went red, reverted,
+51 desktop tests green.
+
+Not yet driven: a frame of the refused row needs the server to actually refuse a message, which is next - the states are
+covered by the rule and its test, but nobody has photographed this one on a binary.

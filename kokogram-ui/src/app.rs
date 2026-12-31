@@ -414,6 +414,9 @@ enum Msg {
     Reply(i64),
     Edit(i64),
     Delete(i64),
+    /// Puts a message the server refused back in the queue. The row that offers it is the only control a refused message
+    /// has, so this is the click that retries it.
+    RetrySend(String),
     CommitDelete(i64),
     /// Pin, mute or archive the open chat: 0, 1, 2.
     Flag(u8),
@@ -663,6 +666,16 @@ fn action_refusal(what: &str, e: &CoreError) -> String {
 /// Whether the composer's words were taken. The field is cleared only for `true`, so a send or an edit the core refused
 /// leaves the words where the person can try again, with the reason beside them. Its own function so a test can pin the
 /// rule without a core or a window.
+/// What a row in the outbox says. "sending" is a claim that it is on its way; a message the server refused is not on its
+/// way anywhere, so it says so and becomes a control. Same words as Android and iOS.
+fn outbox_state(failed: bool) -> &'static str {
+    if failed {
+        "not sent, tap to try again"
+    } else {
+        "sending"
+    }
+}
+
 fn draft_taken<T>(res: &Result<T, CoreError>) -> bool {
     res.is_ok()
 }
@@ -1541,6 +1554,12 @@ impl App {
                     self.editing = Some(id);
                     self.reply = None;
                     self.selected_msg = None;
+                }
+            }
+            Msg::RetrySend(client_id) => {
+                if !self.core.retry_send(&client_id) {
+                    // Nothing was refused to retry: say so rather than leaving the click doing nothing.
+                    self.send_error = Some("that message is no longer waiting to be sent".into());
                 }
             }
             Msg::Delete(id) => {
@@ -2942,14 +2961,22 @@ impl App {
             list = list.push(self.message_row(m));
         }
         for o in self.core.outbox(Some(ch)) {
-            // A row that has not been acked yet says so: dim words alone look like a message that went.
+            // A row that has not been acked yet says so: dim words alone look like a message that went. A row the server
+            // refused is not still on its way - it says "not sent, tap to try again", the same words Android and iOS use,
+            // and it is a control, because a refused message is the one thing here the person can do something about.
             let line = row![
                 text(o.content.clone()).size(TEXT_BASE).color(p.ink2),
-                text("sending").size(TEXT_XS).color(p.ink2),
+                text(outbox_state(o.failed)).size(TEXT_XS).color(if o.failed { p.danger } else { p.ink2 }),
             ]
             .spacing(SPACE_2)
             .align_y(iced::Center);
-            list = list.push(container(line).padding([2.0, SPACE_3 + if phone { 0.0 } else { self.gutter() }]));
+            let padded = container(line).padding([2.0, SPACE_3 + if phone { 0.0 } else { self.gutter() }]);
+            if o.failed {
+                let retry = o.client_id.clone();
+                list = list.push(button(padded).on_press(Msg::RetrySend(retry)).padding(0).width(Fill).style(move |_, st| btn_style(p, false, false, r_row(), st)));
+            } else {
+                list = list.push(padded);
+            }
         }
         let scroll = scrollable(list).id(MSG_LIST).anchor_bottom().on_scroll(|v| Msg::Scrolled(v.absolute_offset().y)).height(Fill);
         let typing = self.typing.iter().any(|(c, u, _)| *c == ch && *u != self.me());
@@ -3687,8 +3714,14 @@ fn menu_height(rows: usize) -> f32 {
 
 #[cfg(test)]
 mod picture_refusal_tests {
-    use super::{action_refusal, blocked_line, blocked_list_refusal, devices_line, draft_taken, notice_expires, picture_refusal, privacy_line, privacy_settled, send_refusal, BlockedLine, DevicesLine, PrivacyLine, NOTICE_TTL};
+    use super::{action_refusal, blocked_line, blocked_list_refusal, devices_line, draft_taken, notice_expires, outbox_state, picture_refusal, privacy_line, privacy_settled, send_refusal, BlockedLine, DevicesLine, PrivacyLine, NOTICE_TTL};
     use kokogram_client_core::CoreError;
+
+    #[test]
+    fn a_refused_message_says_so_and_is_not_drawn_as_sending() {
+        assert_eq!(outbox_state(false), "sending", "a message on its way says sending");
+        assert_eq!(outbox_state(true), "not sent, tap to try again", "a refused message is not still on its way");
+    }
 
     #[test]
     fn the_words_leave_the_composer_only_when_the_core_took_them() {
