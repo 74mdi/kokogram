@@ -2688,3 +2688,18 @@ The sealed queue is proved on that released asset rather than in tests alone: a 
 all mode 600, and `grep` for the message text returns 0 in every one of them. After a restart on the same asset the message
 is still there and still waiting (`/tmp/desk-seal/seal-restart.png`), and the frame carries the run's own clock stamp in the
 message text ("sealed on 0.12.54 20261231T064052Z"), so it names its run without anyone having to say which one it was.
+
+The nightly scene for the waiting row exists on Android: `WaitingRowTest` signs up, puts a second account on the server
+over HTTP so it has no device, opens a chat with it, sends, and asserts the row says "waiting" with "this will go when
+<name> opens Kokogram on a device", that "not sent" is nowhere on the screen, and that there is nothing to retry. It then
+signs that second account in on a core of its own - a device appearing, with nobody pressing anything on the phone - and
+asserts the row goes and the words become a message. The picture goes out the way the pin sheet's does, on its own logcat
+tag, reassembled by the same script; the emulator script now pulls it into `frames.txt` either way, so a missing frame is
+named as missing rather than leaving the artifact empty.
+
+The frame carries the run in its own text and in its file name (`waiting-row-<clock stamp>.png`), so two runs cannot produce
+the same picture.
+
+Compiled with `:app:compileDebugAndroidTestKotlin`; not run on an emulator from here, so the nightly run is what will prove
+it. The resolution half is asserted in the test but not framed - the reassembler puts one picture per logcat stream back
+together, and a second emission would collide with the first.

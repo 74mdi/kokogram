@@ -73,6 +73,16 @@ rebuild_pin_shot() {
   fi
 }
 
+# The waiting row's picture, on its own logcat tag so it cannot collide with the pin sheet's chunks in the same stream.
+rebuild_waiting_shot() {
+  adb logcat -d -s kokogram-shot-waiting:I > "$SHOTS/waiting-row-logcat.txt" 2>/dev/null || true
+  if python3 "$root/android/ci/reassemble-shot.py" "$SHOTS/waiting-row-logcat.txt" "$SHOTS/waiting-row.png" > "$SHOTS/waiting-row-rebuild.txt" 2>&1; then
+    echo "frame waiting-row.png taken ($(wc -c < "$SHOTS/waiting-row.png") bytes, rebuilt from logcat)" | tee -a "$SHOTS/frames.txt"
+  else
+    echo "frame waiting-row.png not taken (logcat did not carry a whole picture: $(tr '\n' ' ' < "$SHOTS/waiting-row-rebuild.txt" | head -c 200))" | tee -a "$SHOTS/frames.txt"
+  fi
+}
+
 adb wait-for-device
 booted=""
 for _ in $(seq 1 60); do
@@ -130,6 +140,9 @@ pull_text pin-sheet-error.txt
 pull_text session-check.txt
 # The pin picture is rebuilt from logcat when the pull finds nothing, which is the normal case under the orchestrator.
 if [ ! -s "$SHOTS/pin-sheet.png" ]; then rebuild_pin_shot; fi
+# The waiting row's picture comes out of its own tag whether or not the pull found anything, because under the
+# orchestrator the file is always gone by now.
+rebuild_waiting_shot
 
 # The same card with the server gone: the switches must not be drawn as the account's, and the card must say it could
 # not ask. The online half above left a session on the device; this half runs in its own process, with the host's
