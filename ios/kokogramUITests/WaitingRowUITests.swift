@@ -127,7 +127,7 @@ final class WaitingRowUITests: XCTestCase {
         // The other person opens Kokogram on a device of their own: a second core in this process signs in, which makes a
         // device and publishes its keys. Nobody touches the phone the row is on from here, and the row has to go by
         // itself - the same half the Android scene proves, and the reason the bindings are linked into this bundle.
-        step("sign the other person in on a device of their own") {
+        try step("sign the other person in on a device of their own") {
             let second = try KokogramCore.open(dataDir: nil, persistToken: false)
             try second.signIn(server: server, username: other, password: "password123", register: false, device: "second")
         }
