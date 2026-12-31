@@ -9,6 +9,9 @@ import XCTest
 /// up, unanswered, from the launch before; the code says the notice waits behind it, and this is the picture that shows it
 /// rather than an argument from source.
 ///
+/// A frame's name has no colon in it: the first version was named "(dialog up: true)" and the workflow's artifact upload
+/// rejected the whole upload, so the run's other frames went with it.
+///
 /// It runs first, on a simulator where nothing is installed and the permission has not been decided, and it ends by
 /// answering the dialog and dismissing the notice - the scenes after it start in the environment they expect. A test that
 /// ended with the dialog up would rebuild the fifth run on purpose.
@@ -92,7 +95,7 @@ final class FirstRunNoticeUITests: XCTestCase {
         let dialogUp = allow.waitForExistence(timeout: 30)
         // Whatever is in front is what this frame is for: the dialog over the notice, or the notice alone if the dialog
         // had already been answered.
-        try frame(app, "first-run-behind-dialog-\(stamp) (dialog up: \(dialogUp))")
+        try frame(app, "first-run-behind-dialog-\(stamp)-dialog-up-\(dialogUp)")
 
         if dialogUp { allow.tap() }
         let deadline = Date().addingTimeInterval(10)
@@ -110,5 +113,13 @@ final class FirstRunNoticeUITests: XCTestCase {
 
         // The environment handed to the next scene: permission answered, notice dismissed and marked told.
         notice.buttons["later"].tap()
+
+        // And the fixture goes with this test. A launch that was not asked to seed clears what the seeded one left, so the
+        // scene after this starts from a sealed queue; leaving the row and the refusing trigger behind is exactly what made
+        // the queue-notice test's own account get told before it could photograph anything.
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        _ = waitForChatList(app, timeout: 30)
     }
 }

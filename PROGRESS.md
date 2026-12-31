@@ -3055,3 +3055,16 @@ asset list and then writes the sentence that matches - refused, or did not build
 The release-compile guard first landed in the ipa job: both jobs run the same test block, the anchor matched the ipa one,
 and the ipa job only runs for a tag or a hand run that asked for the app - the exact door the guard exists to close. Moved
 into the tests job, which runs on every push; the ipa job's own steps are back in their original order.
+
+Sixth run (**53039541126** on 0adbe87, `waiting-row` 21:20:52 to 21:36:37) was the first with the first-run test in it. That
+test passed and wrote both of its frames, and the queue-notice test failed on its own account being `already_told=true`:
+the first-run test left its seeded row and refusing trigger behind, so the next test's account met an unsealed queue on its
+sign-up launch, was told there, and had nothing left to show on the launch it photographs. Two more lessons, both the same
+shape as the day's others:
+
+- A scene that builds a state has to take it down again. The first-run test now ends with a launch that was not asked to
+  seed, which is the app's own clear, and `clearLeftover` writes what it did to `seed.txt` so a clear that fails says so
+  instead of handing the state to the next test.
+- A frame's name has no colon in it. The first version was `first-run-behind-dialog-8752623 (dialog up: true).png`, the
+  workflow's artifact upload rejected the whole upload for the colon, and every frame from the run went with it - a naming
+  choice in a test cost the run's evidence.

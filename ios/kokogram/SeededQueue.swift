@@ -103,15 +103,26 @@ enum SeededQueue {
     /// this, so a fixture left behind by a run that died cannot break the next test in the same simulator.
     static func clearLeftover() {
         var db: OpaquePointer?
-        guard sqlite3_open(path, &db) == SQLITE_OK, let db else { return }
+        guard sqlite3_open(path, &db) == SQLITE_OK, let db else {
+            note("CLEAR could not open \(path)")
+            return
+        }
         defer { sqlite3_close(db) }
+        sqlite3_busy_timeout(db, 5000)
         for sql in [
             "DROP TRIGGER IF EXISTS seal_refused",
             "DELETE FROM outbox WHERE client_id='seeded-fixture'",
             "DELETE FROM kv WHERE k='queue-sealed'",
         ] {
-            sqlite3_exec(db, sql, nil, nil, nil)
+            var err: UnsafeMutablePointer<CChar>?
+            if sqlite3_exec(db, sql, nil, nil, &err) != SQLITE_OK {
+                // A clear that fails silently leaves the next test with this one's state, which is how a fixture left behind
+                // made the queue-notice scene's own account be told before it could photograph anything.
+                note("CLEAR statement failed: \(err.map { String(cString: $0) } ?? "no message") in: \(sql.prefix(50))")
+                sqlite3_free(err)
+            }
         }
+        note("CLEAR done: \(unsealed(db)) queued row(s) still hold their text in the clear")
     }
 
     /// How many queued rows hold their text in the clear, which is what the line is about. Printed beside the app's own
