@@ -100,8 +100,9 @@ fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
                 // What this phone is still holding, newest first because the list is reversed. A refused message is
                 // here rather than in the chat, and it says so instead of vanishing: the composer clears on send, so
                 // without this the words were gone with nothing but a banner that goes away.
+                val waiting = m.waiting(m.chatId ?: 0L)
                 items(m.pending.asReversed(), key = { "out-${it.clientId}" }) { item ->
-                    PendingItem(item.content, item.failed) { m.retry(item.clientId) }
+                    PendingItem(item.content, item.failed, waiting[item.clientId], onRetry = { m.retry(item.clientId) }, onDiscard = { m.discard(item.clientId) })
                 }
                 items(rows, key = { it.msg.clientId.ifEmpty { it.msg.id.toString() } }) { r ->
                     SwipeToReply(r.msg.deleted.not(), { m.editing = null; m.reply = r.msg }) {
@@ -234,7 +235,7 @@ internal fun MessageItem(
  * the refused one is a control. Tapping it tries again, which is the one thing a person can do about it.
  */
 @Composable
-fun PendingItem(content: String, failed: Boolean, onRetry: () -> Unit) {
+fun PendingItem(content: String, failed: Boolean, waiting: String?, onRetry: () -> Unit, onDiscard: () -> Unit = {}) {
     val c = Kokogram.colors
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Text(content, KokogramType.base, if (failed) c.ink2 else c.ink3, maxLines = 6)
@@ -245,6 +246,22 @@ fun PendingItem(content: String, failed: Boolean, onRetry: () -> Unit) {
                 c.danger,
                 Modifier.padding(top = 2.dp).clip(RoundedCornerShape(4.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onRetry).padding(vertical = 2.dp),
             )
+        } else if (waiting != null) {
+            // Waiting is not sending: nothing is on its way yet. It is not a failure either, so it is neither the danger
+            // colour nor a claim that the message is moving, and there is no retry because pressing cannot help until the
+            // reason stops being true. A message that can neither go nor be retried has to be removable, so it can.
+            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("waiting", KokogramType.xs, c.ink2)
+                Text(
+                    "discard",
+                    KokogramType.xs,
+                    c.accent,
+                    Modifier.padding(start = 8.dp).clip(RoundedCornerShape(4.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onDiscard).padding(vertical = 2.dp),
+                )
+            }
+            // The reason is a line of its own: beside the status it runs off the end of a phone and takes the discard with
+            // it, which is the one control a waiting row has.
+            Text(waiting, KokogramType.xs, c.ink3, Modifier.padding(top = 1.dp), maxLines = 3)
         } else {
             Text("sending", KokogramType.xs, c.ink3, Modifier.padding(top = 2.dp))
         }

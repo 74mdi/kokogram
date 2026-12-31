@@ -2635,3 +2635,11 @@ passes.
 The count check is done and no client counts a waiting row as delivered: the preview in all four comes from the stored
 messages (`cached`), never the outbox, and unread comes from `core.unread(chat)`, which counts incoming messages. The
 desktop frames agree: the waiting row is in the chat and the chat list shows no preview until the message is stored.
+
+Android's waiting row, with the same sentences as the desktop: `PendingItem` takes the waiting reason and draws "waiting"
+in the quiet colour with "discard" beside it in the accent, and the reason on a line of its own. That last part is from
+looking at the frame: beside the status the reason ran off the end of a 411dp phone and took the discard control with it,
+which is the one control a waiting row has. Render `android/app/build/renders/message-waiting.png`, and a semantics test
+that pins it - "waiting" exists, "sending" and "not sent" do not, there is no retry, and pressing "discard" calls back.
+The Kotlin binding was regenerated from the new FFI surface rather than hand-edited; the diff against the checked-in file
+is the two new methods, the FfiWaiting class and the checksums, nothing else.

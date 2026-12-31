@@ -865,6 +865,10 @@ internal open class UniffiVTableCallbackInterfaceEventListener(
 
 
 
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -914,6 +918,8 @@ fun uniffi_kokogram_ffi_checksum_method_kokogramcore_delete_account(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_devices(
 ): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_discard_send(
+): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_display_name(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_edit(
@@ -931,6 +937,8 @@ fun uniffi_kokogram_ffi_checksum_method_kokogramcore_new_recovery_phrase(
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_open_chat(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_outbox(
+): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_outbox_waiting(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_peer_read(
 ): Short
@@ -1094,6 +1102,8 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_delete_account(`ptr`: Pointer,`na
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_devices(`ptr`: Pointer,
 ): Long
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_discard_send(`ptr`: Pointer,`clientId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_display_name(`ptr`: Pointer,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_edit(`ptr`: Pointer,`id`: Long,`content`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1111,6 +1121,8 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_new_recovery_phrase(`ptr`: Pointe
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_open_chat(`ptr`: Pointer,`username`: RustBuffer.ByValue,
 ): Long
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_outbox(`ptr`: Pointer,`chatId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_outbox_waiting(`ptr`: Pointer,`chatId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_peer_read(`ptr`: Pointer,`chatId`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -1361,6 +1373,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_devices() != 27900.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_discard_send() != 51704.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_display_name() != 21694.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1386,6 +1401,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_outbox() != 45853.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_outbox_waiting() != 63691.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_peer_read() != 64093.toShort()) {
@@ -2280,6 +2298,12 @@ public interface KokogramCoreInterface {
     suspend fun `devices`(): List<FfiDevice>
     
     /**
+     * Takes a message out of the queue and off the screen. For a message that can neither go nor be retried - one waiting
+     * for someone who may never install the app - this is the only thing a person can do with it.
+     */
+    fun `discardSend`(`clientId`: kotlin.String): kotlin.Boolean
+    
+    /**
      * The display name this person last sent, if any. Clients show the username when there is none.
      */
     fun `displayName`(`username`: kotlin.String): kotlin.String?
@@ -2308,6 +2332,12 @@ public interface KokogramCoreInterface {
     suspend fun `openChat`(`username`: kotlin.String): kotlin.Long
     
     fun `outbox`(`chatId`: kotlin.Long?): List<FfiOutboxItem>
+    
+    /**
+     * Why messages are waiting, by client id, for one chat or all of them. A row here is queued, not failed: it goes by
+     * itself when the reason stops being true, so the screen draws it as waiting rather than as a failure.
+     */
+    fun `outboxWaiting`(`chatId`: kotlin.Long?): List<FfiWaiting>
     
     /**
      * The newest message of yours in this chat that the other person has read, or none.
@@ -2801,6 +2831,22 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
 
     
     /**
+     * Takes a message out of the queue and off the screen. For a message that can neither go nor be retried - one waiting
+     * for someone who may never install the app - this is the only thing a person can do with it.
+     */override fun `discardSend`(`clientId`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_discard_send(
+        it, FfiConverterString.lower(`clientId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * The display name this person last sent, if any. Clients show the username when there is none.
      */override fun `displayName`(`username`: kotlin.String): kotlin.String? {
             return FfiConverterOptionalString.lift(
@@ -2928,6 +2974,22 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_outbox(
+        it, FfiConverterOptionalLong.lower(`chatId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Why messages are waiting, by client id, for one chat or all of them. A row here is queued, not failed: it goes by
+     * itself when the reason stops being true, so the screen draws it as waiting rather than as a failure.
+     */override fun `outboxWaiting`(`chatId`: kotlin.Long?): List<FfiWaiting> {
+            return FfiConverterSequenceTypeFfiWaiting.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_outbox_waiting(
         it, FfiConverterOptionalLong.lower(`chatId`),_status)
 }
     }
@@ -4097,6 +4159,41 @@ public object FfiConverterTypeFfiState: FfiConverterRustBuffer<FfiState> {
 
 
 
+/**
+ * A message waiting for something that is not the network, and the reason in a person's words.
+ */
+data class FfiWaiting (
+    var `clientId`: kotlin.String, 
+    var `reason`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiWaiting: FfiConverterRustBuffer<FfiWaiting> {
+    override fun read(buf: ByteBuffer): FfiWaiting {
+        return FfiWaiting(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiWaiting) = (
+            FfiConverterString.allocationSize(value.`clientId`) +
+            FfiConverterString.allocationSize(value.`reason`)
+    )
+
+    override fun write(value: FfiWaiting, buf: ByteBuffer) {
+            FfiConverterString.write(value.`clientId`, buf)
+            FfiConverterString.write(value.`reason`, buf)
+    }
+}
+
+
+
 
 
 sealed class FfiException: kotlin.Exception() {
@@ -5081,6 +5178,34 @@ public object FfiConverterSequenceTypeFfiSafetyNumber: FfiConverterRustBuffer<Li
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiSafetyNumber.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiWaiting: FfiConverterRustBuffer<List<FfiWaiting>> {
+    override fun read(buf: ByteBuffer): List<FfiWaiting> {
+        val len = buf.getInt()
+        return List<FfiWaiting>(len) {
+            FfiConverterTypeFfiWaiting.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiWaiting>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiWaiting.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiWaiting>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiWaiting.write(it, buf)
         }
     }
 }

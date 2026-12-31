@@ -38,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
 class PendingMessageTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun draw(content: String, failed: Boolean, onRetry: () -> Unit = {}) {
+    private fun draw(content: String, failed: Boolean, waiting: String? = null, onRetry: () -> Unit = {}, onDiscard: () -> Unit = {}) {
         rule.setContent {
             KokogramTheme(ThemeName.Dark, ShapeName.Sharp, null) {
                 Column(Modifier.fillMaxSize().background(Kokogram.colors.bg)) {
@@ -47,7 +47,7 @@ class PendingMessageTest {
                     // looks like a working picture: a decoder reading the pixel words in the wrong byte order turns a
                     // monochrome screen into a blue one and nothing about the image says so.
                     androidx.compose.foundation.layout.Box(Modifier.size(6.dp).background(KNOWN))
-                    PendingItem(content, failed, onRetry)
+                    PendingItem(content, failed, waiting, onRetry, onDiscard)
                 }
             }
         }
@@ -57,8 +57,8 @@ class PendingMessageTest {
     private val KNOWN = androidx.compose.ui.graphics.Color(0xFF00FF00)
 
     /** Draws the row to a PNG for the update, the same way ChatRenderTest draws the chat row. */
-    private fun frame(name: String, content: String, failed: Boolean) {
-        draw(content, failed)
+    private fun frame(name: String, content: String, failed: Boolean, waiting: String? = null) {
+        draw(content, failed, waiting)
         val view = rule.activity.window.decorView
         if (view.width == 0 || view.height == 0) {
             val w = android.view.View.MeasureSpec.makeMeasureSpec(822, android.view.View.MeasureSpec.EXACTLY)
@@ -103,9 +103,30 @@ class PendingMessageTest {
     }
 
     @Test
+    fun aWaitingMessageIsDrawnForTheUpdate() {
+        frame("message-waiting", "the paragraph I wrote", failed = false, waiting = "this will go when alice opens Kokogram on a device")
+    }
+
+    @Test
+    fun aWaitingMessageSaysWhoItWaitsForAndIsNeitherSendingNorARetry() {
+        var retried = 0
+        var discarded = 0
+        draw("waiting words", failed = false, waiting = "this will go when alice opens Kokogram on a device", onRetry = { retried++ }, onDiscard = { discarded++ })
+        rule.onNodeWithText("waiting").assertExists()
+        rule.onNodeWithText("this will go when alice opens Kokogram on a device").assertExists()
+        assertTrue("a waiting message is not on its way anywhere yet", rule.onAllNodesWithText("sending").fetchSemanticsNodes().isEmpty())
+        assertTrue("and nothing has failed, so it is not drawn as a failure", rule.onAllNodesWithText("not sent", substring = true).fetchSemanticsNodes().isEmpty())
+        assertEquals("pressing cannot help until the reason stops being true, so there is nothing to retry", 0, retried)
+        // A message that can neither go nor be retried has to be removable.
+        rule.onNodeWithText("discard").performClick()
+        assertEquals(1, discarded)
+        rule.onNodeWithText("waiting words").assertExists()
+    }
+
+    @Test
     fun aMessageStillOnItsWaySaysSendingAndIsNotAControl() {
         var retried = 0
-        draw("on its way", failed = false) { retried++ }
+        draw("on its way", failed = false, onRetry = { retried++ })
         rule.onNodeWithText("sending").assertExists()
         assertTrue(
             "a message that is still going out has nothing to retry",
@@ -118,7 +139,7 @@ class PendingMessageTest {
     @Test
     fun aRefusedMessageSaysSoAndTryingAgainCallsBack() {
         var retried = 0
-        draw("refused words", failed = true) { retried++ }
+        draw("refused words", failed = true, onRetry = { retried++ })
         rule.onNodeWithText("not sent", substring = true).assertExists()
         assertTrue(
             "a refused message is not still being sent",

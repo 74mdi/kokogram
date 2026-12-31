@@ -253,6 +253,16 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
     /** Tries a refused message again, and says so on the row if it is refused again. */
     fun retry(clientId: String) = act { core.retrySend(clientId) }
 
+    /** Why messages are waiting, by client id, in the person's words. A row here is queued, not failed: it goes by itself
+     *  when the reason stops being true, which is why the row says waiting and offers nothing to press but discard. */
+    fun waiting(chat: Long): Map<String, String> {
+        unreadTick
+        return core.outboxWaiting(chat).associate { it.clientId to it.reason }
+    }
+
+    /** Takes a message that can neither go nor be retried out of the queue and off the screen. */
+    fun discard(clientId: String) = act { core.discardSend(clientId) }
+
     fun send(text: String) {
         val id = chatId ?: return
         if (text.isBlank()) return
