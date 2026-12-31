@@ -17,9 +17,11 @@ on:
   # at all, and a job that never runs is not a passing job. Tests only - the packaged app stays a release step.
   schedule:
     - cron: "0 4 * * *"
-  # Every push to main compiles the app. A build that is only exercised at tag time rots silently between tags: on
-  # 2026-12-29 the iOS target had not compiled since the toolchain moved, and the first job to notice was a release's,
-  # an hour after the tag was pushed. Compiling is cheap and catches exactly that; the simulator run stays where it was.
+  # Every push to main compiles the app and runs the simulator tests. Compiling alone was not enough: a build that is only
+  # exercised at tag time rots silently between tags (on 2026-12-29 the iOS target had not compiled since the toolchain
+  # moved and the first job to notice was a release's), and a test that only runs on a tag, a pull request or the nightly
+  # lets a Swift regression land on main and surface hours later mixed in with a night of other changes. A slow job that
+  # reports the truth beats a skipped one that reports success.
   push:
     branches: [main]
 jobs:
@@ -143,24 +145,12 @@ jobs:
   # this job (the release publishes on linux and android), so a slow macOS runner delays the proof, not the release.
   # Compile only, on every push to main. No simulator, no tests: it answers one question, does the app still build, and it
   # answers it in minutes rather than at the next tag. The simulator run and the packaged app stay where they were.
-  compile:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ios-core
-      - name: build the app for the simulator
-        working-directory: ios
-        run: |
-          set -euo pipefail
-          xcodegen generate
-          xcodebuild -project kokogram.xcodeproj -scheme kokogram -sdk iphonesimulator -configuration Debug -derivedDataPath build-compile CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
-
   tests:
-    # Everything except a push to a branch: a tag push (which is how the release calls this), a pull request, the night, or
-    # a hand run that did not ask for the packaged app. The first version of this excluded every push and so skipped the
-    # tests on a tag and on a hand run; the ref is what tells the two kinds of push apart, not the event name.
-    if: (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/v')) && (github.event_name != 'workflow_dispatch' || !inputs.package)
+    # Every trigger that is not "a hand run that asked for the packaged app": a tag push (which is how the release calls
+    # this), a push to main, a pull request, the night. The first version excluded every push and so skipped the tests on a
+    # tag and on a hand run; then it excluded pushes to a branch, which left a Swift test regression able to land on main
+    # with nothing running it until the night. A push to main is exactly where the tests are needed most.
+    if: (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main') && (github.event_name != 'workflow_dispatch' || !inputs.package)
     # macos-15, for the same reason as the packaged app above: macos-13 is retired, and a retired label queues for ever.
     # The tests need a simulator and an Xcode, both of which macos-15 has; the earlier move to Intel was working around
     # arm64 capacity, which is not what is stopping this job now.
@@ -188,7 +178,9 @@ jobs:
   # above skipped all three jobs and the run looked fine. This job costs one runner and turns that into a red run. It names
   # what ran, and it fails when nothing did.
   verdict:
-    needs: [compile, tests, ipa]
+    # No separate compile job: the tests build the app for the simulator themselves, so a push to main gets the same
+    # signal from one macOS runner instead of two, and a job that cannot fail on its own is not worth the queue.
+    needs: [tests, ipa]
     if: always()
     runs-on: ubuntu-latest
     # The release page has to carry the reason when the tests did not run, so this job can edit it.
@@ -199,12 +191,11 @@ jobs:
       - name: did anything actually run
         run: |
           set -euo pipefail
-          compile='${{ needs.compile.result }}'
           tests='${{ needs.tests.result }}'
           ipa='${{ needs.ipa.result }}'
-          echo "compile=$compile tests=$tests ipa=$ipa"
+          echo "tests=$tests ipa=$ipa"
           ran=0
-          for r in "$compile" "$tests" "$ipa"; do
+          for r in "$tests" "$ipa"; do
             case "$r" in success|failure) ran=$((ran + 1)) ;; esac
           done
           echo "jobs that ran: $ran"
@@ -213,11 +204,12 @@ jobs:
           if [ "$ran" -eq 0 ]; then
             echo "nothing ran on this trigger"
           fi
+      # (The compile job that this history refers to is gone: the tests build the app themselves now.)
       # On 0.12.31 this printed "compile=skipped tests=abandoned ipa=success", counted the IPA as the one job that ran,
       # and passed: a green verdict over a platform whose tests were cancelled. That is the verdict saying something it
       # does not know, which is the same fault the blocked card had. The tests are due on a tag, a pull request, the
-      # nightly and a hand run that did not ask for the app; they are not due on a push to a branch, where only the
-      # compile runs by design. When they are due and did not run, this fails - and on a tag it also writes the reason
+      # nightly, a push to main and a hand run that did not ask for the app. When they are due and did not run, this
+      # fails - and on a tag it also writes the reason
       # onto the release page, because the release still publishes.
       - name: the tests were due and did not run
         run: |
@@ -225,12 +217,14 @@ jobs:
           tests='${{ needs.tests.result }}'
           ipa='${{ needs.ipa.result }}'
           expected=yes
-          if [ '${{ github.event_name }}' = 'push' ] && [ '${{ github.ref }}' != 'refs/tags/v' ]; then
-            case '${{ github.ref }}' in refs/tags/v*) ;; *) expected=no ;; esac
+          if [ '${{ github.event_name }}' = 'push' ]; then
+            # A push to main runs the tests now, so they are due there as well as on a tag. Only a push to some other
+            # branch leaves them out, and the workflow only listens to main and to tags anyway.
+            case '${{ github.ref }}' in refs/tags/v*|refs/heads/main) ;; *) expected=no ;; esac
           fi
           if [ '${{ github.event_name }}' = 'workflow_dispatch' ] && [ '${{ inputs.package }}' = 'true' ]; then expected=no; fi
           echo "tests were due: $expected (tests=$tests ipa=$ipa)"
-          ran='${{ needs.compile.result }} ${{ needs.tests.result }} ${{ needs.ipa.result }}'
+          ran='${{ needs.tests.result }} ${{ needs.ipa.result }}'
           if [ "$expected" = no ]; then
             case "$ran" in
               *success*|*failure*) echo "the tests were not due on this trigger, and something ran"; exit 0 ;;

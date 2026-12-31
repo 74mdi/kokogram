@@ -2397,3 +2397,12 @@ The second half of the list-drawing pass, all four clients:
   not swallow anything on that path (the `try?` sweep found four sites on iOS and none of them is this one). No change.
 - The archived list: drawn as a flag on the row and a filter on the list, on every client that has archives. No dropped
   row.
+
+The iOS tests now run on every push to main. Until now the workflow compiled on a push and left the simulator tests to a
+tag, a pull request, the nightly and a hand run - so a Swift regression could land on main and surface hours later, mixed
+in with a night of other changes, which is exactly what happened to the two `try?` sites found tonight. The `tests` job's
+condition now includes `refs/heads/main`, and the verdict job's idea of when the tests are due was changed with it: left
+alone, it would have called the tests "not due" on a push to main and waved a red tests job through - the verdict saying
+something it does not know, which is the fault it exists to catch. The separate `compile` job is gone, because the tests
+build the same app for the same simulator and a job that cannot fail on its own is not worth the scarcest runner on the
+account. A push to main now costs one macOS runner and returns "the tests ran and passed" or the reason they did not.
