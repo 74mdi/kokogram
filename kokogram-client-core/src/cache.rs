@@ -1115,8 +1115,11 @@ mod seal_vector {
     const SEALED_ROW: &str = "enc:v1:8+CG3H0ufESe1cMm8VuXxX4QMN9fOwyWFGOZjQfzACXowy8cJ4TUSuEuFUkaPg==";
     const ROW_PLAINTEXT: &str = "the captured words";
 
-    fn cache_with_key() -> (Cache, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("koko-vector-{}", std::process::id()));
+    /// A database of its own per test: two tests sharing one path is two tests fighting over one file, and cargo runs
+    /// them in the same process at the same time. That is how this module failed in CI with "database is locked" after
+    /// passing here, where the timing happened to differ.
+    fn cache_with_key(name: &str) -> (Cache, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("koko-vector-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("cache.db");
         let _ = std::fs::remove_file(&path);
@@ -1125,7 +1128,7 @@ mod seal_vector {
 
     #[test]
     fn the_outbox_subkey_is_derived_the_same_way_it_always_was() {
-        let (c, dir) = cache_with_key();
+        let (c, dir) = cache_with_key("subkey");
         let hex: String = c.payload_key().iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!(hex, PAYLOAD_KEY_HEX, "the subkey derivation changed, so every queue sealed by a shipped build is now unreadable");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1133,7 +1136,7 @@ mod seal_vector {
 
     #[test]
     fn a_row_sealed_by_the_build_before_the_move_still_opens() {
-        let (c, dir) = cache_with_key();
+        let (c, dir) = cache_with_key("row");
         assert_eq!(c.open_payload(SEALED_ROW), ROW_PLAINTEXT, "a row sealed by an earlier build has to open, or the move broke shipped queues");
         // And sealing still produces something the same reader takes back: the format is the reader's, not the writer's.
         let again = c.seal_payload(ROW_PLAINTEXT);
