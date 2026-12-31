@@ -7,7 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { initCrypto } from './e2e';
 import { openStore, type OutRow, type Store } from './idb';
 import { sealingKey } from './keystore';
-import { openRow, plainRow, queueKey, resealQueue, sealRow } from './queue';
+import { openRow, plainRow, queueIsSealed, queueKey, resealQueue, sealRow } from './queue';
 
 const WORDS = 'meet me at the harbour at seven';
 let db: Store;
@@ -96,5 +96,27 @@ describe('a row is sealed once and never re-sealed', () => {
     expect(second.payload).toBe(first.payload);
     expect(second.prepared).toHaveLength(1);
     expect(openRow(key, second).content).toBe(WORDS);
+  });
+});
+
+describe('the answer the line is about', () => {
+  const sealed = () => sealRow(key, row('a', WORDS, 'p'));
+  const plain = () => row('a', WORDS, 'p');
+
+  it('is sealed only when the record is there and the scan finds nothing in the clear', () => {
+    expect(queueIsSealed('1', [sealed()])).toBe(true);
+    // A record without a matching scan is a claim, not an answer.
+    expect(queueIsSealed('1', [plain()])).toBe(false);
+    // A scan without a record is a database the record was never written for.
+    expect(queueIsSealed(undefined, [sealed()])).toBe(false);
+    expect(queueIsSealed(undefined, [])).toBe(false);
+  });
+
+  it('does not answer "sealed" for a store that holds nothing at all', () => {
+    // The case the parent named: a universal over an empty set is true, and "sealed" over an empty scan would be a yes
+    // nobody earned. With no record the answer is cannot confirm.
+    expect(queueIsSealed(undefined, [])).toBe(false);
+    // And with the record it is sealed, because a scan did run and found nothing - which is what the record means.
+    expect(queueIsSealed('1', [])).toBe(true);
   });
 });

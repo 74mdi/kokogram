@@ -58,3 +58,15 @@ export async function resealQueue(store: Store, key: Uint8Array): Promise<boolea
   }
   return (await store.outboxAll()).every((row) => !plainRow(row));
 }
+
+/**
+ * The decision the line is about, as the core makes it on its own file: the record written when a scan found nothing in
+ * the clear is still there, and a scan taken now still finds nothing in the clear.
+ *
+ * Both halves matter. The record alone is a claim about a scan that may have looked at no rows at all; a scan alone could
+ * be reading a database the record was never written for. And a store with no record is "cannot confirm", which is the
+ * state the line exists for - not "sealed", which is the answer that looks right over an empty set.
+ */
+export function queueIsSealed(record: string | undefined, rows: OutRow[]): boolean {
+  return record === '1' && rows.every((row) => !plainRow(row));
+}

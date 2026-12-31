@@ -7,7 +7,7 @@ import type { Msg, OutRow, Store } from './idb';
 import type { AppState, InEnvelope, OutEnvelope, ServerMsg } from './protocol';
 import { AVATAR_MAX_BYTES, AVATAR_SIDE, IMAGE_TEXT, MESSAGE_MAX_BYTES } from './rules';
 import { sealingKey } from './keystore';
-import { openRow, plainRow, queueKey, resealQueue, sealRow } from './queue';
+import { openRow, queueIsSealed, queueKey, resealQueue, sealRow } from './queue';
 import { cleanPhrase, newPhrase, verifier } from './recovery';
 
 /** One-time prekeys uploaded per batch, and the level below which the device tops them up. */
@@ -487,9 +487,7 @@ export class Engine {
    * database the record was never written for.
    */
   async queueSealed(): Promise<boolean> {
-    const recorded = (await this.db.kvGet<string>('queue-sealed')) === '1';
-    const rows = await this.db.outboxAll();
-    return recorded && rows.every((row) => !plainRow(row));
+    return queueIsSealed(await this.db.kvGet<string>('queue-sealed'), await this.db.outboxAll());
   }
 
   /** The usernames in a group chat, you included, or null for any other chat. */
