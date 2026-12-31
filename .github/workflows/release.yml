@@ -113,14 +113,24 @@ jobs:
     # more than its caller allows, and this repository's default token is read-only, so the grant has to be made here:
     # without it the whole run fails at startup with "workflow file issue" and publishes nothing.
     permissions: { contents: write }
+  web:
+    # The browser client, the same workflow ci.yml runs: the wasm build, the type check, the unit suite and the
+    # real-browser suites. It is in `needs` below because 0.12.56 was published from a tree whose web build did not
+    # compile - the seal moved into the crypto crate with a dependency's default features on, getrandom does not support
+    # wasm, and no job in this file looked. The release's own jobs were green and the repo was red.
+    uses: ./.github/workflows/web.yml
   publish:
     # Only the desktop and Android files are waited for. The iOS build used to be in `needs`, and that made the release
     # wait for a macOS runner to be handed out - the one thing these notes promise it does not do, since a release page
     # that sits unpublished for hours is worse than one whose IPA arrives late. The IPA attaches itself to the published
     # release from the ios workflow when a runner appears (see "attach the IPA to its release" there), without moving the
     # tag or cutting a version.
-    if: always() && startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, android]
+    # `always()` keeps the page building when a job that is *not* required failed, but the required ones have to have
+    # succeeded: linux and android make the files, and web proves the browser client still builds and passes its suites.
+    # Without the last clause `needs` only ordered the jobs, so a red tree published a release anyway - which is exactly
+    # what happened to 0.12.56.
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.linux.result == 'success' && needs.android.result == 'success' && needs.web.result == 'success'
+    needs: [linux, android, web]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
