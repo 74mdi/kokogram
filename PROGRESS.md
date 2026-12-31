@@ -3018,3 +3018,8 @@ with the queue seeded, photograph what is in front - the notice behind the dialo
 nothing to be in front of the app, photograph the notice alone, and dismiss it. It runs first, and it ends by handing the
 next scene the environment it expects: permission answered, notice told. Its assertions are only what it needs to walk, and
 the two frames are its evidence.
+
+Frame names are namespaced per test class - `waiting-row-`, `waiting-done-`, `queue-notice-`, `first-run-` - so no two tests
+can share a pattern and the workflow's check for one test's frame cannot be satisfied by another's. The check that only
+looked for `queue-notice-*` was one rename away from passing on the first-run test's work; naming the file fixed that
+instance, and the prefix rule is what stops the next test reintroducing it.

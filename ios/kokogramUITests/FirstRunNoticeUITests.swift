@@ -13,6 +13,9 @@ import XCTest
 /// answering the dialog and dismissing the notice - the scenes after it start in the environment they expect. A test that
 /// ended with the dialog up would rebuild the fifth run on purpose.
 ///
+/// Its frames are named for this class, not for the notice: two tests sharing a pattern is a check that can be satisfied by
+/// the wrong test's work, which the workflow's frame check was one rename away from.
+///
 /// Its assertions are only the ones it needs to walk. The frames are its evidence: a photograph that is slightly wrong
 /// costs nothing, and a gate that fails costs a run.
 final class FirstRunNoticeUITests: XCTestCase {
@@ -89,7 +92,7 @@ final class FirstRunNoticeUITests: XCTestCase {
         let dialogUp = allow.waitForExistence(timeout: 30)
         // Whatever is in front is what this frame is for: the dialog over the notice, or the notice alone if the dialog
         // had already been answered.
-        try frame(app, "queue-notice-behind-dialog-\(stamp) (dialog up: \(dialogUp))")
+        try frame(app, "first-run-behind-dialog-\(stamp) (dialog up: \(dialogUp))")
 
         if dialogUp { allow.tap() }
         let deadline = Date().addingTimeInterval(10)
@@ -103,7 +106,7 @@ final class FirstRunNoticeUITests: XCTestCase {
         step("see the notice once the dialog is answered") {
             XCTAssertTrue(notice.waitForExistence(timeout: 60), "no notice was on screen after the permission dialog was answered")
         }
-        try frame(app, "queue-notice-alone-\(stamp)")
+        try frame(app, "first-run-alone-\(stamp)")
 
         // The environment handed to the next scene: permission answered, notice dismissed and marked told.
         notice.buttons["later"].tap()
