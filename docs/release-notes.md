@@ -1,3 +1,33 @@
+Kokogram 0.12.51 says a deleted message is deleted in the chat list, draws the messages iOS is still holding, and stops iOS
+eating the words when a send is refused.
+
+What is new:
+
+- The chat list preview used to disagree with the row above it: a chat whose last message was deleted showed "message
+  deleted" in the conversation and either the same words or, on the web, nothing at all in the list - even while the delete
+  was still waiting to go out. All four clients now say the same thing in both places: "message deleted" once it has gone,
+  "message deleted, still going out" while the queue still holds it.
+- iOS draws the messages it is still holding. A message that had not gone out used to leave the composer and appear
+  nowhere until it sent; it is a row of its own now, saying "sending" while it is on its way and "not sent, tap to try
+  again" when the server refused it, with a tap to put it back in the queue. The same words Android uses.
+- iOS clears the composer only once the core has taken the words. A send or an edit the core refused - text past the
+  length limit, an outbox that cannot store the row - used to clear the field first and swallow the reason, so the message
+  was gone with nothing said. The words now stay where the person can try again.
+- The iOS tests run on every push to main, and the verdict job was changed with them: left alone it would have called the
+  tests "not due" on a main push and passed a failing test job. Twenty iOS tests now, five of them new.
+
+What was and was not run:
+
+- Proved by breaking each new rule on purpose and watching its test go red, then reverting: the core's pending-delete
+  tests, the five iOS tests (two mutation passes on a pull request, so main never carried a break), the Android preview and
+  deleted-row tests, and the desktop's composer rule. The iOS run that carries all of them is green on main.
+- The chat list preview is photographed on the desktop, before and after, on the released binaries: 0.12.50 shows the row
+  saying "message deleted  still going out" while the list under it says only "message deleted"; 0.12.51 shows both.
+- Not run: iOS on a phone. The app builds for the simulator and its tests run there, but nobody has installed this build
+  on a device, so nothing here says how it behaves in someone's hand. iOS sign-in against a live server is likewise
+  unproven from this side. There is no follow feature in Kokogram's server or clients, so there is no accepted follow to
+  prove.
+
 Kokogram 0.12.50 shows a delete that has not gone out yet, on every client, and stops applying a change it could not queue.
 
 What is new:
