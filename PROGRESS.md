@@ -2810,3 +2810,13 @@ A queued row now says **"waiting for the connection"** while the link is not onl
 fact. That sentence is web-only for now: Android's plain queued row says "sending" (its "waiting" is the blocked-by-a-reason
 case, with a discard), and iOS says nothing on a queued row. Bringing both to this sentence is open work, and until it is
 done the clients do not say the same thing here.
+
+## Running the Android tests in this sandbox
+
+They do run here, and the paths are not the obvious ones: `JAVA_HOME=~/jdk17`, `ANDROID_HOME=~/android-sdk` (not
+`~/Android/Sdk`), then `./gradlew --offline :app:testDebugUnitTest --tests "app.kokogram.PendingMessageTest"`. A note
+written earlier said there was no Android SDK here; that was a check of the wrong path, and it cost a commit that went out
+labelled "not compiled locally" when it could have been compiled and tested in a minute. Check `ls ~` before concluding a
+toolchain is missing.
+
+The iOS side has no such escape: no Xcode, so Swift is compiled for the first time by the `ios.yml` tests job.

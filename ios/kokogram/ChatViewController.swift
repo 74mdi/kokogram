@@ -376,7 +376,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         cell.body.text = p.content
         cell.body.textColor = pal.ink2
         let why = waiting[p.clientId]
-        cell.showState(PendingRow.state(failed: p.failed, waiting: why), color: p.failed ? pal.danger : pal.ink3, wraps: why != nil)
+        cell.showState(
+            PendingRow.state(failed: p.failed, waiting: why, online: Core.shared.core?.isOnline() == true),
+            color: p.failed ? pal.danger : pal.ink3, wraps: why != nil,
+        )
         cell.selectionStyle = .none
         return cell
     }

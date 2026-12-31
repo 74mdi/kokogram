@@ -9,14 +9,19 @@ enum PendingRow {
     static let sending = "sending"
     static let refused = "not sent, tap to try again"
     static let waiting = "waiting"
+    /// The link is not there, so nothing is on its way. The same sentence as the web and Android rows.
+    static let waitingForLink = "waiting for the connection"
 
     /// What the row says about a message in the outbox. `waiting` carries the reason when the message is waiting for
     /// something that is not the network - someone who has not opened Kokogram on a device yet - and is nil otherwise.
     /// Waiting is not sending: nothing is on its way, and the sentence says who it is waiting for.
-    static func state(failed: Bool, waiting reason: String?) -> String {
+    static func state(failed: Bool, waiting reason: String?, online: Bool = true) -> String {
         if failed { return refused }
-        guard let reason = reason else { return sending }
-        return "\(waiting) · \(reason)"
+        // A reason is a fact about the message, and it outranks the link: the message cannot go even once the link is
+        // back, so telling the person to wait for the connection would be true and useless.
+        if let reason = reason { return "\(waiting) · \(reason)" }
+        if !online { return waitingForLink }
+        return sending
     }
 
     /// Only a refused message is a control. One that is still on its way has nothing to retry, and one that is waiting

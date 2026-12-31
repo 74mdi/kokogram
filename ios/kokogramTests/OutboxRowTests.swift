@@ -13,6 +13,18 @@ final class OutboxRowTests: XCTestCase {
         XCTAssertFalse(PendingRow.isRetry(failed: false, waiting: nil), "a message still going out has nothing to retry")
     }
 
+    /// The same sentence the web and Android rows carry, and only while there is no link: a row that says "sending" with
+    /// no connection is a claim the phone cannot back.
+    func testAMessageWithNoLinkSaysWhatItWaitsForInsteadOfSending() {
+        XCTAssertEqual(PendingRow.state(failed: false, waiting: nil, online: false), "waiting for the connection")
+        XCTAssertFalse(PendingRow.isRetry(failed: false, waiting: nil, online: false), "there is nothing to retry")
+        XCTAssertFalse(PendingRow.canDiscard(failed: false, waiting: nil), "the queue drains by itself, so the row is not a control")
+        // A reason outranks the link: the message cannot go even once the link is back.
+        XCTAssertEqual(PendingRow.state(failed: false, waiting: "waiting for a device", online: false), "waiting · waiting for a device")
+        // And with a link, the old words are untouched.
+        XCTAssertEqual(PendingRow.state(failed: false, waiting: nil, online: true), "sending")
+    }
+
     func testARefusedMessageSaysSoAndCanBeTriedAgain() {
         XCTAssertEqual(PendingRow.state(failed: true, waiting: nil), "not sent, tap to try again")
         XCTAssertTrue(PendingRow.isRetry(failed: true, waiting: nil))
