@@ -6,8 +6,17 @@ import XCTest
 /// written the way a build before the seal wrote it, and a disk that refuses the rewrite. The app decides what to say about
 /// it, and says it through the same path a device that came from an older build reaches - the core's own answer.
 ///
+/// Two tests, because a notice that can only be seen is not a test: one proves the line appears in the state, the other
+/// proves the same app says nothing when the queue is sealed. Without the second, a line that was always on would pass.
+///
+/// The fixture is seeded on a *second* launch, after the account exists. Seeding before sign-up proved nothing: signing up
+/// for a new account wipes the previous account's data, so the seeded row was deleted before the chat list ever asked the
+/// core whether its queue was sealed - which is exactly how the first version of this test failed.
+///
 /// A picture from this run is a picture of a DEBUG build with a seeded fixture, and any note that carries it says so.
 final class QueueNoticeUITests: XCTestCase {
+    private let wanted = "could not seal the messages this device has not sent yet"
+
     override func setUp() {
         continueAfterFailure = false
     }
@@ -16,13 +25,10 @@ final class QueueNoticeUITests: XCTestCase {
         do { return try body() } catch { XCTFail("could not \(what): \(error)"); throw error }
     }
 
-    func testADeviceThatCannotSealItsQueueSaysSo() throws {
-        let stamp = String(Int(Date().timeIntervalSince1970)).suffix(7)
-        let me = "qn\(stamp)"
+    /// Signs a new account up on the test server and leaves the app on its chat list. Returns the app and the username.
+    private func signedIn(_ app: XCUIApplication, name: String) throws {
         let server = ProcessInfo.processInfo.environment["KOKOGRAM_SERVER"] ?? "http://127.0.0.1:18090"
-
-        let app = XCUIApplication()
-        app.launchArguments = ["-seed-unsealed-queue"]
+        app.launchArguments = []
         app.launch()
 
         step("find the sign-in form") {
@@ -32,7 +38,7 @@ final class QueueNoticeUITests: XCTestCase {
         fields.element(boundBy: 0).tap()
         fields.element(boundBy: 0).typeText(server)
         fields.element(boundBy: 1).tap()
-        fields.element(boundBy: 1).typeText(me)
+        fields.element(boundBy: 1).typeText(name)
         let secure = app.secureTextFields.element(boundBy: 0)
         secure.tap()
         secure.typeText("password123")
@@ -49,12 +55,36 @@ final class QueueNoticeUITests: XCTestCase {
             XCTAssertTrue(cont.waitForExistence(timeout: 10), "the recovery gate offered no 'Continue'")
             cont.tap()
         }
+        step("reach the chat list") {
+            XCTAssertTrue(app.navigationBars["kokogram"].waitForExistence(timeout: 60), "the chat list never appeared")
+        }
+    }
+
+    /// Relaunches the app on the account it already has, so a fixture written at launch survives to be read.
+    private func relaunch(_ app: XCUIApplication, seeded: Bool) {
+        app.terminate()
+        app.launchArguments = seeded ? ["-seed-unsealed-queue"] : []
+        app.launch()
+    }
+
+    private func line(_ app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", wanted)).firstMatch
+    }
+
+    func testADeviceThatCannotSealItsQueueSaysSo() throws {
+        let stamp = String(Int(Date().timeIntervalSince1970)).suffix(7)
+        let app = XCUIApplication()
+        try signedIn(app, name: "qn\(stamp)")
+
+        // The seeded row and the refusing trigger go in on this launch, on the account that already exists.
+        relaunch(app, seeded: true)
+        step("reach the chat list again") {
+            XCTAssertTrue(app.navigationBars["kokogram"].waitForExistence(timeout: 60), "the chat list never came back")
+        }
 
         // The line: the words every client says, in the same shape as the other-device notice.
-        let wanted = "could not seal the messages this device has not sent yet"
         step("see the line") {
-            let line = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", wanted)).firstMatch
-            XCTAssertTrue(line.waitForExistence(timeout: 60), "the app never said it could not seal the queue")
+            XCTAssertTrue(line(app).waitForExistence(timeout: 60), "the app never said it could not seal the queue")
         }
 
         let shot = XCUIScreen.main.screenshot()
@@ -68,5 +98,20 @@ final class QueueNoticeUITests: XCTestCase {
         let out = dir.appendingPathComponent("queue-notice-\(stamp).png")
         try shot.pngRepresentation.write(to: out)
         print("FRAME \(out.path)")
+    }
+
+    /// The same app, the same flow, no fixture: the queue is sealed, so there is nothing to say and it must say nothing.
+    /// This is the test that fails if the line is ever shown by a build whose queue is sealed.
+    func testBSealedQueueSaysNothing() throws {
+        let stamp = String(Int(Date().timeIntervalSince1970)).suffix(7)
+        let app = XCUIApplication()
+        try signedIn(app, name: "qs\(stamp)")
+        relaunch(app, seeded: false)
+        step("reach the chat list again") {
+            XCTAssertTrue(app.navigationBars["kokogram"].waitForExistence(timeout: 60), "the chat list never came back")
+        }
+        // The list is up, so the notice had its chance to be shown. Twenty seconds is far longer than the same code takes
+        // to draw it in the other test.
+        XCTAssertFalse(line(app).waitForExistence(timeout: 20), "a sealed queue said something, so the line means nothing")
     }
 }
