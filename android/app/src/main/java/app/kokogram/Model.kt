@@ -128,7 +128,10 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
                 is FfiEvent.SignedOut -> { store.clear(); loggedIn = false; state = null; phrase = null; phrasePending = false; error = event.reason }
                 is FfiEvent.StateChanged -> refresh()
                 is FfiEvent.MessagesChanged -> { unreadTick++; if (event.chatId == chatId) { typingJob?.cancel(); typing = null; reload() } }
-                is FfiEvent.OutboxChanged -> if (event.chatId == chatId) { pending = core.outbox(event.chatId); refreshPendingDeletes(event.chatId) }
+                // The tick is what the row's "waiting" reason is read through: `waiting()` reads it, so without this a
+                // reason that arrives after the row is drawn is never drawn. The emulator found it - the screen said
+                // "sending" for twenty seconds while the core had already decided there was nobody to send to.
+                is FfiEvent.OutboxChanged -> if (event.chatId == chatId) { unreadTick++; pending = core.outbox(event.chatId); refreshPendingDeletes(event.chatId) }
                 is FfiEvent.ChatRead -> unreadTick++
                 is FfiEvent.Receipt -> if (event.chatId == chatId) peerRead = core.peerRead(event.chatId)
                 is FfiEvent.PresenceChanged -> presenceTick++
