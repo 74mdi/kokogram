@@ -2458,3 +2458,18 @@ covered by the rule and its test, but nobody has photographed this one on a bina
 A refused row has to look like what it is. The first version made the whole row a button, which is a control that does not
 say so - the danger colour reads "this failed", not "press me". The row is plain text now with a "try again" button beside
 it, the same control the settings cards use for a failed switch, so nothing is secretly pressable. 51 desktop tests green.
+
+The refused-row frame is not taken, and here is exactly where it stopped. The plan was a staged refusal: a server hook
+(`KOKOGRAM_REJECT_SENDS=1`) that answers every Send with a rejection, so the row can be photographed on demand. The hook
+is in `ws.ts`'s frame dispatcher and logs when it fires. Across three drives it never fired once, and the server's frame
+log shows the app's Typing frame arriving on that same socket but no Send frame at all - while the app drew the message as
+a sent message and the core logged `complete step=stored`.
+
+So one of two things is true, and I do not yet know which: the desktop sends messages over a path that is not this
+dispatcher, or it completes an outbox row without a Send ever reaching the server. The second would be far worse than the
+label this batch set out to fix - a message shown as sent that was never transmitted - so it needs to be settled before
+anything is claimed about the refused row, and before this hook is trusted.
+
+Next: run the drive with the server's request log on and the core's own `kokogram: flush step=...` lines captured together,
+and see whether a Send frame leaves the client at all. If it does not, that is the bug and the refused-row work waits
+behind it. The `outbox_state` change and its test stand on their own; the frame does not exist yet.

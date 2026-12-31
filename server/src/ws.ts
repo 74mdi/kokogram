@@ -148,6 +148,15 @@ function handle(d: WsData, bytes: Uint8Array): ServerMsg | null {
       return null;
     }
     case "Send": {
+      // A drive can stage a refusal: with KOKOGRAM_REJECT_SENDS=1 every send is rejected the way a real one would be, so
+      // the failure state can be photographed on demand rather than waited for. A refusal you arranged is as true a
+      // refusal as one you met, and this is the only way to see the row that says so on a binary.
+      if (process.env.KOKOGRAM_REJECT_SENDS === "1") {
+        // Said out loud as well as refused: a drive that photographs a "refusal" needs to know the server really refused,
+        // not that the row looks like it did.
+        console.error(`send rejected by the drive hook: client_id=${msg.client_id} chat=${msg.chat_id}`);
+        return { t: "Rejected", client_id: msg.client_id, code: "invalid", message: "the server refused this message" };
+      }
       if (msg.envelopes.length > MAX_ENVELOPES_PER_SEND) {
         return { t: "Rejected", client_id: msg.client_id, code: "invalid", message: `at most ${MAX_ENVELOPES_PER_SEND} envelopes per send` };
       }
