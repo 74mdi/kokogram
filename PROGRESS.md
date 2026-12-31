@@ -2310,3 +2310,25 @@ the delete is queued (/tmp/desk-mdel/fix-6-after-9s.png), and then - with the se
 surfaces back to "message deleted" on their own, 12 and 27 seconds later (/tmp/desk-mdel/drain-9-drained-27s.png). That
 also closes the limit this project has been repeating since the queued-delete work started: the drain is now driven on the
 desktop, not just described. Android's unit suite passes with the preview change (111 tests, 0 failures, 1 skipped).
+
+iOS: can the undo strip hold a failure sentence? No, and that is the answer rather than a preference. The strip is two
+things at the moment of a delete: a one-line placeholder in the composer ("deleting that message") and a single-word item
+in the navigation bar ("undo"). A reason like "that message was not deleted: the message could not be stored to send" is
+clipped in a text-field placeholder, cannot fit a bar button, and would sit in the slot the person is about to type in,
+reading as part of their message. Making it hold a sentence would turn a hint plus an undo into something else, which is
+exactly what "without becoming a different thing" rules out.
+
+What it would need: iOS already has one notice that floats above everything - `CopiedToast` in RecoveryViewController.swift
+- a box in the key window with a timer that closes it. A failure notice is that box without the timer and with a way to
+dismiss it, because a failure must not close itself. That is a new variant of an existing view, and the placing (where it
+sits over the composer, how a two-line reason wraps, whether it covers the send control) is the part that needs a built
+app to look at. Left open rather than invented.
+
+Found while looking, and worse than the delete: the same screen swallowed the failures of sending and editing too, and
+cleared the field *before* the call - so a message the core refused (text past the limit, an outbox that cannot store the
+row) was gone from the field with nothing said. That is fixed: `textFieldShouldReturn` now clears the field only after the
+core took the words, and leaves them in place on failure, which is what every other client does. Compile-only until CI
+says otherwise, and it is only half the fix - the words stay, the reason still has nowhere to go, and that is the open
+item above. Still swallowed elsewhere on iOS and not touched: `setChatFlags(archived:)` in the chat list and
+`blocked()` in `refreshBlock`, the second of which is deliberate - a failed ask there leaves the composer open rather than
+claiming nobody is blocked, which is the right way round.

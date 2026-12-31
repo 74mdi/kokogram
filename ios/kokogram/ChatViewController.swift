@@ -405,9 +405,17 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
         let text = (textField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let core = Core.shared.core else { return false }
+        // The words are cleared only once the core has taken them. A send or an edit that fails used to clear the field
+        // first and swallow the reason, so a message the core refused - text past the limit, an outbox that cannot store
+        // the row - was gone with nothing said. Every other client keeps the words and says why; here they at least stay
+        // where the person can try again. The sentence still has nowhere to go on this screen: PROGRESS records that.
+        do {
+            if let id = editId { try core.edit(id: id, content: text); editId = nil }
+            else { _ = try core.send(chatId: chatId, content: text, replyTo: replyTo) }
+        } catch {
+            return false
+        }
         textField.text = ""
-        if let id = editId { try? core.edit(id: id, content: text); editId = nil }
-        else { _ = try? core.send(chatId: chatId, content: text, replyTo: replyTo) }
         replyTo = nil
         Theme.placeholder(textField, "message")
         reload()
