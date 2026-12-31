@@ -3,7 +3,12 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-12-31 (0.12.58: the browser says so when the part of it that encrypts messages did not load, instead of
+Last updated: 2026-12-31 (0.12.58 published: the browser says so when the part of it that encrypts messages did not load,
+instead of putting a TypeError where the password goes. 0.12.57 carried the browser's sealed queue and the queue-seal line.
+Since then, on main: the iOS line is marked told only once it is actually on screen (it was marked before presenting, so a
+device opened while any alert was up was marked told and never told), the other-device notice goes through the same guarded
+path and keeps its own title, and the browser suite now asserts that a sealed queue says nothing. iOS is still not claimed:
+its seeded run is queued for a macOS runner.)
 putting a TypeError where the password goes. 0.12.57 carried the browser's sealed queue and the queue-seal line. Still not
 claimed: iOS, whose seeded run is not green.)
 what an earlier build left in the clear at open, and says the queue-seal line once per account in the same words as the
