@@ -214,18 +214,6 @@ jobs:
           executed=$(grep -oE "Executed [0-9]+ test" /tmp/ios-tests.log | tail -1 | grep -oE "[0-9]+" || echo 0)
           echo "tests executed: $executed"
           test "${executed:-0}" -gt 0
-      - name: the app compiles in the configuration a release ships
-        working-directory: ios
-        run: |
-          # The tests above build Debug, so a release-only compile error reaches the first tag that tries it: on 0.12.59 a
-          # reference to a DEBUG-only symbol outside its #if made the app unbuildable for release while every push was
-          # green, and the release published without an IPA. This compiles the same target in the Release configuration for
-          # the simulator - the flag that matters is the configuration, and the device build needs the device core, which
-          # stays the tag job's work.
-          xcodegen generate
-          xcodebuild -project kokogram.xcodeproj -scheme kokogram -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build-release \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
           mkdir -p renders
           find "$HOME/Library/Developer/CoreSimulator/Devices" -name 'chat-read.png' -newermt '-10 minutes' -exec cp {} renders/ \;
           ls -l renders
@@ -270,6 +258,21 @@ jobs:
           executed=$(grep -oE "Executed [0-9]+ test" /tmp/ios-tests.log | tail -1 | grep -oE "[0-9]+" || echo 0)
           echo "tests executed: $executed"
           test "${executed:-0}" -gt 0
+      # In the tests job, not the ipa job: the ipa job runs only for a tag or a hand run that asked for the app, which is
+      # exactly the door this is meant to close. It first landed in the ipa job - the two jobs share the same test block,
+      # and the anchor matched the wrong one - so the guard ran only where the break had already happened.
+      - name: the app compiles in the configuration a release ships
+        working-directory: ios
+        run: |
+          # The tests above build Debug, so a release-only compile error reaches the first tag that tries it: on 0.12.59 a
+          # reference to a DEBUG-only symbol outside its #if made the app unbuildable for release while every push was
+          # green, and the release published without an IPA. This compiles the same target in the Release configuration for
+          # the simulator - the flag that matters is the configuration, and the device build needs the device core, which
+          # stays the tag job's work.
+          xcodegen generate
+          xcodebuild -project kokogram.xcodeproj -scheme kokogram -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build-release \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
 
   # A condition that skips every job shows a green tick, because nothing failed: on 2026-12-29 a version of the `if:` lines
   # above skipped all three jobs and the run looked fine. This job costs one runner and turns that into a red run. It names
