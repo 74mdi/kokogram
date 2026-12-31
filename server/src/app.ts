@@ -213,7 +213,7 @@ function parseOtks(v: unknown): { id: number; key: string }[] {
 
 route("PUT", "/api/keys/bundle", async ({ app, req }) => {
   const b = await jsonBody(req);
-  const [, deviceId] = app.authDevice(req);
+  const [uid, deviceId] = app.authDevice(req);
   const spk = b.signed_prekey;
   if (typeof spk !== "object" || spk === null) throw bad("missing or invalid field `signed_prekey`");
   app.db.putBundle(deviceId, {
@@ -224,6 +224,12 @@ route("PUT", "/api/keys/bundle", async ({ app, req }) => {
     spkSig: keyStr((spk as Record<string, unknown>).signature, "signed_prekey.signature", 64),
     otks: parseOtks(b.one_time_prekeys),
   });
+  // A device publishing its keys is the event a waiting row promises: "this will go when <name> opens Kokogram on a
+  // device". Without this frame the people who share a chat with this user never hear that the device exists, and the
+  // queued message waits for something unrelated to move - which is what the emulator found when the second account
+  // signed in on a device of its own and the row sat there for sixty seconds. Nothing is disclosed here: the frame says
+  // only that something changed, and the client fetches what it is allowed to see.
+  app.notify([uid, ...app.db.peers(uid).map((p) => p.id)]);
   return {};
 });
 
