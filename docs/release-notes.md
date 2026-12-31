@@ -1,3 +1,22 @@
+Kokogram 0.12.58 tells a person when the part of the browser app that encrypts their messages did not load.
+
+What is new:
+
+- If the encryption module does not load - a dropped connection, a proxy that mangles it, a stale cached file - the web
+  app used to leave the sign-in form up and then put "Cannot read properties of null" in the box where the password goes
+  when the button was pressed. It now says what happened and what to do: "Kokogram could not load the part of itself that
+  encrypts your messages, so it cannot sign you in yet. Reload the page; if it keeps happening, check your connection."
+  Recovering an account without the module says the same thing.
+- 0.12.57 carried the browser's sealed queue and the queue-seal line; this release only adds the sentence above.
+
+What was and was not run:
+
+- The state was produced rather than staged: the crypto module's own request was blocked in a real browser against the
+  built site, which is what a failed load is, and the frame shows the sign-in form saying that sentence where the
+  password field is.
+- The browser suites (unit, and the real-browser ones against the real server) run on every push and passed for this.
+- Not run: iOS on a phone; the iOS queue-seal line is still not claimed, because its seeded run is not green.
+
 Kokogram 0.12.57 seals the queue in the browser too, and closes the sentence 0.12.56 had to write about the web.
 
 What is new:
