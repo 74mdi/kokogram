@@ -38,7 +38,24 @@ class PrivacyOnlineDeviceTest {
         val bmp: Bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         // The app's own files directory: the job reads frames with `run-as`, and adb cannot read external files on 11+.
         val dir = ctx.filesDir.apply { mkdirs() }
-        FileOutputStream(File(dir, name)).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val out = File(dir, name)
+        FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // The same bytes through logcat, on a tag of their own. Under the orchestrator the app's data is wiped before
+        // every test, so the file above is gone by the time the job pulls it: run 52927926708 reported "privacy-online.png
+        // not taken" while this test passed, which is a frame that silently is not there. The pin sheet and the waiting
+        // row already come out this way.
+        val png = out.readBytes()
+        check(png.size > 8 && png[0] == 0x89.toByte() && png[1] == 'P'.code.toByte() && png[2] == 'N'.code.toByte() && png[3] == 'G'.code.toByte()) {
+            "$name is not a PNG (${png.size} bytes)"
+        }
+        val b64 = android.util.Base64.encodeToString(png, android.util.Base64.NO_WRAP)
+        val chunk = 3000
+        val parts = (b64.length + chunk - 1) / chunk
+        android.util.Log.i("kokogram-shot-privacy", "b64 begin $parts ${png.size}")
+        for (i in 0 until parts) {
+            android.util.Log.i("kokogram-shot-privacy", "b64 $i/$parts " + b64.substring(i * chunk, minOf(b64.length, (i + 1) * chunk)))
+        }
+        android.util.Log.i("kokogram-shot-privacy", "b64 end")
     }
 
     @Test

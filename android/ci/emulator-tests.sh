@@ -25,6 +25,19 @@ mkdir -p "$SHOTS"
 # run-as, not adb pull: on Android 11+ adb cannot read the app's external files directory, so a picture written
 # there would exist on the device and read as missing here.
 missing_frames=()
+
+# The bookkeeping both routes share: pulled or rebuilt, a frame either exists or the run fails naming it.
+frame_taken() {
+  local keep=()
+  for f in ${missing_frames[@]+"${missing_frames[@]}"}; do [ "$f" = "$1" ] || keep+=("$f"); done
+  missing_frames=(${keep[@]+"${keep[@]}"})
+}
+
+frame_missing() {
+  local seen=no
+  for f in ${missing_frames[@]+"${missing_frames[@]}"}; do [ "$f" = "$1" ] && seen=yes; done
+  [ "$seen" = yes ] || missing_frames+=("$1")
+}
 pull_frame() {
   local name="$1"
   # A PNG, not merely bytes: a missing file makes the device shell print "cat: files/x.png: No such file or directory"
@@ -79,8 +92,10 @@ rebuild_tagged_shot() {
   local tag=$1 name=$2
   adb logcat -d -s "$tag":I > "$SHOTS/$name-logcat.txt" 2>/dev/null || true
   if python3 "$root/android/ci/reassemble-shot.py" "$SHOTS/$name-logcat.txt" "$SHOTS/$name.png" > "$SHOTS/$name-rebuild.txt" 2>&1; then
+    frame_taken "$name.png"
     echo "frame $name.png taken ($(wc -c < "$SHOTS/$name.png") bytes, rebuilt from logcat)" | tee -a "$SHOTS/frames.txt"
   else
+    frame_missing "$name.png"
     echo "frame $name.png not taken (logcat did not carry a whole picture: $(tr '\n' ' ' < "$SHOTS/$name-rebuild.txt" | head -c 200))" | tee -a "$SHOTS/frames.txt"
   fi
 }
@@ -131,13 +146,15 @@ if ! ./gradlew connectedDebugAndroidTest --no-daemon "$LEAVE" -Pandroid.testInst
   echo "::endgroup::"
   # A half that failed still shows what it drew: pull before the exit takes the device away.
   pull_frame pin-sheet.png
-  pull_frame privacy-online.png
+  rebuild_tagged_shot kokogram-shot-privacy privacy-online
   pull_text pin-sheet-error.txt
   pull_text session-check.txt
   exit 1
 fi
 pull_frame pin-sheet.png
-pull_frame privacy-online.png
+# Streamed from logcat like the waiting row: the orchestrator wipes the app's data between tests, so a file this test
+# writes is gone by the time the run ends - which is why this frame was reported missing while the test passed.
+rebuild_tagged_shot kokogram-shot-privacy privacy-online
 pull_text pin-sheet-error.txt
 pull_text session-check.txt
 # The pin picture is rebuilt from logcat when the pull finds nothing, which is the normal case under the orchestrator.
