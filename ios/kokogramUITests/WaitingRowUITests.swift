@@ -125,19 +125,8 @@ final class WaitingRowUITests: XCTestCase {
             app.tables.firstMatch.swipeDown()
         }
 
-        // The picture, attached to the result and also written where the workflow can find it.
-        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        func frame(_ name: String) throws {
-            let shot = XCUIScreen.main.screenshot()
-            let attachment = XCTAttachment(screenshot: shot)
-            attachment.name = name
-            attachment.lifetime = .keepAlways
-            add(attachment)
-            let out = dir.appendingPathComponent("\(name).png")
-            try shot.pngRepresentation.write(to: out)
-            print("FRAME \(out.path)")
-        }
-        try frame("waiting-row-\(stamp)")
+        // The picture, named and written by the shared helper so the name can be uploaded.
+        try writeFrame("waiting-row-\(stamp)")
 
         // The other person opens Kokogram on a device of their own: a second core in this process signs in, which makes a
         // device and publishes its keys. Nobody touches the phone the row is on from here, and the row has to go by
@@ -154,7 +143,7 @@ final class WaitingRowUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists,
                           "the words are not in the chat after the row went")
         }
-        try frame("waiting-done-\(stamp)")
+        try writeFrame("waiting-done-\(stamp)")
     }
 
     /// Puts an account on the server without a device: registering over HTTP makes no device, which is the whole point.

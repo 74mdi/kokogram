@@ -16,6 +16,36 @@ extension XCTestCase {
         return app.textFields.count == 0 && app.secureTextFields.count == 0
     }
 
+    /// A frame's name, built from a fixed character set.
+    ///
+    /// The workflow uploads `ios/renders/*.png` as one artifact, and upload-artifact rejects the whole upload when any name
+    /// holds a character it does not allow: a colon in "(dialog up: true)" cost a run every frame it had, including the ones
+    /// that were fine. So the name is built here rather than typed at each call site.
+    func frameName(_ raw: String) -> String {
+        let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._")
+        return String(raw.map { allowed.contains($0) ? $0 : "-" })
+    }
+
+    /// Takes a frame, names it safely, attaches it to the result and writes it where the workflow can find it.
+    @discardableResult
+    func writeFrame(_ raw: String) throws -> String {
+        let name = frameName(raw)
+        // The check that the name can be uploaded, made where the name is made: a frame that exists on disk and cannot be
+        // uploaded is the same as no frame, and the artifact step is the last place anyone would look.
+        XCTAssertFalse(name.contains(":"), "a frame name the workflow's upload rejects: \(name)")
+        XCTAssertEqual(name, raw, "the frame's name had to be changed to be uploadable: \(raw) -> \(name)")
+        let shot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let out = dir.appendingPathComponent("\(name).png")
+        try shot.pngRepresentation.write(to: out)
+        print("FRAME \(out.path)")
+        return name
+    }
+
     /// One precondition for every scene: nothing from the system is in front of the app, and notifications are allowed.
     ///
     /// The answer is always Allow. A scene that allows notifications and a scene that denies them are two different

@@ -71,6 +71,16 @@ final class QueueNoticeUITests: XCTestCase {
         }
         // Answered here, once, so the launch under test is not covered by a permission alert the app asked for.
         clearSystemAlerts()
+        // The environment this test needs, asserted where the message can name it: a fresh account whose queue nothing has
+        // been said about yet. A notice on this launch means an earlier test left its fixture behind, and the account has
+        // already been told - which the relaunch below would then report as "the app never said it could not seal the
+        // queue", reading like an app defect instead of a teardown that failed.
+        let stale = app.alerts.firstMatch
+        if stale.exists {
+            let said = stale.staticTexts.allElementsBoundByIndex.map { $0.label }
+            stale.buttons["later"].tap()
+            XCTFail("a notice was already up on the sign-up launch, so an earlier test's fixture was still there: \(said)")
+        }
     }
 
     /// Relaunches the app on the account it already has, so a fixture written at launch survives to be read.
@@ -121,17 +131,9 @@ final class QueueNoticeUITests: XCTestCase {
                           "the notice did not carry the words every client says; it said \(saidIn(alert))")
         }
 
-        let shot = XCUIScreen.main.screenshot()
-        let attachment = XCTAttachment(screenshot: shot)
-        // The caption names how the state was made, so nobody has to guess from the picture whether a real device could
-        // be in it: this one came from a debug build with a seeded fixture.
-        attachment.name = "queue-notice-\(stamp) (debug build, seeded unsealed queue)"
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let out = dir.appendingPathComponent("queue-notice-\(stamp).png")
-        try shot.pngRepresentation.write(to: out)
-        print("FRAME \(out.path)")
+        // The name carries how the state was made, so nobody has to guess from the picture whether a real device could be
+        // in it: this one came from a debug build with a seeded fixture.
+        try writeFrame("queue-notice-\(stamp)-debug-build-seeded-unsealed-queue")
 
         // Dismissed by the test, not by an interruption handler that happens to fire first: the alert is the thing this
         // test is about, and it goes away when this test says so.

@@ -3068,3 +3068,13 @@ shape as the day's others:
 - A frame's name has no colon in it. The first version was `first-run-behind-dialog-8752623 (dialog up: true).png`, the
   workflow's artifact upload rejected the whole upload for the colon, and every frame from the run went with it - a naming
   choice in a test cost the run's evidence.
+
+Two more from the same reading, both about where a fault is reported rather than what it does:
+
+- The queue-notice test now asserts its environment where the message can name it. A notice already up on the sign-up launch
+  means an earlier test left its fixture behind and this account has been told; that fails as "an earlier test's fixture was
+  still there", not as "the app never said it could not seal the queue", which reads like an app defect. The sixth run spent
+  its failure message on the symptom.
+- Frame names are built by one helper from a fixed character set, and it asserts the name before writing. A colon in a name
+  took a whole run's frames; a name that cannot be uploaded is now a failed assertion at the moment the frame is taken, not a
+  silent loss at the artifact step.

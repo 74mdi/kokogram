@@ -30,18 +30,6 @@ final class FirstRunNoticeUITests: XCTestCase {
         do { return try body() } catch { XCTFail("could not \(what): \(error)"); throw error }
     }
 
-    private func frame(_ app: XCUIApplication, _ name: String) throws {
-        let shot = XCUIScreen.main.screenshot()
-        let attachment = XCTAttachment(screenshot: shot)
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let out = dir.appendingPathComponent("\(name).png")
-        try shot.pngRepresentation.write(to: out)
-        print("FRAME \(out.path)")
-    }
-
     func testANoticeBehindThePermissionDialogSurvivesIt() throws {
         let stamp = String(Int(Date().timeIntervalSince1970)).suffix(7)
         let server = ProcessInfo.processInfo.environment["KOKOGRAM_SERVER"] ?? "http://127.0.0.1:18090"
@@ -95,7 +83,7 @@ final class FirstRunNoticeUITests: XCTestCase {
         let dialogUp = allow.waitForExistence(timeout: 30)
         // Whatever is in front is what this frame is for: the dialog over the notice, or the notice alone if the dialog
         // had already been answered.
-        try frame(app, "first-run-behind-dialog-\(stamp)-dialog-up-\(dialogUp)")
+        try writeFrame("first-run-behind-dialog-\(stamp)-dialog-up-\(dialogUp)")
 
         if dialogUp { allow.tap() }
         let deadline = Date().addingTimeInterval(10)
@@ -109,7 +97,7 @@ final class FirstRunNoticeUITests: XCTestCase {
         step("see the notice once the dialog is answered") {
             XCTAssertTrue(notice.waitForExistence(timeout: 60), "no notice was on screen after the permission dialog was answered")
         }
-        try frame(app, "first-run-alone-\(stamp)")
+        try writeFrame("first-run-alone-\(stamp)")
 
         // The environment handed to the next scene: permission answered, notice dismissed and marked told.
         notice.buttons["later"].tap()
