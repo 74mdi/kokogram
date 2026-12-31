@@ -3023,3 +3023,26 @@ Frame names are namespaced per test class - `waiting-row-`, `waiting-done-`, `qu
 can share a pattern and the workflow's check for one test's frame cannot be satisfied by another's. The check that only
 looked for `queue-notice-*` was one rename away from passing on the first-run test's work; naming the file fixed that
 instance, and the prefix rule is what stops the next test reintroducing it.
+
+## 0.12.59 is published, and it has no IPA
+
+The scene went green (run 53035284866, `waiting-row` 20:46:14 to 20:57:22): three tests, no failures, and every frame the
+scene exists to produce - `queue-notice-8750361.png`, `waiting-row-8750526.png`, `waiting-done-8750526.png`. The run's own
+file reads "SEED ok: 1 queued row(s) hold their text in the clear", "QUEUE-CHECK sealed=false unsealed_rows=1
+account=qn8750361 already_told=false", "QUEUE-SHOWN shown=true". The run's conclusion reads failure because the `tests` job
+in it was never acquired by a runner - the capacity refusal, no steps run - which is the distinction this file already
+records.
+
+v0.12.59 is published with the AppImage, the arm64 apk, the deb, the rpm and the flatpak, and SHA256SUMS. It has no IPA,
+and the reason is mine: the queue notice's seeded check read `SeededQueue.argument` outside its `#if DEBUG`, and that enum
+is compiled out of a release build, so the app was unbuildable for release while every push was green. The release's ipa
+job was the first thing that ever tried a release compile, and it failed at `build unsigned app` with
+`ChatListViewController.swift:43: cannot find 'SeededQueue' in scope`.
+
+Fixed in b374122, and the tests job now compiles the app in the Release configuration on every push, so a release-only
+compile error cannot reach a tag again. The tag is not moved: 0.12.60 carries the fix, and its notes say what happened to
+0.12.59.
+
+Also in bfe5c57 and df44147, from reading the frames: the waiting-row scene dismisses the keyboard before the picture (it
+took a third of the frame), and the queue notice offers to open the chat holding the unsent messages when they are all in
+one chat, because a warning that names the cure and gives no way to take it gets dismissed.
