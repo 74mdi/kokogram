@@ -7,8 +7,10 @@ Last updated: 2026-12-31 (0.12.58 published: the browser says so when the part o
 instead of putting a TypeError where the password goes. 0.12.57 carried the browser's sealed queue and the queue-seal line.
 Since then, on main: the iOS line is marked told only once it is actually on screen (it was marked before presenting, so a
 device opened while any alert was up was marked told and never told), the other-device notice goes through the same guarded
-path and keeps its own title, and the browser suite now asserts that a sealed queue says nothing. iOS is still not claimed (and run 52971829068's waiting-row job never executed - its own 45-minute timeout cancelled it in the queue without running a step, so it proves nothing either way; the limit is 180 minutes now):
-its seeded run is queued for a macOS runner.)
+path and keeps its own title, and the browser suite now asserts that a sealed queue says nothing. iOS is still not claimed: run 52971829068's waiting-row job never executed - it ended "cancelled" with no steps and no
+runner, and the job's annotation says "The job was not acquired by Runner of type hosted even after multiple attempts",
+which is the contention this file already describes above rather than a timeout or a failure of the app. It proves nothing
+about the iOS line either way; the answer is to ask again at a different minute, which is what the next dispatch does.)
 putting a TypeError where the password goes. 0.12.57 carried the browser's sealed queue and the queue-seal line. Still not
 claimed: iOS, whose seeded run is not green.)
 what an earlier build left in the clear at open, and says the queue-seal line once per account in the same words as the
