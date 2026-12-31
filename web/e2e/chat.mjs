@@ -249,6 +249,26 @@ await pa.click('button:has-text("unblock")');
 await pa.waitForSelector('text=Their messages are refused', { state: 'detached' });
 assert.equal(await pa.locator('#msg').isDisabled(), false, 'the composer stayed disabled after unblocking');
 
+// A browser whose storage refuses the write. The message must not look sent and the words must come back: the send path
+// answers false instead of swallowing the failure, and the composer keeps the text. Before the fix the line said
+// "QuotaExceededError" and the composer was empty, which is a message that is nowhere looking like one on its way.
+await pa.click('.chan:has-text("' + bob + '")');
+await pa.evaluate(() => {
+  const real = IDBObjectStore.prototype.put;
+  window.__kokogramPut = real;
+  IDBObjectStore.prototype.put = function (...a) {
+    if (this.name === 'outbox') throw new DOMException('QuotaExceededError', 'QuotaExceededError');
+    return real.apply(this, a);
+  };
+});
+await pa.fill('#msg', 'this must not vanish');
+await pa.press('#msg', 'Enter');
+await wait(pa, 'text=This browser could not save the message, so it was not sent.');
+assert.equal(await pa.locator('#msg').inputValue(), 'this must not vanish', 'the composer kept the words it could not queue');
+assert.equal(await pa.evaluate(() => document.body.innerText.includes('QuotaExceededError')), false, "the browser's own name must never reach the line");
+await pa.evaluate(() => { IDBObjectStore.prototype.put = window.__kokogramPut; });
+await pa.fill('#msg', '');
+
 await pa.screenshot({ path: '/tmp/kokogram-web-alice.png' });
 await browser.close();
 // A refusal the run caused on purpose is not a failure; anything else is, and it says which request and why.
