@@ -28,6 +28,11 @@ class UiPrefs(ctx: Context) {
 
     fun toldAboutOtherDevices(username: String, told: Boolean) = p.edit().putBoolean("devices-told:$username", told).apply()
 
+    /** Whether this account has been told its queue could not be sealed. Once is once. */
+    fun toldAboutUnsealedQueue(username: String): Boolean = p.getBoolean("queue-told:$username", false)
+
+    fun toldAboutUnsealedQueue(username: String, told: Boolean) = p.edit().putBoolean("queue-told:$username", told).apply()
+
     /** Keep the connection (and so your online dot and notifications) after the app is swiped away. Off means closing the app signs you off. */
     var stayConnected: Boolean
         get() = p.getBoolean("stay_connected", false)

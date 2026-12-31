@@ -322,6 +322,11 @@ impl KokogramCore {
         self.core.is_online()
     }
 
+    /// Whether the queue on this device is sealed at rest. False means the app cannot vouch for it and has to say so.
+    pub fn queue_sealed(&self) -> bool {
+        self.core.queue_sealed()
+    }
+
     pub fn user_online(&self, username: String) -> bool {
         self.core.user_online(&username)
     }

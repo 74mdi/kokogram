@@ -54,7 +54,7 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
     private fun finishSignIn(server: String, user: String) {
         core.sessionToken()?.let { store.save(server.trim(), user.trim(), it) }
         phrase = core.recoveryPhrase(); phrasePending = core.recoveryUnconfirmed()
-        loggedIn = true; syncAppearance(); refresh(); ConnectionService.start(app); Push.register(app); checkUpdate(); warnAboutOtherDevices()
+        loggedIn = true; syncAppearance(); refresh(); ConnectionService.start(app); Push.register(app); checkUpdate(); warnAboutOtherDevices(); warnAboutUnsealedQueue()
     }
     var chatId by mutableStateOf<Long?>(null)
     val messages = mutableStateListOf<FfiMessage>()
@@ -114,7 +114,7 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
     init {
         error = app.recovered
         app.subscribe(listener)
-        if (store.load() != null) { loggedIn = true; syncAppearance(); refresh(); ConnectionService.start(app); Push.register(app); checkUpdate(); warnAboutOtherDevices() }
+        if (store.load() != null) { loggedIn = true; syncAppearance(); refresh(); ConnectionService.start(app); Push.register(app); checkUpdate(); warnAboutOtherDevices(); warnAboutUnsealedQueue() }
     }
 
     override fun onCleared() { app.unsubscribe(listener) }
@@ -163,6 +163,18 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
             notice = text
             app.prefs.toldAboutOtherDevices(me, true)
         }
+    }
+
+    /**
+     * Says so, once, when the core cannot confirm this device's queue is sealed at rest. The core answers from the file
+     * itself rather than from a build's assumption; a sealed queue says nothing, because silence is the correct signal.
+     */
+    private fun warnAboutUnsealedQueue() {
+        val me = username ?: return
+        if (app.prefs.toldAboutUnsealedQueue(me)) return
+        val text = queueNotice(core.queueSealed(), false) ?: return
+        notice = text
+        app.prefs.toldAboutUnsealedQueue(me, true)
     }
 
     fun unread(chat: Long): Long {

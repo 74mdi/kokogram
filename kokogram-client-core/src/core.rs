@@ -1393,6 +1393,13 @@ impl Core {
         self.inner.online.load(Ordering::SeqCst)
     }
 
+    /// Whether this device's queue is sealed at rest, as the file itself says. A client that gets false is holding a
+    /// queue it cannot vouch for, and the person is the one who needs to hear it: the notice every client shows for this
+    /// is written once in `docs/decisions.md` and the words are the same on every screen.
+    pub fn queue_sealed(&self) -> bool {
+        self.inner.cache.queue_sealed()
+    }
+
     /// The picture sent with a message, if any.
     pub fn picture(&self, message_id: i64) -> Option<Picture> {
         self.inner.cache.picture_get(message_id)

@@ -23,6 +23,18 @@ final class ChatListViewController: UITableViewController {
         }, done: { _ in })
         reload()
         warnAboutOtherDevices()
+        warnAboutUnsealedQueue()
+    }
+
+    /// Says so, once, when the core cannot confirm this device's queue is sealed at rest. The answer comes from the file
+    /// itself rather than from an assumption about the build, and a sealed queue says nothing at all: silence is the
+    /// correct signal, and it is what keeps this line meaningful when it appears.
+    private func warnAboutUnsealedQueue() {
+        guard let account = Core.shared.core?.state()?.username, !QueueSeal.told(account: account) else { return }
+        guard let sealed = Core.shared.core?.queueSealed(),
+              let line = QueueSeal.notice(sealed: sealed, alreadyTold: false) else { return }
+        QueueSeal.markTold(account: account)
+        warn(line)
     }
 
     /// Tells this device, once, that the account has another one which may be holding messages for it. Silent when the

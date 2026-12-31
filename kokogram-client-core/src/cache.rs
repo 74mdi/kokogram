@@ -137,6 +137,8 @@ pub struct Cache(Mutex<Connection>, [u8; 32]);
 /// A queued payload is sealed before it reaches the disk. The marker says which rows are sealed, so a database written
 /// by a build that stored them in the clear still opens: those rows are read as they are and re-sealed on the way in.
 const SEALED: &str = "enc:v1:";
+/// The record that says this file's queue was sealed, written only when the file itself holds no unsealed text.
+const QUEUE_SEALED: &str = "queue-sealed";
 
 fn row_msg(r: &rusqlite::Row) -> rusqlite::Result<Message> {
     Ok(Message {
@@ -224,6 +226,23 @@ impl Cache {
         }
         let cache = Cache(Mutex::new(c), storage_key);
         cache.reseal_payloads();
+        // A file that cannot say it was sealed is compacted once before it is allowed to. A row that was deleted
+        // without ever being sealed leaves its words in a free page, where no query finds them and grep does: the drive
+        // that produced the unsealed-queue notice found exactly that - the record said sealed, the outbox was empty, and
+        // the words were still in the file. "No unsealed rows" is not "no unsealed text", and the record may only be
+        // written about the file, not about the table.
+        if cache.kv_get(QUEUE_SEALED).is_none() {
+            let _ = cache.c().execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
+            let _ = cache.c().execute_batch("VACUUM");
+            let _ = cache.c().execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
+        }
+        // The record a screen reads. Written when the file holds no unsealed text and removed when it does, so "the
+        // record is missing" and "the file is not sealed" are the same answer to the person, which is the safe one.
+        if cache.plaintext_rows() == 0 {
+            cache.kv_set(QUEUE_SEALED, "1");
+        } else {
+            cache.kv_delete(QUEUE_SEALED);
+        }
         Ok(cache)
     }
 
@@ -321,6 +340,27 @@ impl Cache {
 
     fn c(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Whether this file's queue is sealed at rest. A fact read from the file, not an assumption: every row that has
+    /// text carries the sealed form, and the record written when that was true is still there. A missing record counts as
+    /// not sealed - "cannot confirm" is what a person needs to hear, and silence is only honest when the file says so.
+    pub fn queue_sealed(&self) -> bool {
+        self.kv_get(QUEUE_SEALED).as_deref() == Some("1") && self.plaintext_rows() == 0
+    }
+
+    /// Rows whose text is not in the sealed form. Both columns are sealed with the same key, so both are checked: a row
+    /// written before the seal has the words in the clear in either. A query that fails counts as one row, because a file
+    /// that cannot be read is not a file that can be vouched for.
+    fn plaintext_rows(&self) -> usize {
+        self.c()
+            .query_row(
+                "SELECT count(*) FROM outbox WHERE (payload<>'' AND payload NOT LIKE 'enc:v1:%') OR (content<>'' AND content NOT LIKE 'enc:v1:%')",
+                [],
+                |r| r.get::<_, i64>(0),
+            )
+            .map(|n| n as usize)
+            .unwrap_or(1)
     }
 
     pub fn kv_get(&self, k: &str) -> Option<String> {
@@ -749,6 +789,98 @@ mod tests {
         let _ = c.c().execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
         drop(c);
         assert!(!holds(&std::fs::read(path).unwrap(), b"the old words"), "after the first open the file no longer holds it either");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The question a screen asks before it says anything about the queue. Three states, and the middle one is the one
+    /// that matters: a file with text in the clear answers "not sealed" even though a record says it once was, because
+    /// the record is a note about the file and the file is the thing the person is exposed by.
+    #[test]
+    fn the_queue_can_say_whether_it_is_sealed_and_says_no_when_it_cannot_tell() {
+        let dir = std::env::temp_dir().join(format!("koko-sealed-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cache.db");
+        let path = path.to_str().unwrap();
+        let _ = std::fs::remove_file(path);
+
+        // A file this build made: sealed, and it says so.
+        let c = Cache::open_with_key(path, [3u8; 32]).unwrap();
+        assert!(c.queue_sealed(), "a fresh file has no unsealed text in it and must say so");
+
+        // A row that got into the file without the seal, which is what a failed migration leaves behind: the record is
+        // still there from the open, and the answer has to be no anyway.
+        c.c().execute(
+            "INSERT INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created) VALUES('raw','1','msg','in the clear',NULL,'{\"text\":\"in the clear\"}',NULL,1)",
+            [],
+        ).unwrap();
+        assert!(!c.queue_sealed(), "a file holding text in the clear must never answer that it is sealed");
+        drop(c);
+
+        // Opening it again is the migration: the row is sealed, and the answer goes back to yes.
+        let again = Cache::open_with_key(path, [3u8; 32]).unwrap();
+        assert!(again.queue_sealed(), "the open seals what was there, so the next answer is yes");
+        let row = again.outbox_get("raw").expect("the row survives the migration");
+        assert!(row.content.starts_with("in the clear"), "and it is the same message: {}", row.content);
+        let _ = again.c().execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
+        drop(again);
+        assert!(!holds(&std::fs::read(path).unwrap(), b"in the clear"), "and the file itself no longer holds the words");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The case that produced this: a row that was never sealed and then deleted. No query can find it, the record can
+    /// say sealed, and the words are still in a free page until the file is rewritten. The assertion is on the bytes of
+    /// the file, because that is where the exposure is - a query would pass on the broken version.
+    #[test]
+    fn a_file_that_could_not_seal_is_rewritten_before_it_claims_to_be_sealed() {
+        let dir = std::env::temp_dir().join(format!("koko-unsealed-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cache.db");
+        let path = path.to_str().unwrap();
+        let _ = std::fs::remove_file(path);
+        {
+            let c = Cache::open_with_key(path, [11u8; 32]).unwrap();
+            let long = format!("the words that never got sealed {}", "and more of them ".repeat(200));
+            c.c().execute(
+                "INSERT INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created) VALUES('never','1','msg',?1,NULL,?2,NULL,1)",
+                rusqlite::params![long, format!("{{\"text\":\"{long}\"}}")],
+            ).unwrap();
+            // The disk refuses the rewrite, which is how a queue ends up unsealed with no record: the migration ran and
+            // could not do its work.
+            c.c().execute("CREATE TRIGGER seal_refused BEFORE UPDATE ON outbox BEGIN SELECT RAISE(ABORT,'refused'); END", []).unwrap();
+            c.kv_delete(QUEUE_SEALED);
+            let _ = c.c().execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
+        }
+        assert!(holds(&std::fs::read(path).unwrap(), b"the words that never got sealed"), "the fixture has to start with the words in the file");
+        // The row goes away without ever being sealed, exactly as a message that finally sent would.
+        {
+            let c = Cache::open_with_key(path, [11u8; 32]).unwrap();
+            c.c().execute("DROP TRIGGER seal_refused", []).unwrap();
+            c.c().execute("DELETE FROM outbox WHERE client_id='never'", []).unwrap();
+            let _ = c.c().execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
+        }
+        assert!(holds(&std::fs::read(path).unwrap(), b"the words that never got sealed"), "a delete leaves the words in a free page: this is the state the notice is for");
+        // Now the open: no record, so the file is rewritten before anything may call it sealed.
+        let c = Cache::open_with_key(path, [11u8; 32]).unwrap();
+        assert!(c.queue_sealed(), "with nothing left in the table and the file rewritten, it is sealed");
+        let _ = c.c().execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
+        drop(c);
+        assert!(!holds(&std::fs::read(path).unwrap(), b"the words that never got sealed"), "the file must not hold the words after it says it is sealed");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_whose_record_is_missing_answers_no() {
+        let dir = std::env::temp_dir().join(format!("koko-norecord-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cache.db");
+        let path = path.to_str().unwrap();
+        let _ = std::fs::remove_file(path);
+        let c = Cache::open_with_key(path, [5u8; 32]).unwrap();
+        assert!(c.queue_sealed());
+        // What an older build leaves: the text may be sealed, but nothing recorded that anyone checked. Silence here
+        // would be a claim the file cannot back up.
+        c.kv_delete(QUEUE_SEALED);
+        assert!(!c.queue_sealed(), "no record is not the same as sealed");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

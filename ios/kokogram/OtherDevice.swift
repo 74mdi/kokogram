@@ -23,3 +23,24 @@ enum OtherDevice {
 
     static func markTold(account: String) { UserDefaults.standard.set(true, forKey: key(account)) }
 }
+
+/// What a device is told when it cannot confirm its queue is sealed at rest.
+///
+/// The same rule and the same words as `web/src/lib/devices.ts`, `android/.../Devices.kt` and `kokogram-ui/src/devices.rs`.
+/// A sealed queue says nothing at all: silence is the correct signal, and it is what keeps this line meaningful when it
+/// appears. The words carry only what is true in the state that draws them and what clears it - a line shown by a build
+/// that could not seal must not tell the person to open a newer one.
+enum QueueSeal {
+    static let text = "Kokogram could not seal the messages this device has not sent yet, so they are readable in its files. "
+        + "Sending or discarding them and opening the app again clears this."
+
+    static func notice(sealed: Bool, alreadyTold: Bool) -> String? {
+        sealed || alreadyTold ? nil : text
+    }
+
+    private static func key(_ account: String) -> String { "queueTold:\(account)" }
+
+    static func told(account: String) -> Bool { UserDefaults.standard.bool(forKey: key(account)) }
+
+    static func markTold(account: String) { UserDefaults.standard.set(true, forKey: key(account)) }
+}

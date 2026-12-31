@@ -309,6 +309,8 @@ struct App {
     devices: Vec<DeviceInfo>,
     /// The new-device line, while it is being shown. Cleared when dismissed, and never set twice for the same account.
     device_notice: Option<&'static str>,
+    /// Said once per account when the core cannot confirm the queue is sealed. A sealed queue says nothing.
+    queue_notice: Option<&'static str>,
     blocked: Vec<String>,
     /// Whether the list above came from the server. Without it an empty list and a server that was never reached drew the
     /// same sentence, and "nobody blocked" is a claim about the account that nothing had checked.
@@ -467,6 +469,7 @@ enum Msg {
     /// The device list, asked for when a session comes up: it is what the new-device line is made of.
     OtherDevices(Result<Vec<DeviceInfo>, CoreError>),
     DismissDeviceNotice,
+    DismissQueueNotice,
     /// The window took or lost focus: a window in the background is not looking at any chat.
     Focus(bool),
     Blocked(Result<Vec<String>, CoreError>),
@@ -933,6 +936,7 @@ impl App {
             group_verb: None,
             devices: vec![],
             device_notice: None,
+            queue_notice: None,
             blocked: vec![],
             blocked_known: false,
             blocked_ask_error: None,
@@ -950,6 +954,7 @@ impl App {
             devices_ask_error: None,
             show_archived: false,
         };
+        app.check_queue_seal();
         let mut t = Task::batch([app.first_chat(), app.sync_pull(), app.other_devices_task(), app.blocked_task(), Task::done(Msg::TrayInit)]);
         if update::current().is_some() && app.updates {
             match update::staged(&dir) {
@@ -1052,6 +1057,23 @@ impl App {
 
     fn me(&self) -> String {
         self.core.session_info().map(|s| s.username).unwrap_or_default()
+    }
+
+    /// Says so, once per account, when the core cannot confirm this device's queue is sealed at rest. The question is
+    /// asked of the core, which answers from the file itself rather than from a build's assumption; a sealed queue says
+    /// nothing, because silence is the correct signal and it is what keeps the line meaningful the one time it appears.
+    fn check_queue_seal(&mut self) {
+        let me = self.me();
+        if me.is_empty() {
+            return;
+        }
+        let told = flag(&data_dir(), &format!("queue_told-{me}"), false);
+        if let Some(line) = crate::devices::queue_notice(self.core.queue_sealed(), told) {
+            self.queue_notice = Some(line);
+            // Written when it is shown, like the other-device line: a window closed without reading it has still been
+            // told, and a notice that returns on every launch is a notice people learn to dismiss.
+            save_flag(&format!("queue_told-{me}"), true);
+        }
     }
 
     /// Whether the card on screen is holding a refusal, which is the one case a click beside it does not close.
@@ -1302,6 +1324,7 @@ impl App {
                         self.phrase = self.core.recovery_phrase();
                         self.phrase_pending = self.core.recovery_unconfirmed();
                         self.state = self.core.state();
+                        self.check_queue_seal();
                         return Task::batch([self.first_chat(), self.sync_pull(), self.other_devices_task(), self.blocked_task()]);
                     }
                     Err(e) => self.notice = Some(err(e)),
@@ -2030,6 +2053,7 @@ impl App {
                 }
             }
             Msg::DismissDeviceNotice => self.device_notice = None,
+            Msg::DismissQueueNotice => self.queue_notice = None,
             Msg::Blocked(Ok(v)) => {
                 self.blocked = v;
                 self.blocked_known = true;
@@ -2705,20 +2729,24 @@ impl App {
         let w: Length = if phone { Fill } else { self.panel_w().into() };
         let mut pane = column![container(head).padding([SPACE_1, SPACE_2])];
         if let Some(line) = self.device_notice {
-            pane = pane.push(self.device_notice_row(line));
+            pane = pane.push(self.device_notice_row(line, Msg::DismissDeviceNotice));
+        }
+        if let Some(line) = self.queue_notice {
+            pane = pane.push(self.device_notice_row(line, Msg::DismissQueueNotice));
         }
         pane = pane.push(scrollable(container(list).padding([0.0, SPACE_2])).height(Fill)).push(foot);
         container(pane).width(w).height(Fill).style(move |_| fill(p.surface)).into()
     }
 
-    /// The new-device line: what the account's other device means, said once above the chats, and dismissible.
-    fn device_notice_row(&self, line: &'static str) -> Element<'_, Msg> {
+    /// The new-device line and the unsealed-queue line: said once above the chats, and dismissible. Each carries the
+    /// message that closes it, so closing one never closes the other.
+    fn device_notice_row(&self, line: &'static str, dismiss: Msg) -> Element<'_, Msg> {
         let p = self.pal();
         container(
             row![
                 text(line).size(TEXT_XS).color(p.ink).width(Fill),
                 button(icon(CLOSE, SIZE_ICON, p.ink3))
-                    .on_press(Msg::DismissDeviceNotice)
+                    .on_press(dismiss)
                     .padding(4)
                     .style(move |_, st| button::Style {
                         background: matches!(st, button::Status::Hovered | button::Status::Pressed)
