@@ -153,11 +153,18 @@
     setTimeout(() => flash === id && (flash = null), 1400);
   }
 
-  function submit(e: SubmitEvent) {
+  async function submit(e: SubmitEvent) {
     e.preventDefault();
     if (store.chatId === null || (draft.trim() !== '' ? !messageOk(draft) : !picked || editing !== null)) return;
+    const text = draft;
     if (editing !== null) void store.edit(editing, draft.trim());
-    else void store.send(store.chatId, draft.trim(), replyTo, picked ?? undefined);
+    else if (!(await store.send(store.chatId, text.trim(), replyTo, picked ?? undefined))) {
+      // The message is not in the outbox, so it is nowhere: put the words back rather than clearing a composer over a
+      // message that was never sent. The line above it says why.
+      draft = text;
+      stick = true;
+      return;
+    }
     draft = '';
     picked = null;
     editing = null;

@@ -4,6 +4,7 @@ import { ui, adopt, setPusher, isDefault } from './ui.svelte';
 import { ApiError, serverBase } from './api';
 import type { LinkState } from './connection';
 import { Engine, MESSAGES_NOT_LOADING, type EngineEvent } from './engine';
+import { sendError } from './senderror';
 
 import { askRefusal, deviceOnly, PRIVACY_OFF, reverted, saveRefusal, type Privacy } from './privacy';
 import { initCrypto, type Img } from './e2e';
@@ -519,7 +520,16 @@ class Store {
   pushKey = () => this.engine!.api.pushKey();
   pushAdd = (b: { kind: string; endpoint: string; p256dh?: string; auth?: string }) => this.engine!.api.pushAdd(b);
   pushRemove = (endpoint: string) => this.engine!.api.pushRemove(endpoint);
-  send = (chat: number, text: string, replyTo: number | null, image?: Img) => this.engine!.send(chat, text, replyTo, image).catch((e) => void (this.error = e instanceof Error ? e.message : 'Could not send.'));
+  // True when the message is in the outbox. False means it is nowhere: the composer keeps the words and the line says
+  // why, because a message that was never queued must not look like one that is on its way.
+  send = (chat: number, text: string, replyTo: number | null, image?: Img) =>
+    this.engine!.send(chat, text, replyTo, image).then(
+      () => true,
+      (e) => {
+        this.error = sendError(e);
+        return false;
+      },
+    );
   edit = (id: number, text: string) => this.engine!.edit(id, text).catch((e) => void (this.error = e instanceof Error ? e.message : 'Could not edit.'));
   /** A delete that is holding for its undo window. Only one at a time: a new delete settles the last one first. */
   pendingDelete = $state<{ id: number } | null>(null);
