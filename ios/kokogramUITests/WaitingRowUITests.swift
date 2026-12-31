@@ -37,6 +37,9 @@ final class WaitingRowUITests: XCTestCase {
 
         let app = XCUIApplication()
         app.launch()
+        // A simulator that ran an earlier scene still holds that scene's session and the app resumes it, so this one
+        // starts by leaving it through the app's own settings screen.
+        signOutIfSignedIn(app)
 
         // The sign-in form: server, username, password, then the button that makes the account.
         step("find the sign-in form") {

@@ -34,6 +34,9 @@ final class QueueNoticeUITests: XCTestCase {
         let server = ProcessInfo.processInfo.environment["KOKOGRAM_SERVER"] ?? "http://127.0.0.1:18090"
         app.launchArguments = []
         app.launch()
+        // The simulator keeps the previous test's session and the app resumes it, so a sign-up starts by leaving it: the
+        // settings item, the "sign out" row, and the form behind them.
+        signOutIfSignedIn(app)
 
         step("find the sign-in form") {
             XCTAssertTrue(app.textFields.element(boundBy: 0).waitForExistence(timeout: 30), "no server field appeared")
@@ -60,11 +63,15 @@ final class QueueNoticeUITests: XCTestCase {
             cont.tap()
         }
         step("reach the chat list") {
-            XCTAssertTrue(app.navigationBars["kokogram"].waitForExistence(timeout: 60), "the chat list never appeared")
+            XCTAssertTrue(waitForChatList(app), "the chat list never appeared")
         }
     }
 
     /// Relaunches the app on the account it already has, so a fixture written at launch survives to be read.
+    ///
+    /// The relaunch opens on the chat list because the app resumes the session the core restored - the same path a person
+    /// takes when they open the app again. Until 2026-12-31 it opened on the sign-in form instead, holding a session it
+    /// never looked at, and this test's "reach the chat list" step passed there anyway.
     private func relaunch(_ app: XCUIApplication, seeded: Bool) {
         app.terminate()
         app.launchArguments = seeded ? ["-seed-unsealed-queue"] : []
@@ -83,7 +90,7 @@ final class QueueNoticeUITests: XCTestCase {
         // The seeded row and the refusing trigger go in on this launch, on the account that already exists.
         relaunch(app, seeded: true)
         step("reach the chat list again") {
-            XCTAssertTrue(app.navigationBars["kokogram"].waitForExistence(timeout: 60), "the chat list never came back")
+            XCTAssertTrue(waitForChatList(app), "the chat list never came back")
         }
 
         // The line: the words every client says, in the same shape as the other-device notice.
@@ -112,7 +119,7 @@ final class QueueNoticeUITests: XCTestCase {
         try signedIn(app, name: "qs\(stamp)")
         relaunch(app, seeded: false)
         step("reach the chat list again") {
-            XCTAssertTrue(app.navigationBars["kokogram"].waitForExistence(timeout: 60), "the chat list never came back")
+            XCTAssertTrue(waitForChatList(app), "the chat list never came back")
         }
         // The list is up, so the notice had its chance to be shown. Twenty seconds is far longer than the same code takes
         // to draw it in the other test.
