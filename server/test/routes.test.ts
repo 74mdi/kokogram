@@ -55,7 +55,6 @@ describe("a device publishing its keys", () => {
     await h.call("POST", "/api/chats", { username: "bob" }, a.body.token);
 
     const alice = h.db.userForToken(a.body.token)!;
-    const bob = h.db.userForToken(b.body.token)!;
     const aliceFrames = watch(h.app, alice.id, alice.device_id);
 
     const published = await h.call("PUT", "/api/keys/bundle", bundle(), b.body.token);
