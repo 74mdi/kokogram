@@ -2419,3 +2419,24 @@ leaves the words where the person can try again). Five tests over them, in `Outb
 Named as guards rather than proofs: the old code had no rule for these to fail against - the outbox rows did not exist and
 the composer's rule was inline in the send path - so they cannot go red against the old build the way the core's tests do.
 The behaviour they describe is proved where it can go red, in the three core tests named above and in the desktop frames.
+
+Proving the guards bite, by breaking each rule on purpose and watching the test go red.
+
+- Core, locally: `delete` broken to mark the message deleted and never queue it - both pending-delete tests red
+  (`left: [] right: ["a"]`), reverted, green. Under a minute, no runner.
+- iOS, on a pull request so main never carries a break (PR #2, closed and branch deleted afterwards): two mutation passes.
+  First - `state(failed:)` always "sending", `isRetry` always false, `tookDraft` swallowing the error - went red on
+  `testARefusedMessageSaysSoAndCanBeTriedAgain`, `testTheDraftIsClearedOnlyWhenTheCoreTookIt` and
+  `testTheDraftStaysWhenTheEditFailsToo` (20 tests, 4 failures, TEST FAILED). Two stayed green because the mutation
+  missed them: `state(failed:)` returning "sending" is exactly what the on-its-way test asserts, and the `refused`
+  constant was untouched. Second pass aimed at those - `sending` -> "on its way", `refused` -> "could not send" - put both
+  red, and `testTheRefusedWordsAreTheOnesAndroidUses` with them. All five have now been seen red; none was decoration.
+- Android, locally: `DeletedBody` broken to ignore the queue and always draw the pending line - `aDeleteThatHasGoneSaysNothingElse`
+  red, reverted, green. And `deletedPreview` broken to always say "message deleted" - `aDeleteStillInTheOutboxSaysItIsStillGoingOut`
+  red, reverted, green.
+- Desktop, locally: `draft_taken` broken to always return true - `the_words_leave_the_composer_only_when_the_core_took_them`
+  red, reverted, green. The rule is now what gates the composer clearing, not a helper beside it.
+
+A grep of main's history for "TEMPORARY" finds one commit from 2026-12-28, `af06335`, which stubbed the Android sheet's
+header out to find what was eating a tap. It was reverted two commits later (`ec475d9`, "header restored"), and the file
+has no stub in it now - checked, not assumed, because a deliberate break in history is only harmless if the tree is clean.

@@ -660,6 +660,13 @@ fn action_refusal(what: &str, e: &CoreError) -> String {
     format!("{what}: {}", plain_reason(e))
 }
 
+/// Whether the composer's words were taken. The field is cleared only for `true`, so a send or an edit the core refused
+/// leaves the words where the person can try again, with the reason beside them. Its own function so a test can pin the
+/// rule without a core or a window.
+fn draft_taken<T>(res: &Result<T, CoreError>) -> bool {
+    res.is_ok()
+}
+
 fn send_refusal(e: &CoreError) -> String {
     format!("that message was not sent: {}", plain_reason(e))
 }
@@ -1422,21 +1429,23 @@ impl App {
                     Some(id) => self.core.edit(id, &content).map(|_| None),
                     None => self.core.send(ch, &content, self.reply.take()).map(Some),
                 };
-                match res {
-                    Ok(id) => {
-                        // The core only answers Ok once the words are in the outbox. A send that fails after
-                        // that puts them back in the composer instead of leaving a cleared field and no message.
-                        self.last_sent = id.map(|client_id| (client_id, content));
-                        self.input.clear();
-                        self.reply = None;
-                        self.send_error = None;
-                    }
-                    // The words stay in the field, so the reason has to stay with them: a notice that closes itself left
-                    // a person with a message that did not go and no word about why.
-                    Err(e) => {
+                // The words leave the field only when the core took them. A send or an edit that failed leaves them where
+                // the person can try again, and the reason stays beside them: a notice that closes itself left someone
+                // with a message that did not go and no word about why.
+                if !draft_taken(&res) {
+                    if let Err(e) = &res {
                         eprintln!("send(): {e}");
-                        self.send_error = Some(send_refusal(&e));
+                        self.send_error = Some(send_refusal(e));
                     }
+                    return Task::none();
+                }
+                if let Ok(id) = res {
+                    // The core only answers Ok once the words are in the outbox. A send that fails after that puts them
+                    // back in the composer instead of leaving a cleared field and no message.
+                    self.last_sent = id.map(|client_id| (client_id, content));
+                    self.input.clear();
+                    self.reply = None;
+                    self.send_error = None;
                 }
             }
             Msg::Attach => return self.update(Msg::OpenDialog(Dialog::Attach)),
@@ -3678,8 +3687,16 @@ fn menu_height(rows: usize) -> f32 {
 
 #[cfg(test)]
 mod picture_refusal_tests {
-    use super::{action_refusal, blocked_line, blocked_list_refusal, devices_line, notice_expires, picture_refusal, privacy_line, privacy_settled, send_refusal, BlockedLine, DevicesLine, PrivacyLine, NOTICE_TTL};
+    use super::{action_refusal, blocked_line, blocked_list_refusal, devices_line, draft_taken, notice_expires, picture_refusal, privacy_line, privacy_settled, send_refusal, BlockedLine, DevicesLine, PrivacyLine, NOTICE_TTL};
     use kokogram_client_core::CoreError;
+
+    #[test]
+    fn the_words_leave_the_composer_only_when_the_core_took_them() {
+        let refused: Result<String, CoreError> = Err(CoreError::Invalid("message is longer than 4000 bytes".into()));
+        assert!(!draft_taken(&refused), "a refused send leaves the words where the person can try again");
+        let taken: Result<String, CoreError> = Ok("client-1".into());
+        assert!(draft_taken(&taken), "a send the core took clears the field");
+    }
 
     #[test]
     fn a_picture_that_could_not_reach_the_server_says_so_in_plain_words() {
@@ -3769,6 +3786,7 @@ mod picture_refusal_tests {
     fn a_message_the_core_refused_says_so_without_the_transport() {
         let long = CoreError::Invalid("message is longer than 4000 bytes".into());
         assert_eq!(send_refusal(&long), "that message was not sent: message is longer than 4000 bytes");
+
         let net = CoreError::Network("http://127.0.0.1:18099/api/x: Connection refused (os error 111)".into());
         let said = send_refusal(&net);
         assert!(said.starts_with("that message was not sent: "));

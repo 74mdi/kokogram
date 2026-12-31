@@ -179,9 +179,7 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
         val message = core.cached(chat, null, 1u).firstOrNull() ?: return ""
         // The list and the row have to say the same thing: a delete still in the outbox has not reached the other
         // devices, and a preview that says the message is gone claims more than the row does.
-        if (message.deleted) {
-            return if (core.pendingDeletes(chat).contains(message.clientId)) "message deleted, still going out" else "message deleted"
-        }
+        if (message.deleted) return deletedPreview(core.pendingDeletes(chat).contains(message.clientId))
         return message.content.lineSequence().firstOrNull().orEmpty()
     }
 
@@ -490,6 +488,14 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
         heldDelete = null
     }
 }
+
+/**
+ * What a chat's list preview says about a last message that was deleted. Its own function so a test can pin the words:
+ * the list and the row have to agree, and a delete still in the outbox has not reached the other devices, so the preview
+ * says so too. Same sentence as the web, the desktop and iOS.
+ */
+internal fun deletedPreview(pending: Boolean): String =
+    if (pending) "message deleted, still going out" else "message deleted"
 
 /**
  * What to show a person when something fails.
