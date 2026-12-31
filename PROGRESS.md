@@ -2736,3 +2736,8 @@ explanation when no picture was written instead of leaving the artifact empty.
 
 Not yet run: this needs a simulator and a first debugging pass, and it has had neither. Until it produces a frame, the iOS
 gap stays "no frame from an iOS screen", and the render in the unit tests is a render.
+
+The scene runs from `ios.yml` as a job gated to a hand dispatch (`if: github.event_name == 'workflow_dispatch'`), not from a
+workflow of its own: a newly added workflow file on this repo was cancelled at zero steps twice in a row (runs 52920722191
+and 52920810843), while `ios.yml` on the same runner label starts normally. Once the scene has produced a frame it moves to
+the nightly, and that move is a one-line change to the gate.
