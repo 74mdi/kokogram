@@ -1,3 +1,47 @@
+Kokogram 0.12.60 builds the iOS app for release again, stops telling a brand-new account that its queue could not be
+sealed, and closes the hole that let 0.12.59 publish without an IPA.
+
+What is new:
+
+- The app compiles in the Release configuration again. 0.12.59's tree read a debug-only symbol outside its `#if`, so the
+  packaged iOS app could not be built from it: that release published the desktop, Android and flatpak files and no IPA.
+  The fix is one line, and the mistake was mine.
+- The tests job compiles the app in the Release configuration on every push, for the simulator. The tests build Debug,
+  which is why every push was green while the release build was broken; the flag that matters is the configuration, and it
+  is now exercised before a tag rather than by a tag.
+- A brand-new account is no longer told its queue could not be sealed. Signing up empties the store, including the record
+  that says the queue is sealed, and nothing wrote it back until the next launch - so the first thing a new account saw on
+  its chat list was a warning about messages it had never queued. That is the kind of defect a person meets on their first
+  launch and assumes is their own fault. The record is written back when the store is emptied, which is the same rule the
+  app follows when it opens the file.
+- The queue-seal notice offers to open the chat holding the messages this device could not seal, when they are all in one
+  chat: a warning that names the cure and gives no way to take it gets dismissed. With the unsent messages in more than one
+  chat it keeps only its dismissal rather than guessing which chat was meant.
+- The release page no longer carries a reason for a missing IPA written by a job that could not know it. 0.12.59's page said
+  the macOS runner was not available when the truth was that the app did not compile; the sentence is written by the job
+  that knows the packaged-app job's outcome, and it asks the release's own asset list first.
+
+What was and was not run:
+
+- The iOS scene ran on a simulator and its four tests passed in one run (ios run 53047412575, waiting-row job 22:19:09 to
+  22:29:23): the first-run notice, the queue notice and its sealed-queue half, and the waiting row.
+- The state behind the notices was built, not staged, and the run says so itself: "SEED ok: 1 queued row(s) hold their text
+  in the clear", "QUEUE-CHECK sealed=false unsealed_rows=1", "QUEUE-SHOWN shown=true", "CLEAR done" when each fixture was
+  taken down again.
+- The frames from that run: the permission dialog over the chat list, with the queue-seal notice presented behind it and
+  not visible; the same notice alone once the dialog was answered; the queue-seal notice on a seeded account; the waiting
+  row under a message to someone with no device; and that message stored with the row gone once the other device opened the
+  app.
+- Two limits stated plainly. The waiting-row frame still has the keyboard in it: the scene drags the list to dismiss it and
+  the dismissal did not take with the app's `.interactive` setting, so the frame is what it is. And the notice frame shows
+  only "later": the open-chat action appears when the unsent messages are in a chat the account has, and the fixture's row
+  is deliberately in a chat it does not, which is what keeps the queue from sending it. Both are the next release's work.
+- The Release compile is proven by the tests job of every push since 88616f6, and by this release's own IPA.
+- Web, Android and desktop are unchanged since 0.12.59 and their suites passed on this tree.
+- Not run: any physical iPhone or iPad. Every iOS frame here is from a simulator.
+
+0.12.59 published without an IPA. That tag is not moved and its page carries the reason; this release carries the fix.
+
 Kokogram 0.12.59 says what a queued message is waiting for, on every client, and fixes the iOS app opening on a
 sign-in form it did not need.
 
