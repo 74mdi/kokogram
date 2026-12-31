@@ -2238,6 +2238,14 @@ not a delete" - the old code returned Ok and marked the message deleted. On this
 in the outbox, nothing once it goes. Suite 64 core tests, the desktop's own 49.
 
 Limits: not driven - the queue draining while the row is on screen, which should clear the line on the outbox event; only
-the stuck case is photographed. The Android and iOS clients do not call `pending_deletes` yet and were not rebuilt, so
-they still show a queued delete as simply gone; that is the next client work, not a claim made here. The web was not
+the stuck case is photographed. The iOS client does not call `pending_deletes` yet, so it still shows a queued delete as simply gone; that
+is the next client work, not a claim made here. Android now does (below), compile-checked but with no frame yet. The web was not
 touched in this batch: it already says "still going out" from its own outbox answer.
+
+Android asks the same question. The model reads `pendingDeletes(chatId)` from the core and refreshes it on the messages
+and outbox events, and a deleted row draws "still going out" beside "message deleted" - the same words as the web and
+the desktop. The FFI method needed the checked-in uniffi Kotlin bindings regenerated, which is the trap
+docs/decisions.md already names: without it Kotlin cannot see the method and the build fails on an unresolved reference,
+which is exactly what happened first. Compile-checked: `:app:compileDebugKotlin` succeeds and the compiled
+`ChatKt.class` carries the new sentence. No frame yet - the emulator drive for this is the next step, and until it runs
+this is compile-only, not a photograph.

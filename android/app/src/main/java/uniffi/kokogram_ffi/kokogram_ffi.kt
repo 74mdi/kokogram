@@ -863,6 +863,8 @@ internal open class UniffiVTableCallbackInterfaceEventListener(
 
 
 
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -931,6 +933,8 @@ fun uniffi_kokogram_ffi_checksum_method_kokogramcore_open_chat(
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_outbox(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_peer_read(
+): Short
+fun uniffi_kokogram_ffi_checksum_method_kokogramcore_pending_deletes(
 ): Short
 fun uniffi_kokogram_ffi_checksum_method_kokogramcore_picture(
 ): Short
@@ -1109,6 +1113,8 @@ fun uniffi_kokogram_ffi_fn_method_kokogramcore_open_chat(`ptr`: Pointer,`usernam
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_outbox(`ptr`: Pointer,`chatId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_peer_read(`ptr`: Pointer,`chatId`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_kokogram_ffi_fn_method_kokogramcore_pending_deletes(`ptr`: Pointer,`chatId`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_kokogram_ffi_fn_method_kokogramcore_picture(`ptr`: Pointer,`messageId`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -1383,6 +1389,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_peer_read() != 64093.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_pending_deletes() != 28156.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_kokogram_ffi_checksum_method_kokogramcore_picture() != 5894.toShort()) {
@@ -2306,6 +2315,12 @@ public interface KokogramCoreInterface {
     fun `peerRead`(`chatId`: kotlin.Long): kotlin.Long?
     
     /**
+     * The messages in this chat whose delete is still waiting to go out. A client draws these as "sending" beside
+     * "message deleted": the other devices still show the message until the queue drains.
+     */
+    fun `pendingDeletes`(`chatId`: kotlin.Long): List<kotlin.String>
+    
+    /**
      * The picture sent with this message, if it had one.
      */
     fun `picture`(`messageId`: kotlin.Long): FfiPicture?
@@ -2928,6 +2943,22 @@ open class KokogramCore: Disposable, AutoCloseable, KokogramCoreInterface
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_peer_read(
+        it, FfiConverterLong.lower(`chatId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The messages in this chat whose delete is still waiting to go out. A client draws these as "sending" beside
+     * "message deleted": the other devices still show the message until the queue drains.
+     */override fun `pendingDeletes`(`chatId`: kotlin.Long): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_kokogram_ffi_fn_method_kokogramcore_pending_deletes(
         it, FfiConverterLong.lower(`chatId`),_status)
 }
     }

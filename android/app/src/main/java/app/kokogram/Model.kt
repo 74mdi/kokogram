@@ -64,6 +64,15 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
      * simply disappeared after the composer cleared.
      */
     var pending by mutableStateOf<List<FfiOutboxItem>>(emptyList())
+
+    /**
+     * The client ids of messages in the open chat whose delete has not gone out yet. The row says "still going out"
+     * beside "message deleted" for these: the other devices still show the message until the queue drains.
+     */
+    var pendingDeletes by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    private fun refreshPendingDeletes(id: Long) { pendingDeletes = core.pendingDeletes(id) }
     var notice by mutableStateOf<String?>(null)
     var typing by mutableStateOf<String?>(null)
     var theme by mutableStateOf(app.prefs.theme)
@@ -119,7 +128,7 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
                 is FfiEvent.SignedOut -> { store.clear(); loggedIn = false; state = null; phrase = null; phrasePending = false; error = event.reason }
                 is FfiEvent.StateChanged -> refresh()
                 is FfiEvent.MessagesChanged -> { unreadTick++; if (event.chatId == chatId) { typingJob?.cancel(); typing = null; reload() } }
-                is FfiEvent.OutboxChanged -> if (event.chatId == chatId) pending = core.outbox(event.chatId)
+                is FfiEvent.OutboxChanged -> if (event.chatId == chatId) { pending = core.outbox(event.chatId); refreshPendingDeletes(event.chatId) }
                 is FfiEvent.ChatRead -> unreadTick++
                 is FfiEvent.Receipt -> if (event.chatId == chatId) peerRead = core.peerRead(event.chatId)
                 is FfiEvent.PresenceChanged -> presenceTick++
@@ -196,6 +205,7 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
         val list = core.cached(id, null, window).sortedBy { it.id.takeIf { i -> i > 0 } ?: Long.MAX_VALUE }
         messages.clear(); messages.addAll(list)
         pending = core.outbox(id)
+        refreshPendingDeletes(id)
         core.markRead(id)
         peerRead = core.peerRead(id)
         unreadTick++

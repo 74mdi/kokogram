@@ -199,7 +199,7 @@ internal fun MessageItem(
             val time = clock.format(java.time.Instant.ofEpochSecond(msg.created))
             // The core answers whether the text runs right to left. A row drawn without a model (the render test) has no core to ask.
             val rtl = remember(msg.content) { m?.let { uniffi.kokogram_ffi.isRtl(msg.content) } ?: false }
-            val body: @Composable () -> Unit = { Body(m, msg, mention, rtl) { menu = true } }
+            val body: @Composable () -> Unit = { Body(m, msg, mention, rtl, pending = m?.pendingDeletes?.contains(msg.clientId) == true) { menu = true } }
             if (gutter) {
                 Row(Modifier.semantics(mergeDescendants = true) {}) {
                     Box(Modifier.width((TIME_W * fs).dp).padding(top = 2.dp)) { Text(time, KokogramType.xs, c.ink3, maxLines = 1) }
@@ -275,9 +275,18 @@ private fun Quote(q: FfiMessage, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Body(m: Model?, msg: FfiMessage, mention: String?, rtl: Boolean, onLongPress: () -> Unit) {
+private fun Body(m: Model?, msg: FfiMessage, mention: String?, rtl: Boolean, pending: Boolean = false, onLongPress: () -> Unit) {
     val c = Kokogram.colors
-    if (msg.deleted) return Text("message deleted", KokogramType.base, c.ink3)
+    if (msg.deleted) {
+        // The other devices still show the message until the delete reaches them, so a delete still in the outbox says
+        // so. Same words as the web and the desktop.
+        if (!pending) return Text("message deleted", KokogramType.base, c.ink3)
+        return Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("message deleted", KokogramType.base, c.ink3)
+            Spacer(Modifier.width(6.dp))
+            Text("still going out", KokogramType.xs, c.ink2)
+        }
+    }
     val ink = if (msg.id <= 0) c.ink2 else c.ink
     val text = remember(msg.content, msg.edited, c) {
         buildAnnotatedString {
