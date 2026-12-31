@@ -1,3 +1,31 @@
+Kokogram 0.12.54 does not leave the text of an unsent message in the clear on the disk, and says who a message is
+waiting for.
+
+What is new:
+
+- The queue is not encrypted - it is now. A message waiting to be sent is stored on the device sealed with a key derived
+  from the same key that protects the app's encryption state, so a copied database file no longer opens the text of
+  anything that has not gone out. A queue written by an earlier build is read as it was, re-sealed the first time the app
+  opens, and the file is compacted at that moment so the plaintext does not survive in its free pages. This was the one
+  place a message was readable at rest, and docs/crypto.md says so in the threat model; docs/decisions.md records the
+  options and why this one was taken.
+- The database file is created readable only by its owner, and an existing one is corrected when it opens.
+- A message to someone who has not opened Kokogram on a device yet used to be drawn as a failure: "not sent" with a retry
+  that could not work. It is a wait now. The row says "waiting" in the quiet colour with the sentence "this will go when
+  <name> opens Kokogram on a device", offers nothing to press, and can be discarded. It goes by itself the moment that
+  person's device appears, because a state change from the server now kicks the queue.
+
+What was and was not run:
+
+- The seal is proved by the negative test: a message queued, the database read back as bytes, the text absent, and the
+  message still there and identical when the database is opened again with the key. The migration is proved by a database
+  written the way the old build wrote it, which keeps its queued message and no longer holds the text afterwards - and that
+  test was made to fail by disabling the compaction, which is how it is known to guard anything.
+- The waiting row is photographed on the desktop, and the same state is on Android and iOS with the same sentence. The
+  desktop is the only client where the wait ending by itself is shown on a frame; on Android and iOS it is proved in code
+  and unit tests, and the nightly sweep is where those frames will come from.
+- Not run: iOS on a phone. Not run: iOS sign-in anywhere. No follow feature exists in any client.
+
 Kokogram 0.12.53 says a message the server refused in the app's own words, not the server's.
 
 What is new:

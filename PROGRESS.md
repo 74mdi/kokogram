@@ -2674,3 +2674,7 @@ The test is only worth something if it would fail without that, so it was made t
 migration test panics at "after the first open the file no longer holds it either", and passes with it restored. The
 fixture had to be made big enough for the point to exist at all - a short row is overwritten in place and the test would
 pass either way, so it now writes a payload long enough to fill pages of its own.
+
+0.12.54 carries the queue change line and the waiting row on all three clients. The notes sentence about the queue being
+plain text is now wrong on purpose-of-history: 0.12.53 and before stored it in the clear, 0.12.54 does not, and the note
+says both - what it was, and what it is now.
