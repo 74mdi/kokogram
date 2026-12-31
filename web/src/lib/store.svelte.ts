@@ -19,6 +19,8 @@ import { IMAGE_TEXT, chatOrder } from './rules';
 /** How long a delete waits so it can be taken back. */
 const DELETE_HOLD_MS = 5000;
 
+/** How long the encryption module gets to arrive before the person is told it did not, rather than left on a splash. */
+const CRYPTO_LOAD_LIMIT_MS = 20_000;
 const SERVER_KEY = 'kokogram.server';
 const PAGE = 50;
 
@@ -115,7 +117,13 @@ class Store {
     // Dev: the vite proxy serves /api and /ws on this origin, so never go cross-origin to the backend.
     if (import.meta.env.DEV && /^https?:\/\/(127\.0\.0\.1|localhost):8080$/.test(this.base)) this.base = location.origin;
     try {
-      await initCrypto();
+      // Bounded, because a request that never settles is not a load that finishes late: with a stalled connection the
+      // splash stayed up for as long as the tab was open, with nothing said and no way out but a manual reload. The
+      // module is a few hundred kilobytes, so this is generous for it and short enough to say something when it stalls.
+      await Promise.race([
+        initCrypto(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('the encryption module did not load in time')), CRYPTO_LOAD_LIMIT_MS)),
+      ]);
       await this.takeLock();
       this.engine = new Engine(this.base, deviceName(), openStore());
       this.engine.on((e) => void this.onEvent(e));
