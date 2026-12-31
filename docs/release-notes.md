@@ -28,10 +28,14 @@ What was and was not run:
 - The state behind the notices was built, not staged, and the run says so itself: "SEED ok: 1 queued row(s) hold their text
   in the clear", "QUEUE-CHECK sealed=false unsealed_rows=1", "QUEUE-SHOWN shown=true", "CLEAR done" when each fixture was
   taken down again.
-- The frames from that run: the permission dialog over the chat list, with the queue-seal notice presented behind it and
-  not visible; the same notice alone once the dialog was answered; the queue-seal notice on a seeded account; the waiting
-  row under a message to someone with no device; and that message stored with the row gone once the other device opened the
-  app.
+- The frames from that run: the permission dialog over the chat list, which proves the dialog was up and says nothing
+  about what is behind it; the same notice alone once the dialog was answered, on an account that was seeded with one
+  unsent message and relaunched, where the notice is the right thing to show; the queue-seal notice on a separate seeded
+  account; the waiting row under a message to someone with no device; and that message stored with the row gone once the
+  other device opened the app.
+- A notice that is absent cannot be photographed, so the fix for the brand-new account is proved by an assertion rather
+  than by a picture: the queue-notice test fails if any notice is on screen during the sign-up launch. That assertion was
+  red on the bug on the run before this one, which is how the bug was found, and it is green here.
 - Two limits stated plainly. The waiting-row frame still has the keyboard in it: the scene drags the list to dismiss it and
   the dismissal did not take with the app's `.interactive` setting, so the frame is what it is. And the notice frame shows
   only "later": the open-chat action appears when the unsent messages are in a chat the account has, and the fixture's row
