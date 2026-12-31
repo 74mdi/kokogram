@@ -2976,3 +2976,10 @@ So: the notice is waited for as an alert, read, photographed and dismissed by th
 chat the account does not have, where `prepare` cannot find a chat and leaves the row alone; and the workflow now fails the
 run by name if the queue-check does not report one unsealed row, so a scene can no longer photograph a state the fixture
 did not build.
+
+Fourth run (**53029435670** on 9badb56, `waiting-row` 19:58:50 to 20:08:47). The state is now real - `SEED ok: 1 queued
+row(s)`, `QUEUE-CHECK sealed=false unsealed_rows=1`, `QUEUE-SHOWN shown=true` - and the notice was still not in the frame.
+The reason is the same interruption rule, one query earlier: the chat-list check runs `app.textFields.count` against the
+app while the alert is up, XCTest dismisses the alert as an interruption, and the alert wait that follows starts on a
+screen the harness has already cleared. The notice is therefore asked for first, before any other query, and the chat-list
+check runs after it has been read and dismissed.

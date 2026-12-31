@@ -106,14 +106,14 @@ final class QueueNoticeUITests: XCTestCase {
 
         // The seeded row and the refusing trigger go in on this launch, on the account that already exists.
         relaunch(app, seeded: true)
-        step("reach the chat list again") {
-            XCTAssertTrue(waitForChatList(app), "the chat list never came back")
-        }
 
-        // The line: the words every client says, in the same shape as the other-device notice.
-        let alert = notice(app, timeout: 60)
+        // The notice is asked for first, before any other query runs against the app. XCTest dismisses an alert presented
+        // by the app under test as an interruption on the next query it makes - a chat-list check here would spend the
+        // notice before this line could read it, which is exactly what the fourth run did. The alert is also the proof
+        // that the relaunch resumed, because only the chat list presents it.
+        let alert = notice(app, timeout: 90)
         step("see the line") {
-            XCTAssertTrue(alert.exists, "the app never said it could not seal the queue")
+            XCTAssertTrue(alert.exists, "the app never said it could not seal the queue: either the relaunch did not reach the chat list, or the notice was not presented")
             XCTAssertTrue(saidIn(alert).contains { $0.contains(wanted) },
                           "the notice did not carry the words every client says; it said \(saidIn(alert))")
         }
@@ -133,6 +133,11 @@ final class QueueNoticeUITests: XCTestCase {
         // Dismissed by the test, not by an interruption handler that happens to fire first: the alert is the thing this
         // test is about, and it goes away when this test says so.
         alert.buttons["later"].tap()
+
+        // Now that the notice is in hand, the relaunch is checked for what it was meant to do: a list, not the form.
+        step("reach the chat list again") {
+            XCTAssertTrue(waitForChatList(app), "the chat list never came back")
+        }
     }
 
     /// The same app, the same flow, no fixture: the queue is sealed, so there is nothing to say and it must say nothing.
