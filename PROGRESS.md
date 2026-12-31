@@ -2875,3 +2875,13 @@ would have been a fifth refusal rather than an attempt.
 So: no scene tonight, no fifth dispatch, and 0.12.59 stays uncut. What is proven is compilation and unit tests on both
 ac8ac07 and 9ac7804; what is missing is a frame. Tomorrow the attempt goes in when the run list shows a `tests` job
 actually acquiring, not on a clock.
+
+## Reading the run list: a refusal wears a red badge
+
+A run whose `verdict` reads `failure` because a macOS job was never handed a runner is a refusal, not a result, and it
+says nothing about the commit it sits on. The discriminator is in the job, not in the run's status line: the `tests` (or
+`waiting-row`) job reads `cancelled` after exactly its acquire window, carries `steps: 0` and the annotation "The job was
+not acquired by Runner of type hosted even after multiple attempts", with GitHub's notice about macOS arm64 capacity in
+the same run. On 31 December that covers ios run **53008314545** (d0525a9, tests queued 17:27:13 to 17:42:13, 0 steps),
+ios run **52990446211** (f7ae472), and the `waiting-row` job of **53000091837**. None of them ran a test. Before reading a
+red ios run as a Swift break, look at the job's step count.
