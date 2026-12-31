@@ -667,10 +667,12 @@ fn action_refusal(what: &str, e: &CoreError) -> String {
 /// leaves the words where the person can try again, with the reason beside them. Its own function so a test can pin the
 /// rule without a core or a window.
 /// What a row in the outbox says. "sending" is a claim that it is on its way; a message the server refused is not on its
-/// way anywhere, so it says so and becomes a control. Same words as Android and iOS.
+/// way anywhere, so it says so. The words "not sent" are the claim Android and iOS make too; the desktop stops there
+/// because its control is the "try again" button beside them, and a line that also said "tap to try again" would point at
+/// itself while the thing to press sat next to it.
 fn outbox_state(failed: bool) -> &'static str {
     if failed {
-        "not sent, tap to try again"
+        "not sent"
     } else {
         "sending"
     }
@@ -3725,7 +3727,8 @@ mod picture_refusal_tests {
     #[test]
     fn a_refused_message_says_so_and_is_not_drawn_as_sending() {
         assert_eq!(outbox_state(false), "sending", "a message on its way says sending");
-        assert_eq!(outbox_state(true), "not sent, tap to try again", "a refused message is not still on its way");
+        assert_eq!(outbox_state(true), "not sent", "a refused message is not still on its way");
+        assert!(!outbox_state(true).contains("tap"), "the reason does not point at itself: the control is the button beside it");
     }
 
     #[test]

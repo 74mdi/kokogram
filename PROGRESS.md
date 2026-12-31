@@ -2492,3 +2492,23 @@ So the hook was aimed at the right dispatcher and never got a frame to reject, a
 drives did find is different: a message to someone who has no device sits in the outbox as "sending" indefinitely, and the
 core knows why (`prepare_failed`) while no client says it. The web says it in the composer before a send ("alice has no
 device that can receive encrypted messages yet"); the desktop's row does not say it at all.
+
+The refused row, driven end to end on a build of this tree (binary sha256 `67d288c0145fc9e9b114fbbd6d112eb1563c5dfcacf343f2b55d1d5087a55770`,
+pid 11968, marker frame `after-5-marker.png` from the same run's log). The hook fired twice and the core's own log names
+each step:
+
+- `send rejected id=18f63b01a9960e2b-0 code=invalid message=the server refused this message` - the row says "not sent" in
+  the danger colour with a "try again" beside it in the accent colour, and the words are back in the composer with
+  "Message not sent: the server refused this message" under them, where the typing happens.
+- The retry click with the server still refusing: `flush step=start rows=1`, then `transmit`, then the same rejection. The
+  row is still there saying the same thing; it did not vanish and the words were not lost.
+- The server back and willing: `flush step=start rows=0`, `rows=1`, `transmit`, `complete step=stored`. The row became a
+  stored message with a time and the chat list preview updated.
+
+One wording fix came out of looking at the frame. The reason read "not sent, tap to try again" with a "try again" button
+immediately beside it, so the sentence pointed at itself while the control sat next to it - on the screen it was one
+run-on line reading "...not sent, tap to try again try again". `outbox_state` now says "not sent" and the button carries
+the affordance; the test pins that the reason does not itself say "tap".
+
+Open from the last frame: the words a refused send puts back in the composer are still there after a successful retry, so
+the message is in the chat and in the field at once and Enter would send it a second time. Not fixed yet.
