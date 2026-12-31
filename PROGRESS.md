@@ -2833,3 +2833,14 @@ the Android gradle tests with `JAVA_HOME=~/jdk17 ANDROID_HOME=~/android-sdk`. CI
 and the build on every push, so the type check is covered there and not here. A green CI is not a full type check of the
 other clients: the Swift is compiled by `ios.yml` and the Kotlin by the android-tests job, and nothing type-checks the
 Rust-to-Swift or Rust-to-Kotlin bindings beyond those compiles.
+
+## A cancelled run that reads as a failure, and is not one
+
+ios run **52989268239** (7deb240) shows `verdict=failure`. It was cancelled by this agent on purpose: it and 52988861545
+(47451c0) were queued on superseded commits, each holding a macOS slot to re-test Swift that f2380ce had already passed
+(run 52988474803, tests success). Their jobs read `tests=queued` when checked, so nothing had started; 52989268239 acquired
+a runner in the seconds between that check and the cancel, so its tests job was cut a few seconds in. Its failure is the
+cancelled job, not a break, and no code is left unverified: 7deb240 and 47451c0 differ from f2380ce in web, Kotlin and docs
+only, and the current tree's own ios run covers the rest.
+
+The lesson is the same one the refused-runner note carries: read the run list with the jobs, never the status line alone.
