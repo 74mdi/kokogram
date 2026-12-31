@@ -1111,3 +1111,48 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[cfg(test)]
+mod seal_vector {
+    use super::*;
+
+    /// Captured from the build before the seal construction moved into the crypto crate, so the move can be checked
+    /// rather than trusted. Two numbers and one row:
+    ///
+    /// - the subkey the outbox derives from a storage key of `[7u8; 32]`, which pins the derivation (its input, its label
+    ///   and its hash) and would change if any of them did;
+    /// - a sealed row produced by that build, which pins the nonce length, the associated data, the cipher and the
+    ///   `enc:v1:` plus base64 format. The row must still open to its words after the move: a shipped build has queues
+    ///   sealed exactly this way, and a construction that changed shape would make them unreadable on the next launch.
+    const STORAGE_KEY: [u8; 32] = [7u8; 32];
+    const PAYLOAD_KEY_HEX: &str = "6e0e6c3b54ad5099e927d667206775bcac9a5fd7bbb69d1ddf38a8f609e0505c";
+    const SEALED_ROW: &str = "enc:v1:8+CG3H0ufESe1cMm8VuXxX4QMN9fOwyWFGOZjQfzACXowy8cJ4TUSuEuFUkaPg==";
+    const ROW_PLAINTEXT: &str = "the captured words";
+
+    fn cache_with_key() -> (Cache, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("koko-vector-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cache.db");
+        let _ = std::fs::remove_file(&path);
+        (Cache::open_with_key(path.to_str().unwrap(), STORAGE_KEY).unwrap(), dir)
+    }
+
+    #[test]
+    fn the_outbox_subkey_is_derived_the_same_way_it_always_was() {
+        let (c, dir) = cache_with_key();
+        let hex: String = c.payload_key().iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(hex, PAYLOAD_KEY_HEX, "the subkey derivation changed, so every queue sealed by a shipped build is now unreadable");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_row_sealed_by_the_build_before_the_move_still_opens() {
+        let (c, dir) = cache_with_key();
+        assert_eq!(c.open_payload(SEALED_ROW), ROW_PLAINTEXT, "a row sealed by an earlier build has to open, or the move broke shipped queues");
+        // And sealing still produces something the same reader takes back: the format is the reader's, not the writer's.
+        let again = c.seal_payload(ROW_PLAINTEXT);
+        assert!(again.starts_with(SEALED), "sealed rows still carry the format prefix: {again}");
+        assert_eq!(c.open_payload(&again), ROW_PLAINTEXT, "and what this build seals, this build opens");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
