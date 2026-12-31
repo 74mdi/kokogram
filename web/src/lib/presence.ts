@@ -15,8 +15,15 @@ export function presenceDot(link: LinkState, isDm: boolean, peerOnline: boolean)
   return isDm && peerOnline ? 'here' : null;
 }
 
-/** The same rule in words, for a profile: it says what this client actually knows. */
+/**
+ * The same rule in words, for a profile: it says what this client actually knows.
+ *
+ * "You are offline" is a claim about this device, and while the link is being rechecked it may still be alive - the same
+ * reason the dot does not go straight from online to offline. So that state names the recheck instead of asserting
+ * something the app cannot back, and the rest keep the sentence they had.
+ */
 export function presenceWords(link: LinkState, online: boolean): string {
+  if (link === 'reconnecting') return 'reconnecting, so their presence cannot be checked';
   if (link !== 'online') return 'you are offline, so their presence cannot be checked';
   return online ? 'online now' : 'offline';
 }

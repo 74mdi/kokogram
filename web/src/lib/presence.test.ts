@@ -23,5 +23,9 @@ describe('presence in words', () => {
     expect(presenceWords('online', false)).toBe('offline');
     expect(presenceWords('offline', true)).toContain('cannot be checked');
     expect(presenceWords('offline', false)).toContain('cannot be checked');
+    // A link that is being rechecked is not a link that is down: the profile says what is happening rather than
+    // claiming the device is offline while the socket may still be alive.
+    expect(presenceWords('reconnecting', true)).toBe('reconnecting, so their presence cannot be checked');
+    expect(presenceWords('reconnecting', false)).not.toContain('you are offline');
   });
 });

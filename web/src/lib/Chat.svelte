@@ -246,7 +246,7 @@
     {#each store.chats as c (c.id)}
       {@const n = store.unread[c.id] ?? 0}
       <button class="chan" aria-current={c.id === store.chatId} onclick={() => { drawer = false; void store.select(c.id); }}>
-        {#if c.kind === 'dm'}<Avatar user={c.peer} size={18} />{@const pd = presenceDot(store.link, true, store.isOnline(c.peer))}{#if pd}<i class="dot" class:on={pd === 'here'} class:warn={pd === 'you-offline'} role="img" aria-label={pd === 'here' ? 'online' : 'you are offline'}></i>{/if}{/if}<span><b class="t">{title(c)}</b>{#if store.preview[c.id]}<small dir="auto">{store.preview[c.id]}</small>{/if}</span>{#if c.pinned}<em class="flag" title="Pinned">pin</em>{/if}{#if c.muted}<em class="flag" title="Muted">muted</em>{/if}{#if store.previewPic[c.id]}<img class="thumb" src={store.previewPic[c.id]} alt="" />{/if}{#if n > 0}<b class="badge" class:quiet={c.muted} aria-label="{n} unread">{n}</b>{/if}
+        {#if c.kind === 'dm'}<Avatar user={c.peer} size={18} />{@const pd = presenceDot(store.link, true, store.isOnline(c.peer))}{#if pd}<i class="dot" class:on={pd === 'here'} class:warn={pd === 'you-offline'} role="img" aria-label={pd === 'here' ? 'online' : store.link === 'reconnecting' ? 'reconnecting' : 'you are offline'}></i>{/if}{/if}<span><b class="t">{title(c)}</b>{#if store.preview[c.id]}<small dir="auto">{store.preview[c.id]}</small>{/if}</span>{#if c.pinned}<em class="flag" title="Pinned">pin</em>{/if}{#if c.muted}<em class="flag" title="Muted">muted</em>{/if}{#if store.previewPic[c.id]}<img class="thumb" src={store.previewPic[c.id]} alt="" />{/if}{#if n > 0}<b class="badge" class:quiet={c.muted} aria-label="{n} unread">{n}</b>{/if}
       </button>
     {/each}
     {#if store.archived.length}
