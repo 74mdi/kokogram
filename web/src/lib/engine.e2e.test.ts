@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initCrypto } from './e2e';
 import { Engine, type EngineEvent } from './engine';
-import { openStore } from './idb';
+import { openStore, type OutRow } from './idb';
 import { IMAGE_MAX_BYTES, IMAGE_TEXT } from './rules';
 import { startServer, until, type TestServer } from './testserver';
 
@@ -241,4 +241,46 @@ describe('encrypted conversation across devices', () => {
     await expect(carol.removeGroupMember(group, 'erin')).rejects.toThrow();
     for (const e of [erin, carol, dave, carol2]) e.stop();
   }, 60000);
+});
+
+describe('the sealed queue is written once', () => {
+  // The queue is sealed when a row is written and never re-sealed by a later pass. That is not a nicety: a pass that
+  // re-seals gives the same words a fresh nonce, which the store sees as a different row, and a flush that is asked for
+  // another pass each time never settles. It looked like a crash in the worker when it was first wired in; it was this.
+  it('writes a queued row once, and leaves its sealed body untouched on the next pass', async () => {
+    const store = openStore('e2e-count');
+    const writes: { id: string; content: string; payload: string; prepared: boolean }[] = [];
+    const counting = {
+      ...store,
+      outboxPut: (row: OutRow) => {
+        writes.push({ id: row.client_id, content: row.content, payload: row.payload, prepared: row.prepared !== null });
+        return store.outboxPut(row);
+      },
+    } as typeof store;
+
+    const e = new Engine(url, 'test-count', counting);
+    engines.push(e);
+    await e.signIn('counter', 'correct horse battery', true);
+    await until('socket', () => e.online);
+    const other = await client('counted', true);
+    const chat = await e.openChat(other.username!);
+    await other.refreshState();
+
+    const id = await e.send(chat, 'one row, written once');
+    await until('sent', async () => (await texts(e, chat)).includes('one row, written once'));
+    const mine = writes.filter((w) => w.id === id);
+    // The row as it is queued, then once more to record the envelopes it is waiting to send. Never a third write, and
+    // never a different body.
+    expect(mine).toHaveLength(2);
+    expect(mine[0]!.prepared).toBe(false);
+    expect(mine[1]!.prepared).toBe(true);
+    expect(mine[1]!.content).toBe(mine[0]!.content);
+    expect(mine[1]!.payload).toBe(mine[0]!.payload);
+    expect(mine[0]!.content.startsWith('enc:v1:')).toBe(true);
+
+    // Another pass over an empty queue writes nothing at all.
+    const before = writes.length;
+    await e.flush();
+    expect(writes.length).toBe(before);
+  }, 30000);
 });

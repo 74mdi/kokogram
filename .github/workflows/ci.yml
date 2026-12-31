@@ -55,6 +55,11 @@ jobs:
       - working-directory: web
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # A heap this size is not a tight limit for this suite; it is a ceiling low enough that a loop which allocates
+          # without settling dies here, in seconds, with "Reached heap limit" in the log. The queue seal was first wired
+          # in with a function that called itself, and the worker died with no message at all: the default heap let it
+          # run long enough that the killer took it before anything could be printed, which read as a crash in the wasm.
+          NODE_OPTIONS: --max-old-space-size=1024
         run: |
           npm ci
           npm run check
