@@ -674,13 +674,18 @@ fn action_refusal(what: &str, e: &CoreError) -> String {
 /// way anywhere, so it says so. The words "not sent" are the claim Android and iOS make too; the desktop stops there
 /// because its control is the "try again" button beside them, and a line that also said "tap to try again" would point at
 /// itself while the thing to press sat next to it.
-fn outbox_state(failed: bool, waiting: bool) -> &'static str {
+fn outbox_state(failed: bool, waiting: bool, online: bool) -> &'static str {
     if failed {
         "not sent"
     } else if waiting {
         // Waiting is not sending: nothing is on its way anywhere yet. It is not failing either, so it is neither the
         // danger colour nor the claim that the message is moving.
         "waiting"
+    } else if !online {
+        // No link: nothing is on its way, and "sending" would be a claim this machine cannot back. The same sentence the
+        // web, Android and iOS rows carry, and not the "waiting" above, which is a message blocked by a reason that
+        // outlasts the link.
+        "waiting for the connection"
     } else {
         "sending"
     }
@@ -3021,7 +3026,7 @@ impl App {
             let pad = [2.0, SPACE_3 + if phone { 0.0 } else { self.gutter() }];
             let body = text(o.content.clone()).size(TEXT_BASE).color(p.ink2);
             let waiting = waiting.get(&o.client_id).cloned();
-            let mut status = row![text(outbox_state(o.failed, waiting.is_some())).size(TEXT_XS).color(if o.failed { p.danger } else { p.ink2 })]
+            let mut status = row![text(outbox_state(o.failed, waiting.is_some(), self.online)).size(TEXT_XS).color(if o.failed { p.danger } else { p.ink2 })]
                 .spacing(SPACE_2)
                 .align_y(iced::Center);
             if o.failed {
@@ -3794,11 +3799,16 @@ mod picture_refusal_tests {
 
     #[test]
     fn a_refused_message_says_so_and_is_not_drawn_as_sending() {
-        assert_eq!(outbox_state(false, false), "sending", "a message on its way says sending");
-        assert_eq!(outbox_state(true, false), "not sent", "a refused message is not still on its way");
-        assert_eq!(outbox_state(false, true), "waiting", "a message waiting for someone's device is not on its way either");
-        assert_ne!(outbox_state(false, true), outbox_state(false, false), "and it does not claim to be moving");
-        assert!(!outbox_state(true, false).contains("tap"), "the reason does not point at itself: the control is the button beside it");
+        assert_eq!(outbox_state(false, false, true), "sending", "a message on its way says sending");
+        assert_eq!(outbox_state(true, false, true), "not sent", "a refused message is not still on its way");
+        assert_eq!(outbox_state(false, true, true), "waiting", "a message waiting for someone's device is not on its way either");
+        assert_ne!(outbox_state(false, true, true), outbox_state(false, false, true), "and it does not claim to be moving");
+        assert!(!outbox_state(true, false, true).contains("tap"), "the reason does not point at itself: the control is the button beside it");
+        // No link: the same sentence the web, Android and iOS rows carry, and not the blocked-by-a-reason "waiting", which
+        // keeps its own words because a message that waits for a device cannot go even once the link is back.
+        assert_eq!(outbox_state(false, false, false), "waiting for the connection");
+        assert_eq!(outbox_state(false, true, false), "waiting", "a reason outranks the link");
+        assert_eq!(outbox_state(true, false, false), "not sent", "and a refusal outranks both");
     }
 
     #[test]
