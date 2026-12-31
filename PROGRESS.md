@@ -2594,3 +2594,21 @@ core logging "flush step=prepare_waiting ... reason=this will go when alice open
 Not yet done: the same state and sentence on Android and iOS (it needs the FFI surface for `outbox_waiting` and
 `discard_send`), and the count check the row has to pass - the chat list preview and the unread badges must not count a
 waiting row as delivered. Both next.
+
+The wait did not end by itself, and that was the half worth proving. A drive with the message sent before alice had a
+device, then alice signing in with nobody touching anything, logged "flush step=prepare_waiting" and then nothing: the
+server sent `state-changed` and `presence`, the core refreshed its state, and no flush was kicked, so the row sat in
+"waiting" while the sentence under it promised it would go. Frame `/tmp/desk-waitend/we-3-wait-settled.png` shows exactly
+that, 26 seconds after alice had signed in. `ServerMsg::StateChanged` now kicks the flush after the refresh, because a state
+change is how a device appearing reaches this one.
+
+Re-driven (`/tmp/desk-waitend3`, MSG "waiting ends on 0.12.54", server hook off): "flush step=prepare_waiting ... reason=this
+will go when alice opens Kokogram on a device" -> "flush step=prepared ... envelopes=1" -> "complete step=stored", with
+nobody pressing anything. `we-1-refused.png` is the row waiting, `we-3-wait-settled.png` is the same message stored with a
+time and the chat preview updated.
+
+docs/crypto.md said the key protects "the database" in a way a reader takes to mean their messages. It does not: the
+outbox holds the message as plain text until it is sealed per device at send time, so the page now says that under "Not
+protected", says the key protects the crypto state and not the outbox, and records that the database file is created with
+the process's default permissions (0644 in a test run against 0600 for the key). The "delete" on a waiting row is in the
+accent colour now, not the grey of the sentence it sits in.

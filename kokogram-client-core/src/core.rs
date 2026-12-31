@@ -955,7 +955,13 @@ impl Inner {
             }
             ServerMsg::StateChanged => {
                 let me = self.clone();
-                self.handle.spawn(async move { me.refresh_state().await });
+                self.handle.spawn(async move {
+                    me.refresh_state().await;
+                    // A state change is how a device appearing reaches this one. Anything waiting for a device has to
+                    // look again now: "this will go when alice opens Kokogram on a device" is a promise the queue has to
+                    // keep by itself, and nothing else kicks a flush when a stranger installs the app.
+                    me.kick_flush();
+                });
             }
             ServerMsg::Limits { max_envelopes } => {
                 // One Send may carry only so many envelopes. The server's number, kept in one place.

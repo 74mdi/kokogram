@@ -26,7 +26,8 @@ We use session config version 1 (truncated 8-byte MAC), the libolm-compatible an
 
 ## Key storage
 
-Identity and session state pickle encrypted under a 32-byte key. Today the desktop core keeps that key in an owner-only file next to the database, so a copied database alone does not open, but anything running as the user can read both. On the web the key is wrapped (AES-GCM) by a non-extractable WebCrypto key held in IndexedDB, so a copied database does not open, but script running on the page can still use it while you are signed in. The target for the others is the OS keystore: Android Keystore, iOS Keychain, the desktop's secure storage. There is no key backup. A lost device means lost history, by design: the server never holds anything it could restore.
+This key protects the crypto state - the identity and session pickles - and nothing else. It does not protect a message
+that has not been sent yet: see "Message text waiting to be sent" under the threat model below. Today the desktop core keeps that key in an owner-only file next to the database, so a copied database alone does not open, but anything running as the user can read both. On the web the key is wrapped (AES-GCM) by a non-extractable WebCrypto key held in IndexedDB, so a copied database does not open, but script running on the page can still use it while you are signed in. The target for the others is the OS keystore: Android Keystore, iOS Keychain, the desktop's secure storage. There is no key backup. A lost device means lost history, by design: the server never holds anything it could restore.
 
 ## Threat model, honestly
 
@@ -42,6 +43,14 @@ Not protected:
 - **Metadata.** Timings, sizes and contact graphs are visible to the server. Hiding them needs a different architecture than a store-and-forward messenger.
 - **Endpoint compromise.** Malware on the phone or laptop reads plaintext. E2EE protects the path, not the endpoints.
 - **A stolen unlocked device.** Keys sit in the OS keystore, but a running signed-in session can read messages.
+- **Message text waiting to be sent.** A message is stored in the outbox as plain text and is sealed for each device only
+  when it is sent. That is true of anything queued while offline, and of a message waiting for someone who has not
+  installed the app yet, which can wait for as long as that takes. The owner-only key described above protects the crypto
+  state, not the outbox: a copied database file opens the queued message text. The database is an ordinary SQLite file in
+  the app's data directory, created with the process's default permissions (0644 in a test run, against 0600 for the key
+  file), so what stands between it and a reader is the operating system's file permissions and disk encryption, not our
+  own key. Making the outbox ciphertext at rest is a real change and has not been made; a message that is waiting can be
+  discarded from its row, which is the only thing today that shortens how long it sits there.
 
 ## Failure handling
 

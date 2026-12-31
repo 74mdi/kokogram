@@ -3015,7 +3015,9 @@ impl App {
             if o.failed || waiting.is_some() {
                 let gone = o.client_id.clone();
                 status = status.push(
-                    button(text("delete").size(TEXT_XS).color(p.ink3))
+                    // In the accent colour like "try again": the one thing this row must let a person do is get rid of the
+                    // message, and a control drawn in the same grey as the sentence around it reads as part of the sentence.
+                    button(text("delete").size(TEXT_XS).color(p.accent))
                         .on_press(Msg::DiscardSend(gone))
                         .padding([1.0, SPACE_2])
                         .style(move |_, st| btn_style(p, false, false, r_sm(), st)),
