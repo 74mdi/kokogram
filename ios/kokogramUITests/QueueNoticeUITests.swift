@@ -69,6 +69,8 @@ final class QueueNoticeUITests: XCTestCase {
         step("reach the chat list") {
             XCTAssertTrue(waitForChatList(app), "the chat list never appeared")
         }
+        // Answered here, once, so the launch under test is not covered by a permission alert the app asked for.
+        answerNotificationPermission()
     }
 
     /// Relaunches the app on the account it already has, so a fixture written at launch survives to be read.
@@ -106,6 +108,7 @@ final class QueueNoticeUITests: XCTestCase {
 
         // The seeded row and the refusing trigger go in on this launch, on the account that already exists.
         relaunch(app, seeded: true)
+        answerNotificationPermission()
 
         // The notice is asked for first, before any other query runs against the app. XCTest dismisses an alert presented
         // by the app under test as an interruption on the next query it makes - a chat-list check here would spend the

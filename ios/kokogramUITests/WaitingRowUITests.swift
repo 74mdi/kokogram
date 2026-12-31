@@ -71,6 +71,10 @@ final class WaitingRowUITests: XCTestCase {
             cont.tap()
         }
 
+        // The permission alert is answered before anything else is asked of the app: while it is up it covers the app's
+        // own alerts, and the add item cannot be tapped through it.
+        answerNotificationPermission()
+
         // A new chat is the alert behind the add item: a username field and an "open" action. The app does not navigate
         // to the chat from there, so the list's own row is what opens it.
         step("start a chat with the person who has no device") {

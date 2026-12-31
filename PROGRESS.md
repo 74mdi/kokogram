@@ -2983,3 +2983,10 @@ The reason is the same interruption rule, one query earlier: the chat-list check
 app while the alert is up, XCTest dismisses the alert as an interruption, and the alert wait that follows starts on a
 screen the harness has already cleared. The notice is therefore asked for first, before any other query, and the chat-list
 check runs after it has been read and dismissed.
+
+Fifth run (**53032942881** on 9c03ab8, `waiting-row` 20:24:51 to 20:33:31). The notice was asked for before any other query
+and still nothing appeared for ninety seconds, with the file saying `shown=true`. The alert was behind the notification
+permission alert: the app asks for permission when the chat list first loads, which is the same moment the notice wants the
+screen, and XCTest cannot see an app window that a springboard alert covers - so the permission alert, still unanswered
+from the launch before, hid the notice for the whole wait. The scenes now answer the permission alert when the chat list
+appears and again after a relaunch, before asking for the notice.

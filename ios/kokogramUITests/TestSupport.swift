@@ -15,6 +15,18 @@ extension XCTestCase {
         return app.textFields.count == 0 && app.secureTextFields.count == 0
     }
 
+    /// Answers the notification permission alert if it is up.
+    ///
+    /// The app asks for permission when the chat list first loads, which is the same moment the queue-seal notice wants the
+    /// screen. The notice is presented, but it sits behind the system alert, and XCTest cannot see an app window that a
+    /// springboard alert covers: the fifth run of the scene wrote `QUEUE-SHOWN shown=true` and found nothing for ninety
+    /// seconds because the permission alert was still up, unanswered, from the launch before.
+    func answerNotificationPermission() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 8) { allow.tap() }
+    }
+
     /// Leaves the session an earlier test in the same simulator kept, so a test that wants the sign-in form gets it.
     ///
     /// The app resumes a session it already holds, which is what a person gets too. The way out is the app's own: the
