@@ -36,16 +36,15 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      # The shared action, not a hand-rolled copy of it: it brings xcodegen and the generated Swift bindings, which are
+      # both gitignored, and its own comment records what happened the last time a job listed the setup itself. This job
+      # failed with "xcodegen: command not found" because it built the core by hand.
+      - uses: ./.github/actions/ios-core
+        with:
+          targets: aarch64-apple-ios-sim
+          lib-target: aarch64-apple-ios-sim
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: latest }
-      - name: simulator build of the core
-        run: |
-          rustup target add aarch64-apple-ios-sim
-          cargo build --release --locked -p kokogram-ffi --features blocking --target aarch64-apple-ios-sim
-          mkdir -p ios/lib
-          cp target/aarch64-apple-ios-sim/release/libkokogram_ffi.a ios/lib/
       - name: a server the scene can register against
         run: |
           # The scene registers a second account over HTTP - one with no device, which is the state under test - and the
