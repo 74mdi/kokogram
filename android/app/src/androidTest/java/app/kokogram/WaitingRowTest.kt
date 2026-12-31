@@ -9,6 +9,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -41,7 +43,15 @@ class WaitingRowTest {
     val rule = createComposeRule()
 
     private fun waitForText(text: String, timeout: Long = 30_000) {
-        rule.waitUntil(timeout) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        try {
+            rule.waitUntil(timeout) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: Throwable) {
+            // A wait that gives up has to say what was on the screen. The first two runs of this test failed with
+            // "Condition still not satisfied after 40000 ms" and nothing else, which leaves the next person guessing at
+            // which words the row actually drew.
+            val screen = rule.onRoot().printToString(maxDepth = 100)
+            throw AssertionError("no node reading \"$text\" within $timeout ms. The screen said:\n$screen", e)
+        }
     }
 
     /** Puts an account on the server without a device: registering over HTTP makes no device, which is the whole point. */
