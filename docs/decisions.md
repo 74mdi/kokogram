@@ -1557,3 +1557,34 @@ at a different minute.
 A note that exists and is not read is worse than no note, because it makes a written answer look unknowable. When a failure
 looks familiar, the first search is this repository's own words - PROGRESS.md, docs/decisions.md, the workflow comments -
 and only then the logs.
+
+## The dot, the line, and the row say different things on purpose
+
+Three defects in one afternoon all had the same shape: the app knew something was wrong and the screen said nothing, or
+said something that argued with itself.
+
+The first was the socket. A ping every 20 s with a 10 s deadline for the pong left the app saying online for **37.1 s**
+after the link stopped answering, measured with a socket held open and its frames dropped - what a phone losing signal
+looks like. The browser's own offline switch does not tear that socket down, so a first run using it said "never offline in
+60 s" while the app was still genuinely connected: a bad test, not a finding. The timings are now 10 s and 5 s, and the
+state has two stages. One silent probe says **reconnecting** and probes again at once; the second says offline and closes
+the socket so the backoff can work. A link that answers the second probe goes back to online without ever having been
+called offline, because a chat app that declares itself offline on a bad-but-alive connection is worse than one that takes
+half a minute to notice.
+
+The second was the row. A queued message was dim with no words on the web, said "sending" on Android, and said nothing at
+all on iOS, while the dot beside it carried the only hint. All three now say **"waiting for the connection"** when the link
+is not online. It is deliberately not Android's existing "waiting", which means a message blocked by a reason the person
+can act on and carries a discard beside it: the two would be confused in the other direction. The queue drains by itself,
+so this state has nothing to press.
+
+The third was the sentence about the state fetch. Bounded at 30 s, a stalled `/api/state` first said "Can't reach the
+server." - true of the request, but it sat under a green dot, and a person resolves that contradiction by trusting the
+dot, which is the wrong one for a list that will not load. The line now says **"Messages aren't loading."** and the dot
+stays the socket's truth. One sentence per thing that actually did not happen: `Api` still throws "Can't reach the
+server." for a login or a key upload that failed, because that is what happened there.
+
+Two rules come out of it. A bound belongs on every request that can hang, not on the one that was measured, because the
+defect was never about which request it was. And when a message cannot be queued at all - the browser's storage refusing
+the write - the app says so in words rather than in the browser's own name, and puts the text back in the composer: a
+message that is nowhere must not look like one that is on its way.
