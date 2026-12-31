@@ -1474,3 +1474,42 @@ emits was read against what draws the state it changes. This is the list, and wh
 What the sweep found: one gap, on Android, now fixed. Nothing else read the wrong thing. The rule it leaves behind, for the
 next event added: a value that a screen reads has to be read through the same state the event that changes it touches - not
 a different tick that happens to fire nearby, and not a value read once when the row was built.
+
+## The queue seal lives in the crypto crate, and the nonce is the caller's
+
+The web client keeps a queue of messages that have not gone out yet and was writing it in the clear, because the seal
+construction was private to `kokogram-client-core` and the browser only loads the crypto crate. Copying it into TypeScript
+would have meant two implementations of one on-disk format, the second written by reading the first, and a row written by
+one client that the other cannot open.
+
+So the derivation, the nonce length, the cipher, the format prefix and the read path moved into `kokogram-crypto::seal`,
+and the core calls them. The browser reaches the same functions through the wasm build.
+
+The nonce is a parameter rather than drawn inside the function, because the wasm build has no operating-system randomness
+and the page supplies it from its own generator. The native clients still take theirs from the operating system, in the
+core. The function refuses an all-zero nonce, which is what a caller that forgot to fill it in passes.
+
+The move was checked rather than trusted: the subkey for a storage key of `[7u8; 32]` is pinned by value, and a row sealed
+by the build before the move is pinned by its exact string and must still open to its words. Both crates carry those
+numbers, so a move that changed the derivation, the cipher, the nonce length, the associated data or the prefix fails a
+test instead of making a shipped queue unreadable.
+
+## The Kotlin binding is generated from a default-features build
+
+The Android job builds `kokogram-ffi` with default features, where every server call is async. The `blocking` feature
+exists for the Swift binding, which needs no Swift concurrency. Regenerating the Kotlin binding from a `bindgen,blocking`
+build produced a file that compiles, ships and then dies in `Application.onCreate` with "UniFFI API checksum mismatch"
+before a single test runs, because the interface checksums no longer match the library in the apk.
+
+The Kotlin binding is generated from a default-features build (`cargo build -p kokogram-ffi --locked`, then the bindgen
+binary). The Swift binding is the only one generated with `blocking`.
+
+## A UI test's fixture has to be in place when the screen reads the state
+
+The first version of the iOS queue-notice test seeded an unsealed row at launch and then signed a new account up. Signing
+up for an account that is not the last one on the device wipes the previous account's data, so the seeded row was gone
+before the chat list asked the core whether its queue was sealed - the core answered "sealed", and silence was the correct
+answer to the state the test had actually produced. The fixture now goes in on a second launch, after the account exists.
+
+The pair of tests is the point: one asserts the line appears in the state, the other asserts the same app says nothing
+when the queue is sealed. Without the second, a line that was always on would pass the first.

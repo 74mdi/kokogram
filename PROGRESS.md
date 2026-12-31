@@ -3,11 +3,16 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-12-31 (0.12.55 published: a message waiting for someone who has not opened the app goes the moment they
-do. The row's promise had nothing keeping it - the clients look again when the server says something changed, and the
-server said nothing when a device appeared - so a device publishing its keys now tells the people who share a chat with
-that person. Found by an emulator scene, fixed in the server, proved on a screen: the waiting row, and the same words as
-a message after the second account signed in on a device of its own, on Android and on iOS)
+Last updated: 2026-12-31 (0.12.56: a device that cannot seal the messages it has not sent says so, once per account, and
+a sealed queue says nothing at all. The answer comes from the core reading its own database file, not from the build. The
+seal construction moved into the crypto crate so the browser can use the same code, checked against the values a build
+before the move produced. On the web, queued messages are still stored as typed and the app cannot say so yet - that is
+the next piece, not a claim this release makes.)
+
+0.12.55 shipped the waiting row's other half: a message waiting for someone who has not opened the app goes the moment
+they do. The row's promise had nothing keeping it - the clients look again when the server says something changed, and
+the server said nothing when a device appeared - so a device publishing its keys now tells the people who share a chat
+with that person. Found by an emulator scene, fixed in the server, proved on a screen on Android and on iOS.
 
 The waiting row is now proved on every client that has a screen, in both halves. On the Android emulator, run 52935291953
 is green: 13 of 13 instrumented tests, and every frame taken - the row saying "waiting" with "discard" beside it and "this

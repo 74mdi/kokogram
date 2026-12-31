@@ -1,3 +1,36 @@
+Kokogram 0.12.56 says so when a device cannot seal the messages it has not sent yet, and stays quiet when it can.
+
+What is new:
+
+- A device whose queue it cannot seal now says so, once per account, in the words every client uses: "Kokogram could not
+  seal the messages this device has not sent yet, so they are readable in its files. Sending or discarding them and
+  opening the app again clears this." The line appears only in that state. It does not tell the person to open a newer
+  version, because the person it is about has already done that; it says what is true and what clears it.
+- The answer comes from the core, from the database file itself rather than from the build's own assumption: if any
+  queued row still holds its text in the clear, the queue is not sealed. A queue that is sealed says nothing at all, and
+  that silence is what keeps the line meaningful when it appears.
+- The Android app on main carried a Kotlin binding generated from a build with a feature the Android build never uses, so
+  its interface checksums did not match the library in the apk and it died in `onCreate` before a single test ran. No
+  released build had it; it is fixed, and the emulator run that used to die before its tests now runs them.
+- The queue's seal construction (the key derivation, the cipher, the nonce length and the format) moved into the crypto
+  crate, where the browser will be able to use the same code rather than a second copy of it. The values a build before
+  the move produced are pinned in both crates, and the row sealed by the old build still opens with the new code.
+
+What was and was not run:
+
+- Desktop: the line is photographed on a release build of this commit, with the state built rather than assumed - a
+  queued message written the way an older build wrote it, and a disk that refuses the rewrite, which is exactly what a
+  device that came from an older build can be left with. The frame shows the line above the chats, dismissible, the same
+  shape as the new-device line beside it.
+- Android: an instrumented test builds the same state in the app's own database file and signs in through the app's own
+  path, and asserts the app decides to say the words. It passes on the emulator. It does not photograph the bar; the bar
+  is the one the other notices use.
+- iOS: the same state, seeded by a debug-only launch argument, driven through the app's own screens on a simulator.
+- Not run: iOS on a phone. Not proven yet: that a release build of the iOS app does not contain the fixture's launch
+  argument - the check for that runs at the next release and has not run.
+- On the web, queued messages are stored as you typed them, and the app cannot tell you that - it has no way to seal them
+  there yet. That is the next piece of this work, not a claim this release makes.
+
 Kokogram 0.12.55 makes a message that is waiting for someone actually go when that person opens the app.
 
 What is new:
