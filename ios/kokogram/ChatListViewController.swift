@@ -40,8 +40,11 @@ final class ChatListViewController: UITableViewController {
     /// correct signal, and it is what keeps this line meaningful when it appears.
     private func warnAboutUnsealedQueue() {
         let answer = Core.shared.core?.queueSealed()
-        let seeded = ProcessInfo.processInfo.arguments.contains(SeededQueue.argument)
         #if DEBUG
+        // Inside the #if: SeededQueue is compiled out of a release build, and reading its argument name outside this block
+        // made the app unbuildable for release while every push was green - the tests build Debug. 0.12.59 shipped without
+        // an IPA because of exactly this line.
+        let seeded = ProcessInfo.processInfo.arguments.contains(SeededQueue.argument)
         // A seeded run writes the answer beside the number of rows it was computed from: "sealed" over an empty scan is
         // the one answer that would look right and mean nothing. Written to the app's own folder, not printed: a
         // simulator app's stdout does not reach the job's log. Everything the decision depends on, not just the answer -
