@@ -51,8 +51,19 @@ final class ChatListViewController: UITableViewController {
         guard let account = Core.shared.core?.state()?.username, !QueueSeal.told(account: account) else { return }
         guard let sealed = answer,
               let line = QueueSeal.notice(sealed: sealed, alreadyTold: false) else { return }
-        QueueSeal.markTold(account: account)
-        warn(line)
+        // Only once the line is actually on screen. `warn` drops the alert when something else is already presented, and
+        // marking the account told before that spent the one chance the line gets on a notice nobody saw - which is one
+        // of the ways a device could be in this state and never be told about it.
+        let shown = warn(line)
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains(SeededQueue.argument) {
+            let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            let url = dir.appendingPathComponent("queue-check.txt")
+            let before = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+            try? (before + "QUEUE-SHOWN shown=\(shown)\n").write(to: url, atomically: true, encoding: .utf8)
+        }
+        #endif
+        if shown { QueueSeal.markTold(account: account) }
     }
 
     /// Tells this device, once, that the account has another one which may be holding messages for it. Silent when the
@@ -177,11 +188,13 @@ final class ChatListViewController: UITableViewController {
     }
 
     /// One place for the things a person has to be told about, whichever screen they are on.
-    private func warn(_ text: String, open peer: String? = nil) {
+    /// Shows the line, and says whether it is actually on screen: a caller that marks something told has to know.
+    @discardableResult
+    private func warn(_ text: String, open peer: String? = nil) -> Bool {
         // The list is under the chat when one is open, so the alert goes on the navigation stack rather than on the
         // list: presenting from a controller that is not on screen is how an alert goes missing.
         let host = navigationController ?? self
-        guard host.presentedViewController == nil else { return }
+        guard host.presentedViewController == nil else { return false }
         let a = UIAlertController(title: "kokogram", message: text, preferredStyle: .alert)
         if let peer = peer, let chat = chats.first(where: { $0.peer == peer }) {
             a.addAction(UIAlertAction(title: "open chat", style: .default) { [weak self] _ in
@@ -193,6 +206,7 @@ final class ChatListViewController: UITableViewController {
         }
         a.addAction(UIAlertAction(title: "later", style: .cancel))
         host.present(a, animated: Theme.shouldAnimate)
+        return true
     }
 
     @objc private func applyTheme() {
