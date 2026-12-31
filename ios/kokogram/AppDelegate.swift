@@ -8,8 +8,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         #if DEBUG
         // Debug builds only, and only when a run asks for it by name: see SeededQueue. Release builds do not contain it.
         // A launch that was not asked to seed clears whatever an earlier one left, so a fixture that outlived its run
-        // cannot break the next test in the same simulator.
-        if !SeededQueue.applyIfAsked() { SeededQueue.clearLeftover() }
+        // cannot break the next test in the same simulator; one that was asked and failed leaves nothing behind either.
+        SeededQueue.applyIfAsked()
         #endif
         let win = UIWindow(frame: UIScreen.main.bounds)
         win.rootViewController = UINavigationController(rootViewController: LoginViewController())

@@ -23,6 +23,15 @@ final class ChatListViewController: UITableViewController {
         }, done: { _ in })
         reload()
         warnAboutOtherDevices()
+    }
+
+    /// The queue notice is presented here, not in `viewDidLoad`. On a launch that resumes a session the list is installed
+    /// and shown in one step, and an alert presented from a view that is not in the window yet is dropped by UIKit while
+    /// `present` returns as if it worked - which is how the first run of the queue-notice scene marked an account told
+    /// for a line nobody saw. A second appearance retries only if the line was never shown, because `QueueSeal.told` is
+    /// set by the presentation that actually landed.
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
         warnAboutUnsealedQueue()
     }
 
@@ -31,40 +40,49 @@ final class ChatListViewController: UITableViewController {
     /// correct signal, and it is what keeps this line meaningful when it appears.
     private func warnAboutUnsealedQueue() {
         let answer = Core.shared.core?.queueSealed()
+        let seeded = ProcessInfo.processInfo.arguments.contains(SeededQueue.argument)
         #if DEBUG
-        // A seeded run prints the answer beside the number of rows it was computed from: "sealed" over an empty scan is
-        // the one answer that would look right and mean nothing.
-        if ProcessInfo.processInfo.arguments.contains(SeededQueue.argument) {
-            // Written to the app's own folder, not printed: a simulator app's stdout does not reach the job's log, so a
-            // print here is invisible exactly when it is needed. The workflow copies this file out beside the frames.
-            // Everything the decision depends on, not just the answer: which account the check ran for, whether that
-            // account had already been told, and how many rows the scan looked at. One run then says which of the three
-            // kept the line off the screen instead of needing another run per guess.
+        // A seeded run writes the answer beside the number of rows it was computed from: "sealed" over an empty scan is
+        // the one answer that would look right and mean nothing. Written to the app's own folder, not printed: a
+        // simulator app's stdout does not reach the job's log. Everything the decision depends on, not just the answer -
+        // which account the check ran for, whether that account had already been told, and how many rows the scan looked
+        // at - so one run says which of them kept the line off the screen instead of needing a run per guess.
+        if seeded {
             let account = Core.shared.core?.state()?.username
             let told = account.map { QueueSeal.told(account: $0) } ?? false
-            let line = "QUEUE-CHECK sealed=\(answer.map(String.init) ?? "nil") unsealed_rows=\(SeededQueue.unsealedCount()) account=\(account ?? "nil") already_told=\(told)"
-            print(line)
-            let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            try? line.write(to: dir.appendingPathComponent("queue-check.txt"), atomically: true, encoding: .utf8)
+            queueCheck("QUEUE-CHECK sealed=\(answer.map(String.init) ?? "nil") unsealed_rows=\(SeededQueue.unsealedCount()) account=\(account ?? "nil") already_told=\(told)")
         }
         #endif
         guard let account = Core.shared.core?.state()?.username, !QueueSeal.told(account: account) else { return }
         guard let sealed = answer,
               let line = QueueSeal.notice(sealed: sealed, alreadyTold: false) else { return }
-        // Only once the line is actually on screen. `warn` drops the alert when something else is already presented, and
-        // marking the account told before that spent the one chance the line gets on a notice nobody saw - which is one
-        // of the ways a device could be in this state and never be told about it.
-        let shown = warn(line)
+        // Told only when the alert is on screen. `warn` returning is the request, not the result: it also returns false
+        // when something else is already presented, and UIKit drops a presentation made from a view that is not in the
+        // window. Marking the account told before the completion spent the one chance the line gets on a notice nobody
+        // saw - which is one of the ways a device could be in this state and never be told about it.
+        let asked = warn(line, onShown: { [weak self] in
+            #if DEBUG
+            if seeded { self?.queueCheck("QUEUE-SHOWN shown=true") }
+            #endif
+            QueueSeal.markTold(account: account)
+        })
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains(SeededQueue.argument) {
-            let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            let url = dir.appendingPathComponent("queue-check.txt")
-            let before = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
-            try? (before + "QUEUE-SHOWN shown=\(shown)\n").write(to: url, atomically: true, encoding: .utf8)
-        }
+        if seeded && !asked { queueCheck("QUEUE-SHOWN shown=false already-presented") }
+        #else
+        _ = asked
         #endif
-        if shown { QueueSeal.markTold(account: account) }
     }
+
+    #if DEBUG
+    /// Appends a line to the file the workflow copies out beside the frames. A simulator app's stdout never reaches the
+    /// job's log, so a print here is invisible exactly when it is needed.
+    private func queueCheck(_ line: String) {
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let url = dir.appendingPathComponent("queue-check.txt")
+        let before = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        try? (before + line + "\n").write(to: url, atomically: true, encoding: .utf8)
+    }
+    #endif
 
     /// Tells this device, once, that the account has another one which may be holding messages for it. Silent when the
     /// server cannot be asked: a notice that might be wrong is worse than the silence it is warning about.
@@ -75,8 +93,9 @@ final class ChatListViewController: UITableViewController {
                   let text = OtherDevice.notice(others: others, alreadyTold: OtherDevice.told(account: account)) else { return }
             DispatchQueue.main.async {
                 // The same rule as the queue-seal line: marked told only once it is actually on screen. Presenting from
-                // the list itself while something else was up dropped this alert and spent the one chance it gets.
-                if self.warn(text, title: "another device") { OtherDevice.markTold(account: account) }
+                // the list itself while something else was up dropped this alert and spent the one chance it gets, and
+                // so does presenting before the list is in the window - which is why the mark waits for the completion.
+                self.warn(text, title: "another device", onShown: { OtherDevice.markTold(account: account) })
             }
         }, done: { _ in })
     }
@@ -187,12 +206,13 @@ final class ChatListViewController: UITableViewController {
     }
 
     /// One place for the things a person has to be told about, whichever screen they are on.
-    /// Shows the line, and says whether it is actually on screen: a caller that marks something told has to know.
+    /// Shows the line and says whether the presentation was asked for; `onShown` runs only if it actually landed, which
+    /// is the event a caller that marks something told has to wait for.
     ///
     /// The title stays the caller's: sharing the presentation path is worth a lot, but "another device" tells a person
     /// what the alert is about before they read a word of the body, and a shared one would have flattened that.
     @discardableResult
-    private func warn(_ text: String, title: String = "kokogram", open peer: String? = nil) -> Bool {
+    private func warn(_ text: String, title: String = "kokogram", open peer: String? = nil, onShown: (() -> Void)? = nil) -> Bool {
         // The list is under the chat when one is open, so the alert goes on the navigation stack rather than on the
         // list: presenting from a controller that is not on screen is how an alert goes missing.
         let host = navigationController ?? self
@@ -207,7 +227,11 @@ final class ChatListViewController: UITableViewController {
             })
         }
         a.addAction(UIAlertAction(title: "later", style: .cancel))
-        host.present(a, animated: Theme.shouldAnimate)
+        host.present(a, animated: Theme.shouldAnimate) {
+            // Asked is not shown: a controller that is not in the window drops the presentation without an error, so the
+            // only evidence that it landed is the alert being the thing presented once the animation is over.
+            if host.presentedViewController === a { onShown?() }
+        }
         return true
     }
 

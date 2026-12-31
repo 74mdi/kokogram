@@ -29,17 +29,28 @@ enum SeededQueue {
     /// Writes the state when the launch asked for it. Returns whether the state is actually there.
     @discardableResult
     static func applyIfAsked() -> Bool {
-        guard ProcessInfo.processInfo.arguments.contains(argument) else { return false }
+        guard ProcessInfo.processInfo.arguments.contains(argument) else {
+            // A launch that was not asked to seed clears whatever an earlier one left, so a fixture that outlived its run
+            // cannot break the next test in the same simulator. A launch that was asked and could not seed does not clear
+            // the state it half made: it puts the marker back and says why, so the app stays silent and the test fails at
+            // the line instead of passing on a state nothing seeded.
+            clearLeftover()
+            return false
+        }
         try? FileManager.default.createDirectory(atPath: dir.path, withIntermediateDirectories: true)
         // Open once so the schema exists - a database that has never been opened has no outbox table to seed - and drop
         // it again: the app's own open is what has to find the fixture.
         _ = try? KokogramCore.open(dataDir: dir.path, persistToken: true)
         var db: OpaquePointer?
         guard sqlite3_open(path, &db) == SQLITE_OK, let db else {
-            print("SEED could not open \(path)")
+            note("SEED could not open \(path)")
             return false
         }
         defer { sqlite3_close(db) }
+        // The open above left the core's own connection on this file a moment ago, so a write can arrive while that
+        // connection still holds the lock. Waiting for it is the difference between seeding the state and silently
+        // seeding nothing, which is what the first run of the scene did.
+        sqlite3_busy_timeout(db, 5000)
         // The columns the outbox actually has. Naming two that it does not was the whole reason this fixture seeded
         // nothing while looking like it had.
         let statements = [
@@ -53,14 +64,34 @@ enum SeededQueue {
             var err: UnsafeMutablePointer<CChar>?
             let rc = sqlite3_exec(db, sql, nil, nil, &err)
             if rc != SQLITE_OK {
-                print("SEED statement failed (\(rc)): \(err.map { String(cString: $0) } ?? "no message") in: \(sql.prefix(70))")
+                let why = err.map { String(cString: $0) } ?? "no message"
+                note("SEED statement failed (\(rc)): \(why) in: \(sql.prefix(70))")
                 sqlite3_free(err)
+                // A fixture that failed must not leave the state it was meant to create: the marker goes back, so the app
+                // stays silent and the test fails at the line instead of passing on a state nothing seeded.
+                _ = sqlite3_exec(db, "INSERT OR REPLACE INTO kv(k,v) VALUES('queue-sealed','1')", nil, nil, nil)
                 return false
             }
         }
         let n = unsealed(db)
-        print("SEED ok: \(n) queued row(s) hold their text in the clear")
-        return n > 0
+        note("SEED ok: \(n) queued row(s) hold their text in the clear")
+        if n <= 0 {
+            // The row is the state; without it the notice would be about a marker the fixture deleted and nothing else.
+            _ = sqlite3_exec(db, "INSERT OR REPLACE INTO kv(k,v) VALUES('queue-sealed','1')", nil, nil, nil)
+            return false
+        }
+        return true
+    }
+
+    /// Writes what the fixture did to a file the workflow copies out beside the frames. A simulator app's stdout never
+    /// reaches the job's log, so a print here is invisible exactly when a run needs it: the first scene said only that the
+    /// line never appeared, and this file is what will say which statement kept it from being seeded.
+    private static func note(_ line: String) {
+        print(line)
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let url = dir.appendingPathComponent("seed.txt")
+        let before = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        try? (before + line + "\n").write(to: url, atomically: true, encoding: .utf8)
     }
 
     /// Drops the trigger, the seeded row and the record. Idempotent on purpose: a launch that is not asked to seed runs

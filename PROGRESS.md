@@ -2921,3 +2921,31 @@ Worth keeping: the test was written to prove a notice appears, and what it prove
 touched a launch, a sign-up, a recovery gate, a relaunch and a list before it looked at the line it was written for, and
 the defect was in the part nobody was asserting. That is the argument for scenes that walk more of the app than the thing
 they check.
+
+## The notice was marked told without being shown
+
+Second scene run (**53019905907** on 3a2fdad, `waiting-row` 18:53:36 to 19:05:27). The resume fix did what it was for: the
+seeded relaunch reached the chat list, and `queue-check.txt` was written for the first time in this scene's life:
+
+```
+QUEUE-CHECK sealed=false unsealed_rows=0 account=qn8743576 already_told=false
+QUEUE-SHOWN shown=true
+```
+
+Both lines are wrong in a way that matters, and the second one is why there is no frame.
+
+`shown=true` with no line on screen: `warn` returned as soon as `present` had been called, and UIKit drops a presentation
+made from a view that is not yet in the window without reporting an error. On a resumed launch the list is installed and
+shown in the same step, so `viewDidLoad` presented into nothing and the account was marked told for a notice nobody saw.
+That is the failure 3c76256 was written to stop - a marker written before the effect it stands for - one layer further
+down, in the presentation itself rather than in the notice's logic.
+
+`unsealed_rows=0`: the fixture never seeded its row. The state the line describes was made by the fixture deleting the
+seal marker and then failing, not by a queue holding text in the clear, so even a green run here would have photographed
+something the fixture had not built.
+
+Fixed together: the notice is presented from `viewDidAppear`, and the account is marked told in the presentation's
+completion and only if the alert is the thing presented; the other-device notice takes the same completion, since it had
+the same hole. The fixture now waits for the database lock instead of racing the core's own connection, writes what it did
+to `seed.txt` beside the frame, and puts the seal marker back when it cannot seed - so a broken fixture leaves the app
+silent and the test fails at the line rather than passing on a state nothing made.
