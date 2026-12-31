@@ -24,6 +24,7 @@ use vodozemac::{Curve25519PublicKey, Ed25519PublicKey, Ed25519Signature};
 mod error;
 mod group;
 pub mod recovery;
+pub mod seal;
 #[cfg(feature = "wasm")]
 mod wasm;
 pub use error::CryptoError;

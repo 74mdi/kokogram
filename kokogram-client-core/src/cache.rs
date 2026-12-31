@@ -136,7 +136,7 @@ pub struct Cache(Mutex<Connection>, [u8; 32]);
 
 /// A queued payload is sealed before it reaches the disk. The marker says which rows are sealed, so a database written
 /// by a build that stored them in the clear still opens: those rows are read as they are and re-sealed on the way in.
-const SEALED: &str = "enc:v1:";
+const SEALED: &str = kokogram_crypto::seal::PREFIX;
 /// The record that says this file's queue was sealed, written only when the file itself holds no unsealed text.
 const QUEUE_SEALED: &str = "queue-sealed";
 
@@ -246,60 +246,46 @@ impl Cache {
         Ok(cache)
     }
 
-    /// The subkey for the outbox, derived from the storage key so the two are never the same key twice.
+    /// The subkey for the outbox. The derivation lives in the crypto crate with the rest of the construction, because
+    /// the browser seals its queue with the same function through the wasm build.
     fn payload_key(&self) -> [u8; 32] {
-        use sha2::{Digest, Sha256};
-        let mut h = Sha256::new();
-        h.update(b"kokogram outbox payload v1");
-        h.update(self.1);
-        h.finalize().into()
+        kokogram_crypto::seal::payload_key(&self.1)
     }
 
     /// A queued payload as it goes to disk. Empty stays empty: a group-key row has no text to protect.
     fn seal_payload(&self, plain: &str) -> String {
-        use base64::Engine as _;
         if plain.is_empty() {
             return String::new();
         }
-        use chacha20poly1305::aead::{Aead, KeyInit};
-        let cipher = chacha20poly1305::ChaCha20Poly1305::new((&self.payload_key()).into());
-        let mut nonce = [0u8; 12];
+        let mut nonce = [0u8; kokogram_crypto::seal::NONCE_LEN];
         if getrandom::fill(&mut nonce).is_err() {
             // No randomness means no sealed payload; storing it in the clear would be the fault this exists to stop, so
             // the row keeps a marker that reads back as empty rather than as text. The send then fails loudly in prepare().
             eprintln!("kokogram: no randomness for the outbox payload nonce");
             return String::new();
         }
-        match cipher.encrypt((&nonce).into(), plain.as_bytes()) {
-            Ok(ct) => {
-                let mut all = nonce.to_vec();
-                all.extend_from_slice(&ct);
-                format!("{SEALED}{}", base64::engine::general_purpose::STANDARD.encode(all))
+        match kokogram_crypto::seal::seal(&self.payload_key(), &nonce, plain) {
+            Some(sealed) => sealed,
+            None => {
+                eprintln!("kokogram: a queued message could not be sealed");
+                String::new()
             }
-            Err(_) => String::new(),
         }
     }
 
     /// A payload read back. A row without the marker was written by a build that stored it in the clear: it is returned as
     /// it is, which is what keeps an existing queue sendable across the change.
     fn open_payload(&self, stored: &str) -> String {
-        use base64::Engine as _;
-        let Some(b64) = stored.strip_prefix(SEALED) else { return stored.to_string() };
-        let Ok(all) = base64::engine::general_purpose::STANDARD.decode(b64) else { return String::new() };
-        if all.len() < 13 {
-            return String::new();
-        }
-        use chacha20poly1305::aead::{Aead, KeyInit};
-        let cipher = chacha20poly1305::ChaCha20Poly1305::new((&self.payload_key()).into());
-        let (nonce, ct) = all.split_at(12);
-        match cipher.decrypt(nonce.into(), ct) {
-            Ok(pt) => String::from_utf8(pt).unwrap_or_default(),
-            Err(_) => {
+        use kokogram_crypto::seal::OpenError;
+        match kokogram_crypto::seal::open(&self.payload_key(), stored) {
+            Ok(plain) => plain,
+            Err(OpenError::WrongKey) => {
                 // A database sealed under another key is not readable, and saying so is better than sending nothing at
                 // all with no explanation.
                 eprintln!("kokogram: a queued message could not be opened with this device's key");
                 String::new()
             }
+            Err(OpenError::Malformed) => String::new(),
         }
     }
 
