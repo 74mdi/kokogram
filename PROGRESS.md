@@ -2949,3 +2949,7 @@ completion and only if the alert is the thing presented; the other-device notice
 the same hole. The fixture now waits for the database lock instead of racing the core's own connection, writes what it did
 to `seed.txt` beside the frame, and puts the seal marker back when it cannot seed - so a broken fixture leaves the app
 silent and the test fails at the line rather than passing on a state nothing made.
+
+One more thing this run settles: the `waiting-row` pair was written again, on a different commit, and reads the same - the
+row under the message, then the message stored with the row gone. The scene has now been re-run after a change and agreed
+with itself, which the earlier single pair could not show.

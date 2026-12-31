@@ -1176,6 +1176,19 @@ waiting for belonged to a screen that never loaded.
 The rule in the other direction is unchanged and not in conflict: when the core reports `SignedOut` there is no session
 left to resume, so the client returns to the sign-in screen with the reason the core gave.
 
+### A marker records an effect, so it is written after the effect
+
+Anything that records "this was shown", "this was told" or "this was delivered" is a claim about something that happened,
+and a claim written before the thing happened is a claim the code cannot back. The mark goes in the completion of the
+effect, and only when the effect is the thing that actually happened: the alert's presentation completion checks that the
+alert is what ended up presented, the send's mark waits for the send's answer, the screen's mark waits for the screen.
+
+Three cases on 2026-12-31 were this one defect in three layers - a wait another screen could satisfy, a notice marked told
+when the presentation was only asked for (so an account spent its one notice on a line nobody saw), and a marker trusted
+before the screen had settled. Each looked right where it was written, because each sat next to its effect rather than
+after it. The check for a new marker is two questions: which completion could this move into, and what does it read there
+to know the effect happened?
+
 ### A message that is held or dropped has to be said out loud, on whatever screen the person is on
 
 A changed safety number holds everything to that person; a message that will not decrypt is dropped. Silence in either
