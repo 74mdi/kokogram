@@ -287,12 +287,13 @@ struct App {
     /// confirmations - "copied" - where closing loses nothing. A failure that closes itself leaves a person with an
     /// action that did not take effect and no word about why.
     notice_sticky: bool,
+    /// The refused message the notice is about, so a retry that works takes the sentence with it: the notice says the
+    /// message was not sent, and it must not still say so after the message has gone.
+    send_failure_notice: Option<String>,
     /// Why the chat asked for in the new-chat card was not made. It lives in the card, under the name, because the card
     /// is what stays on screen: a toast is gone in a few seconds, and it left the composer armed in whatever chat was
     /// open before, so the next message a person wrote went there instead of to the person they meant.
     dialog_error: Option<String>,
-    /// The message just handed to the core, so a send that fails puts its words back in the composer.
-    last_sent: Option<(String, String)>,
     /// A block or unblock the server refused: the person it was about, whether it was a block, and the sentence. A block
     /// is a safety decision, and it used to be thrown away - `let _ = core.block(...)` - so someone could believe a person
     /// was blocked while every message from them still arrived.
@@ -663,9 +664,6 @@ fn action_refusal(what: &str, e: &CoreError) -> String {
     format!("{what}: {}", plain_reason(e))
 }
 
-/// Whether the composer's words were taken. The field is cleared only for `true`, so a send or an edit the core refused
-/// leaves the words where the person can try again, with the reason beside them. Its own function so a test can pin the
-/// rule without a core or a window.
 /// What a row in the outbox says. "sending" is a claim that it is on its way; a message the server refused is not on its
 /// way anywhere, so it says so. The words "not sent" are the claim Android and iOS make too; the desktop stops there
 /// because its control is the "try again" button beside them, and a line that also said "tap to try again" would point at
@@ -678,12 +676,10 @@ fn outbox_state(failed: bool) -> &'static str {
     }
 }
 
-/// Whether a successful retry may clear what is in the composer. Only when the field still holds the retried row's own
-/// words: a person who has started typing something else keeps it, and an empty field has nothing to clear.
-fn retry_takes_the_copy(input: &str, row: &str) -> bool {
-    !input.trim().is_empty() && input.trim() == row.trim()
-}
-
+/// Whether the composer's words were taken. The field is cleared only for `true`, so a send or an edit the core refused
+/// leaves the words where the person can try again, with the reason beside them. Its own function so a test can pin the
+/// rule without a core or a window. This is the refusal that comes back from the core before there is a row: once the
+/// words are in the outbox, the row is the copy and a server's refusal marks it instead.
 fn draft_taken<T>(res: &Result<T, CoreError>) -> bool {
     res.is_ok()
 }
@@ -923,11 +919,11 @@ impl App {
             notice: None,
             notice_since: None,
             notice_sticky: false,
+            send_failure_notice: None,
             dialog_error: None,
             block_error: None,
             flag_error: None,
             group_verb: None,
-            last_sent: None,
             devices: vec![],
             device_notice: None,
             blocked: vec![],
@@ -1460,10 +1456,9 @@ impl App {
                     }
                     return Task::none();
                 }
-                if let Ok(id) = res {
-                    // The core only answers Ok once the words are in the outbox. A send that fails after that puts them
-                    // back in the composer instead of leaving a cleared field and no message.
-                    self.last_sent = id.map(|client_id| (client_id, content));
+                if let Ok(_id) = res {
+                    // The core only answers Ok once the words are in the outbox, and from there the row in the chat is the
+                    // copy: a refusal marks that row rather than putting a second copy back in the field.
                     self.input.clear();
                     self.reply = None;
                     self.send_error = None;
@@ -1565,18 +1560,17 @@ impl App {
                 }
             }
             Msg::RetrySend(client_id) => {
-                // The words a refused send puts back in the composer are a copy of the row being retried. Once the row is
-                // queued again that copy is a second message waiting to be sent by a stray Enter, so it goes, but only
-                // when it is still exactly the row's words: anything the person has typed over stays where it is.
-                let words = self.current.and_then(|ch| self.core.outbox(Some(ch)).into_iter().find(|o| o.client_id == client_id).map(|o| o.content));
+                // The row is the only surface a refused message has: the words and the retry live on it, and the field
+                // stays empty, so there is one copy of the message and one thing to press.
                 if !self.core.retry_send(&client_id) {
                     // Nothing was refused to retry: say so rather than leaving the click doing nothing.
                     self.send_error = Some("that message is no longer waiting to be sent".into());
-                } else if let Some(w) = words {
-                    if retry_takes_the_copy(&self.input, &w) {
-                        self.input.clear();
-                        self.send_error = None;
-                    }
+                } else if self.send_failure_notice.as_deref() == Some(client_id.as_str()) {
+                    // The message is on its way again, so the sentence saying it was not sent goes with it. The row now
+                    // carries the state; a notice left behind would contradict the chat it sits under.
+                    self.notice = None;
+                    self.notice_sticky = false;
+                    self.send_failure_notice = None;
                 }
             }
             Msg::Delete(id) => {
@@ -2249,13 +2243,14 @@ impl App {
             // The views read `Core::user_online` on every draw, so the event only has to trigger one.
             Event::PresenceChanged => {}
             Event::SendFailed { client_id, message, .. } => {
+                // The words of a message the server refused are in its row in the chat, and the retry is on that row, so
+                // the field is left alone. Two live copies of one unsent message disagree the moment either is edited,
+                // and a stray Enter then sends the same message twice. The field gets the reason, where the typing is,
+                // and it stays until it is dismissed: a failure that closes itself leaves a person with no word about why.
                 self.notice = Some(format!("Message not sent: {message}"));
-                if let Some((failed, words)) = self.last_sent.clone() {
-                    if failed == client_id && self.input.trim().is_empty() {
-                        self.input = words;
-                    }
-                    self.last_sent = None;
-                }
+                self.notice_since = Some(Instant::now());
+                self.notice_sticky = true;
+                self.send_failure_notice = Some(client_id);
             }
             Event::KeyChanged { username } => self.notice = Some(format!("{username}'s safety number changed. Nothing is sent to them until you check it.")),
             Event::DecryptFailed { username } => self.notice = Some(format!("A message from {username} could not be decrypted and was dropped.")),
@@ -3734,7 +3729,7 @@ fn menu_height(rows: usize) -> f32 {
 
 #[cfg(test)]
 mod picture_refusal_tests {
-    use super::{action_refusal, blocked_line, blocked_list_refusal, devices_line, draft_taken, notice_expires, outbox_state, retry_takes_the_copy, picture_refusal, privacy_line, privacy_settled, send_refusal, BlockedLine, DevicesLine, PrivacyLine, NOTICE_TTL};
+    use super::{action_refusal, blocked_line, blocked_list_refusal, devices_line, draft_taken, notice_expires, outbox_state, picture_refusal, privacy_line, privacy_settled, send_refusal, BlockedLine, DevicesLine, PrivacyLine, NOTICE_TTL};
     use kokogram_client_core::CoreError;
 
     #[test]
@@ -3742,13 +3737,6 @@ mod picture_refusal_tests {
         assert_eq!(outbox_state(false), "sending", "a message on its way says sending");
         assert_eq!(outbox_state(true), "not sent", "a refused message is not still on its way");
         assert!(!outbox_state(true).contains("tap"), "the reason does not point at itself: the control is the button beside it");
-    }
-
-    #[test]
-    fn a_successful_retry_takes_the_copy_it_put_back_and_nothing_else() {
-        assert!(retry_takes_the_copy("a message the server will refuse", "a message the server will refuse"), "the copy of the retried row goes");
-        assert!(!retry_takes_the_copy("something else entirely", "a message the server will refuse"), "what the person has typed over stays");
-        assert!(!retry_takes_the_copy("", "a message the server will refuse"), "an empty field has nothing to clear");
     }
 
     #[test]

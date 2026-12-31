@@ -2526,3 +2526,18 @@ That run's retry clicks missed: the button moved to the second line, the first c
 rejection), and the second and third clicks did not, so that run has no `complete step=stored` and its retry frames prove
 nothing. The retry cycle was proved in the previous layout (`/tmp/desk-refused/after-2-retry-refused.png`,
 `after-4-retry-sent.png`), and has to be driven again on this layout before it counts.
+
+The design question the row raised, answered: the row is the only surface a refused message has. The words are not put
+back in the composer any more, so there is one copy of the message and one thing to press; the composer keeps the reason
+("Message not sent: ..."), which stays until dismissed and goes when the message does. Two live copies were the state that
+made "Enter sends it twice" possible at all, so the state went rather than the case being patched. `last_sent`,
+`retry_takes_the_copy` and its test went with it. A failure notice now also sets `notice_sticky`, which it did not before:
+the sentence used to expire on its own.
+
+Driven on a build of this tree (`/tmp/desk-refused4`, marker `tree-5-marker.png`, binary sha256
+`72b5427a16d1a375196ff5df69dec6f0dfd47016b71dd39ca469be86b0bd8dc0`): the stuck state (`tree-1-refused.png`) shows the
+message on its own line, "not sent  try again" under it, an empty composer and the reason above it; `tree-2-retry-refused.png`
+shows the same after a retry that was refused again, with the core logging a second "send rejected"; `tree-4-retry-sent.png`
+shows the message stored with a time, the composer still empty and the notice gone. The click is located by the accent
+colour of "try again" in the frame taken just before it, so it lands on the control rather than on a remembered position -
+the earlier attempt missed because the button had moved to the second line.

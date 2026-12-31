@@ -1372,3 +1372,20 @@ The same ordering question is why a queued delete needed a way to be seen: the q
 delete has not gone out. The core answers `pending_deletes(chat_id)` from the outbox rows themselves, so the row's line
 clears when the queue drains rather than when a timer says it should, and the web and the desktop both say "still going
 out" from that answer.
+
+## A refused message has one surface, and it is the row
+
+The desktop drew a message the server refused as a row saying "not sent" with a "try again" button, and also put the words
+back in the composer with "Message not sent: ..." under them. That is two live copies of one unsent message on screen at
+once: while it stays refused, a person can edit the field or press the button and the two copies disagree about what is
+being sent, and a stray Enter sends the message a second time. Clearing the field when a retry worked fixed the symptom and
+left the state that makes it possible.
+
+The row is the surface. It is where the message is and where the person is looking when they realise it did not go, it is
+what the other clients and other messengers do, and it keeps one copy of the words. So the field is not refilled when the
+server refuses a message; the composer keeps the reason, in the place the typing happens, and that sentence is sticky and
+goes when the message does. The one case where the words stay in the field is a refusal that comes back from the core
+before the message reaches the outbox - there is no row to hold them, so `draft_taken` keeps them where they are.
+
+The cost is that a person who wanted to fix a word and send again has to select the text in the row instead of finding it
+in the field. That is the trade the other messengers made too, and the alternative is two copies that can disagree.

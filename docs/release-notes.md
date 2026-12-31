@@ -1,3 +1,30 @@
+Kokogram 0.12.52 draws a message the server refused as a message that did not go, and keeps one copy of it.
+
+What is new:
+
+- 0.12.51 drew a refused message as an ordinary row: it sat in the chat looking like a message that went. It says so now.
+  The message is on its own line, "not sent" is under it in the same column, and "try again" sits beside the reason. The
+  message body holds what the person typed and nothing else.
+- The row is the only place a refused message lives. The words used to be put back in the composer as well, so the same
+  unsent message existed twice on screen and the two copies could disagree the moment either was edited; a stray Enter
+  then sent it twice. The field now stays empty and the reason - "Message not sent: the server refused this message" -
+  sits where the typing happens and stays until it is dismissed. Pressing "try again" puts the row back in the queue, and
+  the sentence goes when the message does.
+- Android and iOS keep "not sent, tap to try again", because there the row itself is the control and the sentence
+  describes it. The claim they share with the desktop is "not sent".
+
+What was and was not run:
+
+- Photographed end to end on a build of this tree: the row refused, a retry that was refused again with the row still
+  there and still saying so, and a retry after the server returned that became a stored message with a time. The core's
+  own log for that run: "send rejected id=... code=invalid message=the server refused this message" twice, then
+  "complete step=stored".
+- The before frame is the released 0.12.51 AppImage, where the same refused message is drawn as an ordinary row. The
+  after frame on the released 0.12.52 asset is taken once this publishes and is reported with it.
+- Desktop tests 51 pass.
+- Not run: iOS on a phone. Not run: iOS sign-in anywhere. No follow feature exists in any client, so an accepted follow
+  against a live server has not been tried.
+
 Kokogram 0.12.51 says a deleted message is deleted in the chat list, draws the messages iOS is still holding, and stops iOS
 eating the words when a send is refused.
 
