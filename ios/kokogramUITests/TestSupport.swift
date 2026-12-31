@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 
 /// The two things every scene in this bundle needs from the app's own screens, written once.
@@ -15,16 +16,28 @@ extension XCTestCase {
         return app.textFields.count == 0 && app.secureTextFields.count == 0
     }
 
-    /// Answers the notification permission alert if it is up.
+    /// One precondition for every scene: nothing from the system is in front of the app, and notifications are allowed.
+    ///
+    /// The answer is always Allow. A scene that allows notifications and a scene that denies them are two different
+    /// environments, and a failure in one could not be attributed afterwards; this is the rig's answer for every scene and
+    /// the rig notes say so.
     ///
     /// The app asks for permission when the chat list first loads, which is the same moment the queue-seal notice wants the
-    /// screen. The notice is presented, but it sits behind the system alert, and XCTest cannot see an app window that a
-    /// springboard alert covers: the fifth run of the scene wrote `QUEUE-SHOWN shown=true` and found nothing for ninety
-    /// seconds because the permission alert was still up, unanswered, from the launch before.
-    func answerNotificationPermission() {
+    /// screen. The notice is presented behind the system alert, and XCTest cannot see an app window that a springboard
+    /// alert covers: the fifth run of the scene wrote `QUEUE-SHOWN shown=true` and found nothing for ninety seconds because
+    /// the permission alert was still up, unanswered, from the launch before. So a wait never starts with a system alert in
+    /// front of the thing it is waiting for, and the last line here is what enforces that rather than assuming it.
+    func clearSystemAlerts() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons["Allow"]
         if allow.waitForExistence(timeout: 8) { allow.tap() }
+        // The alert can take a moment to go, and the check has to be about the moment the wait begins.
+        let deadline = Date().addingTimeInterval(5)
+        while springboard.alerts.firstMatch.exists && Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        XCTAssertFalse(springboard.alerts.firstMatch.exists,
+                       "a system alert was still in front of the app when the scene was about to wait")
     }
 
     /// Leaves the session an earlier test in the same simulator kept, so a test that wants the sign-in form gets it.

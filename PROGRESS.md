@@ -2990,3 +2990,15 @@ permission alert: the app asks for permission when the chat list first loads, wh
 screen, and XCTest cannot see an app window that a springboard alert covers - so the permission alert, still unanswered
 from the launch before, hid the notice for the whole wait. The scenes now answer the permission alert when the chat list
 appears and again after a relaunch, before asking for the notice.
+
+## The simulator rig: notifications are allowed, and nothing is in front when a wait begins
+
+Every scene answers the notification permission alert with Allow, and `clearSystemAlerts()` asserts that no springboard
+alert is left in front of the app before any wait starts. One answer everywhere, because a scene that allows notifications
+and a scene that denies them are two different environments and a later failure in one could not be attributed. This is the
+general form of the three instrument failures above: the harness can cover the evidence as well as destroy it, so a wait
+begins by proving nothing is in front of the thing it is waiting for.
+
+The notice itself does not time out and nothing in the app dismisses it - the only dismissal is the person's "later" or
+"open chat" - so a notice presented behind the permission alert is still there once the alert is answered. That is what
+makes this a rig precondition rather than an app defect: a person answers the dialog and finds the notice underneath it.
