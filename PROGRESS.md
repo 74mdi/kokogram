@@ -2849,3 +2849,18 @@ ios run **52990446211** (f7ae472, docs only) reads `verdict=failure` for the sam
 job was never acquired - "The job was not acquired by Runner of type hosted even after multiple attempts" - with GitHub's
 own notice about macOS arm64 capacity in the same run. Nothing in that commit touches Swift. The current tree's Swift is
 proven by ios run 52989477775 (ac8ac07), tests success.
+
+## 31 December, 16:30 UTC: the scene attempt was refused again
+
+The one dispatch of the day for the `waiting-row` scene (ios run **53000091837** on 9ac7804, workflow_dispatch): the
+`tests` job ran and passed, and `waiting-row` sat queued from 16:31:21 to 16:46:21 - exactly its runner-acquire window -
+then came back `cancelled` with the same annotation as the earlier two: "The job was not acquired by Runner of type hosted
+even after multiple attempts", and GitHub's notice about macOS arm64 capacity in the same run.
+
+So no frame again, and 0.12.59 stays uncut: the rule is that it waits for a green scene. Three refusals today, spread
+across about two hours, is not a bad minute - the account's single macOS allowance is contended, and the 15-minute acquire
+window is shorter than the wait. The next attempt should not be a fourth dispatch today; it should be a dispatch when the
+queue is known to be moving, and the queue position is worth watching from the run list before spending the slot.
+
+What is proven: the Swift compiles and the unit tests pass (ios run 52989477775 on ac8ac07, and the `tests` job of
+53000091837 on 9ac7804). What is not: any frame from the simulator, so the three iOS fixes still have no picture.
