@@ -57,3 +57,23 @@ targets:
         OTHER_LDFLAGS: ["-lkokogram_ffi"]
         LIBRARY_SEARCH_PATHS: ["$(SRCROOT)/lib"]
         SWIFT_INCLUDE_PATHS: ["$(SRCROOT)/Generated"]
+
+# One scheme per bundle, spelled out. Left to itself xcodegen gave the kokogramTests scheme every test target, so the unit
+# tests on a push also ran the UI scene - which registers an account against a server that only the waiting-row job
+# starts, and failed there for want of a server rather than for anything about the app.
+schemes:
+  kokogram:
+    build:
+      targets:
+        kokogram: all
+    test:
+      targets:
+        - kokogramTests
+  kokogramUITests:
+    build:
+      targets:
+        kokogram: all
+        kokogramUITests: [test]
+    test:
+      targets:
+        - kokogramUITests
