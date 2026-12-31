@@ -1540,3 +1540,8 @@ turns a retryable failure into a permanent silence.
 
 The shared presentation path takes the title from its caller rather than imposing one: "another device" says what the
 alert is about before the body is read, and sharing the guard must not cost that.
+
+The other clients did not have this defect, and the reason is worth keeping: on Android the line is a piece of model state
+(`notice`) that the screen draws whenever it is up, and on the desktop it is `queue_notice` drawn on the next frame, so
+neither can lose it to a presentation conflict. iOS shows a one-shot alert, which is the only one of the three that can be
+dropped - which is why the marker rule matters there and not there only.
