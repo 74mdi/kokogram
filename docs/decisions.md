@@ -1412,3 +1412,39 @@ payload - the plaintext `Payload::Msg` with the text in it - in the outbox table
 flush time. So every queued message already sits there in the clear until it sends, offline queues included; a waiting
 message is the same thing for longer. What the wait changes is that "for longer" can now mean for ever, which is why the
 delete control is part of the state rather than an extra.
+
+## The outbox holds message text in the clear: the options, and what I would pick (not decided)
+
+The fact, since it is easy to assume otherwise: `queue()` writes the payload - the message text itself - into the outbox
+table as plain JSON, and it is sealed for each device only when the flush sends it. So the text of anything queued, offline
+or waiting for someone who has not installed the app, sits in a SQLite file in the clear until it goes. The owner-only key
+described in `docs/crypto.md` protects the identity and session pickles, not the outbox. The database file is now created
+0600 and the data directory is 0700, so another local user cannot reach it, but a copy of the file is readable, and a
+backup of it is readable.
+
+This is not a decision to make by accident, so here are the options and their costs. None of them is a fix for a
+compromised unlocked device: nothing in this list defends against malware running as the user while the app is open, and
+`docs/crypto.md` already says so.
+
+1. **Leave it, documented.** The state today, with the correction `docs/crypto.md` now carries and the sentence that goes
+   into the next release notes. Costs nothing to build, risks nothing new, and leaves the queue as the one place a message
+   is readable at rest.
+2. **Encrypt the payload column with the storage key.** AES-GCM under a key derived from the same `storage.key` that
+   protects the crypto state. A copied database file then opens nothing, which is the same guarantee the crypto state
+   already has - the consistency the documentation lacked. It costs a migration of existing rows, and it means the queue
+   can no longer be read by anything that does not hold the key, including a support path that reads the database today
+   (there is none, but it should be said out loud). The key sits beside the database, so it protects the file, not the
+   machine.
+3. **Keep the message only in memory and require the app to be open.** A message written while offline is lost when the app
+   closes. That is not a messenger, and it is not on the table.
+4. **Wrap the storage key in the OS keystore** - Android Keystore, iOS Keychain, the desktop's secure storage - which is
+   the target `docs/crypto.md` already names for the crypto state. This is option 2 with a better key: a copied database
+   and a copied key file are both useless. It costs a keystore implementation per platform and a migration for installs
+   that already have a key file.
+
+**What I would pick:** option 2 now, as a step toward option 4, because it makes the queue exactly as protected as the
+crypto state and closes the gap the documentation had to admit. It is small, it is testable (a database read without the
+key shows no message text), and it does not change what the waiting row means: the core can still decrypt what it queued,
+which is what sealing later needs.
+
+Not decided here, and not started: this is a decision for the person whose messages they are.
