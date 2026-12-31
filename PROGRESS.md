@@ -3002,3 +3002,10 @@ begins by proving nothing is in front of the thing it is waiting for.
 The notice itself does not time out and nothing in the app dismisses it - the only dismissal is the person's "later" or
 "open chat" - so a notice presented behind the permission alert is still there once the alert is answered. That is what
 makes this a rig precondition rather than an app defect: a person answers the dialog and finds the notice underneath it.
+
+How the unasked state is reached again, since every scene now answers Allow: a fresh runner has it for free, which is why
+the dialog appeared in the fifth run - nothing is installed and no permission has been decided. On a simulator that has
+already answered, the decision lives with the app installation, so removing the app (`xcrun simctl uninstall booted
+app.kokogram.ios`) and installing it again is what returns it to unasked; `simctl privacy` has no notifications service to
+reset on its own. A scene that needs the dialog to appear must therefore start from an uninstalled app or a fresh device,
+not from a scene that has already run.
