@@ -159,6 +159,18 @@ pub fn fts_query(q: &str) -> Option<String> {
 
 impl Cache {
     pub fn open(path: &str) -> rusqlite::Result<Cache> {
+        // The queue holds message text in the clear until it is sealed for its devices, so the database is created
+        // owner-only rather than with whatever the process's umask happens to be. The app's own data directory is already
+        // 0700, but the file mode is the second lock and the only one that travels with the file: a copy, a backup, a
+        // database put somewhere else by KOKOGRAM_DB. SQLite gives the WAL and shared-memory files the database's
+        // permissions, so this happens before the connection opens, and an older database is corrected here.
+        #[cfg(unix)]
+        if path != ":memory:" {
+            use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+            let p = std::path::Path::new(path);
+            let _ = std::fs::OpenOptions::new().write(true).create(true).mode(0o600).open(p);
+            let _ = std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o600));
+        }
         let c = Connection::open(path)?;
         c.pragma_update(None, "journal_mode", "WAL")?;
         c.pragma_update(None, "synchronous", "NORMAL")?;
@@ -553,6 +565,26 @@ impl Cache {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_database_is_owner_only_because_the_queue_holds_plain_text() {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let dir = std::env::temp_dir().join(format!("koko-perm-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("cache.db");
+            let path = path.to_str().unwrap();
+            let _ = std::fs::remove_file(path);
+            // A database left at 0644 by an older build is corrected rather than left as it was.
+            std::fs::write(path, b"").unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644)).unwrap();
+            let _c = super::Cache::open(path).unwrap();
+            let mode = std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600, "queued message text is in the clear, so only its owner may read the database (mode was {mode:o})");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
 
     fn m(ch: i64, author: &str, cid: &str, text: &str) -> Message {
         Message { id: 0, chat_id: ch, author: author.into(), client_id: cid.into(), content: text.into(), reply_to: None, created: 1, edited: None, deleted: false }

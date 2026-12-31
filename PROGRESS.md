@@ -2612,3 +2612,17 @@ outbox holds the message as plain text until it is sealed per device at send tim
 protected", says the key protects the crypto state and not the outbox, and records that the database file is created with
 the process's default permissions (0644 in a test run against 0600 for the key). The "delete" on a waiting row is in the
 accent colour now, not the grey of the sentence it sits in.
+
+The database file is created 0600 now, and an existing one left at 0644 is corrected when it opens (`Cache::open`, before
+the connection, so the WAL and shared-memory files inherit it). Pinned by
+`the_database_is_owner_only_because_the_queue_holds_plain_text`, which writes a database at 0644, opens it, and asserts
+0600 afterwards. Core unit tests 67 pass.
+
+One correction to how I put that risk to main: the app's data directory is already chmod 0700, so on a normal install
+another local user cannot traverse into the file at all. What made the 0644 real is everything the app does not control -
+a copy of the file, a backup, and the desktop's own KOKOGRAM_DB pointing the database somewhere else, which is exactly what
+my drives do and how /tmp/dev.db came out world-readable. Both locks should hold; the file mode is the one that travels.
+
+The drive's message text now carries a stamp from the clock at start, so two runs cannot produce the same text even if
+nobody changes it by hand. A rule that depends on being remembered is the rule that failed when the two frames came out
+identical.
