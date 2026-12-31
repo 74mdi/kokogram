@@ -2741,3 +2741,8 @@ The scene runs from `ios.yml` as a job gated to a hand dispatch (`if: github.eve
 workflow of its own: a newly added workflow file on this repo was cancelled at zero steps twice in a row (runs 52920722191
 and 52920810843), while `ios.yml` on the same runner label starts normally. Once the scene has produced a frame it moves to
 the nightly, and that move is a one-line change to the gate.
+
+SWITCH TO REMEMBER: the iOS waiting-row scene runs from `ios.yml`'s `waiting-row` job, gated with
+`if: github.event_name == 'workflow_dispatch'`. The moment that job has produced a frame, change that gate to also allow the
+nightly - `if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'` - and nothing else. That is the
+whole switch, and it is here rather than in a commit message because it is the kind of line that gets lost between batches.
