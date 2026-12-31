@@ -2512,3 +2512,17 @@ the affordance; the test pins that the reason does not itself say "tap".
 
 Open from the last frame: the words a refused send puts back in the composer are still there after a successful retry, so
 the message is in the chat and in the field at once and Enter would send it a second time. Not fixed yet.
+
+Two corrections from the after-frame, both taken. First, the status was on the same baseline as the message body, so the
+row read "a message the server will refuse not sent try again" as one unbroken line and nothing separated what the person
+typed from what the app said about it. The row is a column now: the message on its own line, the status and the "try
+again" button under it in the same column, and the message body contains nothing but what was typed. Second, a successful
+retry used to leave the words it had put back in the composer, so the message sat in the chat and in the field at once and
+Enter would send it twice: `retry_takes_the_copy` clears the field only when it still holds exactly the retried row's own
+words, so anything typed over stays. Desktop tests 52 pass. Frame `after-1-refused.png` in `/tmp/desk-refused2` shows the
+two-line row on binary sha256 `e0f25ae5ec3390b7cf4615c54d33854e2a29f3c64387d29847eafe786d56e23d`.
+
+That run's retry clicks missed: the button moved to the second line, the first click landed on it (hook fired once, one
+rejection), and the second and third clicks did not, so that run has no `complete step=stored` and its retry frames prove
+nothing. The retry cycle was proved in the previous layout (`/tmp/desk-refused/after-2-retry-refused.png`,
+`after-4-retry-sent.png`), and has to be driven again on this layout before it counts.

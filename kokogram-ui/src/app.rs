@@ -678,6 +678,12 @@ fn outbox_state(failed: bool) -> &'static str {
     }
 }
 
+/// Whether a successful retry may clear what is in the composer. Only when the field still holds the retried row's own
+/// words: a person who has started typing something else keeps it, and an empty field has nothing to clear.
+fn retry_takes_the_copy(input: &str, row: &str) -> bool {
+    !input.trim().is_empty() && input.trim() == row.trim()
+}
+
 fn draft_taken<T>(res: &Result<T, CoreError>) -> bool {
     res.is_ok()
 }
@@ -1559,9 +1565,18 @@ impl App {
                 }
             }
             Msg::RetrySend(client_id) => {
+                // The words a refused send puts back in the composer are a copy of the row being retried. Once the row is
+                // queued again that copy is a second message waiting to be sent by a stray Enter, so it goes, but only
+                // when it is still exactly the row's words: anything the person has typed over stays where it is.
+                let words = self.current.and_then(|ch| self.core.outbox(Some(ch)).into_iter().find(|o| o.client_id == client_id).map(|o| o.content));
                 if !self.core.retry_send(&client_id) {
                     // Nothing was refused to retry: say so rather than leaving the click doing nothing.
                     self.send_error = Some("that message is no longer waiting to be sent".into());
+                } else if let Some(w) = words {
+                    if retry_takes_the_copy(&self.input, &w) {
+                        self.input.clear();
+                        self.send_error = None;
+                    }
                 }
             }
             Msg::Delete(id) => {
@@ -2963,27 +2978,25 @@ impl App {
             list = list.push(self.message_row(m));
         }
         for o in self.core.outbox(Some(ch)) {
-            // A row that has not been acked yet says so: dim words alone look like a message that went. A row the server
-            // refused is not still on its way - it says "not sent, tap to try again", the same words Android and iOS use,
-            // and it is a control, because a refused message is the one thing here the person can do something about.
-            let mut line = row![
-                text(o.content.clone()).size(TEXT_BASE).color(p.ink2),
-                text(outbox_state(o.failed)).size(TEXT_XS).color(if o.failed { p.danger } else { p.ink2 }),
-            ]
-            .spacing(SPACE_2)
-            .align_y(iced::Center);
+            // A row that has not been acked yet says so: dim words alone look like a message that went. The status is a
+            // line of its own under the message, never inside it - on one baseline the message, the reason and the button
+            // read as a single sentence that happens to contain the words "not sent". A row the server refused carries the
+            // "try again" button because a refused message is the one thing here the person can do something about.
+            let pad = [2.0, SPACE_3 + if phone { 0.0 } else { self.gutter() }];
+            let body = text(o.content.clone()).size(TEXT_BASE).color(p.ink2);
+            let mut status = row![text(outbox_state(o.failed)).size(TEXT_XS).color(if o.failed { p.danger } else { p.ink2 })]
+                .spacing(SPACE_2)
+                .align_y(iced::Center);
             if o.failed {
-                // A word in the danger colour says "this failed", not "press me", so the control is a control: the same
-                // "try again" the settings cards use, beside the reason rather than the whole row being secretly pressable.
                 let retry = o.client_id.clone();
-                line = line.push(
+                status = status.push(
                     button(text("try again").size(TEXT_XS).color(p.accent))
                         .on_press(Msg::RetrySend(retry))
                         .padding([1.0, SPACE_2])
                         .style(move |_, st| btn_style(p, false, false, r_sm(), st)),
                 );
             }
-            list = list.push(container(line).padding([2.0, SPACE_3 + if phone { 0.0 } else { self.gutter() }]));
+            list = list.push(container(column![body, status].spacing(2.0)).padding(pad));
         }
         let scroll = scrollable(list).id(MSG_LIST).anchor_bottom().on_scroll(|v| Msg::Scrolled(v.absolute_offset().y)).height(Fill);
         let typing = self.typing.iter().any(|(c, u, _)| *c == ch && *u != self.me());
@@ -3721,7 +3734,7 @@ fn menu_height(rows: usize) -> f32 {
 
 #[cfg(test)]
 mod picture_refusal_tests {
-    use super::{action_refusal, blocked_line, blocked_list_refusal, devices_line, draft_taken, notice_expires, outbox_state, picture_refusal, privacy_line, privacy_settled, send_refusal, BlockedLine, DevicesLine, PrivacyLine, NOTICE_TTL};
+    use super::{action_refusal, blocked_line, blocked_list_refusal, devices_line, draft_taken, notice_expires, outbox_state, retry_takes_the_copy, picture_refusal, privacy_line, privacy_settled, send_refusal, BlockedLine, DevicesLine, PrivacyLine, NOTICE_TTL};
     use kokogram_client_core::CoreError;
 
     #[test]
@@ -3729,6 +3742,13 @@ mod picture_refusal_tests {
         assert_eq!(outbox_state(false), "sending", "a message on its way says sending");
         assert_eq!(outbox_state(true), "not sent", "a refused message is not still on its way");
         assert!(!outbox_state(true).contains("tap"), "the reason does not point at itself: the control is the button beside it");
+    }
+
+    #[test]
+    fn a_successful_retry_takes_the_copy_it_put_back_and_nothing_else() {
+        assert!(retry_takes_the_copy("a message the server will refuse", "a message the server will refuse"), "the copy of the retried row goes");
+        assert!(!retry_takes_the_copy("something else entirely", "a message the server will refuse"), "what the person has typed over stays");
+        assert!(!retry_takes_the_copy("", "a message the server will refuse"), "an empty field has nothing to clear");
     }
 
     #[test]
