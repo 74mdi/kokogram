@@ -2192,3 +2192,15 @@ Next, agreed with main for the morning: show a queued delete as a pending. A del
 puts it in the outbox, so with the server unreachable the message is simply gone from the screen while the other devices
 still have it - the one place the screen states something it does not know. The outbox already holds that state, so this is
 showing what is there. Word it like the queued send, not like an error: it is a pending, not a failure. Needs a frame.
+
+A queued delete reads as a pending now, on the web. The outbox already held the state; two things kept it off the screen:
+`engine.queued()` counted only `msg` rows, so the status line said "offline" while a delete sat unsent, and `queue()` emitted
+the outbox event only for messages, so nothing refreshed when a delete was queued. Both fixed, and the deleted row carries
+"still going out" beside "message deleted", worded like the pending send rather than like a failure, with the longer
+sentence ("your other devices still show this message until the delete reaches them") on the row's title. Before and after
+frames against the released build: /tmp/before-delete-3-delete-failed.png (v0.12.49 tree: "message deleted" and the status
+line reading "offline") and /tmp/after2-delete-3-delete-failed.png (working tree: "message deleted  still going out" and
+"offline, sending later"). The comparison goes red against the old build, which is what makes it a proof rather than a
+picture. Not driven: the queue draining while the screen is open, which should clear the line on the outbox event; and the
+desktop has the same gap - its rows say "sending" for a queued picture but nothing for a queued delete - which is the first
+item for the desktop survey.
