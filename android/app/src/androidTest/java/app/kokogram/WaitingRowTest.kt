@@ -113,7 +113,12 @@ class WaitingRowTest {
         rule.onNodeWithContentDescription("send").performClick()
         rule.waitForIdle()
 
-        waitForText("waiting", 40_000)
+        // The state first, the words second. A run timed out here with the screen reading "sending": the row existed and
+        // the core had not yet decided there was nothing to send to, so a wait on the word was really a wait on the
+        // network, and its failure could not say which of the two it was. This waits for the core to mark the message
+        // waiting - and if it never does, that is the finding, not a slow emulator.
+        rule.waitUntil(120_000) { model.waiting(model.chatId ?: 0L).isNotEmpty() }
+        waitForText("waiting", 20_000)
         waitForText("this will go when $other opens Kokogram on a device", 20_000)
         assertTrue(
             "a waiting message is not a failure and must not be drawn as one",

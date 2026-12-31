@@ -123,6 +123,10 @@ adb shell settings put global hide_error_dialogs 1 || true
 adb shell settings put secure anr_show_background 0 || true
 # The pin test sends its picture through logcat, so the buffer starts empty: boot noise would otherwise be able to
 # evict the lines before the run ends.
+# A bigger ring buffer before anything runs: the privacy frame is a full-screen picture streamed through logcat as
+# base64, and on the default buffer the end of the emission was already gone when the run read it back ("no b64 end
+# line: the emission was cut off", run 52930744307). A frame that cannot be read back is a frame that is not there.
+adb logcat -G 16M || true
 adb logcat -c || true
 
 cd "$(dirname "$0")/.."
