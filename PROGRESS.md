@@ -2720,3 +2720,19 @@ waiting` failed because the assertion could not tell the two states apart - the 
 message does, so `waitForText(text)` was satisfied by the row that had not gone yet. The test waits on `model.pending`
 being empty now, which is the state itself rather than a text that appears in both. The other twelve instrumented tests in
 that run passed, and the run says so; the fixed version is dispatched as a new emulator run.
+
+iOS has a UI test target and a scene now, which is the only route to a picture of an iOS screen: `kokogramUITests`
+(bundle.ui-testing, TEST_TARGET_NAME kokogram) with `WaitingRowUITests`. It drives the app's own screens - sign-in form,
+recovery gate, the "+" card to start a chat with a person who has no device, the composer - and takes an XCUIScreen
+screenshot once the row says "waiting" with the sentence naming the person, then again nothing: the picture is attached to
+the result and written to the runner's Documents with the run's clock stamp in its name. No test-only hook in the app, so
+no-probe-code stays satisfied. Every step fails with the step it could not take rather than a bare timeout, because the
+first run will tell us which screen does not offer what the test expects.
+
+It runs from its own workflow, `.github/workflows/ios-ui.yml`, nightly and by hand, not on every push: a UI test that has
+never been through a simulator should not be able to turn main red while it is being brought up. The job starts a server on
+127.0.0.1:18090, runs the scene, copies any `waiting-row-*.png` out of the simulator's containers, and fails with an
+explanation when no picture was written instead of leaving the artifact empty.
+
+Not yet run: this needs a simulator and a first debugging pass, and it has had neither. Until it produces a frame, the iOS
+gap stays "no frame from an iOS screen", and the render in the unit tests is a render.

@@ -29,6 +29,20 @@ targets:
         UILaunchStoryboardName: LaunchScreen
         UIApplicationSceneManifest: {}
         UIBackgroundModes: [voip]
+  # The only route to a picture of an iOS screen: a UI test drives the real app on a simulator. The unit-test bundle above
+  # can render a view, and a render is evidence that the view compiles, not that the app draws it.
+  kokogramUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [kokogramUITests]
+    dependencies:
+      - target: kokogram
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.kokogram.ios.uitests
+        SWIFT_VERSION: "5.0"
+        ARCHS: arm64
+        TEST_TARGET_NAME: kokogram
   kokogramTests:
     type: bundle.unit-test
     platform: iOS
