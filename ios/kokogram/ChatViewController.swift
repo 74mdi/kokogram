@@ -25,6 +25,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// deleted" for these: the other devices still show the message until the queue drains. The answer is the core's,
     /// asked again on every reload, so the line clears when the queue drains rather than on a timer.
     private var pendingDeletes: Set<String> = []
+    /// Why messages are waiting, by client id: the reason in a person's words, from the core.
+    private var waiting: [String: String] = [:]
     private var bottom = NSLayoutConstraint()
 
     init(chatId: Int64, name: String) {
@@ -246,6 +248,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         else { messages = core.cached(chatId: chatId, before: nil, limit: 100).reversed() }
         // Read before the table is reloaded: the row count and the scroll both depend on how many are still queued.
         pending = core.outbox(chatId: chatId)
+        waiting = Dictionary(uniqueKeysWithValues: (core.outboxWaiting(chatId: chatId) ?? []).map { ($0.clientId, $0.reason) })
         pendingDeletes = Set(core.pendingDeletes(chatId: chatId))
         table.reloadData()
         // The last row is the newest queued message when there is one: a message still on its way is the one the person
@@ -372,16 +375,31 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         cell.author.textColor = pal.ink2
         cell.body.text = p.content
         cell.body.textColor = pal.ink2
-        cell.showState(PendingRow.state(failed: p.failed), color: p.failed ? pal.danger : pal.ink3)
+        let why = waiting[p.clientId]
+        cell.showState(PendingRow.state(failed: p.failed, waiting: why), color: p.failed ? pal.danger : pal.ink3, wraps: why != nil)
         cell.selectionStyle = .none
         return cell
+    }
+
+    /// A message that can neither go nor be retried has to be removable. A swipe is the iOS way to take a row away and
+    /// it is deliberate enough that a waiting message is not lost to a stray tap.
+    func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        guard indexPath.row >= messages.count else { return nil }
+        let p = pending[indexPath.row - messages.count]
+        guard PendingRow.canDiscard(failed: p.failed, waiting: waiting[p.clientId]) else { return nil }
+        let discard = UIContextualAction(style: .destructive, title: "discard") { [weak self] _, _, done in
+            let ok = Core.shared.core?.discardSend(clientId: p.clientId) ?? false
+            if ok { self?.reload() }
+            done(ok)
+        }
+        return UISwipeActionsConfiguration(actions: [discard])
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         if indexPath.row >= messages.count {
             let p = pending[indexPath.row - messages.count]
             tableView.deselectRow(at: indexPath, animated: false)
-            if PendingRow.isRetry(failed: p.failed), Core.shared.core?.retrySend(clientId: p.clientId) == true { reload() }
+            if PendingRow.isRetry(failed: p.failed, waiting: waiting[p.clientId]), Core.shared.core?.retrySend(clientId: p.clientId) == true { reload() }
             return
         }
         let m = messages[indexPath.row]
@@ -543,7 +561,9 @@ final class MessageCell: UITableViewCell {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     /// The line under a message that is not a message yet: "sending", or the refusal.
-    func showState(_ text: String, color: UIColor) {
+    func showState(_ text: String, color: UIColor, wraps: Bool = false) {
+        // A waiting row carries the reason as well as the state, and one line of a phone is not enough for a sentence.
+        read.numberOfLines = wraps ? 0 : 1
         read.text = text
         read.textColor = color
         read.isHidden = false

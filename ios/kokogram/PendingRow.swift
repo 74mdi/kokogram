@@ -8,10 +8,22 @@ import Foundation
 enum PendingRow {
     static let sending = "sending"
     static let refused = "not sent, tap to try again"
+    static let waiting = "waiting"
 
-    /// What the row says about a message in the outbox.
-    static func state(failed: Bool) -> String { failed ? refused : sending }
+    /// What the row says about a message in the outbox. `waiting` carries the reason when the message is waiting for
+    /// something that is not the network - someone who has not opened Kokogram on a device yet - and is nil otherwise.
+    /// Waiting is not sending: nothing is on its way, and the sentence says who it is waiting for.
+    static func state(failed: Bool, waiting reason: String?) -> String {
+        if failed { return refused }
+        guard let reason = reason else { return sending }
+        return "\(waiting) · \(reason)"
+    }
 
-    /// Only a refused message is a control. One that is still on its way has nothing to retry.
-    static func isRetry(failed: Bool) -> Bool { failed }
+    /// Only a refused message is a control. One that is still on its way has nothing to retry, and one that is waiting
+    /// cannot go until its reason stops being true, so tapping it would do nothing.
+    static func isRetry(failed: Bool, waiting reason: String?) -> Bool { failed && reason == nil }
+
+    /// A message that can neither go nor be retried has to be removable, or it sits in the chat for ever as something
+    /// the person can neither finish nor take back. A refused one can be discarded for the same reason.
+    static func canDiscard(failed: Bool, waiting reason: String?) -> Bool { failed || reason != nil }
 }

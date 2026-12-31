@@ -2643,3 +2643,11 @@ which is the one control a waiting row has. Render `android/app/build/renders/me
 that pins it - "waiting" exists, "sending" and "not sent" do not, there is no retry, and pressing "discard" calls back.
 The Kotlin binding was regenerated from the new FFI surface rather than hand-edited; the diff against the checked-in file
 is the two new methods, the FfiWaiting class and the checksums, nothing else.
+
+iOS gets the same state through `PendingRow`: `state(failed:waiting:)` returns "waiting · this will go when alice opens
+Kokogram on a device", `isRetry` is false for a waiting row because pressing cannot help, and `canDiscard` is true for a
+waiting or a refused one. The cell wraps the line when it carries a reason (one line of a phone is not a sentence), the
+discard is a trailing swipe - deliberate enough that a waiting message is not lost to a stray tap - and the row loads its
+reasons from `outboxWaiting`. Three XCTest cases pin the words and the three rules. Swift cannot be compiled on this
+machine: the iOS job compiles it and runs the tests on the simulator, so this is compile-and-test evidence from CI, not a
+frame and not a run on a phone.

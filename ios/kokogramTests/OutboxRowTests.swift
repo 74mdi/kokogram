@@ -9,13 +9,13 @@ import XCTest
 /// `a_queued_delete_known_to_be_pending_until_it_goes_out`, `a_queued_delete_survives_a_restart`).
 final class OutboxRowTests: XCTestCase {
     func testAMessageOnItsWaySaysSendingAndIsNotAControl() {
-        XCTAssertEqual(PendingRow.state(failed: false), "sending")
-        XCTAssertFalse(PendingRow.isRetry(failed: false), "a message still going out has nothing to retry")
+        XCTAssertEqual(PendingRow.state(failed: false, waiting: nil), "sending")
+        XCTAssertFalse(PendingRow.isRetry(failed: false, waiting: nil), "a message still going out has nothing to retry")
     }
 
     func testARefusedMessageSaysSoAndCanBeTriedAgain() {
-        XCTAssertEqual(PendingRow.state(failed: true), "not sent, tap to try again")
-        XCTAssertTrue(PendingRow.isRetry(failed: true))
+        XCTAssertEqual(PendingRow.state(failed: true, waiting: nil), "not sent, tap to try again")
+        XCTAssertTrue(PendingRow.isRetry(failed: true, waiting: nil))
     }
 
     func testTheRefusedWordsAreTheOnesAndroidUses() {
@@ -23,6 +23,19 @@ final class OutboxRowTests: XCTestCase {
         // sentences for one thing.
         XCTAssertTrue(PendingRow.refused.hasPrefix("not sent"))
         XCTAssertTrue(PendingRow.refused.contains("try again"))
+    }
+
+    func testAMessageWaitingForSomeoneSDeviceSaysWhoItWaitsFor() {
+        let why = "this will go when alice opens Kokogram on a device"
+        XCTAssertEqual(PendingRow.state(failed: false, waiting: why), "waiting · \(why)")
+        XCTAssertFalse(PendingRow.isRetry(failed: false, waiting: why), "pressing cannot help until the reason stops being true")
+        XCTAssertTrue(PendingRow.canDiscard(failed: false, waiting: why), "a message that can neither go nor be retried has to be removable")
+        XCTAssertFalse(PendingRow.state(failed: false, waiting: why).hasPrefix("sending"), "a waiting message is not on its way anywhere yet")
+    }
+
+    func testARefusedMessageCanAlsoBeDiscarded() {
+        XCTAssertTrue(PendingRow.canDiscard(failed: true, waiting: nil), "a message that cannot be sent should not be stuck in the chat for ever")
+        XCTAssertFalse(PendingRow.canDiscard(failed: false, waiting: nil), "one that is on its way has nothing to discard")
     }
 
     func testTheDraftIsClearedOnlyWhenTheCoreTookIt() {
