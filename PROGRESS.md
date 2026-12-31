@@ -3078,3 +3078,15 @@ Two more from the same reading, both about where a fault is reported rather than
 - Frame names are built by one helper from a fixed character set, and it asserts the name before writing. A colon in a name
   took a whole run's frames; a name that cannot be uploaded is now a failed assertion at the moment the frame is taken, not a
   silent loss at the artifact step.
+
+Seventh run (**53043732200** on e935e4a, `waiting-row` 21:49:14 to 22:00:17) had the new environment assertion and it earned
+its place immediately: both queue-notice tests failed with "a notice was already up on the sign-up launch ... ['kokogram',
+'Kokogram could not seal the messages this device has not sent yet ...']". The environment really was wrong, and the message
+said so instead of blaming the app.
+
+The cause is an app defect the assertion uncovered, not a leftover fixture: `clear_all` wipes the store - including the
+queue-seal record - for a new account, and nothing writes the record back until the next launch. So the chat list of a
+brand-new account met the unsealed-queue notice, which is the cry-wolf the line exists to avoid. The earlier runs never saw
+it because XCTest's interruption handling dismissed that notice on the next query, which is why 0.12.59's run looked clean.
+`clear_all` now vacuums and writes the record when the file holds no unsealed text, the same rule the open follows, and
+`a_wiped_store_says_its_queue_is_sealed` pins it.

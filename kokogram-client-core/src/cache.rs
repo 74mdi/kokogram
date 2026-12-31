@@ -484,8 +484,21 @@ impl Cache {
             .unwrap_or(0)
     }
 
+    /// Empties the store for a new account or a sign-out.
+    ///
+    /// The queue-seal record is written back here for the same reason the open writes it: a wiped file holds no queued
+    /// text, and leaving the record absent made every fresh sign-up meet the unsealed-queue notice - the line fired on the
+    /// chat list of an account that had never queued anything, which is exactly the cry-wolf the line exists to avoid.
+    /// The vacuum is the open's rule as well: a deleted row leaves its words in a free page, where no query finds them and
+    /// grep does.
     pub fn clear_all(&self) {
         let _ = self.c().execute_batch("DELETE FROM messages; DELETE FROM pictures; DELETE FROM avatars; DELETE FROM names; DELETE FROM outbox; DELETE FROM kv; DELETE FROM sessions; DELETE FROM pins; DELETE FROM reads; DELETE FROM processed; DELETE FROM group_out; DELETE FROM group_shared; DELETE FROM group_in;");
+        let _ = self.c().execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
+        let _ = self.c().execute_batch("VACUUM");
+        let _ = self.c().execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
+        if self.plaintext_rows() == 0 {
+            self.kv_set(QUEUE_SEALED, "1");
+        }
     }
 
     /// A new login is a new server device: its own identity, no sessions, no device id yet.
@@ -776,6 +789,32 @@ mod tests {
         drop(c);
         assert!(!holds(&std::fs::read(path).unwrap(), b"the old words"), "after the first open the file no longer holds it either");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A wiped store is a store with no queue in it, and a screen must not be told otherwise.
+    ///
+    /// Every fresh sign-up wiped the file and left the seal record absent, so the chat list met the unsealed-queue notice on
+    /// an account that had never queued anything. The scene found it: two tests failed with the notice already on screen
+    /// before they had done anything.
+    #[test]
+    fn a_wiped_store_says_its_queue_is_sealed() {
+        let dir = std::env::temp_dir().join(format!("koko-wiped-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cache.db");
+        let path = path.to_str().unwrap();
+        let _ = std::fs::remove_file(path);
+
+        let c = Cache::open_with_key(path, [9u8; 32]).unwrap();
+        // A queued row in the clear, as a device coming from a build before the seal would have.
+        c.c().execute(
+            "INSERT INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created) VALUES('old','1','msg','in the clear',NULL,'{\"text\":\"in the clear\"}',NULL,1)",
+            [],
+        ).unwrap();
+        assert!(!c.queue_sealed(), "a row in the clear is not a sealed queue");
+
+        c.clear_all();
+        assert!(c.queue_sealed(), "a wiped store holds no queued text, so it must not make a screen warn about it");
+        assert_eq!(c.plaintext_rows(), 0, "and the scan has to agree with the record");
     }
 
     /// The question a screen asks before it says anything about the queue. Three states, and the middle one is the one
