@@ -1,3 +1,44 @@
+Kokogram 0.12.61 finishes the queue-seal notice: it offers the chat holding the messages this device could not seal, and a
+drag now puts the keyboard away.
+
+What is new:
+
+- The queue-seal notice offers to open the chat holding the unsent messages when they are all in one chat. The notice
+  already told a person to send or discard them and gave no way to do either, which is a warning that gets dismissed. With
+  the unsent messages in more than one chat it keeps only its dismissal rather than guessing which chat was meant.
+- The chat dismisses the keyboard as soon as the message list is dragged. It was set to dismiss interactively, which only
+  follows a drag the table reads as a dismissal: two scene frames came back with the keyboard still covering a third of the
+  picture, and the row the frame was for was squeezed above it.
+- The scene can build the state the offer exists for. The queue fixture used to seed its row into a chat the account does
+  not have, which is what keeps the row queued and also why the notice could not offer to open it. It now takes the peer's
+  name and looks the chat up, seeds into that chat, and refuses to seed at all when the account has no chat with that peer
+  rather than quietly falling back to the chat it does not have.
+- A seed argument the fixture does not recognise is a failure with its name printed, not a launch that did not ask for the
+  fixture. The first version matched one argument name and treated every other launch as "not asked", so a scene seeded
+  nothing, the app was right to stay silent, and the test failed three steps later with no seed line anywhere. The workflow
+  now fails the run by name on any SEED line that is not "SEED ok:", which covers the unknown argument, a chat the account
+  does not have, and a statement the database refused.
+
+What was and was not run:
+
+- The scene ran on a simulator and passed in one run (ios run 53053962778): five tests, including the new one that asserts
+  the notice carries "open chat", takes it, and asserts the chat that opens is that peer's.
+- The frames from that run: the notice over the chat list with "later" and "open chat" beside it; the chat with the peer who
+  has no device after tapping it; the waiting row and the same words after the row went, both without a keyboard; and the
+  first-run notice pair.
+- The run's own seed file backs the pictures: three "SEED ok: 1 queued row(s) hold their text in the clear" lines, one per
+  seeded launch, and "QUEUE-CHECK sealed=false unsealed_rows=1" for each account whose notice was photographed.
+- The scene ran again on the tree this release carries, with the fixture guard in the path (ios run 53056232038): green, the
+  same seven frames, the same three "SEED ok:" lines and no other SEED line, so the guard stayed quiet on good seeds.
+- Both frames here are a DEBUG build with a seeded fixture, and the names of those frames say so. The keyboard-free pair is
+  from an account with a real chat and a real message to someone who has no device; the queue notices are from the fixture.
+- Not run: any physical iPhone or iPad. Every iOS frame here is from a simulator.
+
+One defect this release found and does not fix. In the picture of the chat the notice opens, the seeded row reads "sending"
+while the row beside it says what it is waiting for and when it will go. The label comes from the core reporting either a
+refusal or a reason, and a row whose own write is refused reports neither, so it can sit at "sending" for ever and cannot be
+discarded - the same state the notice is about, on a device whose disk will not take the write. That is the next batch's
+work, not this release's, and it is written here rather than left for someone to find in a frame.
 Kokogram 0.12.60 builds the iOS app for release again, stops telling a brand-new account that its queue could not be
 sealed, and closes the hole that let 0.12.59 publish without an IPA.
 
