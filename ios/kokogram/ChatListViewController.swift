@@ -37,7 +37,12 @@ final class ChatListViewController: UITableViewController {
         if ProcessInfo.processInfo.arguments.contains(SeededQueue.argument) {
             // Written to the app's own folder, not printed: a simulator app's stdout does not reach the job's log, so a
             // print here is invisible exactly when it is needed. The workflow copies this file out beside the frames.
-            let line = "QUEUE-CHECK sealed=\(answer.map(String.init) ?? "nil") unsealed_rows=\(SeededQueue.unsealedCount())"
+            // Everything the decision depends on, not just the answer: which account the check ran for, whether that
+            // account had already been told, and how many rows the scan looked at. One run then says which of the three
+            // kept the line off the screen instead of needing another run per guess.
+            let account = Core.shared.core?.state()?.username
+            let told = account.map { QueueSeal.told(account: $0) } ?? false
+            let line = "QUEUE-CHECK sealed=\(answer.map(String.init) ?? "nil") unsealed_rows=\(SeededQueue.unsealedCount()) account=\(account ?? "nil") already_told=\(told)"
             print(line)
             let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             try? line.write(to: dir.appendingPathComponent("queue-check.txt"), atomically: true, encoding: .utf8)
