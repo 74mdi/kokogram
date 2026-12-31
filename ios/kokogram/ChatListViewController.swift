@@ -73,11 +73,10 @@ final class ChatListViewController: UITableViewController {
         Core.shared.run({ c in
             guard let others = try? c.devices().filter({ !$0.current }).count,
                   let text = OtherDevice.notice(others: others, alreadyTold: OtherDevice.told(account: account)) else { return }
-            OtherDevice.markTold(account: account)
             DispatchQueue.main.async {
-                let a = UIAlertController(title: "another device", message: text, preferredStyle: .alert)
-                a.addAction(UIAlertAction(title: "ok", style: .default))
-                self.present(a, animated: Theme.shouldAnimate)
+                // The same rule as the queue-seal line: marked told only once it is actually on screen. Presenting from
+                // the list itself while something else was up dropped this alert and spent the one chance it gets.
+                if self.warn(text) { OtherDevice.markTold(account: account) }
             }
         }, done: { _ in })
     }
