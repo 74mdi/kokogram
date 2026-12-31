@@ -63,7 +63,9 @@ final class ChatListViewController: UITableViewController {
         // when something else is already presented, and UIKit drops a presentation made from a view that is not in the
         // window. Marking the account told before the completion spent the one chance the line gets on a notice nobody
         // saw - which is one of the ways a device could be in this state and never be told about it.
-        let asked = warn(line, onShown: { [weak self] in
+        // A warning that names the cure and gives no way to take it is a warning that gets dismissed: when the unsent
+        // messages are all in one chat, the notice offers to open it.
+        let asked = warn(line, open: oneChatHoldingQueuedMessages(), onShown: { [weak self] in
             #if DEBUG
             if seeded { self?.queueCheck("QUEUE-SHOWN shown=true") }
             #endif
@@ -74,6 +76,19 @@ final class ChatListViewController: UITableViewController {
         #else
         _ = asked
         #endif
+    }
+
+    /// The peer of the chat holding the messages this device has not sent yet, when they are all in one chat.
+    ///
+    /// The notice tells a person to send or discard them, and the row that would let them do it is inside a chat. With
+    /// queued rows in more than one chat this returns nil rather than guessing which one was meant, and the notice keeps
+    /// only its dismissal.
+    private func oneChatHoldingQueuedMessages() -> String? {
+        let queued = Core.shared.core?.outbox(chatId: nil) ?? []
+        let ids = Set(queued.map { $0.chatId })
+        guard ids.count == 1, let id = ids.first,
+              let chat = Core.shared.core?.state()?.chats.first(where: { $0.id == id }) else { return nil }
+        return chat.peer
     }
 
     #if DEBUG
