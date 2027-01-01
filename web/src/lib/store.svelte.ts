@@ -433,6 +433,13 @@ class Store {
     this.queued = await this.engine!.queued();
   }
 
+  /** Takes a queued message off the screen and out of the store. The only thing a person can do with a row that cannot go. */
+  async discardPending(clientId: string): Promise<void> {
+    if (!this.engine) return;
+    await this.engine.discardSend(clientId);
+    await this.refreshPending();
+  }
+
   private async refreshPending(): Promise<void> {
     this.pending = this.chatId === null ? [] : await this.engine!.pending(this.chatId);
     this.pendingDeletes = this.chatId === null ? [] : await this.engine!.pendingDeletes(this.chatId);

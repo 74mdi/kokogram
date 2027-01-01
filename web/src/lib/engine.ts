@@ -472,7 +472,31 @@ export class Engine {
   private async markPrepared(clientId: string, envs: NonNullable<OutRow['prepared']>): Promise<void> {
     const stored = (await this.db.outboxAll()).find((row) => row.client_id === clientId);
     if (!stored) return;
-    await this.db.outboxPut({ ...stored, prepared: envs });
+    // The envelopes and the fact that this store holds them are one write: a row that has them and does not say so is the
+    // state the screen cannot describe.
+    await this.db.outboxPut({ ...stored, prepared: envs, prep: 'prepared' });
+  }
+
+  /**
+   * Says the flush is about to prepare this row and that this store has not recorded a preparation.
+   *
+   * Written before the attempt, because the failure this state exists for is the write after it: a row prepared in memory
+   * whose envelopes cannot be stored keeps this value, which is the truth the screen needs. A row that already says
+   * 'prepared' keeps saying it, so a resend never walks backwards.
+   */
+  private async markTrying(clientId: string): Promise<void> {
+    const stored = (await this.db.outboxAll()).find((row) => row.client_id === clientId);
+    if (!stored || stored.prep === 'prepared') return;
+    await this.db.outboxPut({ ...stored, prep: 'unprepared' });
+  }
+
+  /** Takes a message out of the queue and off the screen. The only thing a person can do with a row that cannot go. */
+  async discardSend(clientId: string): Promise<boolean> {
+    const o = await this.outboxGet(clientId);
+    if (!o) return false;
+    await this.db.outboxDel(clientId);
+    this.emit({ t: 'outbox', chat: o.chat_id });
+    return true;
   }
 
   /**
@@ -517,7 +541,7 @@ export class Engine {
       await this.putOut({ client_id: keyId, chat_id: chat, kind: 'gkey', content: '', reply_to: null, payload: '', prepared: null, created: Date.now() * 1000 + (this.counter % 1000) });
     }
     const clientId = `${this.nonce}-${this.counter++}`;
-    await this.putOut({ client_id: clientId, chat_id: chat, kind, content, ...(image ? { image } : {}), reply_to: replyTo, payload: JSON.stringify(payload(clientId)), prepared: null, created: Date.now() * 1000 + (this.counter % 1000) });
+    await this.putOut({ client_id: clientId, chat_id: chat, kind, content, ...(image ? { image } : {}), reply_to: replyTo, payload: JSON.stringify(payload(clientId)), prepared: null, created: Date.now() * 1000 + (this.counter % 1000), prep: 'queued' });
     // Every kind, not only messages: a queued delete is work waiting to go out, and the status line and the deleted row
     // both read the outbox when this fires. Only emitting for messages is why a queued delete used to change nothing on
     // screen.
@@ -693,6 +717,7 @@ export class Engine {
       if (!this.online || !this.conn) return;
       let envs = o.prepared;
       if (!envs) {
+        await this.markTrying(o.client_id);
         try {
           envs = await this.exclusive(() => this.prepare(o));
         } catch (e) {

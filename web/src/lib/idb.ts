@@ -35,6 +35,9 @@ export interface OutRow {
   payload: string;
   prepared: { device_id: number; prekey: boolean; body: string }[] | null;
   created: number;
+  /** Whether this store recorded the row as prepared: 'prepared', 'unprepared', 'queued' or absent for a row written
+   *  before the app knew the difference. Only 'unprepared' has words on a screen; the others draw as they always did. */
+  prep?: 'prepared' | 'unprepared' | 'queued';
 }
 
 const VERSION = 1;
