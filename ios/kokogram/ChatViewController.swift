@@ -261,6 +261,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         pending = core.outbox(chatId: chatId)
         waiting = Dictionary(uniqueKeysWithValues: (core.outboxWaiting(chatId: chatId) ?? []).map { ($0.clientId, $0.reason) })
         pendingDeletes = Set(core.pendingDeletes(chatId: chatId))
+        #if DEBUG
+        if !pendingDeletes.isEmpty { swipeTrace("OUTBOX pendingDeletes=\(pendingDeletes.count)") }
+        #endif
         table.reloadData()
         // The last row is the newest queued message when there is one: a message still on its way is the one the person
         // just sent, and scrolling to the last delivered message would leave it below the fold.
@@ -486,10 +489,14 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         heldTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
             guard let self, self.heldDelete == id else { return }
             #if DEBUG
-            // The hold is a timer in the view: a run that ends up red has to say whether it fired at all.
+            // The hold is a timer in the view: a run that ends up red has to say whether it fired at all, and whether the
+            // core still has the delete in its outbox afterwards.
             swipeTrace("HELD delete=\(id)")
             #endif
             try? Core.shared.core?.delete(id: id)
+            #if DEBUG
+            swipeTrace("HELD after delete=\(id) pending=\(Core.shared.core?.pendingDeletes(chatId: chatId).count ?? -1)")
+            #endif
             self.clearHeldDelete()
             self.reload()
         }
