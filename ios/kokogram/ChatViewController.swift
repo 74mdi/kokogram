@@ -485,6 +485,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "undo", style: .plain, target: self, action: #selector(undoDelete))
         heldTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
             guard let self, self.heldDelete == id else { return }
+            #if DEBUG
+            // The hold is a timer in the view: a run that ends up red has to say whether it fired at all.
+            swipeTrace("HELD delete=\(id)")
+            #endif
             try? Core.shared.core?.delete(id: id)
             self.clearHeldDelete()
             self.reload()

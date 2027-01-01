@@ -21,10 +21,6 @@ final class SafetyRowUITests: XCTestCase {
         let second = try KokogramCore.open(dataDir: nil, persistToken: false)
         try step("sign the other person in on a device of their own") {
             try second.signIn(server: server, username: other, password: "password123", register: false, device: "second")
-            // A message is what makes each side fetch and pin the other's device keys; without one neither core has a
-            // number to show for the other (found by the first run: the other core knew no device of this one).
-            let theirChat = try second.openChat(username: me)
-            _ = try second.send(chatId: theirChat, content: "hello \(stamp)", replyTo: nil)
         }
 
         let app = XCUIApplication()
@@ -50,7 +46,15 @@ final class SafetyRowUITests: XCTestCase {
             row.tap()
         }
         XCTAssertTrue(app.navigationBars.staticTexts[other].waitForExistence(timeout: 30), "the chat with \(other) never opened")
-        step("say something so this side pins their keys too") {
+        // A message is what makes each side fetch and pin the other's device keys; without one neither core has a number
+        // to show for the other (found by the first run: the other core knew no device of this one). The other account
+        // writes first, and this side answers, so both have pinned the other before the details screen is read.
+        try step("have the other account write") {
+            let theirChat = try second.openChat(username: me)
+            _ = try second.send(chatId: theirChat, content: "hello \(stamp)", replyTo: nil)
+        }
+        step("see it arrive and answer") {
+            XCTAssertTrue(app.staticTexts["hello \(stamp)"].waitForExistence(timeout: 60), "the other account's message never arrived")
             let field = app.textFields.firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 20), "the composer was not there to type in")
             field.tap()
