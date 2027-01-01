@@ -3974,7 +3974,12 @@ data class FfiOutboxItem (
     /**
      * The server refused it. The message is kept so the screen can show it as not sent, with a way to try again.
      */
-    var `failed`: kotlin.Boolean
+    var `failed`: kotlin.Boolean, 
+    /**
+     * Whether this file recorded the row as prepared: 'prepared', 'unprepared', 'queued' or 'unknown'. Only
+     * 'unprepared' has words on a screen; the other three draw exactly as they did before this field existed.
+     */
+    var `prep`: kotlin.String
 ) {
     
     companion object
@@ -3991,6 +3996,7 @@ public object FfiConverterTypeFfiOutboxItem: FfiConverterRustBuffer<FfiOutboxIte
             FfiConverterString.read(buf),
             FfiConverterOptionalLong.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
         )
     }
 
@@ -3999,7 +4005,8 @@ public object FfiConverterTypeFfiOutboxItem: FfiConverterRustBuffer<FfiOutboxIte
             FfiConverterLong.allocationSize(value.`chatId`) +
             FfiConverterString.allocationSize(value.`content`) +
             FfiConverterOptionalLong.allocationSize(value.`replyTo`) +
-            FfiConverterBoolean.allocationSize(value.`failed`)
+            FfiConverterBoolean.allocationSize(value.`failed`) +
+            FfiConverterString.allocationSize(value.`prep`)
     )
 
     override fun write(value: FfiOutboxItem, buf: ByteBuffer) {
@@ -4008,6 +4015,7 @@ public object FfiConverterTypeFfiOutboxItem: FfiConverterRustBuffer<FfiOutboxIte
             FfiConverterString.write(value.`content`, buf)
             FfiConverterOptionalLong.write(value.`replyTo`, buf)
             FfiConverterBoolean.write(value.`failed`, buf)
+            FfiConverterString.write(value.`prep`, buf)
     }
 }
 

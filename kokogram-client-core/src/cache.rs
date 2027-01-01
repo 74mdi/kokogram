@@ -46,6 +46,9 @@ pub struct OutboxItem {
     /// True when the server refused it. A refused message stays here so the screen can say so and offer a retry; it is
     /// not tried again on its own, because a refusal that will not change is not something a retry fixes.
     pub failed: bool,
+    /// Whether this file ever recorded the row as prepared: 'prepared', 'unprepared', 'queued' or 'unknown'. Only
+    /// 'unprepared' is a fact the screen has words for; the other three are drawn exactly as they were before this field.
+    pub prep: String,
 }
 
 /// An outbox row as the sender sees it: a message or one of the invisible control kinds.
@@ -223,6 +226,29 @@ impl Cache {
             .unwrap_or(false);
         if !has_waiting {
             let _ = c.execute("ALTER TABLE outbox ADD COLUMN waiting TEXT", []);
+        }
+        // Whether this file ever recorded the row as prepared, which is a different fact from whether it is on its way.
+        //
+        // The third state is not laziness. A row that exists when this column arrives cannot be asked what it is: the file
+        // holds no answer, and a migration that picked "prepared" would say a message is on its way when nothing prepared
+        // it, while one that picked "unprepared" would tell a person their message could not be prepared when it may be
+        // queued and fine. So it stays 'unknown', which draws exactly as it did before this column existed - "sending",
+        // with nothing to press - until the row is next written, and then it is a real state. Do not "simplify" this by
+        // choosing a side in the migration.
+        //
+        // The four values:
+        //   'unknown'    written before this column existed. Nothing is claimed.
+        //   'queued'     enqueued by a build that knows this column, not tried yet. Nothing is claimed either: the flush is
+        //                about to try it, and a row that has not been tried has not failed.
+        //   'unprepared' the flush went to prepare it and this file cannot say it was prepared. This is the state the
+        //                screen has a sentence for, and the only one that offers to discard.
+        //   'prepared'   the sealed envelopes are in this file, so the only thing left is the server's answer.
+        let has_prep: bool = c
+            .prepare("SELECT 1 FROM pragma_table_info('outbox') WHERE name='prep'")
+            .and_then(|mut s| s.exists([]))
+            .unwrap_or(false);
+        if !has_prep {
+            let _ = c.execute("ALTER TABLE outbox ADD COLUMN prep TEXT NOT NULL DEFAULT 'unknown'", []);
         }
         let cache = Cache(Mutex::new(c), storage_key);
         cache.reseal_payloads();
@@ -512,7 +538,7 @@ impl Cache {
         match self.c().execute(
             // Columns named rather than positional: a column added since (the failed flag) would otherwise shift every
             // value by one and the insert would fail silently behind `OR IGNORE`.
-            "INSERT OR IGNORE INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created) VALUES(?,?,?,?,?,?,NULL,strftime('%s','now'))",
+            "INSERT OR IGNORE INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created,prep) VALUES(?,?,?,?,?,?,NULL,strftime('%s','now'),'queued')",
             // The row keeps two copies of the words - `content` for the screen and `payload` for the send - and both go to
             // disk sealed. Sealing only the payload left the message readable in the content column, which the frame of a
             // test caught: the file still held the text.
@@ -527,7 +553,19 @@ impl Cache {
     }
 
     pub fn outbox_prepared(&self, client_id: &str, envelopes: &str) {
-        let _ = self.c().execute("UPDATE outbox SET prepared=? WHERE client_id=?", params![envelopes, client_id]);
+        // The envelopes and the fact that this file holds them are one write: a row that has them and does not say so is
+        // the state the screen cannot describe.
+        let _ = self.c().execute("UPDATE outbox SET prepared=?, prep='prepared' WHERE client_id=?", params![envelopes, client_id]);
+    }
+
+    /// Says the flush is about to prepare this row and that this file has not recorded a preparation.
+    ///
+    /// Written before the attempt rather than after it, because the failure this state exists for is the write after the
+    /// attempt: a row prepared in memory whose envelopes cannot be written keeps this value, which is the truth the screen
+    /// needs - this device cannot keep the fact. A row that already says 'prepared' keeps saying it, so a resend of an
+    /// already-sealed row never walks backwards.
+    pub fn outbox_trying(&self, client_id: &str) {
+        let _ = self.c().execute("UPDATE outbox SET prep='unprepared' WHERE client_id=? AND prep IN ('unknown','queued')", [client_id]);
     }
 
     pub fn outbox_get(&self, client_id: &str) -> Option<OutRow> {
@@ -585,10 +623,10 @@ impl Cache {
     /// The messages the UI shows as sending, in one chat or all of them.
     pub fn outbox(&self, chat: Option<i64>) -> Vec<OutboxItem> {
         let c = self.c();
-        let Ok(mut s) = c.prepare("SELECT client_id,chat_id,content,reply_to,failed FROM outbox WHERE kind='msg' AND (?1 IS NULL OR chat_id=?1) ORDER BY created, rowid") else { return vec![] };
+        let Ok(mut s) = c.prepare("SELECT client_id,chat_id,content,reply_to,failed,prep FROM outbox WHERE kind='msg' AND (?1 IS NULL OR chat_id=?1) ORDER BY created, rowid") else { return vec![] };
         let arg = chat;
         let rows: Vec<OutboxItem> = s
-            .query_map([&arg as &dyn rusqlite::ToSql], |r| Ok(OutboxItem { client_id: r.get(0)?, chat_id: r.get(1)?, content: r.get(2)?, reply_to: r.get(3)?, failed: r.get::<_, i64>(4)? != 0 }))
+            .query_map([&arg as &dyn rusqlite::ToSql], |r| Ok(OutboxItem { client_id: r.get(0)?, chat_id: r.get(1)?, content: r.get(2)?, reply_to: r.get(3)?, failed: r.get::<_, i64>(4)? != 0, prep: r.get::<_, Option<String>>(5)?.unwrap_or_else(|| "unknown".into()) }))
             .map(|it| it.flatten().collect())
             .unwrap_or_default();
         rows.into_iter().map(|mut o| { o.content = self.open_payload(&o.content); o }).collect()
@@ -726,6 +764,36 @@ mod tests {
 
     fn holds(bytes: &[u8], needle: &[u8]) -> bool {
         bytes.windows(needle.len()).any(|w| w == needle)
+    }
+
+    /// The states a queued row can report about whether this file recorded a preparation.
+    ///
+    /// The last assertion is the one worth keeping: a row written before the column existed must not be given a state it
+    /// never had. "Unknown" draws as the app always drew, and the row becomes real the next time it is written.
+    #[test]
+    fn a_row_says_whether_this_file_recorded_a_preparation() {
+        let dir = std::env::temp_dir().join(format!("koko-prep-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cache.db");
+        let path = path.to_str().unwrap();
+        let _ = std::fs::remove_file(path);
+        let c = Cache::open_with_key(path, [9u8; 32]).unwrap();
+        // A row this build enqueued claims nothing: the flush has not tried it, so nothing has failed.
+        assert!(c.outbox_add(&queued("p1", "hello")));
+        assert_eq!(c.outbox(None)[0].prep, "queued");
+        // The flush is about to try it, and this file has not recorded a preparation.
+        c.outbox_trying("p1");
+        assert_eq!(c.outbox(None)[0].prep, "unprepared");
+        // Once the envelopes are here, a later pass does not walk the row backwards.
+        c.outbox_prepared("p1", "[]");
+        assert_eq!(c.outbox(None)[0].prep, "prepared");
+        c.outbox_trying("p1");
+        assert_eq!(c.outbox(None)[0].prep, "prepared", "a row whose envelopes are in the file keeps saying so");
+        // A row written by a build that did not have the column.
+        c.c().execute("INSERT INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created) VALUES('old',1,'msg','x',NULL,'y',NULL,0)", []).unwrap();
+        let old = c.outbox(None).into_iter().find(|o| o.client_id == "old").unwrap();
+        assert_eq!(old.prep, "unknown", "a row from an older file is not given a state it never had");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -214,6 +214,9 @@ pub struct FfiOutboxItem {
     pub reply_to: Option<i64>,
     /// The server refused it. The message is kept so the screen can show it as not sent, with a way to try again.
     pub failed: bool,
+    /// Whether this file recorded the row as prepared: 'prepared', 'unprepared', 'queued' or 'unknown'. Only
+    /// 'unprepared' has words on a screen; the other three draw exactly as they did before this field existed.
+    pub prep: String,
 }
 
 /// A message waiting for something that is not the network, and the reason in a person's words.
@@ -429,7 +432,7 @@ impl KokogramCore {
     }
 
     pub fn outbox(&self, chat_id: Option<i64>) -> Vec<FfiOutboxItem> {
-        self.core.outbox(chat_id).into_iter().map(|o| FfiOutboxItem { client_id: o.client_id, chat_id: o.chat_id, content: o.content, reply_to: o.reply_to, failed: o.failed }).collect()
+        self.core.outbox(chat_id).into_iter().map(|o| FfiOutboxItem { client_id: o.client_id, chat_id: o.chat_id, content: o.content, reply_to: o.reply_to, failed: o.failed, prep: o.prep }).collect()
     }
 
     /// Puts a message the server refused back in the queue. False when there was nothing refused to retry.

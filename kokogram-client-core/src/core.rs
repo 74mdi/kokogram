@@ -731,7 +731,11 @@ impl Inner {
             }
             let envs: Vec<OutEnvelope> = match o.prepared.as_deref().map(serde_json::from_str) {
                 Some(Ok(e)) => e,
-                _ => match self.prepare(&o).await {
+                _ => {
+                    // Before the attempt, not after it: if the envelopes cannot be written afterwards, this row keeps
+                    // saying it could not be prepared, which is the only true thing this file can say about it.
+                    self.cache.outbox_trying(&o.client_id);
+                    match self.prepare(&o).await {
                     Ok(e) => {
                         eprintln!("kokogram: flush step=prepared id={} kind={} envelopes={}", o.client_id, o.kind, e.len());
                         self.cache.outbox_prepared(&o.client_id, &serde_json::to_string(&e).unwrap_or_default());
@@ -758,7 +762,8 @@ impl Inner {
                         self.fail_outbox(&o, &message);
                         continue;
                     }
-                },
+                    }
+                }
             };
             if envs.is_empty() {
                 eprintln!("kokogram: flush step=nobody_to_send id={} kind={}", o.client_id, o.kind);
