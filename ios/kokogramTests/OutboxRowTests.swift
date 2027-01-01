@@ -56,15 +56,15 @@ final class OutboxRowTests: XCTestCase {
     /// and "this will go when they open Kokogram on a device" would be a promise this row cannot keep - so it says what
     /// happened and offers the one thing a person can do about it.
     func testARowThisFileCouldNotPrepareSaysSoAndCanBeDiscarded() {
-        XCTAssertEqual(PendingRow.state(failed: false, waiting: nil, prep: "unprepared"), "could not be prepared")
+        XCTAssertEqual(PendingRow.state(failed: false, waiting: nil, prep: "unprepared"), "could not confirm it was prepared")
         XCTAssertTrue(PendingRow.canDiscard(failed: false, waiting: nil, prep: "unprepared"), "nothing will send it, so it has to be removable")
         XCTAssertFalse(PendingRow.isRetry(failed: false, waiting: nil, prep: "unprepared"), "there is nothing to retry: nothing was sent")
         XCTAssertEqual(
             PendingRow.state(failed: false, waiting: "this will go when alice opens Kokogram on a device", prep: "unprepared"),
-            "could not be prepared",
+            "could not confirm it was prepared",
             "the promise a waiting row makes is the one thing this row must not say",
         )
-        XCTAssertEqual(PendingRow.unprepared, "could not be prepared", "the words the other two clients carry")
+        XCTAssertEqual(PendingRow.unprepared, "could not confirm it was prepared", "the words the other two clients carry")
     }
 
     /// And the states that claim nothing keep the words they had before this fact existed.

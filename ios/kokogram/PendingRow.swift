@@ -11,9 +11,10 @@ enum PendingRow {
     static let waiting = "waiting"
     /// The link is not there, so nothing is on its way. The same sentence as the web and Android rows.
     static let waitingForLink = "waiting for the connection"
-    /// This file cannot say it prepared the message. Nothing is on its way, nothing will be until it can, and no promise
-    /// about the other person's device would be true - so this says what actually happened and offers the only way out.
-    static let unprepared = "could not be prepared"
+    /// The fact this file holds: it has no record that it prepared the message. Not "it was not prepared" - the envelopes
+    /// and the record are one write, so the only window left is a message that went out whose record failed, and this
+    /// sentence is true in that window too. No promise about the other person's device would be true either.
+    static let unprepared = "could not confirm it was prepared"
 
     /// What the row says about a message in the outbox. `waiting` carries the reason when the message is waiting for
     /// something that is not the network - someone who has not opened Kokogram on a device yet - and is nil otherwise.

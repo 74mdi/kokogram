@@ -15,7 +15,7 @@ final class UnpreparedRowUITests: XCTestCase {
     }
 
     private let seeded = "the words that never got sealed"
-    private let unprepared = "could not be prepared"
+    private let unprepared = "could not confirm it was prepared"
 
     /// A chat with someone who has no device, one message that will wait, then the launch under test with the fixture
     /// seeded into that chat in the state this run is about.

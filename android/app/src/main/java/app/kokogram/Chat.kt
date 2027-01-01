@@ -266,11 +266,11 @@ fun PendingItem(content: String, failed: Boolean, waiting: String?, onRetry: () 
             // it, which is the one control a waiting row has.
             Text(waiting, KokogramType.xs, c.ink3, Modifier.padding(top = 1.dp), maxLines = 3)
         } else if (prep == "unprepared") {
-            // This file cannot say it prepared the message. Nothing is on its way and nothing will be until it can, and the
-            // promise a waiting row makes - this will go when they open Kokogram on a device - is one this row cannot keep.
-            // So it says what happened, and offers the only thing a person can do about it. The same words as iOS and web.
+            // The fact this file holds: no record that it prepared the message. Not "it was not prepared" - the envelopes
+            // and the record are one write, so the only window left is a message that went out whose record failed, and
+            // this sentence is true there too. The promise a waiting row makes is one this row cannot keep either way.
             Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("could not be prepared", KokogramType.xs, c.ink2)
+                Text("could not confirm it was prepared", KokogramType.xs, c.ink2)
                 Text(
                     "discard",
                     KokogramType.xs,
