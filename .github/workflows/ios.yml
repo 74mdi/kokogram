@@ -106,7 +106,7 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           mkdir -p renders
-          find "$HOME/Library/Developer/CoreSimulator/Devices" \( -name 'waiting-*.png' -o -name 'queue-notice-*.png' -o -name 'first-run-*.png' -o -name 'unprepared-*.png' -o -name 'unknown-*.png' -o -name 'refused-*.png' -o -name 'typing-*.png' -o -name 'text-*.png' -o -name 'menu-*.png' -o -name 'receipt-*.png' -o -name 'blocked-*.png' -o -name 'safety-*.png' -o -name 'pinned-*.png' -o -name 'queue-check*.txt' -o -name 'seed.txt' -o -name 'swipe.txt' \) -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
+          find "$HOME/Library/Developer/CoreSimulator/Devices" \( -name 'waiting-*.png' -o -name 'queue-notice-*.png' -o -name 'first-run-*.png' -o -name 'unprepared-*.png' -o -name 'unknown-*.png' -o -name 'refused-*.png' -o -name 'typing-*.png' -o -name 'text-*.png' -o -name 'menu-*.png' -o -name 'receipt-*.png' -o -name 'blocked-*.png' -o -name 'safety-*.png' -o -name 'pinned-*.png' -o -name 'search-*.png' -o -name 'queue-check*.txt' -o -name 'seed.txt' -o -name 'swipe.txt' \) -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
           ls -l renders || true
           # What the app decided, in its own words, beside what the screen showed. A simulator app's stdout never reaches
           # this log, so the line is written to a file and read here.
@@ -233,6 +233,11 @@ jobs:
           # Pin, mute and archive: the frame is the chat list with the archived row.
           if ! ls renders/pinned-*.png >/dev/null 2>&1; then
             echo "no pinned frame was written; the pin, mute and archive scene has no picture of the list in this run"
+            exit 1
+          fi
+          # Search in a chat: the frame is the thread showing only the matching message.
+          if ! ls renders/search-*.png >/dev/null 2>&1; then
+            echo "no search frame was written; the search scene has no picture of the results in this run"
             exit 1
           fi
           if ! grep -q 'sentence=you cannot message this person' renders/swipe.txt 2>/dev/null; then
