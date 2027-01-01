@@ -56,6 +56,13 @@ fun ComposeTestRule.shot(name: String, tag: String) {
         // The outermost root, not the last one: the chat's notice line - the sentence the server refused with - is drawn
         // above the pane the previous choice captured, so the refusal frame showed the row and not the reason. A frame that
         // is meant to carry the server's words has to include the place they are drawn.
+        //
+        // Taking the outermost root did not fix it, and the reason is now measured rather than guessed: in run 53089514341 the
+        // refusal scene logged `error-at-capture=you cannot message this person` and `error-after-capture=you cannot message
+        // this person` from the model at the moment of the capture, so the notice was set, and the semantics matcher had
+        // found it, and it is still not in the pixels. The notice is in a root this capture does not take, and no root this
+        // helper can take includes it. Until that is solved, no Android frame in this project can show a notice - say so
+        // rather than captioning a picture with words it does not contain.
         val image = onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap()
         val dir = InstrumentationRegistry.getInstrumentation().targetContext.filesDir
         val out = File(dir, "$fileName.png")
