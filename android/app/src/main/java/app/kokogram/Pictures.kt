@@ -55,11 +55,22 @@ private fun savePicture(ctx: Context, picture: FfiPicture): String {
     }
 }
 
-/** Fit a preview to the message column without depending on the bitmap's density. */
-internal fun picturePreviewSize(width: Int, height: Int, available: Float): Pair<Float, Float> {
-    val w = width.coerceAtLeast(1).toFloat()
-    val h = height.coerceAtLeast(1).toFloat()
-    val scale = minOf(available.coerceAtLeast(1f).coerceAtMost(320f) / w, 280f / h)
+/**
+ * Fit a preview to the message column. The box is a cap, not a fill: a picture is never drawn larger than its own size.
+ *
+ * `density` is the screen's, and it is what turns a bitmap's pixels into the dp this returns. A PNG with no density metadata
+ * decodes at the device's density, so 96 pixels on a 3x screen is 32 dp and is drawn at 32 dp - the same 96 pixels, one to
+ * one. Without that division a 96 pixel picture would be drawn 96 dp, which is 288 pixels on that screen: an upscale dressed
+ * up as the picture's own size.
+ *
+ * The old rule scaled small pictures up to fill the box, so a 24 pixel thumbnail was drawn 28 times its own pixels. That is
+ * slop with a straight face, and it is the same rule on all three clients now: the smaller of its own size and the box.
+ */
+internal fun picturePreviewSize(width: Int, height: Int, available: Float, density: Float = 1f): Pair<Float, Float> {
+    val d = if (density > 0f) density else 1f
+    val w = width.coerceAtLeast(1).toFloat() / d
+    val h = height.coerceAtLeast(1).toFloat() / d
+    val scale = minOf(available.coerceAtLeast(1f).coerceAtMost(320f) / w, 280f / h, 1f)
     return w * scale to h * scale
 }
 
@@ -76,7 +87,10 @@ fun MessagePicture(picture: FfiPicture, author: String) {
     }
     val requestWrite = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) save() else saved = "allow photo access to save images" }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 2.dp)) {
-        val (width, height) = picturePreviewSize(bitmap.width, bitmap.height, maxWidth.value)
+        val (width, height) = picturePreviewSize(
+            bitmap.width, bitmap.height, maxWidth.value,
+            androidx.compose.ui.platform.LocalDensity.current.density,
+        )
         Image(
             bitmap, "open picture from $author",
             Modifier.size(width.dp, height.dp).clip(RoundedCornerShape(Kokogram.shape.sm.dp))
