@@ -56,17 +56,41 @@ jobs:
           KOKOGRAM_REG_BURST=20 KOKOGRAM_BIND=127.0.0.1:18090 KOKOGRAM_DB="$RUNNER_TEMP/ui.db" bun server/src/main.ts > "$RUNNER_TEMP/ui-server.log" 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:18090/healthz >/dev/null && break; sleep 1; done
           curl -sf http://127.0.0.1:18090/healthz >/dev/null || { echo "the server never came up: nothing in this run proves anything"; tail -5 "$RUNNER_TEMP/ui-server.log"; exit 1; }
-      - name: the waiting row on a simulator
+      # Build first, on its own, so the fixture grep below runs on every run whatever the simulator does with the tests.
+      - name: build the app and its tests
         working-directory: ios
         run: |
           set -euo pipefail
           xcodegen generate
           SIM=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name|startswith("iPhone"))][0].name')
           echo "using simulator: $SIM"
+          xcodebuild -project kokogram.xcodeproj -scheme kokogramUITests -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,name=$SIM" -derivedDataPath build-ui \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build-for-testing 2>&1 | tee /tmp/ios-build.log
+      # The other half of the release check: the same strings|grep, against the Debug app just built, has to FIND the
+      # fixture names. Without it the release-side grep passes just as happily when it is blind - a literal short enough
+      # for Swift to keep inline is in no string table at all, and the guard would then say "no fixture" about a binary
+      # that had the whole block compiled in. It needs the built app and nothing else, so it runs before the tests.
+      - name: the debug app carries the fixture names, so the release check can see them
+        run: |
+          app=ios/build-ui/Build/Products/Debug-iphonesimulator/kokogram.app/kokogram
+          test -f "$app" || { echo "the debug app was not built, so the release check has no positive control"; exit 1; }
+          for name in seed-unsealed-queue seed-prep-fixture; do
+            if ! strings "$app" | grep -q "$name"; then
+              echo "::error::the debug app does not carry $name in its string table, so the release check cannot see it either"
+              exit 1
+            fi
+          done
+      - name: the waiting row on a simulator
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          SIM=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name|startswith("iPhone"))][0].name')
+          echo "using simulator: $SIM"
           set +e
           xcodebuild -project kokogram.xcodeproj -scheme kokogramUITests -sdk iphonesimulator \
             -destination "platform=iOS Simulator,name=$SIM" -derivedDataPath build-ui \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" test 2>&1 | tee /tmp/ios-ui.log
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" test-without-building 2>&1 | tee /tmp/ios-ui.log
           status=${PIPESTATUS[0]}
           set -e
           mkdir -p renders
@@ -185,20 +209,6 @@ jobs:
             exit 1
           fi
           exit "$status"
-      # The other half of the release check: the same strings|grep, against the Debug app this job just built, has to
-      # FIND the fixture names. Without it the release-side grep passes just as happily when it is blind - a literal short
-      # enough for Swift to keep inline is in no string table at all, and the guard would then say "no fixture" about a
-      # binary that had the whole block compiled in.
-      - name: the debug app carries the fixture names, so the release check can see them
-        run: |
-          app=ios/build-ui/Build/Products/Debug-iphonesimulator/kokogram.app/kokogram
-          test -f "$app" || { echo "the debug app was not built, so the release check has no positive control"; exit 1; }
-          for name in seed-unsealed-queue seed-prep-fixture; do
-            if ! strings "$app" | grep -q "$name"; then
-              echo "::error::the debug app does not carry $name in its string table, so the release check cannot see it either"
-              exit 1
-            fi
-          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
