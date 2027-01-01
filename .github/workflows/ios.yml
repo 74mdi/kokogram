@@ -70,7 +70,7 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           mkdir -p renders
-          find "$HOME/Library/Developer/CoreSimulator/Devices" \( -name 'waiting-*.png' -o -name 'queue-notice-*.png' -o -name 'first-run-*.png' -o -name 'unprepared-*.png' -o -name 'unknown-*.png' -o -name 'refused-*.png' -o -name 'typing-*.png' -o -name 'queue-check*.txt' -o -name 'seed.txt' -o -name 'swipe.txt' \) -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
+          find "$HOME/Library/Developer/CoreSimulator/Devices" \( -name 'waiting-*.png' -o -name 'queue-notice-*.png' -o -name 'first-run-*.png' -o -name 'unprepared-*.png' -o -name 'unknown-*.png' -o -name 'refused-*.png' -o -name 'typing-*.png' -o -name 'text-*.png' -o -name 'queue-check*.txt' -o -name 'seed.txt' -o -name 'swipe.txt' \) -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
           ls -l renders || true
           # What the app decided, in its own words, beside what the screen showed. A simulator app's stdout never reaches
           # this log, so the line is written to a file and read here.
@@ -157,6 +157,13 @@ jobs:
             echo "no refusal was recorded, so the alert in the frame was not shown for a refusal this run received"
             exit 1
           fi
+          # Text out and text in: two frames, because one direction is half the feature.
+          for f in text-sent text-received; do
+            if ! ls renders/$f-*.png >/dev/null 2>&1; then
+              echo "no $f frame was written; the text scene has no picture of that direction in this run"
+              exit 1
+            fi
+          done
           # The typing line, twice: there, and gone. Two frames because the claim has two halves, and the second one is the
           # half a still picture cannot show without the first.
           for f in typing-shown typing-cleared; do
