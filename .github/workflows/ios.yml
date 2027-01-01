@@ -240,6 +240,14 @@ jobs:
             echo "no search frame was written; the search scene has no picture of the results in this run"
             exit 1
           fi
+          # And the search itself, in the app's own line: one row came back for the word. Without it a frame of a
+          # thread showing one message could be a search that found it, a search that found nothing drawn over an
+          # empty table, or no search at all - the three look the same in a picture.
+          if ! grep -qE '^SEARCH q=needle rows=1 queued=[0-9]+$' renders/swipe.txt 2>/dev/null; then
+            echo "the search line does not say one row came back for the word, so the frame is not the results of that search:"
+            grep -h '^SEARCH ' renders/swipe.txt 2>/dev/null || echo "no SEARCH line at all"
+            exit 1
+          fi
           if ! grep -q 'sentence=you cannot message this person' renders/swipe.txt 2>/dev/null; then
             echo "the recorded refusal does not carry the core's sentence for a blocked send, so the frame is not the server's words:"
             grep -h '^REFUSED ' renders/swipe.txt 2>/dev/null || echo "no REFUSED line at all"

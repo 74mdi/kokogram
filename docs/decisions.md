@@ -1763,3 +1763,27 @@ already have - and `drawnPending` is the one place that decides what else is dra
 The frame and the trace now say which side a red is on: the scene writes `search-<stamp>.png` before its negative
 assertion, and `reload()` writes `SEARCH q=<words> rows=<n> queued=<m>` so a row on screen is either counted as a result
 or named as still queued.
+
+## A search reads the history, so the scene that searches has to write the history first
+
+The results-only rule above was right and the scene that found the fault was wrong, in a way worth keeping. A message
+typed into the composer lives in the outbox until the server has taken it; `complete_outbox` is what removes the row and
+puts the message in `messages`, and the search reads `messages`. The first version of SearchRowUITests typed both messages
+and searched in the same second, so what it proved depended on whether the ack had landed. Run 53184724130 searched while
+both were still queued, got nothing back, and failed at "the matching message is not in the results" - a true statement
+about the history and a false one about the app. The run before it searched after one of the two had landed and failed at
+the other assertion. Neither red was the app's.
+
+So the scene writes its two messages from the other account's own core (`KokogramCore.open` in the test bundle, the same
+device-of-its-own the text, receipt, block and safety scenes use). A message that arrived from the other account is in the
+history by definition, so the search is asked in a state the app can answer.
+
+Two things came out of it that are not about the scene:
+
+- **A count that is zero by construction says nothing.** The trace first printed `queued=\(drawnPending.count)`, and
+  `drawnPending` is empty exactly when a search is active - the line was designed to report the one number that could never
+  be the answer. It prints `pending.count` now, the outbox itself.
+- **The frame goes before the first assertion, not the second.** The red that mattered had no picture, because the frame
+  sat between the two assertions. Both frames are now written before the assertions they belong to, and the workflow
+  requires the app's own `SEARCH q=needle rows=1 queued=<n>` line beside them: a picture of a thread showing one message
+  cannot tell a search that found it from a search that found nothing over an empty table.

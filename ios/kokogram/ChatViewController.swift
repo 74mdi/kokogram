@@ -265,9 +265,11 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         // Read before the table is reloaded: the row count and the scroll both depend on how many are still queued.
         pending = core.outbox(chatId: chatId)
         #if DEBUG
-        // What the search returned and what was still queued when it did. A row on screen during a search is either a
-        // result or a message the outbox has not delivered yet, and a frame on its own cannot tell the two apart.
-        if let q = query { swipeTrace("SEARCH q=\(q) rows=\(messages.count) queued=\(drawnPending.count)") }
+        // What the search returned and what this phone still had to send when it did. A row on screen during a search
+        // is either a result or a message the outbox has not delivered yet, and a frame on its own cannot tell the two
+        // apart. The queued count is the outbox itself, not what the thread draws: a number that is zero by construction
+        // says nothing about where the extra row came from.
+        if let q = query { swipeTrace("SEARCH q=\(q) rows=\(messages.count) queued=\(pending.count)") }
         #endif
         waiting = Dictionary(uniqueKeysWithValues: (core.outboxWaiting(chatId: chatId) ?? []).map { ($0.clientId, $0.reason) })
         pendingDeletes = Set(core.pendingDeletes(chatId: chatId))

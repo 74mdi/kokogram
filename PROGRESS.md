@@ -3109,3 +3109,13 @@ word still on screen after the search - and the row came from the outbox, not fr
 decisions.md says why the results list is results only. Commit 2cee495 also put the frame before the negative assertion and
 a `SEARCH` trace in the reload, but it put a `#if DEBUG` block between an `if` and its `else`: the build failed and run
 53183125331 went red at compile, before any test. The next commit repairs the syntax and keeps both the frame and the trace.
+
+Run 53184724130 (fc53abb) came back red on SearchRowUITests, and the failure moved: not the negative assertion this time but
+"the matching message is not in the results", with `SEARCH q=needle rows=0 queued=0` in the trace. The build was green
+first (the tests job passed, so the compile break is behind us). The search returned nothing because both messages were
+still in the outbox when it ran - a message typed into the composer is in `messages` only once `complete_outbox` has run,
+and the search reads `messages`. The scene had been searching at whatever moment the ack happened to leave it on; the run
+before had one of the two landed and failed at the other assertion. Both messages now come from the other account's core,
+so they are history before the search is asked. The trace also stopped reporting a number that was zero by construction,
+both frames are written before the assertions they belong to, and the workflow requires the `SEARCH ... rows=1` line beside
+the frame.
