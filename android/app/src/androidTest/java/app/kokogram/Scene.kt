@@ -46,10 +46,7 @@ fun ComposeTestRule.waitForText(text: String, timeout: Long = 30_000) {
  * is hand back a picture that looks whole.
  */
 fun ComposeTestRule.shot(name: String, tag: String) {
-    // The workflow's run id, so the file carries its own provenance: a picture from an earlier run cannot be passed off as
-    // this run's, and the pull asks for this run's name rather than for whatever happens to be in the directory.
-    val runId = InstrumentationRegistry.getArguments().getString("runId")?.takeIf { it.isNotBlank() }
-    val fileName = if (runId != null) "$name-$runId" else name
+    val fileName = name
     try {
         val roots = onAllNodes(isRoot()).fetchSemanticsNodes()
         check(roots.isNotEmpty()) { "no compose root was found to capture" }
@@ -92,7 +89,12 @@ fun ComposeTestRule.shot(name: String, tag: String) {
 
 /** Puts a picture where `adb pull` can find it: the device's Pictures collection, under a directory of its own. */
 fun publishToPictures(fileName: String, png: ByteArray) {
-    val base = fileName.removeSuffix(".png")
+    // The workflow's run id goes on the name here rather than at the call site, so every picture carries its own provenance
+    // whichever path took it: a file from an earlier run cannot be passed off as this run's, and the pull asks for this run's
+    // name rather than for whatever happens to be in the directory.
+    val runId = InstrumentationRegistry.getArguments().getString("runId")?.takeIf { it.isNotBlank() }
+    val plain = fileName.removeSuffix(".png")
+    val base = if (runId != null) "$plain-$runId" else plain
     try {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val values = ContentValues().apply {
