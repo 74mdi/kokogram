@@ -79,6 +79,23 @@ jobs:
           npx vite preview --host 127.0.0.1 --port 4175 --strictPort &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4175/app/ >/dev/null && curl -sf http://127.0.0.1:18092/healthz >/dev/null && break; sleep 1; done
           KOKOGRAM_E2E_SERVER=http://127.0.0.1:18092 KOKOGRAM_E2E_SITE=http://127.0.0.1:4175 node e2e/slowlink.mjs
+      # The row a queued message waits in when it cannot go, and the row this store has no record of preparing. Its own
+      # server and site, because the script stops the server itself: with it running the queue would flush and the
+      # unprepared row would not exist long enough to photograph.
+      - working-directory: web
+        run: |
+          rm -f /tmp/unprepared.db
+          npx vite preview --host 127.0.0.1 --port 4178 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4178/app/ >/dev/null && break; sleep 1; done
+          KOKOGRAM_E2E_SERVER=http://127.0.0.1:18095 KOKOGRAM_E2E_SITE=http://127.0.0.1:4178 KOKOGRAM_DB=/tmp/unprepared.db node e2e/unprepared.mjs
+          # A frame that is missing fails the run by name: three pictures are the claim, and a green step with two of them
+          # is the shape this project keeps having to correct.
+          for f in waiting-row unprepared-row-shown unprepared-row-discarded; do
+            if ! ls shots/$f-*.png >/dev/null 2>&1; then
+              echo "no $f frame was written; the browser scene has no picture of that state in this run"
+              exit 1
+            fi
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
