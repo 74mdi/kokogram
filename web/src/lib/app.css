@@ -62,6 +62,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .spoiler{background:color-mix(in srgb,var(--ink) 14%,transparent);color:transparent;border-radius:4px;cursor:pointer;transition:background var(--d-hover) var(--ease-out)}
 .spoiler.shown{background:transparent;color:inherit}
 .ed,.gone{color:var(--ink3);font-size:var(--t-sm);margin-left:var(--s2)}
+/* The state line and the control beside it, as one row: a real gap between them, and the control wraps as a whole instead
+   of landing inside the sentence when the column is narrow. "device discard" was what the wide frame hid and a narrow one
+   showed - the text wrapped, the button followed the last word. */
+.held{display:inline-flex;align-items:baseline;gap:var(--s2);flex-wrap:wrap}
+.held .ed{margin-left:0}
 .acts{display:none;gap:2px}
 .msg:hover .acts,.msg:focus-within .acts{display:inline-flex}
 .ic{display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:var(--r-sm);background:none;color:var(--ink2);cursor:pointer}

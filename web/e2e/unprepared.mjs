@@ -60,7 +60,10 @@ async function registerOnly(name) {
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
+// The narrowest column the desktop layout produces, because that is where a row has to hold together: the wide frame is
+// what hid "device discard". Below 760 the app switches to its sheet layout, which is a different arrangement of the whole
+// screen and not the one this scene drives - so this is the narrowest width in the layout the scene is written for.
+const page = await browser.newPage({ viewport: { width: 780, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
