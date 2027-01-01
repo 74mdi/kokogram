@@ -177,7 +177,13 @@ at still exists, so nothing is lost to the reader: the message it answered is wh
 
 The web already behaved this way (`Row.svelte`: the quote sits inside the branch that a deleted row
 never takes). iOS (`ChatViewController.swift`), Android (`Chat.kt`) and the desktop (`app.rs`) now
-skip the quote when `deleted` is set.
+skip the quote when `deleted` is set. The web is the reference for how a row renders: the next render
+change should start by asking what the web does.
+
+The Android unit suite covers this and needs the host core built first. `./gradlew testDebugUnitTest`
+alone leaves `ChatRenderTest` unable to load `libkokogram_ffi.so`, which is an unrun test rather than
+a passing one; `cargo build -p kokogram-ffi` and `-Dkokogram.native.dir=<repo>/target/debug` on the
+gradle command runs it. On 23aa8dd that is 124 tests, 0 failures, `ChatRenderTest` included.
 
 ## A blocked chat says so where the typing happens
 
