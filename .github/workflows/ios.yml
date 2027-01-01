@@ -185,6 +185,20 @@ jobs:
             exit 1
           fi
           exit "$status"
+      # The other half of the release check: the same strings|grep, against the Debug app this job just built, has to
+      # FIND the fixture names. Without it the release-side grep passes just as happily when it is blind - a literal short
+      # enough for Swift to keep inline is in no string table at all, and the guard would then say "no fixture" about a
+      # binary that had the whole block compiled in.
+      - name: the debug app carries the fixture names, so the release check can see them
+        run: |
+          app=ios/build-ui/Build/Products/Debug-iphonesimulator/kokogram.app/kokogram
+          test -f "$app" || { echo "the debug app was not built, so the release check has no positive control"; exit 1; }
+          for name in seed-unsealed-queue seed-prep-fixture; do
+            if ! strings "$app" | grep -q "$name"; then
+              echo "::error::the debug app does not carry $name in its string table, so the release check cannot see it either"
+              exit 1
+            fi
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -223,7 +237,12 @@ jobs:
           app=ios/build/Build/Products/Release-iphoneos/kokogram.app/kokogram
           # SeededQueue is compiled under #if DEBUG, and this is the check that says so about the binary rather than about
           # the source: a release build that ever carried the fixture argument would let a launch flag rewrite a database.
-          if strings "$app" | grep -q 'seed-unsealed-queue'; then echo "::error::the release app carries the queue fixture argument"; exit 1; fi
+          #
+          # All three names, and every one of them longer than 15 UTF-8 bytes: Swift keeps a short literal inline in the
+          # code, so it is in no string table and `strings` could not find it however much of the fixture was compiled in.
+          # The tests job greps the same three names out of the Debug app and requires them to be found, because this half
+          # alone cannot tell "not there" from "cannot see".
+          if strings "$app" | grep -E 'seed-unsealed-queue|seed-prep-fixture'; then echo "::error::the release app carries a test fixture argument"; exit 1; fi
       - name: check the app really targets iOS 12
         run: |
           app=ios/build/Build/Products/Release-iphoneos/kokogram.app/kokogram

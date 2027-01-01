@@ -7,7 +7,7 @@ import XCTest
 /// offers nothing, exactly as it did before. The frames are the evidence: the state on the screen, the row gone once the
 /// swipe takes it, and the older row still saying what it always said.
 ///
-/// The state is built by the fixture (`-seed-prep`), not by breaking a write: a fixture that had to damage the disk to make
+/// The state is built by the fixture (`-seed-prep-fixture`), not by breaking a write: a fixture that had to damage the disk to make
 /// the state would be photographing its own damage rather than the row a person meets.
 final class UnpreparedRowUITests: XCTestCase {
     override func setUp() {
@@ -62,7 +62,7 @@ final class UnpreparedRowUITests: XCTestCase {
 
         // The launch under test: the same account, the fixture in this chat, in the state this run is about.
         app.terminate()
-        app.launchArguments = ["-seed-unsealed-queue-in", other, "-seed-prep", prep]
+        app.launchArguments = ["-seed-unsealed-queue-in", other, "-seed-prep-fixture", prep]
         app.launch()
         clearSystemAlerts()
 

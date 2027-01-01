@@ -18,6 +18,11 @@ import SQLite3
 /// And the refusing trigger outlived the test that made it, so the next test in the same simulator could not send
 /// anything; a launch that is not asked to seed now clears whatever a previous one left.
 enum SeededQueue {
+    // Every name here is longer than 15 UTF-8 bytes on purpose. Swift stores a short string literal inline in the code as
+    // an immediate value rather than in __TEXT,__cstring, and a literal that is not in the binary cannot be found there by
+    // `strings` - so the release check that looks for these names would be blind to a short one and would pass whatever was
+    // in the app. "-seed-prep" was 10 bytes and could not be looked for at all; it is "-seed-prep-fixture" now. Do not
+    // shorten one of these names without moving the check with it.
     static let argument = "-seed-unsealed-queue"
 
     /// The same fixture, into the chat this account has with the peer named after this argument.
@@ -31,7 +36,7 @@ enum SeededQueue {
     /// Which of the four preparation states the seeded row is written in: 'unknown' (the column's own default, which draws
     /// as the app always drew), 'queued', 'unprepared' or 'prepared'. A fixture has to be able to build the state, or the
     /// sentence for it has nothing to photograph.
-    static let argumentPrep = "-seed-prep"
+    static let argumentPrep = "-seed-prep-fixture"
 
     private static var dir: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("kokogram")
