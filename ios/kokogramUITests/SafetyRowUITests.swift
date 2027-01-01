@@ -67,14 +67,22 @@ final class SafetyRowUITests: XCTestCase {
             details.tap()
         }
 
-        let theirs = second.safetyNumbers(username: me).map { $0.number.filter { $0.isNumber } }
+        // The screen groups the digits in fives with a space between, so that is the string to look for. Enumerating
+        // every static text by index was the first try and failed with "No matches found for Element at index 11" when the
+        // list changed under the query; a query for the exact grouped number does not.
+        func grouped(_ number: String) -> String {
+            var out: [String] = []
+            var rest = Substring(number.filter { $0.isNumber })
+            while !rest.isEmpty { out.append(String(rest.prefix(5))); rest = rest.dropFirst(5) }
+            return out.joined(separator: " ")
+        }
+        let theirs = second.safetyNumbers(username: me).map { grouped($0.number) }
         step("see a number this screen shares with the other account") {
             XCTAssertFalse(theirs.isEmpty, "the other account knows no device of this one, so there is no pair to compare")
             let deadline = Date().addingTimeInterval(40)
             var matched = false
             while Date() < deadline && !matched {
-                let labels = app.staticTexts.allElementsBoundByIndex.map { $0.label.filter { $0.isNumber } }
-                matched = labels.contains { theirs.contains($0) }
+                matched = theirs.contains { app.staticTexts[$0].exists }
                 if !matched { usleep(500_000) }
             }
             XCTAssertTrue(matched, "no number on the details screen matches the one the other account computes for this device")
