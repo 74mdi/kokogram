@@ -494,7 +494,9 @@ export class Engine {
    */
   private async markTrying(clientId: string): Promise<void> {
     const stored = (await this.db.outboxAll()).find((row) => row.client_id === clientId);
-    if (!stored || stored.prep === 'prepared') return;
+    // Once either real state is recorded there is nothing to say: 'unprepared' is what this write is for, and rewriting it
+    // on every pass would touch a row that has not changed.
+    if (!stored || stored.prep === 'prepared' || stored.prep === 'unprepared') return;
     await this.db.outboxPut({ ...stored, prep: 'unprepared' });
   }
 

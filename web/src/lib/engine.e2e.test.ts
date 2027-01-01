@@ -271,13 +271,16 @@ describe('the sealed queue is written once', () => {
     const id = await e.send(chat, 'one row, written once');
     await until('sent', async () => (await texts(e, chat)).includes('one row, written once'));
     const mine = writes.filter((w) => w.id === id);
-    // The row as it is queued, then once more to record the envelopes it is waiting to send. Never a third write, and
-    // never a different body.
-    expect(mine).toHaveLength(2);
+    // The row as it is queued, once more to say the flush is about to try it, and once more to record the envelopes it is
+    // waiting to send. Never a fourth write, and never a different body: the middle write carries the same sealed strings
+    // through, which is what keeps a state written before the attempt from re-sealing the words.
+    expect(mine).toHaveLength(3);
     expect(mine[0]!.prepared).toBeNull();
-    expect(mine[1]!.prepared).toHaveLength(1);
+    expect(mine[1]!.prepared).toBeNull();
+    expect(mine[2]!.prepared).toHaveLength(1);
     expect(mine[1]!.content).toBe(mine[0]!.content);
-    expect(mine[1]!.payload).toBe(mine[0]!.payload);
+    expect(mine[2]!.content).toBe(mine[0]!.content);
+    expect(mine[2]!.payload).toBe(mine[0]!.payload);
     expect(mine[0]!.content.startsWith('enc:v1:')).toBe(true);
 
     // Another pass over an empty queue writes nothing at all.
@@ -288,7 +291,7 @@ describe('the sealed queue is written once', () => {
     // And the two encryptions of the same words can never be mistaken for each other: the row is sealed with the device
     // key, the envelope is encrypted with the session, and a later edit that prepared the envelope from the sealed field
     // would put a body on the wire that the other side cannot open. This says they are not the same string.
-    const envelope = mine[1]!.prepared![0]!.body;
+    const envelope = mine[2]!.prepared![0]!.body;
     expect(envelope.startsWith('enc:v1:')).toBe(false);
     expect(envelope).not.toBe(mine[0]!.payload);
     expect(envelope).not.toContain('one row, written once');
