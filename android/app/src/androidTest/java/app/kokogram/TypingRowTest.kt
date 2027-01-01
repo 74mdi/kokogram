@@ -65,9 +65,16 @@ class TypingRowTest {
         rule.onAllNodesWithText(other)[0].performClick()
         rule.waitUntil(20_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
 
-        // They type. Nothing on this phone is touched from here.
-        runBlocking { alice.`typing`(aliceChat) }
-        rule.waitForText("$other is typing", 40_000)
+        // They type. Nothing on this phone is touched from here, and the signal is repeated rather than sent once: the core
+        // keeps one typing frame per chat every three seconds, the line clears five seconds after the last one, and a single
+        // frame that arrived while the connection was still settling would leave this scene waiting on nothing.
+        val typed = System.currentTimeMillis() + 30_000
+        while (System.currentTimeMillis() < typed &&
+            rule.onAllNodesWithText("$other is typing").fetchSemanticsNodes().isEmpty()) {
+            runBlocking { alice.`typing`(aliceChat) }
+            Thread.sleep(1_000)
+        }
+        rule.waitForText("$other is typing", 10_000)
         rule.waitForIdle()
         rule.shot("typing-shown-$stamp", "kokogram-shot-typing")
 
