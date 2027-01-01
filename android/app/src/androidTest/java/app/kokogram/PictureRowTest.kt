@@ -74,7 +74,7 @@ class PictureRowTest {
         rule.onAllNodesWithText(other)[0].performClick()
         rule.waitUntil(20_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
 
-        val uri = aPictureOnTheDevice("kokogram-picture-$stamp")
+        val uri = aPictureOnTheDevice("kokogram-picture-$stamp", 96, 96, Color.rgb(32, 96, 160))
         model.sendPicture(uri, caption)
 
         // The row, the caption, and the picture the row draws - three facts, not one: a message that exists with no picture
@@ -98,14 +98,40 @@ class PictureRowTest {
             if (!received) Thread.sleep(500)
         }
         assertTrue("the other account never received the picture; a picture only this phone can see is a local echo", received)
+
+        // The size rule at both ends, because one size proves nothing about it. A 96 by 96 source is scaled up to the bubble's
+        // limit, and a solid colour hides what that does to a real small picture; a 1600 by 1200 source is scaled down. Both
+        // are sent here and both are photographed, so the rule in the features row can be stated as numbers rather than as a
+        // reading of the code.
+        val small = "a small picture $stamp"
+        model.sendPicture(aPictureOnTheDevice("kokogram-small-$stamp", 24, 24, Color.rgb(180, 60, 40)), small)
+        val smallUntil = System.currentTimeMillis() + 60_000
+        while (System.currentTimeMillis() < smallUntil) {
+            val row = model.messages.firstOrNull { it.content.contains(small) }
+            if (row != null && row.id > 0 && model.picture(row.id) != null) break
+            Thread.sleep(500)
+        }
+        rule.waitForIdle()
+        rule.shot("picture-small-$stamp", "kokogram-shot-picture-small")
+
+        val large = "a large picture $stamp"
+        model.sendPicture(aPictureOnTheDevice("kokogram-large-$stamp", 1600, 1200, Color.rgb(40, 140, 90)), large)
+        val largeUntil = System.currentTimeMillis() + 60_000
+        while (System.currentTimeMillis() < largeUntil) {
+            val row = model.messages.firstOrNull { it.content.contains(large) }
+            if (row != null && row.id > 0 && model.picture(row.id) != null) break
+            Thread.sleep(500)
+        }
+        rule.waitForIdle()
+        rule.shot("picture-large-$stamp", "kokogram-shot-picture-large")
         alice.close()
     }
 
     /** A real PNG in the Pictures collection, so the app reads it back through a content uri the way a picked file is read. */
-    private fun aPictureOnTheDevice(name: String): android.net.Uri {
+    private fun aPictureOnTheDevice(name: String, width: Int, height: Int, colour: Int): android.net.Uri {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val bmp = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-        bmp.eraseColor(Color.rgb(32, 96, 160))
+        val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(colour)
         val bytes = ByteArrayOutputStream().use { out ->
             bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
             out.toByteArray()
