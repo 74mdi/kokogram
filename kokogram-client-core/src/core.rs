@@ -1877,12 +1877,19 @@ impl Core {
         v.ok().and_then(|v| v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())).unwrap_or_default()
     }
 
+    /// Blocks a person. Emits `StateChanged` like the other mutations, so a view already listening refreshes: the chat
+    /// screen's composer stayed open to a blocked person because this returned without telling anyone (found by the iOS
+    /// block scene).
     pub async fn block(&self, username: &str) -> Result<(), CoreError> {
-        self.api_post(format!("/api/users/{username}/block"), serde_json::json!({})).await.map(|_| ())
+        self.api_post(format!("/api/users/{username}/block"), serde_json::json!({})).await.map(|_| ())?;
+        self.inner.emit(Event::StateChanged);
+        Ok(())
     }
 
     pub async fn unblock(&self, username: &str) -> Result<(), CoreError> {
-        self.api_post(format!("/api/users/{username}/unblock"), serde_json::json!({})).await.map(|_| ())
+        self.api_post(format!("/api/users/{username}/unblock"), serde_json::json!({})).await.map(|_| ())?;
+        self.inner.emit(Event::StateChanged);
+        Ok(())
     }
 
     /// The blocked usernames, sorted.

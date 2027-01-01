@@ -100,6 +100,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         case let .outboxChanged(id) where id == chatId: reload()
         case let .receipt(id) where id == chatId: reload()
         case let .typing(id, name) where id == chatId: showTyping(name)
+        // Blocks live in the state: a block made here, on another device or while this chat is on screen closes the
+        // composer without anything else telling this view.
+        case .stateChanged: refreshBlock()
         case let .sendFailed(clientId, chat, message) where chat == chatId:
             // The core's own sentence for a refusal, in the app's own words: the row can only say "not sent, tap to try
             // again", which is the same for every refusal, so without this a person is told that something failed and never

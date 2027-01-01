@@ -1733,3 +1733,15 @@ next dylib, framework or plugin, and on the release side a debug dylib that leak
 bundle is exactly the file a grep of the executable would never look in. The Debug-side step runs
 right after the build, before the UI tests, so it is proved on every run whatever the simulator does
 with the tests; it prints the files it read and which one held each name.
+
+## A failed UI test leaves the simulator signed in, and the next test's first assertion names the wrong test
+
+The iOS UI tests share one simulator and one app. When BlockRowUITests failed partway through, it
+left the app signed in with its session; the next test to run was FirstRunNoticeUITests, which
+expects the sign-in form, and it failed at its first assertion - "no server field appeared" - for
+the state the earlier failure left behind, not for anything wrong with it. A red that names the
+wrong test costs a run and a wrong theory.
+
+The scenes sign out themselves when they run cleanly (`signOutIfSignedIn`), so a green run keeps
+the shared state honest; a red one cannot. Read the first test that failed before the ones after
+it, and do not treat a later failure that is about the starting screen as a second finding.
