@@ -101,11 +101,13 @@ rebuild_scene_frames() {
   # The typing line: there, and gone. Two pictures because the claim has two halves.
   rebuild_tagged_shot kokogram-shot-typing typing-shown
   rebuild_tagged_shot kokogram-shot-typing-cleared typing-cleared
+  # A picture in a message: the thread as the sender sees it.
+  rebuild_tagged_shot kokogram-shot-picture picture-sent
 }
 
 # A failing run's pictures are copied under a name that says so, so nothing from a red run can be read as a green one's.
 copy_frames_as_failed() {
-  for f in waiting-row waiting-done unprepared-row-shown unprepared-row-discarded refused-send typing-shown typing-cleared; do
+  for f in waiting-row waiting-done unprepared-row-shown unprepared-row-discarded refused-send typing-shown typing-cleared picture-sent; do
     if [ -s "$SHOTS/$f.png" ]; then
       cp "$SHOTS/$f.png" "$SHOTS/$f-failed.png"
       echo "frame $f-failed.png taken (the same bytes, under a name that says this run failed)" | tee -a "$SHOTS/frames.txt"
