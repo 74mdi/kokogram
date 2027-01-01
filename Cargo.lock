@@ -2821,7 +2821,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "kokogram-client"
-version = "0.12.62"
+version = "0.12.63"
 dependencies = [
  "kokogram-ui",
  "winresource",
@@ -2829,7 +2829,7 @@ dependencies = [
 
 [[package]]
 name = "kokogram-client-core"
-version = "0.12.62"
+version = "0.12.63"
 dependencies = [
  "base64 0.22.1",
  "chacha20poly1305 0.10.1",
@@ -2850,11 +2850,11 @@ dependencies = [
 
 [[package]]
 name = "kokogram-core"
-version = "0.12.62"
+version = "0.12.63"
 
 [[package]]
 name = "kokogram-crypto"
-version = "0.12.62"
+version = "0.12.63"
 dependencies = [
  "base64 0.22.1",
  "chacha20poly1305 0.10.1",
@@ -2868,7 +2868,7 @@ dependencies = [
 
 [[package]]
 name = "kokogram-ffi"
-version = "0.12.62"
+version = "0.12.63"
 dependencies = [
  "kokogram-client-core",
  "uniffi",
@@ -2876,11 +2876,11 @@ dependencies = [
 
 [[package]]
 name = "kokogram-platform"
-version = "0.12.62"
+version = "0.12.63"
 
 [[package]]
 name = "kokogram-protocol"
-version = "0.12.62"
+version = "0.12.63"
 dependencies = [
  "rmp-serde",
  "serde",
@@ -2889,7 +2889,7 @@ dependencies = [
 
 [[package]]
 name = "kokogram-ui"
-version = "0.12.62"
+version = "0.12.63"
 dependencies = [
  "arboard",
  "chrono",
