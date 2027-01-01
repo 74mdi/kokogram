@@ -73,18 +73,24 @@ jobs:
       # that had the whole block compiled in. It needs the built app and nothing else, so it runs before the tests.
       - name: the debug app carries the fixture names, so the release check can see them
         run: |
-          app=ios/build-ui/Build/Products/Debug-iphonesimulator/kokogram.app
-          # Xcode 16 splits a debug app in two: the executable is a stub and the code, with its string literals, is in
-          # kokogram.debug.dylib. The first run of this check grepped the stub and found nothing - the same blind guard
-          # this step exists to catch, one layer down.
-          bin="$app/kokogram.debug.dylib"
-          [ -f "$bin" ] || bin="$app/kokogram"
-          test -f "$bin" || { echo "the debug app was not built, so the release check has no positive control"; exit 1; }
+          bundle=ios/build-ui/Build/Products/Debug-iphonesimulator/kokogram.app
+          # Every file in the bundle, not one chosen binary. Xcode 16 splits a debug app in two - the executable is a
+          # stub and the code, with its string literals, is in kokogram.debug.dylib - and the first run of this check
+          # grepped the stub and found nothing, the same blind guard it exists to catch, one layer down. A list of files
+          # would be defeated by the next dylib, framework or plugin; the bundle is what there is.
+          test -d "$bundle" || { echo "the debug app was not built, so the release check has no positive control"; exit 1; }
+          files=$(find "$bundle" -type f)
+          echo "files in the debug app:"; echo "$files"
           for name in seed-unsealed-queue seed-prep-fixture; do
-            if ! strings "$bin" | grep -q "$name"; then
-              echo "::error::$bin does not carry $name in its string table, so the release check cannot see it either"
+            found=''
+            for f in $files; do
+              if strings "$f" 2>/dev/null | grep -q "$name"; then found="$found $f"; fi
+            done
+            if [ -z "$found" ]; then
+              echo "::error::$name is in none of the files in $bundle, so the release check cannot see it either"
               exit 1
             fi
+            echo "$name found in:$found"
           done
       - name: the waiting row on a simulator
         working-directory: ios
@@ -254,15 +260,24 @@ jobs:
           xcodebuild -project kokogram.xcodeproj -scheme kokogram -sdk iphoneos -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
       - name: the release app carries no test fixture
         run: |
-          app=ios/build/Build/Products/Release-iphoneos/kokogram.app/kokogram
+          bundle=ios/build/Build/Products/Release-iphoneos/kokogram.app
           # SeededQueue is compiled under #if DEBUG, and this is the check that says so about the binary rather than about
           # the source: a release build that ever carried the fixture argument would let a launch flag rewrite a database.
           #
-          # All three names, and every one of them longer than 15 UTF-8 bytes: Swift keeps a short literal inline in the
-          # code, so it is in no string table and `strings` could not find it however much of the fixture was compiled in.
-          # The tests job greps the same three names out of the Debug app and requires them to be found, because this half
-          # alone cannot tell "not there" from "cannot see".
-          if strings "$app" | grep -E 'seed-unsealed-queue|seed-prep-fixture'; then echo "::error::the release app carries a test fixture argument"; exit 1; fi
+          # Every file in the bundle, not only the executable: a debug dylib, framework or plugin that leaked into a
+          # shipped bundle would be missed by a grep of the one file that is normally right.
+          #
+          # Every name is longer than 15 UTF-8 bytes: Swift keeps a short literal inline in the code, so it is in no
+          # string table and `strings` could not find it however much of the fixture was compiled in. The tests job greps
+          # the same names out of the Debug bundle and requires them to be found, because this half alone cannot tell
+          # "not there" from "cannot see".
+          hit=0
+          for f in $(find "$bundle" -type f); do
+            for name in seed-unsealed-queue seed-prep-fixture; do
+              if strings "$f" 2>/dev/null | grep -q "$name"; then echo "::error::$f carries the test fixture name $name"; hit=1; fi
+            done
+          done
+          [ "$hit" -eq 0 ] || exit 1
       - name: check the app really targets iOS 12
         run: |
           app=ios/build/Build/Products/Release-iphoneos/kokogram.app/kokogram
