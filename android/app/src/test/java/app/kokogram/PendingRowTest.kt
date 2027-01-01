@@ -7,6 +7,19 @@ import org.junit.Test
 
 /** The words under a held message, without a screen: the same order iOS uses, and the same sentences. */
 class PendingRowTest {
+    /**
+     * The same sentences as iOS, character for character. A Kotlin file that agrees in structure and differs in a comma is
+     * exactly the failure the rule exists to prevent, so the strings are pinned here rather than described.
+     */
+    @Test
+    fun theWordsAreTheOnesTheOtherClientsUse() {
+        assertEquals("sending", PendingRow.sending)
+        assertEquals("not sent, tap to try again", PendingRow.refused)
+        assertEquals("waiting", PendingRow.waiting)
+        assertEquals("waiting for the connection", PendingRow.waitingForLink)
+        assertEquals("could not confirm it was prepared", PendingRow.unprepared)
+    }
+
     @Test
     fun aRefusalOutranksEverything() {
         assertEquals(PendingState.REFUSED, PendingRow.state(failed = true, reason = "waiting for a device", waitingForLink = true, prep = "unprepared"))

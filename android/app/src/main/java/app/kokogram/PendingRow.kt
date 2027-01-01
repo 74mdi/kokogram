@@ -13,7 +13,7 @@ enum class PendingState { REFUSED, WAITING, UNPREPARED, WAITING_FOR_LINK, SENDIN
 
 object PendingRow {
     const val sending = "sending"
-    const val refused = "not sent - tap to try again"
+    const val refused = "not sent, tap to try again"
     const val waiting = "waiting"
     const val waitingForLink = "waiting for the connection"
     /** The fact this file holds: no record that it prepared the message. True even when the message went out and its record

@@ -31,6 +31,9 @@ final class OutboxRowTests: XCTestCase {
     }
 
     func testTheRefusedWordsAreTheOnesAndroidUses() {
+        // Character for character, not just in spirit: Android carried "not sent - tap to try again" while this said
+        // "not sent, tap to try again", and a test that only checked the prefix and the verb passed on both.
+        XCTAssertEqual(PendingRow.refused, "not sent, tap to try again")
         // The same state on two clients should read the same way; a person who uses both should not have to learn two
         // sentences for one thing.
         XCTAssertTrue(PendingRow.refused.hasPrefix("not sent"))
