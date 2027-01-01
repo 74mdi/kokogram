@@ -21,6 +21,10 @@ final class SafetyRowUITests: XCTestCase {
         let second = try KokogramCore.open(dataDir: nil, persistToken: false)
         try step("sign the other person in on a device of their own") {
             try second.signIn(server: server, username: other, password: "password123", register: false, device: "second")
+            // A message is what makes each side fetch and pin the other's device keys; without one neither core has a
+            // number to show for the other (found by the first run: the other core knew no device of this one).
+            let theirChat = try second.openChat(username: me)
+            _ = try second.send(chatId: theirChat, content: "hello \(stamp)", replyTo: nil)
         }
 
         let app = XCUIApplication()
@@ -46,6 +50,13 @@ final class SafetyRowUITests: XCTestCase {
             row.tap()
         }
         XCTAssertTrue(app.navigationBars.staticTexts[other].waitForExistence(timeout: 30), "the chat with \(other) never opened")
+        step("say something so this side pins their keys too") {
+            let field = app.textFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 20), "the composer was not there to type in")
+            field.tap()
+            field.typeText("hi \(stamp)\n")
+            XCTAssertTrue(app.staticTexts["hi \(stamp)"].waitForExistence(timeout: 30), "the message never appeared")
+        }
         step("open the details screen") {
             let details = app.navigationBars.buttons["details"]
             XCTAssertTrue(details.waitForExistence(timeout: 20), "the chat offered no details button")
