@@ -101,9 +101,11 @@ class RefusedRowTest {
         // The notice the sentence is drawn in was in the semantics tree at the assertion and is not in the frame. Two things
         // could explain that, and the model's own field at the moment of the capture tells them apart: a null here means the
         // notice was cleared before the picture, a sentence here means it is drawn somewhere the capture cannot reach.
-        println("KOKOGRAM-REFUSAL error-at-capture=${model.error}")
+        // Log, not println: an instrumentation run's stdout does not reach the job's log, which is the same reason the
+        // pictures travel by logcat. A diagnostic that only exists on the machine that ran the test is not a diagnostic.
+        android.util.Log.i("kokogram-refusal", "error-at-capture=${model.error}")
         rule.shot("refused-send-$stamp", "kokogram-shot-refused")
-        println("KOKOGRAM-REFUSAL error-after-capture=${model.error}")
+        android.util.Log.i("kokogram-refusal", "error-after-capture=${model.error}")
         alice.close()
     }
 }
