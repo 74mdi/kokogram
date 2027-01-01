@@ -92,7 +92,9 @@ class RefusedRowTest {
         // And the row underneath, which can only say that it was not sent. The notice is dismissed first so the picture is of
         // the row rather than of the notice over it.
         rule.onNodeWithText("you cannot message this person").performClick()
-        rule.waitForText("not sent", 30_000)
+        // The whole sentence, not "not sent": `waitForText` matches a node's text exactly, and the row reads the full line. A
+        // wait on the short form passed its own check and failed here, which is the same shape as a prefix assertion.
+        rule.waitForText("not sent, tap to try again", 30_000)
         assertTrue(
             "the refused row has to be a failure, not a wait",
             rule.onAllNodesWithText("waiting").fetchSemanticsNodes().isEmpty(),

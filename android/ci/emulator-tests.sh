@@ -86,8 +86,32 @@ rebuild_pin_shot() {
   fi
 }
 
-# The waiting row's two pictures, each on its own logcat tag so their chunks do not collide in the same stream: the row
-# waiting, and the same message after the other person opened the app on a device. rebuild_tagged_shot <tag> <name>.
+# Every picture the scenes stream out, in one place, because both outcomes need them: a failing run that took a picture and
+# then threw it away is the same fault as a capture that only exists in the success path - the run that failed is the run
+# whose picture is worth reading.
+rebuild_scene_frames() {
+  # The waiting row's two pictures, each on its own logcat tag so their chunks do not collide in the same stream: the row
+  # waiting, and the same message after the other person opened the app on a device.
+  rebuild_tagged_shot kokogram-shot-waiting waiting-row
+  rebuild_tagged_shot kokogram-shot-done waiting-done
+  rebuild_tagged_shot kokogram-shot-unprepared unprepared-row-shown
+  rebuild_tagged_shot kokogram-shot-unprepared-done unprepared-row-discarded
+  # The refusal scene: the sentence the server refused with, and the row afterwards.
+  rebuild_tagged_shot kokogram-shot-refused refused-server
+  rebuild_tagged_shot kokogram-shot-refused-row refused-row
+}
+
+# A failing run's pictures are copied under a name that says so, so nothing from a red run can be read as a green one's.
+copy_frames_as_failed() {
+  for f in waiting-row waiting-done unprepared-row-shown unprepared-row-discarded refused-server refused-row; do
+    if [ -s "$SHOTS/$f.png" ]; then
+      cp "$SHOTS/$f.png" "$SHOTS/$f-failed.png"
+      echo "frame $f-failed.png taken (the same bytes, under a name that says this run failed)" | tee -a "$SHOTS/frames.txt"
+    fi
+  done
+}
+
+# The waiting row's two pictures, each on its own logcat tag so their chunks do not collide in the same stream.
 rebuild_tagged_shot() {
   local tag=$1 name=$2
   adb logcat -d -s "$tag":I > "$SHOTS/$name-logcat.txt" 2>/dev/null || true
@@ -162,6 +186,8 @@ if ! ./gradlew connectedDebugAndroidTest --no-daemon "$LEAVE" -Pandroid.testInst
     echo "frame pin-sheet-failed.png taken (the same bytes, under a name that says this run failed)" | tee -a "$SHOTS/frames.txt"
   fi
   rebuild_tagged_shot kokogram-shot-privacy privacy-online
+  rebuild_scene_frames
+  copy_frames_as_failed
   pull_text pin-sheet-error.txt
   pull_text session-check.txt
   exit 1
@@ -176,14 +202,7 @@ pull_text session-check.txt
 if [ ! -s "$SHOTS/pin-sheet.png" ]; then rebuild_pin_shot; fi
 # The waiting row's picture comes out of its own tag whether or not the pull found anything, because under the
 # orchestrator the file is always gone by now.
-rebuild_tagged_shot kokogram-shot-waiting waiting-row
-rebuild_tagged_shot kokogram-shot-done waiting-done
-rebuild_tagged_shot kokogram-shot-unprepared unprepared-row-shown
-rebuild_tagged_shot kokogram-shot-unprepared-done unprepared-row-discarded
-# The refusal scene's two pictures: the core's sentence for a send the server refused, and the row afterwards. Both come
-# out of the run the same way, and either one missing fails this script by name below.
-rebuild_tagged_shot kokogram-shot-refused refused-server
-rebuild_tagged_shot kokogram-shot-refused-row refused-row
+rebuild_scene_frames
 
 # The same card with the server gone: the switches must not be drawn as the account's, and the card must say it could
 # not ask. The online half above left a session on the device; this half runs in its own process, with the host's
