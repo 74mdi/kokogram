@@ -152,6 +152,16 @@ The hold lives in each client's delete path rather than in the core, because the
 thing that sends and a held send inside the core would need a timer on every platform anyway. Web and
 desktop have it; Android and iOS still delete on the tap, and the feature table says which.
 
+On iOS the hold is a timer on the view (`holdDelete`, `ChatViewController.swift`). The first simulator
+run of the message menu failed on delete and that put the timer under suspicion; it was not the fault.
+The run failed because the assertion asked the other account's core for a row that was edited and
+deleted at once, and `mark_deleted` clears the content (`cache.rs`), so no row can ever be in that
+state. In the next run the row left the screen after the hold and the delete travelled. The window
+was never the problem and nobody should go looking for it again. What is still true is narrower: a
+view's timer dies with its view, so the scene now fills the thread, scrolls the held row out of sight
+while the five seconds run, and requires the delete to happen anyway; if that fails, the window moves
+to the model.
+
 ## A blocked chat says so where the typing happens
 
 The web client shows a line in the transcript, because that is where its layout puts notices. On iOS

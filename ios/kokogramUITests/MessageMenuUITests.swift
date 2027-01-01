@@ -141,17 +141,31 @@ final class MessageMenuUITests: XCTestCase {
         try writeFrame("menu-edited-\(stamp)")
 
         // Delete. What matters is that the other side sees it deleted, not that it vanished from this screen.
-        step("delete the edited message") {
-            tapMessage(app, edited)
+        //
+        // The hold lives in the view, and a view's timer dies with the view: a cell recycled by a scroll is the way a
+        // person would find that out. So the thread is made long enough to scroll, the row is scrolled out of sight
+        // while the five seconds run, and it has to be deleted all the same.
+        try step("fill the thread so the held row can be scrolled out of sight") {
+            for i in 0..<12 { _ = try second.send(chatId: theirChat, content: "filler \(i) \(stamp)", replyTo: nil) }
+            XCTAssertTrue(app.staticTexts["filler 11 \(stamp)"].waitForExistence(timeout: 60),
+                          "the filler never reached this screen, so the thread is too short to scroll")
+        }
+        step("delete the edited message, its row scrolled out of sight during the hold") {
+            let row = app.staticTexts[edited].firstMatch
+            for _ in 0..<12 where !(row.exists && row.isHittable) { app.tables.firstMatch.swipeDown() }
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "the edited message was not on the screen to delete")
+            row.tap()
             menuItem(app, "delete").tap()
-            // The delete is held for five seconds so a mistap can be taken back, and the core sends nothing until it lands.
-            // The first run of this scene slept six seconds and then failed on the *other* side, which left two possible
-            // causes that look identical from there: the delete never happened here, or it happened here and did not travel.
-            // So this asserts the local half first - the row is gone from this screen - and only then looks across.
-            let deadline = Date().addingTimeInterval(30)
-            while Date() < deadline && app.staticTexts[edited].exists { usleep(500_000) }
+            // Out of sight while the hold runs.
+            for _ in 0..<4 where app.staticTexts[edited].exists { app.tables.firstMatch.swipeUp() }
+            XCTAssertFalse(app.staticTexts[edited].exists, "the row never left the screen, so the scroll proved nothing about the hold")
+            Thread.sleep(forTimeInterval: 8)
+            // Back to the top: a hold that died with the cell leaves the message as it was.
+            for _ in 0..<12 where !app.staticTexts[edited].exists { app.tables.firstMatch.swipeDown() }
             XCTAssertFalse(app.staticTexts[edited].exists,
                            "the message is still on this screen after the hold: the delete did not happen here, so nothing was sent")
+            XCTAssertTrue(app.staticTexts["message deleted"].waitForExistence(timeout: 5),
+                          "the row is gone but nothing says it was deleted: a message that vanished is not a tombstone")
         }
         step("see it deleted there") {
             // The row there is the one that held the edited words: its id is the one the reply arrived as. Its words are
