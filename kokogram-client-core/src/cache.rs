@@ -635,7 +635,12 @@ impl Cache {
     /// Says why a row is waiting for something that is not the network. The row stays queued and the flush keeps trying
     /// it, so the wait ends by itself the moment the reason does.
     pub fn outbox_wait(&self, client_id: &str, reason: &str) {
-        let _ = self.c().execute("UPDATE outbox SET waiting=? WHERE client_id=?", params![reason, client_id]);
+        // The same reason twice is the same row. A waiting message is retried on every pass, so an unconditional write here
+        // touched a record that had not changed once per pass for as long as the wait lasted.
+        let _ = self.c().execute(
+            "UPDATE outbox SET waiting=? WHERE client_id=? AND (waiting IS NULL OR waiting<>?)",
+            params![reason, client_id, reason],
+        );
     }
 
     /// The rows that are waiting, with the reason, for one chat or all of them.
@@ -840,6 +845,29 @@ mod tests {
         let again = Cache::open_with_key(path, [11u8; 32]).unwrap();
         let old = again.outbox(None).into_iter().find(|o| o.client_id == "old").expect("the old client's row is here");
         assert_eq!(old.prep, "unknown", "a row from an older client is not given a state it never had");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The same reason twice is the same row: a waiting message is retried on every pass, and a write per pass is a write for
+    /// a record that has not changed.
+    #[test]
+    fn a_waiting_row_is_only_written_when_the_reason_changes() {
+        let dir = std::env::temp_dir().join(format!("koko-wait-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cache.db");
+        let path = path.to_str().unwrap();
+        let _ = std::fs::remove_file(path);
+        let c = Cache::open_with_key(path, [13u8; 32]).unwrap();
+        assert!(c.outbox_add(&queued("w1", "hello")));
+        c.outbox_wait("w1", "this will go when alice opens Kokogram on a device");
+        let before: i64 = c.c().query_row("SELECT changes()", [], |r| r.get(0)).unwrap();
+        assert_eq!(before, 1, "the first reason is written");
+        c.outbox_wait("w1", "this will go when alice opens Kokogram on a device");
+        let again: i64 = c.c().query_row("SELECT changes()", [], |r| r.get(0)).unwrap();
+        assert_eq!(again, 0, "the same reason again changes nothing");
+        c.outbox_wait("w1", "this will go when bob opens Kokogram on a device");
+        let changed: i64 = c.c().query_row("SELECT changes()", [], |r| r.get(0)).unwrap();
+        assert_eq!(changed, 1, "a different reason is a change and is written");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
