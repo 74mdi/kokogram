@@ -70,11 +70,11 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           mkdir -p renders
-          find "$HOME/Library/Developer/CoreSimulator/Devices" \( -name 'waiting-*.png' -o -name 'queue-notice-*.png' -o -name 'first-run-*.png' -o -name 'unprepared-*.png' -o -name 'unknown-*.png' -o -name 'queue-check*.txt' -o -name 'seed.txt' \) -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
+          find "$HOME/Library/Developer/CoreSimulator/Devices" \( -name 'waiting-*.png' -o -name 'queue-notice-*.png' -o -name 'first-run-*.png' -o -name 'unprepared-*.png' -o -name 'unknown-*.png' -o -name 'queue-check*.txt' -o -name 'seed.txt' -o -name 'swipe.txt' \) -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
           ls -l renders || true
           # What the app decided, in its own words, beside what the screen showed. A simulator app's stdout never reaches
           # this log, so the line is written to a file and read here.
-          for f in renders/queue-check*.txt renders/seed.txt; do [ -f "$f" ] && { echo "--- $f"; cat "$f"; echo; }; done
+          for f in renders/queue-check*.txt renders/seed.txt renders/swipe.txt; do [ -f "$f" ] && { echo "--- $f"; cat "$f"; echo; }; done
           # A fixture that was asked to seed and did not says so in its own file, and that is a failed run rather than a
           # scene that quietly photographed an app with nothing seeded: an argument it does not know, a chat this account
           # does not have, a statement the database refused. Only "SEED ok:" is a seed.
@@ -130,6 +130,17 @@ jobs:
           fi
           if ! grep -q 'prep=unknown' renders/seed.txt 2>/dev/null; then
             echo "no launch seeded a row in the unknown state, so the unknown frame is of something else"
+            exit 1
+          fi
+          # A swipe that is refused leaves the screen exactly as it was, so the picture of the row afterwards cannot show that
+          # the gesture arrived. The app's own record can: the handler names the row and the decision it made, and the run is
+          # red without both a discard and a refusal in it - the two cases the two frames claim.
+          if ! grep -q 'discard=yes' renders/swipe.txt 2>/dev/null; then
+            echo "no swipe was recorded as offering a discard, so the unprepared frame does not show a gesture the app took"
+            exit 1
+          fi
+          if ! grep -q 'discard=no' renders/swipe.txt 2>/dev/null; then
+            echo "no swipe was recorded as refused, so the unknown frame proves nothing about the gesture"
             exit 1
           fi
           exit "$status"
