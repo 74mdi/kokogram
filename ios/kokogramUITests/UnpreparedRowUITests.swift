@@ -93,7 +93,11 @@ final class UnpreparedRowUITests: XCTestCase {
         // The words the other two clients carry, and not the promise a waiting row makes.
         XCTAssertTrue(app.staticTexts[unprepared].waitForExistence(timeout: 30),
                       "the row did not say \(unprepared); the screen said \(app.staticTexts.allElementsBoundByIndex.map { $0.label }.filter { !$0.isEmpty })")
-        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "this will go when")).firstMatch.exists,
+        // The seeded row's own cell, not the whole chat: the message typed before the relaunch is genuinely waiting for
+        // that peer, so its sentence is the right one there and a chat-wide check would be asking the wrong question.
+        let seededCell = app.cells.containing(.staticText, identifier: seeded).firstMatch
+        XCTAssertTrue(seededCell.exists, "the seeded row was not in a cell")
+        XCTAssertFalse(seededCell.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "this will go when")).firstMatch.exists,
                        "an unprepared row must not promise anything about the other person's device")
         try writeFrame("unprepared-row-shown-\(stamp)")
 
