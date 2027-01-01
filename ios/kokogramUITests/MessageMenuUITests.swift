@@ -164,8 +164,9 @@ final class MessageMenuUITests: XCTestCase {
                         table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
             // count, not exists: exists asks XCUITest for the element's hit point, and a row half off the screen has
             // none - the first drag run died there with "Failed to determine hittability ... Activation point invalid".
-            for _ in 0..<8 where app.staticTexts[edited].count > 0 { down.0.press(forDuration: 0.05, thenDragTo: down.1) }
-            XCTAssertEqual(app.staticTexts[edited].count, 0, "the row never left the screen, so the scroll proved nothing about the hold")
+            let here = app.staticTexts.matching(NSPredicate(format: "label == %@", edited))
+            for _ in 0..<8 where here.count > 0 { down.0.press(forDuration: 0.05, thenDragTo: down.1) }
+            XCTAssertEqual(here.count, 0, "the row never left the screen, so the scroll proved nothing about the hold")
             // The five seconds pass here, with the row out of sight.
             Thread.sleep(forTimeInterval: 8)
         }
@@ -189,8 +190,9 @@ final class MessageMenuUITests: XCTestCase {
             let table = app.tables.firstMatch
             let up = (table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)),
                       table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)))
-            for _ in 0..<8 where app.staticTexts[edited].count == 0 { up.0.press(forDuration: 0.05, thenDragTo: up.1) }
-            XCTAssertEqual(app.staticTexts[edited].count, 0,
+            let here = app.staticTexts.matching(NSPredicate(format: "label == %@", edited))
+            for _ in 0..<8 where here.count == 0 { up.0.press(forDuration: 0.05, thenDragTo: up.1) }
+            XCTAssertEqual(here.count, 0,
                            "the message is still on this screen after the hold: the delete did not happen here")
             XCTAssertTrue(app.staticTexts["message deleted"].waitForExistence(timeout: 5),
                           "the row is gone but nothing says it was deleted: a message that vanished is not a tombstone")
