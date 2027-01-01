@@ -3102,3 +3102,10 @@ a notice being present - has to be made before anything else queries the app, wh
 environment assertion and its "notice first" ordering do. It has now hidden a notice twice in one night: once from a test
 that was looking for it, and once from the run that looked clean because the harness had already dismissed the first-sign-up
 notice.
+
+Search in a chat, and one thing that went wrong on the way. The scene failed its negative assertion - a message without the
+word still on screen after the search - and the row came from the outbox, not from the search: the table drew
+`messages.count + pending.count` regardless of an active query. `drawnPending` now decides what else is drawn, and
+decisions.md says why the results list is results only. Commit 2cee495 also put the frame before the negative assertion and
+a `SEARCH` trace in the reload, but it put a `#if DEBUG` block between an `if` and its `else`: the build failed and run
+53183125331 went red at compile, before any test. The next commit repairs the syntax and keeps both the frame and the trace.

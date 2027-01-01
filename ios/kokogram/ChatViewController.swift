@@ -25,6 +25,11 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// deleted" for these: the other devices still show the message until the queue drains. The answer is the core's,
     /// asked again on every reload, so the line clears when the queue drains rather than on a timer.
     private var pendingDeletes: Set<String> = []
+
+    /// The queued messages the thread draws. A search shows results and nothing else: a message the outbox has not
+    /// delivered yet is not one of them, and drawn among the results it says the search found something it did not.
+    /// Android's search is its own list of results for the same reason.
+    private var drawnPending: [FfiOutboxItem] { query == nil ? pending : [] }
     /// Why messages are waiting, by client id: the reason in a person's words, from the core.
     private var waiting: [String: String] = [:]
     private var bottom = NSLayoutConstraint()
@@ -256,12 +261,14 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     @objc func reload() {
         guard let core = Core.shared.core else { return }
         if let q = query { messages = core.search(query: q, chatId: chatId, limit: 100).reversed() }
-        #if DEBUG
-        if let q = query { swipeTrace("SEARCH q=\(q) rows=\(messages.count)") }
-        #endif
         else { messages = core.cached(chatId: chatId, before: nil, limit: 100).reversed() }
         // Read before the table is reloaded: the row count and the scroll both depend on how many are still queued.
         pending = core.outbox(chatId: chatId)
+        #if DEBUG
+        // What the search returned and what was still queued when it did. A row on screen during a search is either a
+        // result or a message the outbox has not delivered yet, and a frame on its own cannot tell the two apart.
+        if let q = query { swipeTrace("SEARCH q=\(q) rows=\(messages.count) queued=\(drawnPending.count)") }
+        #endif
         waiting = Dictionary(uniqueKeysWithValues: (core.outboxWaiting(chatId: chatId) ?? []).map { ($0.clientId, $0.reason) })
         pendingDeletes = Set(core.pendingDeletes(chatId: chatId))
         #if DEBUG
@@ -270,7 +277,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         table.reloadData()
         // The last row is the newest queued message when there is one: a message still on its way is the one the person
         // just sent, and scrolling to the last delivered message would leave it below the fold.
-        let rows = messages.count + pending.count
+        let rows = messages.count + drawnPending.count
         if rows > 0 { table.scrollToRow(at: IndexPath(row: rows - 1, section: 0), at: .bottom, animated: false) }
         core.markRead(chatId: chatId)
         peerRead = core.peerRead(chatId: chatId)
@@ -329,10 +336,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         return stack
     }
 
-    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { messages.count + pending.count }
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { messages.count + drawnPending.count }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        if indexPath.row >= messages.count { return pendingCell(pending[indexPath.row - messages.count]) }
+        if indexPath.row >= messages.count { return pendingCell(drawnPending[indexPath.row - messages.count]) }
         let m = messages[indexPath.row]
         let cell = MessageCell()
         let p = Theme.palette
@@ -415,7 +422,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// it is deliberate enough that a waiting message is not lost to a stray tap.
     func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
         guard indexPath.row >= messages.count else { return nil }
-        let p = pending[indexPath.row - messages.count]
+        let p = drawnPending[indexPath.row - messages.count]
         let why = waiting[p.clientId]
         let state = PendingRow.state(failed: p.failed, waiting: why, online: Core.shared.core?.isOnline() == true, prep: p.prep)
         let discardable = PendingRow.canDiscard(failed: p.failed, waiting: why, prep: p.prep)
@@ -461,7 +468,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         if indexPath.row >= messages.count {
-            let p = pending[indexPath.row - messages.count]
+            let p = drawnPending[indexPath.row - messages.count]
             tableView.deselectRow(at: indexPath, animated: false)
             if PendingRow.isRetry(failed: p.failed, waiting: waiting[p.clientId]), Core.shared.core?.retrySend(clientId: p.clientId) == true { reload() }
             return

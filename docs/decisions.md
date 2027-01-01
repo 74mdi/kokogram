@@ -1745,3 +1745,21 @@ wrong test costs a run and a wrong theory.
 The scenes sign out themselves when they run cleanly (`signOutIfSignedIn`), so a green run keeps
 the shared state honest; a red one cannot. Read the first test that failed before the ones after
 it, and do not treat a later failure that is about the starting screen as a second finding.
+
+## A search shows results, and nothing that has not been sent yet
+
+SearchRowUITests found this: search a chat for a word and the row that does not hold the word is still on screen. The
+core's search was not the fault - `cache.rs` `search` runs `msg_fts MATCH` scoped to the chat with `m.deleted=0`, and
+`fts_query` quotes each word and prefixes the last, so a message without the word cannot match. The row came from the
+thread's other source of rows: `reload()` read `pending = core.outbox(chatId:)` and the table counted
+`messages.count + pending.count`, so a message the outbox had not delivered yet was drawn among the results whether or
+not it held the words.
+
+Decided: while a search is active the thread draws results only. Android's search is a list of results in its own sheet
+(`Sheets.kt` `SearchSheet` draws `m.searchMessages(q)` and nothing else), and a result list that also shows a message the
+search did not find says something untrue about the search. iOS keeps filtering the thread in place - the shape people
+already have - and `drawnPending` is the one place that decides what else is drawn.
+
+The frame and the trace now say which side a red is on: the scene writes `search-<stamp>.png` before its negative
+assertion, and `reload()` writes `SEARCH q=<words> rows=<n> queued=<m>` so a row on screen is either counted as a result
+or named as still queued.
