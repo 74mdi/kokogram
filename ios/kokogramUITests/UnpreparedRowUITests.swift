@@ -20,7 +20,9 @@ final class UnpreparedRowUITests: XCTestCase {
     /// A chat with someone who has no device, one message that will wait, then the launch under test with the fixture
     /// seeded into that chat in the state this run is about.
     private func chatWithTheSeededState(_ prep: String) throws -> (app: XCUIApplication, other: String, stamp: String) {
-        let stamp = String(Int(Date().timeIntervalSince1970)).suffix(7)
+        // A String, not the Substring `suffix` returns: it is handed back out of this helper and interpolated into frame
+        // names, and the compiler is the only thing that would notice the difference.
+        let stamp = String(String(Int(Date().timeIntervalSince1970)).suffix(7))
         let server = ProcessInfo.processInfo.environment["KOKOGRAM_SERVER"] ?? "http://127.0.0.1:18090"
         let other = "up\(stamp)"
         // Someone who has never opened Kokogram on a device: the queue cannot reach them, so the chat stays and nothing

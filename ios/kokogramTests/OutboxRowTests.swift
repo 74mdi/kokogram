@@ -58,10 +58,11 @@ final class OutboxRowTests: XCTestCase {
         XCTAssertEqual(PendingRow.state(failed: false, waiting: nil, prep: "unprepared"), "could not confirm it was prepared")
         XCTAssertTrue(PendingRow.canDiscard(failed: false, waiting: nil, prep: "unprepared"), "nothing will send it, so it has to be removable")
         XCTAssertFalse(PendingRow.isRetry(failed: false, waiting: nil), "there is nothing to retry: nothing was sent")
+        // A reason the core recorded outranks this file's record: a reason means the core knows who the row waits for, so
+        // the promise is one it can keep, and unprepared only speaks when there is nothing else to say.
         XCTAssertEqual(
             PendingRow.state(failed: false, waiting: "this will go when alice opens Kokogram on a device", prep: "unprepared"),
-            "could not confirm it was prepared",
-            "the promise a waiting row makes is the one thing this row must not say",
+            "waiting · this will go when alice opens Kokogram on a device",
         )
         XCTAssertEqual(PendingRow.unprepared, "could not confirm it was prepared", "the words the other two clients carry")
     }
