@@ -117,7 +117,9 @@ fun MessagePicture(picture: FfiPicture, author: String) {
 /** A round profile picture, with a quiet initial fallback so the profile row never collapses. */
 @Composable
 fun Avatar(m: Model, name: String, size: Dp = 20.dp) {
-    val bitmap = remember(name, m.state) { m.avatar(name)?.let(::decode) }
+    // Keyed on the avatar tick, not on the account state: a profile picture arrives as a message, and a screen that only
+    // looked at the state kept drawing the initial letter after the picture had arrived.
+    val bitmap = remember(name, m.avatarTick) { m.avatar(name)?.let(::decode) }
     if (bitmap != null) {
         Image(bitmap, null, Modifier.size(size).clip(CircleShape).semantics { contentDescription = "$name's picture" }, contentScale = ContentScale.Crop)
     } else {

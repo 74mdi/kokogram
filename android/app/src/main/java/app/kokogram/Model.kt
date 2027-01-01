@@ -75,6 +75,14 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
     private fun refreshPendingDeletes(id: Long) { pendingDeletes = core.pendingDeletes(id) }
     var notice by mutableStateOf<String?>(null)
     var typing by mutableStateOf<String?>(null)
+
+    /**
+     * Bumped whenever something that can carry a profile picture changes. `Avatar` decodes a picture once and remembers it,
+     * keyed on this rather than on the account state: an avatar arrives as a message, and the state does not change when one
+     * does - so a screen keyed on the state kept the initial letter while the bytes sat in the core. The frame in run
+     * 53103266872 is that bug: the picture was held and the circle still said "A".
+     */
+    var avatarTick by mutableStateOf(0)
     var theme by mutableStateOf(app.prefs.theme)
     var shape by mutableStateOf(app.prefs.shape)
     var accent by mutableStateOf(app.prefs.accent)
@@ -126,8 +134,8 @@ class Model(private val app: App, given: KokogramCore? = null) : ViewModel() {
                 is FfiEvent.Connected -> online = true
                 is FfiEvent.Disconnected -> online = false
                 is FfiEvent.SignedOut -> { store.clear(); loggedIn = false; state = null; phrase = null; phrasePending = false; error = event.reason }
-                is FfiEvent.StateChanged -> refresh()
-                is FfiEvent.MessagesChanged -> { unreadTick++; if (event.chatId == chatId) { typingJob?.cancel(); typing = null; reload() } }
+                is FfiEvent.StateChanged -> { avatarTick++; refresh() }
+                is FfiEvent.MessagesChanged -> { unreadTick++; avatarTick++; if (event.chatId == chatId) { typingJob?.cancel(); typing = null; reload() } }
                 // The tick is what the row's "waiting" reason is read through: `waiting()` reads it, so without this a
                 // reason that arrives after the row is drawn is never drawn. The emulator found it - the screen said
                 // "sending" for twenty seconds while the core had already decided there was nobody to send to.
