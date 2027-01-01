@@ -256,6 +256,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     @objc func reload() {
         guard let core = Core.shared.core else { return }
         if let q = query { messages = core.search(query: q, chatId: chatId, limit: 100).reversed() }
+        #if DEBUG
+        if let q = query { swipeTrace("SEARCH q=\(q) rows=\(messages.count)") }
+        #endif
         else { messages = core.cached(chatId: chatId, before: nil, limit: 100).reversed() }
         // Read before the table is reloaded: the row count and the scroll both depend on how many are still queued.
         pending = core.outbox(chatId: chatId)

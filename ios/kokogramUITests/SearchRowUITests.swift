@@ -64,9 +64,12 @@ final class SearchRowUITests: XCTestCase {
         }
         step("see only the matching message") {
             XCTAssertTrue(app.staticTexts[hit].waitForExistence(timeout: 30), "the matching message is not in the results")
+        }
+        // The frame before the negative assertion: a red says what was on screen, not only that something was.
+        try writeFrame("search-\(stamp)")
+        step("and not the other one") {
             XCTAssertFalse(app.staticTexts[miss].exists, "a message that does not hold the word is still in the results")
         }
-        try writeFrame("search-\(stamp)")
         signOutIfSignedIn(app)
     }
 }
