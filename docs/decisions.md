@@ -162,6 +162,10 @@ view's timer dies with its view, so the scene now fills the thread, scrolls the 
 while the five seconds run, and requires the delete to happen anyway; if that fails, the window moves
 to the model.
 
+That case was run: 53114210590 (iOS, 2608174) filled the thread with twelve messages, scrolled the
+held row out of sight for the five seconds and the delete still happened. So the window stays in the
+view, because the recycled-cell case was tested and passed, not because it was expected to.
+
 ## A tombstone is bare: a deleted reply does not keep its quote
 
 The iOS delete frame showed the tombstone still carrying the quote chip of the message it answered.
