@@ -1,0 +1,90 @@
+package app.kokogram
+
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import uniffi.kokogram_ffi.KokogramCore
+
+/**
+ * A message the server actually refused, on a real emulator.
+ *
+ * Every other scene here builds the state it photographs. This one does not: the other account signs in on a device, blocks
+ * this one, and the send comes back "forbidden" from the server. Nobody seeded a refusal and no switch threw one - blocking
+ * someone is something a person does, and the composer stays open afterwards, which is the path this frame is of.
+ *
+ * The words on the screen are the core's mapping of the server's code, not the app's own string, and the assertion is on the
+ * whole sentence rather than on "not sent": the row says "not sent" for every refusal, so a run that checked only that would
+ * pass whatever the reason had been.
+ */
+@RunWith(AndroidJUnit4::class)
+class RefusedRowTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    @Test
+    fun aRefusedSendShowsTheCoresSentenceAndTheRowSaysItWasNotSent() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as App
+        val server = InstrumentationRegistry.getArguments().getString("serverUrl") ?: "http://10.0.2.2:18090"
+        val stamp = System.currentTimeMillis().toString().takeLast(7)
+        val me = "rf$stamp"
+        val other = "rb$stamp"
+        val model = Model(app)
+        rule.setContent { KokogramApp(model) }
+
+        rule.waitForText("kokogram", 20_000)
+        rule.onNodeWithContentDescription("server").performTextReplacement(server)
+        rule.onNodeWithContentDescription("username").performTextReplacement(me)
+        rule.onNodeWithContentDescription("password").performTextReplacement("password123")
+        rule.onNodeWithText("register").performClick()
+        rule.waitForText("save your recovery phrase")
+        rule.onNodeWithContentDescription("I saved my recovery phrase").performClick()
+        rule.onNodeWithText("continue").performClick()
+        rule.waitForText("notes to self")
+
+        // The other account on a device of its own, so the queue has somewhere to send this message and the server is the
+        // thing that refuses it. A peer with no device would be held by the queue and the server would never be asked.
+        registerOnly(server, other)
+        val alice = KokogramCore.open(null, false)
+        runBlocking { alice.signIn(server, other, "password123", false, "second") }
+        runBlocking { alice.`block`(me) }
+
+        model.startChat(other)
+        rule.waitUntil(20_000) { model.chatId != null }
+        rule.waitUntil(20_000) { rule.onAllNodesWithText(other).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodesWithText(other)[0].performClick()
+        rule.waitUntil(20_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+
+        val text = "refused on purpose $stamp"
+        rule.onNode(hasSetTextAction()).performTextInput(text)
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("send").performClick()
+
+        // The core's sentence, whole. It is the same string iOS now shows: the mapping from the server's "forbidden" lives in
+        // the core, so a client that worded its own refusal would be caught here.
+        rule.waitForText("you cannot send to this chat", 90_000)
+        rule.shot("refused-server-$stamp", "kokogram-shot-refused")
+
+        // And the row underneath, which can only say that it was not sent. The notice is dismissed first so the picture is of
+        // the row rather than of the notice over it.
+        rule.onNodeWithText("you cannot send to this chat").performClick()
+        rule.waitForText("not sent", 30_000)
+        assertTrue(
+            "the refused row has to be a failure, not a wait",
+            rule.onAllNodesWithText("waiting").fetchSemanticsNodes().isEmpty(),
+        )
+        rule.shot("refused-row-$stamp", "kokogram-shot-refused-row")
+        alice.close()
+    }
+}

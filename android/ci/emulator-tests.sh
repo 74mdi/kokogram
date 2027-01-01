@@ -169,6 +169,10 @@ rebuild_tagged_shot kokogram-shot-waiting waiting-row
 rebuild_tagged_shot kokogram-shot-done waiting-done
 rebuild_tagged_shot kokogram-shot-unprepared unprepared-row-shown
 rebuild_tagged_shot kokogram-shot-unprepared-done unprepared-row-discarded
+# The refusal scene's two pictures: the core's sentence for a send the server refused, and the row afterwards. Both come
+# out of the run the same way, and either one missing fails this script by name below.
+rebuild_tagged_shot kokogram-shot-refused refused-server
+rebuild_tagged_shot kokogram-shot-refused-row refused-row
 
 # The same card with the server gone: the switches must not be drawn as the account's, and the card must say it could
 # not ask. The online half above left a session on the device; this half runs in its own process, with the host's
