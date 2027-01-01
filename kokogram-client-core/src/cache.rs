@@ -796,6 +796,53 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// The downgrade path: a file this build wrote, read by a client that predates the preparation column.
+    ///
+    /// A schema change that only new clients understand is a downgrade path, and people have one: a phone that has not
+    /// updated, or a build someone rolls back to. The statements below are the previous release's, quoted from
+    /// `v0.12.61:kokogram-client-core/src/cache.rs` - the insert that names its columns and the select the screen reads - and
+    /// the answer this test exists to keep is "the old client ignores the column and draws as before", not "it fails".
+    #[test]
+    fn a_file_written_now_is_read_by_a_client_that_never_heard_of_the_preparation_state() {
+        let dir = std::env::temp_dir().join(format!("koko-down-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cache.db");
+        let path = path.to_str().unwrap();
+        let _ = std::fs::remove_file(path);
+        {
+            // This build writes a row and marks it unprepared.
+            let c = Cache::open_with_key(path, [11u8; 32]).unwrap();
+            assert!(c.outbox_add(&queued("now", "written by this build")));
+            c.outbox_trying("now");
+            assert_eq!(c.outbox(None)[0].prep, "unprepared");
+        }
+        // Now the old client: its own statements, against the same file, with no knowledge of `prep`.
+        let db = rusqlite::Connection::open(path).unwrap();
+        let mut select = db
+            .prepare("SELECT client_id,chat_id,content,reply_to,failed FROM outbox WHERE kind='msg' AND (?1 IS NULL OR chat_id=?1) ORDER BY created, rowid")
+            .expect("the previous release's select must still run against a file this build wrote");
+        let rows: Vec<(String, i64, String, Option<i64>, i64)> = select
+            .query_map([Option::<i64>::None], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+            .unwrap()
+            .map(|it| it.unwrap())
+            .collect();
+        assert_eq!(rows.len(), 1, "the old client still sees the queued row");
+        assert_eq!(rows[0].0, "now");
+        drop(select);
+        // And an old client's insert lands: the column it has never heard of takes its default rather than failing.
+        db.execute(
+            "INSERT OR IGNORE INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created) VALUES(?1,?2,?3,?4,?5,?6,NULL,strftime('%s','now'))",
+            rusqlite::params!["old", 1i64, "msg", "written by an older build", Option::<i64>::None, "p"],
+        )
+        .expect("the previous release's insert must still work");
+        drop(db);
+        // And this build reads that row back as unknown, which draws exactly as the old client drew it.
+        let again = Cache::open_with_key(path, [11u8; 32]).unwrap();
+        let old = again.outbox(None).into_iter().find(|o| o.client_id == "old").expect("the old client's row is here");
+        assert_eq!(old.prep, "unknown", "a row from an older client is not given a state it never had");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_queued_message_is_not_readable_in_the_database_file() {
         let dir = std::env::temp_dir().join(format!("koko-seal-{}", std::process::id()));
