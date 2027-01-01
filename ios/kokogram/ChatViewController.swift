@@ -100,6 +100,14 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         case let .outboxChanged(id) where id == chatId: reload()
         case let .receipt(id) where id == chatId: reload()
         case let .typing(id, name) where id == chatId: showTyping(name)
+        case let .sendFailed(clientId, chat, message) where chat == chatId:
+            // The core's own sentence for a refusal, in the app's own words: the row can only say "not sent, tap to try
+            // again", which is the same for every refusal, so without this a person is told that something failed and never
+            // what. Android shows the same sentence; until now iOS dropped it on the floor.
+            #if DEBUG
+            swipeTrace("REFUSED client=\(clientId) sentence=\(message)")
+            #endif
+            showRefusal(message)
         default: break
         }
     }
@@ -406,6 +414,17 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             done(ok)
         }
         return UISwipeActionsConfiguration(actions: [discard])
+    }
+
+    /// What the core said about a refused message, shown once and dismissed by the person.
+    private func showRefusal(_ message: String) {
+        let host = navigationController ?? self
+        // One at a time: a second refusal while the first is on screen is the same news, and UIKit drops a presentation made
+        // from a controller that is not in the window.
+        guard host.presentedViewController == nil else { return }
+        let a = UIAlertController(title: "not sent", message: message, preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "ok", style: .default))
+        host.present(a, animated: Theme.shouldAnimate)
     }
 
     #if DEBUG

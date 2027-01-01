@@ -70,7 +70,7 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           mkdir -p renders
-          find "$HOME/Library/Developer/CoreSimulator/Devices" \( -name 'waiting-*.png' -o -name 'queue-notice-*.png' -o -name 'first-run-*.png' -o -name 'unprepared-*.png' -o -name 'unknown-*.png' -o -name 'queue-check*.txt' -o -name 'seed.txt' -o -name 'swipe.txt' \) -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
+          find "$HOME/Library/Developer/CoreSimulator/Devices" \( -name 'waiting-*.png' -o -name 'queue-notice-*.png' -o -name 'first-run-*.png' -o -name 'unprepared-*.png' -o -name 'unknown-*.png' -o -name 'refused-*.png' -o -name 'queue-check*.txt' -o -name 'seed.txt' -o -name 'swipe.txt' \) -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
           ls -l renders || true
           # What the app decided, in its own words, beside what the screen showed. A simulator app's stdout never reaches
           # this log, so the line is written to a file and read here.
@@ -141,6 +141,25 @@ jobs:
           fi
           if ! grep -q 'discard=no' renders/swipe.txt 2>/dev/null; then
             echo "no swipe was recorded as refused, so the unknown frame proves nothing about the gesture"
+            exit 1
+          fi
+          # The refusal scene is the one frame whose state nobody built: the other account blocks this one and the server
+          # answers "forbidden". Two things have to be in the run for the frames to mean anything - both pictures by name,
+          # and the app's record of the sentence it received, which is the core's mapping of the server's code and not a
+          # string the test wrote. Without that line the frame shows an alert a fixture could have put there.
+          for f in refused-server refused-row; do
+            if ! ls renders/$f-*.png >/dev/null 2>&1; then
+              echo "no $f frame was written; the refusal scene has no picture of that state in this run"
+              exit 1
+            fi
+          done
+          if ! grep -q '^REFUSED client=' renders/swipe.txt 2>/dev/null; then
+            echo "no refusal was recorded, so the alert in the frame was not shown for a refusal this run received"
+            exit 1
+          fi
+          if ! grep -q 'sentence=you cannot send to this chat' renders/swipe.txt 2>/dev/null; then
+            echo "the recorded refusal does not carry the core's sentence for a blocked send, so the frame is not the server's words:"
+            grep -h '^REFUSED ' renders/swipe.txt 2>/dev/null || echo "no REFUSED line at all"
             exit 1
           fi
           exit "$status"
