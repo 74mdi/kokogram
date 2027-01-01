@@ -7,7 +7,11 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { initCrypto } from './e2e';
 import { openStore, type OutRow, type Store } from './idb';
 import { sealingKey } from './keystore';
+import { openPayload } from './wasm/kokogram_crypto';
 import { openRow, plainRow, queueIsSealed, queueKey, resealQueue, sealRow } from './queue';
+
+/** The crate's opener, which the previous build called the same way. */
+const openPayloadText = (k: Uint8Array, stored: string): string => openPayload(k, stored);
 
 const WORDS = 'meet me at the harbour at seven';
 let db: Store;
@@ -23,6 +27,35 @@ beforeEach(async () => {
   db = openStore('queue-seal-' + Math.random());
   await db.wipe();
   key = queueKey(await sealingKey(db));
+});
+
+/**
+ * The previous build's reader, quoted from v0.12.61:src/lib/queue.ts. It knows nothing about `prep`, `waiting` or `failed`
+ * and it is what a browser that has not reloaded since the update is still running.
+ */
+const openRowAsThePreviousBuildDid = (k: Uint8Array, r: OutRow): OutRow => {
+  const open = (stored: string): string => (stored === '' ? '' : openPayloadText(k, stored));
+  return { ...r, content: open(r.content), payload: open(r.payload) };
+};
+
+describe('a store this build wrote, read by the build before it', () => {
+  it('gives the previous reader the words, and the fields it never heard of do not trouble it', async () => {
+    const written = sealRow(key, {
+      ...row('d', WORDS, JSON.stringify({ kind: 'msg', id: 'd', text: WORDS })),
+      prep: 'unprepared',
+      waiting: 'this will go when alice opens Kokogram on a device',
+      failed: false,
+    });
+    await db.outboxPut(written);
+    const stored = (await db.outboxAll()).find((r) => r.client_id === 'd')!;
+    // The old reader: it spreads the row, so the three fields it does not know about travel through untouched and the
+    // words come back exactly as they were written.
+    const old = openRowAsThePreviousBuildDid(key, stored);
+    expect(old.content).toBe(WORDS);
+    expect(old.payload).toBe(JSON.stringify({ kind: 'msg', id: 'd', text: WORDS }));
+    // And the store is still sealed by the old build's own test, which is the answer that matters: nothing in the clear.
+    expect(plainRow(stored)).toBe(false);
+  });
 });
 
 describe('the sealed queue', () => {

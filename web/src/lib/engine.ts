@@ -506,7 +506,9 @@ export class Engine {
    */
   private async markWaiting(clientId: string, reason: string): Promise<void> {
     const stored = (await this.db.outboxAll()).find((row) => row.client_id === clientId);
-    if (!stored) return;
+    // The same reason twice is the same row: a waiting message is retried on every pass, and rewriting it each time would
+    // touch a record that has not changed.
+    if (!stored || stored.waiting === reason) return;
     await this.db.outboxPut({ ...stored, waiting: reason });
     this.emit({ t: 'outbox', chat: stored.chat_id });
   }
