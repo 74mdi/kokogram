@@ -78,10 +78,10 @@ final class ChatDetailsViewController: UITableViewController {
             if numbers.isEmpty { cell.textLabel?.text = "no devices known yet"; cell.textLabel?.textColor = p.ink2; break }
             let n = numbers[ip.row]
             cell.textLabel?.text = "device \(n.device)"
-            var groups: [String] = []
-            var rest = Substring(n.number)
-            while !rest.isEmpty { groups.append(String(rest.prefix(5))); rest = rest.dropFirst(5) }
-            cell.detailTextLabel?.text = groups.joined(separator: " ")
+            // The core's number is grouped in fives already; grouping it again cut the groups in half (the desktop has
+            // the same comment beside the same line). Found by the safety scene: the screen and the other core held the
+            // same digits and the screen drew them wrong.
+            cell.detailTextLabel?.text = n.number
             cell.detailTextLabel?.font = UIFont(name: "Menlo-Regular", size: 15)
             cell.selectionStyle = .none
         case 1:
