@@ -268,6 +268,14 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         refreshBlock()
     }
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        // Back from the details screen: a block made there changes what the composer offers here, and nothing else tells
+        // this view about it. Found by the block scene - the composer stayed open to a blocked person until the next
+        // message arrived and reloaded the row.
+        refreshBlock()
+    }
+
     /// A blocked person cannot reach you, so the composer says why instead of taking words that go nowhere.
     /// Unblocking lives on the details screen, where the switch is.
     private func refreshBlock() {
