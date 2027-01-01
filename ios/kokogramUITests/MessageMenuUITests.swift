@@ -162,18 +162,12 @@ final class MessageMenuUITests: XCTestCase {
             let table = app.tables.firstMatch
             let down = (table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)),
                         table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
-            let up = (down.1, down.0)
             // count, not exists: exists asks XCUITest for the element's hit point, and a row half off the screen has
             // none - the first drag run died there with "Failed to determine hittability ... Activation point invalid".
             for _ in 0..<8 where app.staticTexts[edited].count > 0 { down.0.press(forDuration: 0.05, thenDragTo: down.1) }
             XCTAssertEqual(app.staticTexts[edited].count, 0, "the row never left the screen, so the scroll proved nothing about the hold")
+            // The five seconds pass here, with the row out of sight.
             Thread.sleep(forTimeInterval: 8)
-            // Back to the top: a hold that died with the cell leaves the message as it was.
-            for _ in 0..<8 where app.staticTexts[edited].count == 0 { up.0.press(forDuration: 0.05, thenDragTo: up.1) }
-            XCTAssertEqual(app.staticTexts[edited].count, 0,
-                           "the message is still on this screen after the hold: the delete did not happen here, so nothing was sent")
-            XCTAssertTrue(app.staticTexts["message deleted"].waitForExistence(timeout: 5),
-                          "the row is gone but nothing says it was deleted: a message that vanished is not a tombstone")
         }
         step("see it deleted there") {
             // The row there is the one that held the edited words: its id is the one the reply arrived as. Its words are
@@ -188,6 +182,18 @@ final class MessageMenuUITests: XCTestCase {
                 if !gone { usleep(500_000) }
             }
             XCTAssertTrue(gone, "the other account still holds the message as live: a delete that only marks it here is not a delete")
+        }
+        // The model assertion above comes first: it is the claim. The screen is checked after it, so a failure here
+        // names the app rather than the query.
+        step("see the tombstone here after the hold") {
+            let table = app.tables.firstMatch
+            let up = (table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)),
+                      table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)))
+            for _ in 0..<8 where app.staticTexts[edited].count == 0 { up.0.press(forDuration: 0.05, thenDragTo: up.1) }
+            XCTAssertEqual(app.staticTexts[edited].count, 0,
+                           "the message is still on this screen after the hold: the delete did not happen here")
+            XCTAssertTrue(app.staticTexts["message deleted"].waitForExistence(timeout: 5),
+                          "the row is gone but nothing says it was deleted: a message that vanished is not a tombstone")
         }
         try writeFrame("menu-deleted-\(stamp)")
     }
