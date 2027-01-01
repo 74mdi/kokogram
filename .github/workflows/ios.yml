@@ -52,8 +52,9 @@ jobs:
       - name: a server the scene can register against
         run: |
           # The scene registers a second account over HTTP - one with no device, which is the state under test - and the
-          # simulator reaches the host on 127.0.0.1 directly.
-          KOKOGRAM_REG_BURST=20 KOKOGRAM_BIND=127.0.0.1:18090 KOKOGRAM_DB="$RUNNER_TEMP/ui.db" bun server/src/main.ts > "$RUNNER_TEMP/ui-server.log" 2>&1 &
+          # simulator reaches the host on 127.0.0.1 directly. The burst is 40: twelve scenes now each register accounts, and
+          # 20 ran out - WaitingRowUITests got a 429 from registerOnly at the end of run 53164603426.
+          KOKOGRAM_REG_BURST=40 KOKOGRAM_BIND=127.0.0.1:18090 KOKOGRAM_DB="$RUNNER_TEMP/ui.db" bun server/src/main.ts > "$RUNNER_TEMP/ui-server.log" 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:18090/healthz >/dev/null && break; sleep 1; done
           curl -sf http://127.0.0.1:18090/healthz >/dev/null || { echo "the server never came up: nothing in this run proves anything"; tail -5 "$RUNNER_TEMP/ui-server.log"; exit 1; }
       # Build first, on its own, so the fixture grep below runs on every run whatever the simulator does with the tests.

@@ -66,6 +66,9 @@ final class MessageMenuUITests: XCTestCase {
             let field = app.textFields.firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 20), "the composer was not there to type in")
             field.tap()
+            // A tap that did not take focus makes typeText fail with "Neither element nor any descendant has keyboard
+            // focus" - one run died there. The keyboard being up is what says the field has the focus; ask again if not.
+            if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { field.tap() }
             field.typeText("\(original)\n")
             XCTAssertTrue(app.staticTexts[original].waitForExistence(timeout: 30), "the message never appeared")
         }
