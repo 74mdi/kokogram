@@ -44,7 +44,10 @@ fun ComposeTestRule.shot(name: String, tag: String) {
     try {
         val roots = onAllNodes(isRoot()).fetchSemanticsNodes()
         check(roots.isNotEmpty()) { "no compose root was found to capture" }
-        val image = onAllNodes(isRoot())[roots.size - 1].captureToImage().asAndroidBitmap()
+        // The outermost root, not the last one: the chat's notice line - the sentence the server refused with - is drawn
+        // above the pane the previous choice captured, so the refusal frame showed the row and not the reason. A frame that
+        // is meant to carry the server's words has to include the place they are drawn.
+        val image = onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap()
         val dir = InstrumentationRegistry.getInstrumentation().targetContext.filesDir
         val out = File(dir, "$name.png")
         out.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }

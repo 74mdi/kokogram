@@ -96,14 +96,13 @@ rebuild_scene_frames() {
   rebuild_tagged_shot kokogram-shot-done waiting-done
   rebuild_tagged_shot kokogram-shot-unprepared unprepared-row-shown
   rebuild_tagged_shot kokogram-shot-unprepared-done unprepared-row-discarded
-  # The refusal scene: the sentence the server refused with, and the row afterwards.
-  rebuild_tagged_shot kokogram-shot-refused refused-server
-  rebuild_tagged_shot kokogram-shot-refused-row refused-row
+  # The refusal scene: one picture, because the sentence and the row are one state.
+  rebuild_tagged_shot kokogram-shot-refused refused-send
 }
 
 # A failing run's pictures are copied under a name that says so, so nothing from a red run can be read as a green one's.
 copy_frames_as_failed() {
-  for f in waiting-row waiting-done unprepared-row-shown unprepared-row-discarded refused-server refused-row; do
+  for f in waiting-row waiting-done unprepared-row-shown unprepared-row-discarded refused-send; do
     if [ -s "$SHOTS/$f.png" ]; then
       cp "$SHOTS/$f.png" "$SHOTS/$f-failed.png"
       echo "frame $f-failed.png taken (the same bytes, under a name that says this run failed)" | tee -a "$SHOTS/frames.txt"

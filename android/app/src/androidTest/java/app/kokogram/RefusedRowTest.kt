@@ -87,11 +87,6 @@ class RefusedRowTest {
         // through because it is written for a person; a database string on the same path would not be (see `prep_sentence`).
         // Asserting "not sent" alone would pass whatever the reason had been.
         rule.waitForText("you cannot message this person", 90_000)
-        rule.shot("refused-server-$stamp", "kokogram-shot-refused")
-
-        // And the row underneath, which can only say that it was not sent. The notice is dismissed first so the picture is of
-        // the row rather than of the notice over it.
-        rule.onNodeWithText("you cannot message this person").performClick()
         // The whole sentence, not "not sent": `waitForText` matches a node's text exactly, and the row reads the full line. A
         // wait on the short form passed its own check and failed here, which is the same shape as a prefix assertion.
         rule.waitForText("not sent, tap to try again", 30_000)
@@ -99,7 +94,11 @@ class RefusedRowTest {
             "the refused row has to be a failure, not a wait",
             rule.onAllNodesWithText("waiting").fetchSemanticsNodes().isEmpty(),
         )
-        rule.shot("refused-row-$stamp", "kokogram-shot-refused-row")
+        // One frame, because there is one state: the sentence and the row are on the same screen, and two pictures of it
+        // arrived as the same bytes - a second frame that shows no change cannot show that anything happened. The picture is
+        // taken with both facts asserted above, and after the screen has settled, so the notice is painted when it is read.
+        rule.waitForIdle()
+        rule.shot("refused-send-$stamp", "kokogram-shot-refused")
         alice.close()
     }
 }

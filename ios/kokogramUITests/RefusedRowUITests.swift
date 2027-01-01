@@ -69,7 +69,9 @@ final class RefusedRowUITests: XCTestCase {
         // The queue-seal notice can be in front of the chat at this point; it is answered so the alert read below is the
         // one the refusal put there.
         let early = notice(app, timeout: 3)
-        if early.exists { early.buttons["later"].tap() }
+        // The refusal alert can be the one on screen by now, and it has no "later": tapping a button that is not there fails
+        // the test with a message about the tap rather than about the scene.
+        if early.exists && early.buttons["later"].exists { early.buttons["later"].tap() }
 
         let refusal = app.alerts.firstMatch
         step("see the refusal") {
