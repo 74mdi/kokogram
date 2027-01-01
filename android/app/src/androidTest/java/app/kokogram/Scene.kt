@@ -95,16 +95,17 @@ private fun publishToPictures(fileName: String, png: ByteArray) {
         }
         val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
         if (uri == null) {
-            println("KOKOGRAM-SHOT $fileName could not be published to Pictures; the logcat copy is the only one")
+            android.util.Log.e("kokogram-shot-publish", "$fileName: the collection refused an insert; the logcat copy is the only one")
             return
         }
         ctx.contentResolver.openOutputStream(uri)?.use { it.write(png) }
         val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
         ctx.contentResolver.update(uri, done, null, null)
+        android.util.Log.i("kokogram-shot-publish", "$fileName: published as $uri")
     } catch (e: Throwable) {
         // Not fatal: the logcat copy still exists, and the workflow falls back to it. But it says so, because a silent
         // failure here would look exactly like a frame that was never taken.
-        println("KOKOGRAM-SHOT $fileName could not be published to Pictures: $e")
+        android.util.Log.e("kokogram-shot-publish", "$fileName: could not be published to Pictures: $e")
     }
 }
 

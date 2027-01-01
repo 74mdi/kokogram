@@ -221,6 +221,12 @@ pull_text pin-sheet-error.txt
 pull_text session-check.txt
 # The pin picture is rebuilt from logcat when the pull finds nothing, which is the normal case under the orchestrator.
 if [ ! -s "$SHOTS/pin-sheet.png" ]; then rebuild_pin_shot; fi
+# What the publish path did, in its own words, before anything is pulled: an insert the collection refused and an empty
+# directory look identical from the pull's side, and the difference is the whole question.
+adb logcat -d -s kokogram-shot-publish:I 2>/dev/null | tail -20 | tee -a "$SHOTS/frames.txt" || true
+echo "--- what is in $SHOTS_DIR on the device:" | tee -a "$SHOTS/frames.txt"
+adb shell ls -l "$SHOTS_DIR" 2>&1 | tail -20 | tee -a "$SHOTS/frames.txt" || true
+
 # The waiting row's picture comes out of its own tag whether or not the pull found anything, because under the
 # orchestrator the file is always gone by now.
 rebuild_scene_frames
