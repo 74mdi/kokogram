@@ -151,19 +151,23 @@ final class MessageMenuUITests: XCTestCase {
                           "the filler never reached this screen, so the thread is too short to scroll")
         }
         step("delete the edited message, its row scrolled out of sight during the hold") {
+            // Back to the top of the thread, where the edited row is once the filler is below it. count and a
+            // coordinate drag, never exists or isHittable on a row that is moving: either asks XCUITest for the
+            // element's hit point, and a half-visible row has none ("Failed to determine hittability").
+            let table = app.tables.firstMatch
+            let up = (table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)),
+                      table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)))
+            let top = app.staticTexts.matching(NSPredicate(format: "label == %@", original))
+            for _ in 0..<10 where top.count == 0 { up.0.press(forDuration: 0.05, thenDragTo: up.1) }
+            XCTAssertGreaterThan(top.count, 0, "the thread never scrolled back to its first message")
             let row = app.staticTexts[edited].firstMatch
-            for _ in 0..<12 where !(row.exists && row.isHittable) { app.tables.firstMatch.swipeDown() }
             XCTAssertTrue(row.waitForExistence(timeout: 10), "the edited message was not on the screen to delete")
             row.tap()
             menuItem(app, "delete").tap()
             // Out of sight while the hold runs. A drag by coordinates, not swipeUp(): the swipe did not move this table
             // on one run (four of them, and the row was still on screen), and a gesture that may do nothing cannot be
             // the thing that puts the row out of sight.
-            let table = app.tables.firstMatch
-            let down = (table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)),
-                        table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
-            // count, not exists: exists asks XCUITest for the element's hit point, and a row half off the screen has
-            // none - the first drag run died there with "Failed to determine hittability ... Activation point invalid".
+            let down = (up.1, up.0)
             let here = app.staticTexts.matching(NSPredicate(format: "label == %@", edited))
             for _ in 0..<8 where here.count > 0 { down.0.press(forDuration: 0.05, thenDragTo: down.1) }
             XCTAssertEqual(here.count, 0, "the row never left the screen, so the scroll proved nothing about the hold")
