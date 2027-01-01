@@ -3,16 +3,19 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2027-01-01 (0.12.62 published: a queued message carries whether this device recorded a preparation for it, so a
-row whose own write was refused no longer sits at "sending" for ever - it says "could not confirm it was prepared" and offers a
-discard, in the same words and the same order on all three clients. The web's queue holds a message to someone who has not
-opened the app instead of failing and deleting it, and keeps a message the server refuses instead of deleting it and showing a
-banner. The sentences are pinned by equality on every client after iOS and Android were found a comma apart. Proof: iOS run
-53068113657 with the four preparation frames and the swipe record behind the ones a still image cannot prove; Android run
-53069793607 with the row and the row gone, the state written into the app's own database with the emulator's network taken away
-to hold it; the web scene run here with five frames. The unknown state is photographed on iOS only, because on Android and the
-web such a row is sent within the same tick or reads "waiting for the connection", and that reasoning is in the notes. Still not
-claimed: any physical device. Every frame in this file is a simulator or an emulator.)
+Last updated: 2027-01-01 (0.12.63 published: a refused message says why, in the same words on every client. iOS never
+handled the core's refusal at all, so a person was told the message was not sent and nothing else; Android has shown the
+sentence since it was written, and both do now. The sentence for a blocked send is the server's own, "you cannot message this
+person", because the block is met while the queue fetches the peer's devices - and that path used to pass whatever the server
+said straight to a screen, so the core now passes only the sentences written for a person and turns the rest into "the server
+would not take this message", leaving the server's text in the flush log. Three writes that fired on every pass for a row that
+had not changed are guarded, and both schema paths have a test that runs the previous release's own statements against a file
+this build wrote. Proof: iOS run 53081023428 with the alert carrying the sentence and the row after it, and the app's own
+record of the refusal behind it; Android run 53081025573 with the row frame and the sentence asserted from the screen. Two
+limitations are written down in the notes: no Android frame in this project can show a notice, because the notice line is drawn
+outside every root the capture reaches, and the Android frame transport reads pictures out of a logcat ring buffer that lost two
+chunks in that run and failed the run by name. Still not claimed: any physical device. Every frame is a simulator or an
+emulator.)
 putting a TypeError where the password goes. 0.12.57 carried the browser's sealed queue and the queue-seal line. Still not
 claimed: iOS, whose seeded run is not green.)
 what an earlier build left in the clear at open, and says the queue-seal line once per account in the same words as the

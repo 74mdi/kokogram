@@ -1,3 +1,46 @@
+Kokogram 0.12.63 makes a refusal say what happened, and stops three writes that fired when nothing had changed.
+
+What is new:
+
+- A refused message now says why, in the same words on every client. iOS never handled the core's refusal at all: the row
+  said "not sent, tap to try again", which is the same sentence for every refusal, and nothing anywhere said more. Android
+  has shown the core's sentence since it was written. Both do now, and a scene on each client makes a real server refusal -
+  the other account signs in on a device of its own and blocks this one - rather than seeding one.
+- The sentence for a blocked send is the server's own, "you cannot message this person", because the block is met while the
+  queue is fetching the peer's devices, before an envelope is sent. That path used to pass whatever the server said straight
+  to a screen, so a database string or a bare "internal error" could have been the whole of what somebody read. The core now
+  passes the two server sentences that are written for a person and turns everything else into "the server would not take
+  this message", and the server's own text stays in the flush log where it already was.
+- Three writes fired on every pass for a row that had not changed: `markTrying` and `markWaiting` in the web's queue, and
+  `outbox_wait` in the core. Each writes only when something changed now, and each has a test that reads the change rather
+  than the clock. It is the third appearance of the same fault, so it is written here as a pattern: every write in a flush
+  loop is guarded on whether anything changed.
+- A column only a new client understands is a downgrade path, so both sides have a test that runs the previous release's own
+  statements against a file this build wrote. The core's quotes the previous release's insert and reads the row back as
+  unknown; the web's quotes `v0.12.61:src/lib/queue.ts` the same way.
+
+What was and was not run:
+
+- Android: the refusal scene ran on an emulator and passed in run 53081025573. `refused-send.png` shows the message with
+  "not sent, tap to try again" under it. The sentence itself was asserted from the screen and is not in the picture: the
+  notice line is drawn outside every root this project's capture can reach, so no Android UI frame here can show a notice.
+  That is a limitation of the frames, not of the app, and it is written down because every future scene that wants to prove
+  what a notice says will meet it.
+- iOS: the refusal scene ran on a simulator and passed in run 53081023428. `refused-server-8774136.png` is the chat with the
+  refused message, the row saying "not sent, tap to try again", and the alert the app shows for a refusal: "not sent", "you
+  cannot message this person", "ok". `refused-row-8774136.png` is the same chat after the alert is dismissed, with the row
+  still saying it was not sent. The app records the refusal it received and the run is red without that line, which reads
+  "REFUSED client=18f6878ce232fb58-0 sentence=you cannot message this person" - the sentence in the frame is the core's, not
+  a string the test wrote.
+- Web: the downgrade test and the queue guard run in the CI web job (27 files, 119 tests) with the browser suites.
+- Not run: any physical iPhone, iPad or phone. Every frame here is from a simulator or an emulator.
+
+Two notes for whoever reads the diff. A name or avatar row to someone who has not opened Kokogram on a device now waits with
+a reason instead of failing and being deleted, and it is invisible to the screen because the pending list returns only
+messages: a behaviour change nobody chose, recorded here rather than discovered later. And the Android frame transport reads
+pictures out of logcat, a ring buffer that can lose chunks under load; it lost two in run 53081025573 and the frame gate
+failed the run by name, which is the only reason it did not pass quietly.
+
 Kokogram 0.12.62 says what a queued message actually is, on every client, and stops two of them guessing.
 
 What is new:
