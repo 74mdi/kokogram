@@ -43,15 +43,15 @@ class WaitingRowTest {
         val model = Model(app)
         rule.setContent { KokogramApp(model) }
 
-        waitForText("kokogram", 20_000)
+        rule.waitForText("kokogram", 20_000)
         rule.onNodeWithContentDescription("server").performTextReplacement(server)
         rule.onNodeWithContentDescription("username").performTextReplacement(me)
         rule.onNodeWithContentDescription("password").performTextReplacement("password123")
         rule.onNodeWithText("register").performClick()
-        waitForText("save your recovery phrase")
+        rule.waitForText("save your recovery phrase")
         rule.onNodeWithContentDescription("I saved my recovery phrase").performClick()
         rule.onNodeWithText("continue").performClick()
-        waitForText("notes to self")
+        rule.waitForText("notes to self")
 
         // The other person exists and has never signed in on a device, so there is nothing to encrypt to yet.
         registerOnly(server, other)
@@ -75,13 +75,13 @@ class WaitingRowTest {
         // network, and its failure could not say which of the two it was. This waits for the core to mark the message
         // waiting - and if it never does, that is the finding, not a slow emulator.
         rule.waitUntil(120_000) { model.waiting(model.chatId ?: 0L).isNotEmpty() }
-        waitForText("waiting", 20_000)
-        waitForText("this will go when $other opens Kokogram on a device", 20_000)
+        rule.waitForText("waiting", 20_000)
+        rule.waitForText("this will go when $other opens Kokogram on a device", 20_000)
         assertTrue(
             "a waiting message is not a failure and must not be drawn as one",
             rule.onAllNodesWithText("not sent", substring = true).fetchSemanticsNodes().isEmpty(),
         )
-        shot("waiting-row-$stamp", "kokogram-shot-waiting")
+        rule.shot("waiting-row-$stamp", "kokogram-shot-waiting")
 
         // The other person opens Kokogram on a device. Nobody presses anything on this phone from here on.
         val alice = KokogramCore.open(null, false)
@@ -99,7 +99,7 @@ class WaitingRowTest {
             rule.onAllNodesWithText("waiting").fetchSemanticsNodes().isEmpty(),
         )
         // The second frame, on its own logcat tag: one stream per picture, so the two do not collide in the reassembler.
-        shot("waiting-done-$stamp", "kokogram-shot-done")
+        rule.shot("waiting-done-$stamp", "kokogram-shot-done")
         alice.close()
     }
 
