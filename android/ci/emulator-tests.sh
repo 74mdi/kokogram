@@ -113,6 +113,14 @@ copy_frames_as_failed() {
 # The waiting row's two pictures, each on its own logcat tag so their chunks do not collide in the same stream.
 rebuild_tagged_shot() {
   local tag=$1 name=$2
+  # The file first: a picture pulled whole cannot be a picture that was cut off. The logcat path stays as the fallback for
+  # the case the platform refuses the collection, and it is the fallback that carries the chunk count.
+  if adb pull "$SHOTS_DIR/$name-$RUNID.png" "$SHOTS/$name.png" >/dev/null 2>&1 \
+     && [ "$(head -c 8 "$SHOTS/$name.png" | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a" ]; then
+    frame_taken "$name.png"
+    echo "frame $name.png taken ($(wc -c < "$SHOTS/$name.png") bytes, pulled from the device as a file)" | tee -a "$SHOTS/frames.txt"
+    return 0
+  fi
   adb logcat -d -s "$tag":I > "$SHOTS/$name-logcat.txt" 2>/dev/null || true
   if python3 "$root/android/ci/reassemble-shot.py" "$SHOTS/$name-logcat.txt" "$SHOTS/$name.png" > "$SHOTS/$name-rebuild.txt" 2>&1; then
     frame_taken "$name.png"
@@ -155,6 +163,15 @@ adb shell settings put secure anr_show_background 0 || true
 adb logcat -G 64M || true
 adb logcat -c || true
 
+# Where the scenes put their pictures, so they can be pulled as files instead of read out of a buffer that can lose chunks.
+# Cleared before anything runs: the collection survives `pm clear`, so without this a run could pull a frame from an earlier
+# run - whole, valid, and of the wrong thing. Every name carries this run's id, and the pull asks for that name, so a stale
+# file cannot answer for a missing one.
+RUNID="${GITHUB_RUN_ID:-local}"
+SHOTS_DIR="/sdcard/Pictures/kokogram-shots"
+adb shell rm -rf "$SHOTS_DIR" 2>/dev/null || true
+echo "pictures directory cleared; this run is $RUNID"
+
 cd "$(dirname "$0")/.."
 # A device test that fails says why here: the app's own crash file and the log around it. Without this the only
 # evidence is one line of JUnit output, which is what "no compose hierarchies found in the app" was last time.
@@ -167,7 +184,9 @@ cd "$(dirname "$0")/.."
 # its data in place between the two runs.
 LEAVE=-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
 
-if ! ./gradlew connectedDebugAndroidTest --no-daemon "$LEAVE" -Pandroid.testInstrumentationRunnerArguments.notClass=app.kokogram.PrivacyOfflineDeviceTest; then
+if ! ./gradlew connectedDebugAndroidTest --no-daemon "$LEAVE" \
+     -Pandroid.testInstrumentationRunnerArguments.runId="$RUNID" \
+     -Pandroid.testInstrumentationRunnerArguments.notClass=app.kokogram.PrivacyOfflineDeviceTest; then
   echo "::group::the app's own crash log, if it wrote one"
   adb shell run-as app.kokogram cat files/last-crash.txt 2>/dev/null || echo "(none)"
   echo "::endgroup::"

@@ -1,6 +1,9 @@
 package app.kokogram
 
+import android.content.ContentValues
 import android.graphics.Bitmap
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
@@ -43,6 +46,10 @@ fun ComposeTestRule.waitForText(text: String, timeout: Long = 30_000) {
  * is hand back a picture that looks whole.
  */
 fun ComposeTestRule.shot(name: String, tag: String) {
+    // The workflow's run id, so the file carries its own provenance: a picture from an earlier run cannot be passed off as
+    // this run's, and the pull asks for this run's name rather than for whatever happens to be in the directory.
+    val runId = InstrumentationRegistry.getArguments().getString("runId")?.takeIf { it.isNotBlank() }
+    val fileName = if (runId != null) "$name-$runId" else name
     try {
         val roots = onAllNodes(isRoot()).fetchSemanticsNodes()
         check(roots.isNotEmpty()) { "no compose root was found to capture" }
@@ -51,9 +58,13 @@ fun ComposeTestRule.shot(name: String, tag: String) {
         // is meant to carry the server's words has to include the place they are drawn.
         val image = onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap()
         val dir = InstrumentationRegistry.getInstrumentation().targetContext.filesDir
-        val out = File(dir, "$name.png")
+        val out = File(dir, "$fileName.png")
         out.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val png = out.readBytes()
+        // And a second copy where the workflow can actually reach it. The orchestrator wipes the app's data between tests, so
+        // the file above is gone long before the suite ends; the Pictures collection is not the app's data and survives.
+        // A picture that arrives as a file is whole or missing - there is no half-written frame to mistake for a real one.
+        publishToPictures(fileName, png)
         check(png.size > 8 && png[0] == 0x89.toByte() && png[1] == 'P'.code.toByte() && png[2] == 'N'.code.toByte() && png[3] == 'G'.code.toByte()) {
             "$name.png is not a PNG (${png.size} bytes)"
         }
@@ -69,6 +80,31 @@ fun ComposeTestRule.shot(name: String, tag: String) {
     } catch (e: Throwable) {
         android.util.Log.e(tag, "the $name picture failed: $e", e)
         throw AssertionError("the $name picture was not written: $e", e)
+    }
+}
+
+/** Puts a picture where `adb pull` can find it: the device's Pictures collection, under a directory of its own. */
+private fun publishToPictures(fileName: String, png: ByteArray) {
+    try {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "$fileName.png")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/kokogram-shots")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        if (uri == null) {
+            println("KOKOGRAM-SHOT $fileName could not be published to Pictures; the logcat copy is the only one")
+            return
+        }
+        ctx.contentResolver.openOutputStream(uri)?.use { it.write(png) }
+        val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+        ctx.contentResolver.update(uri, done, null, null)
+    } catch (e: Throwable) {
+        // Not fatal: the logcat copy still exists, and the workflow falls back to it. But it says so, because a silent
+        // failure here would look exactly like a frame that was never taken.
+        println("KOKOGRAM-SHOT $fileName could not be published to Pictures: $e")
     }
 }
 

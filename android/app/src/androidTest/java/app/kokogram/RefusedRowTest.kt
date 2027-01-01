@@ -98,7 +98,12 @@ class RefusedRowTest {
         // arrived as the same bytes - a second frame that shows no change cannot show that anything happened. The picture is
         // taken with both facts asserted above, and after the screen has settled, so the notice is painted when it is read.
         rule.waitForIdle()
+        // The notice the sentence is drawn in was in the semantics tree at the assertion and is not in the frame. Two things
+        // could explain that, and the model's own field at the moment of the capture tells them apart: a null here means the
+        // notice was cleared before the picture, a sentence here means it is drawn somewhere the capture cannot reach.
+        println("KOKOGRAM-REFUSAL error-at-capture=${model.error}")
         rule.shot("refused-send-$stamp", "kokogram-shot-refused")
+        println("KOKOGRAM-REFUSAL error-after-capture=${model.error}")
         alice.close()
     }
 }
