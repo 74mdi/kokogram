@@ -47,6 +47,12 @@ interface Saved {
 
 class Retry extends Error {}
 class Fail extends Error {}
+/** Not a failure: the message cannot go yet, and the reason is a sentence a person can read. */
+class Wait extends Error {
+  constructor(readonly reason: string) {
+    super(reason);
+  }
+}
 
 const nowSecs = () => Math.floor(Date.now() / 1000);
 
@@ -262,7 +268,9 @@ export class Engine {
         else void this.failOut(m.client_id, m.message);
         break;
       case 'StateChanged':
-        void this.refreshState();
+        // The state is what the queue needs: a device publishing its keys is how a waiting message learns it can go, and
+        // without the flush here it would wait for a reload.
+        void this.refreshState().then(() => this.flush());
         break;
       case 'Error':
         if (m.code === 'update') void this.signedOut('This app is too old for the server. Reload to update Kokogram.');
@@ -474,7 +482,7 @@ export class Engine {
     if (!stored) return;
     // The envelopes and the fact that this store holds them are one write: a row that has them and does not say so is the
     // state the screen cannot describe.
-    await this.db.outboxPut({ ...stored, prepared: envs, prep: 'prepared' });
+    await this.db.outboxPut({ ...stored, prepared: envs, prep: 'prepared', waiting: undefined });
   }
 
   /**
@@ -488,6 +496,17 @@ export class Engine {
     const stored = (await this.db.outboxAll()).find((row) => row.client_id === clientId);
     if (!stored || stored.prep === 'prepared') return;
     await this.db.outboxPut({ ...stored, prep: 'unprepared' });
+  }
+
+  /**
+   * Records why a row cannot go yet. The row stays queued and the reason stops being true by itself, so the screen says who
+   * it is waiting for rather than calling it a failure - the same fact Android and iOS keep, in the same words.
+   */
+  private async markWaiting(clientId: string, reason: string): Promise<void> {
+    const stored = (await this.db.outboxAll()).find((row) => row.client_id === clientId);
+    if (!stored) return;
+    await this.db.outboxPut({ ...stored, waiting: reason });
+    this.emit({ t: 'outbox', chat: stored.chat_id });
   }
 
   /** Takes a message out of the queue and off the screen. The only thing a person can do with a row that cannot go. */
@@ -611,7 +630,9 @@ export class Engine {
         if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) throw new Fail(e.message);
         throw new Retry();
       }
-      if (list.length === 0 && u === mustHave) throw new Fail(`${u} has no device that can receive encrypted messages yet`);
+      // Nothing has failed: the person has not opened Kokogram on a device yet, so there is nothing to encrypt to and the
+      // message waits. The same sentence the other two clients say, and the row keeps the message.
+      if (list.length === 0 && u === mustHave) throw new Wait(`this will go when ${u} opens Kokogram on a device`);
       for (const d of list) if (!(u === me && d.device_id === own)) targets.push({ user: u, device: d.device_id, identity: d.identity_key });
     }
     return targets;
@@ -721,6 +742,10 @@ export class Engine {
         try {
           envs = await this.exclusive(() => this.prepare(o));
         } catch (e) {
+          if (e instanceof Wait) {
+            await this.markWaiting(o.client_id, e.reason);
+            continue;
+          }
           if (e instanceof Fail) {
             await this.failOut(o.client_id, e.message);
             continue;

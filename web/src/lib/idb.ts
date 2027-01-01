@@ -38,6 +38,8 @@ export interface OutRow {
   /** Whether this store recorded the row as prepared: 'prepared', 'unprepared', 'queued' or absent for a row written
    *  before the app knew the difference. Only 'unprepared' has words on a screen; the others draw as they always did. */
   prep?: 'prepared' | 'unprepared' | 'queued';
+  /** Why this row cannot go yet, when the reason is not the connection: the person it is for has no device. */
+  waiting?: string;
 }
 
 const VERSION = 1;
