@@ -45,7 +45,9 @@ class UnpreparedRowTest {
         val path = File(app.filesDir, "kokogram/kokogram-cache.db").path
         val db = SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READWRITE)
         try {
-            db.execSQL("PRAGMA busy_timeout = 5000")
+            // A pragma is a query, not a statement: execSQL refuses it ("Queries can be performed using SQLiteDatabase query
+            // or rawQuery methods only"), which is how the first run that compiled failed.
+            db.rawQuery("PRAGMA busy_timeout = 5000", null).use { it.moveToFirst() }
             // The waiting reason goes with it: a reason outranks this state on every client, so a row that keeps one is not
             // in the state this scene is about.
             db.execSQL("UPDATE outbox SET prep=?, waiting=NULL WHERE kind='msg'", arrayOf(prep))
