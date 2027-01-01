@@ -77,6 +77,7 @@ final class SafetyRowUITests: XCTestCase {
             return out.joined(separator: " ")
         }
         let theirs = second.safetyNumbers(username: me).map { grouped($0.number) }
+        print("SAFETY-OTHER \(theirs)")
         step("see a number this screen shares with the other account") {
             XCTAssertFalse(theirs.isEmpty, "the other account knows no device of this one, so there is no pair to compare")
             let deadline = Date().addingTimeInterval(40)

@@ -18,6 +18,15 @@ final class ChatDetailsViewController: UITableViewController {
         tableView.backgroundColor = Theme.palette.bg
         tableView.separatorColor = Theme.palette.line
         if chat.kind == "dm" { numbers = Core.shared.core?.safetyNumbers(username: chat.peer) ?? [] }
+        #if DEBUG
+        // What this screen was given, in the run's own trace file: a simulator app's stdout never reaches the job log,
+        // and a scene that says the numbers do not match has to be able to show the two sides.
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let url = dir.appendingPathComponent("swipe.txt")
+        let before = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        let shown = numbers.map { "\($0.device):\($0.number)" }.joined(separator: ",")
+        try? (before + "SAFETY shown=\(shown)\n").write(to: url, atomically: true, encoding: .utf8)
+        #endif
     }
 
     private var hasNumbers: Bool { chat.kind == "dm" }
