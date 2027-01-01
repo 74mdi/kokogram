@@ -105,11 +105,13 @@ rebuild_scene_frames() {
   rebuild_tagged_shot kokogram-shot-picture picture-sent
   rebuild_tagged_shot kokogram-shot-picture-small picture-small
   rebuild_tagged_shot kokogram-shot-picture-large picture-large
+  # A profile picture drawn on the screen.
+  rebuild_tagged_shot kokogram-shot-avatar avatar-received
 }
 
 # A failing run's pictures are copied under a name that says so, so nothing from a red run can be read as a green one's.
 copy_frames_as_failed() {
-  for f in waiting-row waiting-done unprepared-row-shown unprepared-row-discarded refused-send typing-shown typing-cleared picture-sent picture-small picture-large; do
+  for f in waiting-row waiting-done unprepared-row-shown unprepared-row-discarded refused-send typing-shown typing-cleared picture-sent picture-small picture-large avatar-received; do
     if [ -s "$SHOTS/$f.png" ]; then
       cp "$SHOTS/$f.png" "$SHOTS/$f-failed.png"
       echo "frame $f-failed.png taken (the same bytes, under a name that says this run failed)" | tee -a "$SHOTS/frames.txt"
