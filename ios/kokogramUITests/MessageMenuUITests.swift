@@ -78,6 +78,7 @@ final class MessageMenuUITests: XCTestCase {
             theirChat = try second.openChat(username: me)
         }
         var originalThere: Int64 = 0
+        var replyThere: Int64 = 0
         step("see it arrive there") {
             let deadline = Date().addingTimeInterval(60)
             while Date() < deadline && originalThere == 0 {
@@ -107,6 +108,7 @@ final class MessageMenuUITests: XCTestCase {
             XCTAssertNotNil(answered, "the reply never reached the other account")
             XCTAssertEqual(answered?.replyTo, originalThere,
                            "the reply arrived as an ordinary message: its replyTo is \(String(describing: answered?.replyTo)) and the message it answers is \(originalThere)")
+            replyThere = answered?.id ?? 0
         }
         try writeFrame("menu-reply-\(stamp)")
 
@@ -152,10 +154,15 @@ final class MessageMenuUITests: XCTestCase {
                            "the message is still on this screen after the hold: the delete did not happen here, so nothing was sent")
         }
         step("see it deleted there") {
+            // The row there is the one that held the edited words: its id is the one the reply arrived as. Its words are
+            // cleared when it is deleted, so the assertion is the id and the mark, not the text - a row whose text is
+            // simply missing is also what a message that never arrived looks like.
             let deadline = Date().addingTimeInterval(60)
             var gone = false
             while Date() < deadline && !gone {
-                gone = second.cached(chatId: theirChat, before: nil, limit: 50).contains { $0.content == edited && $0.deleted }
+                let rows = second.cached(chatId: theirChat, before: nil, limit: 50)
+                gone = rows.contains { $0.id == replyThere && $0.deleted }
+                    && !rows.contains { $0.content == edited && !$0.deleted }
                 if !gone { usleep(500_000) }
             }
             XCTAssertTrue(gone, "the other account still holds the message as live: a delete that only marks it here is not a delete")
