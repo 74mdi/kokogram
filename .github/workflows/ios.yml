@@ -203,6 +203,11 @@ jobs:
               exit 1
             fi
           done
+          # The receipt is asserted in the other account's core; the frame is the chat that was read.
+          if ! ls renders/receipt-sent-*.png >/dev/null 2>&1; then
+            echo "no receipt-sent frame was written; the read receipt scene has no picture of the chat in this run"
+            exit 1
+          fi
           if ! grep -q 'sentence=you cannot message this person' renders/swipe.txt 2>/dev/null; then
             echo "the recorded refusal does not carry the core's sentence for a blocked send, so the frame is not the server's words:"
             grep -h '^REFUSED ' renders/swipe.txt 2>/dev/null || echo "no REFUSED line at all"
