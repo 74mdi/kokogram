@@ -73,11 +73,16 @@ jobs:
       # that had the whole block compiled in. It needs the built app and nothing else, so it runs before the tests.
       - name: the debug app carries the fixture names, so the release check can see them
         run: |
-          app=ios/build-ui/Build/Products/Debug-iphonesimulator/kokogram.app/kokogram
-          test -f "$app" || { echo "the debug app was not built, so the release check has no positive control"; exit 1; }
+          app=ios/build-ui/Build/Products/Debug-iphonesimulator/kokogram.app
+          # Xcode 16 splits a debug app in two: the executable is a stub and the code, with its string literals, is in
+          # kokogram.debug.dylib. The first run of this check grepped the stub and found nothing - the same blind guard
+          # this step exists to catch, one layer down.
+          bin="$app/kokogram.debug.dylib"
+          [ -f "$bin" ] || bin="$app/kokogram"
+          test -f "$bin" || { echo "the debug app was not built, so the release check has no positive control"; exit 1; }
           for name in seed-unsealed-queue seed-prep-fixture; do
-            if ! strings "$app" | grep -q "$name"; then
-              echo "::error::the debug app does not carry $name in its string table, so the release check cannot see it either"
+            if ! strings "$bin" | grep -q "$name"; then
+              echo "::error::$bin does not carry $name in its string table, so the release check cannot see it either"
               exit 1
             fi
           done
