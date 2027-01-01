@@ -31,6 +31,9 @@ final class FirstRunNoticeUITests: XCTestCase {
         let server = ProcessInfo.processInfo.environment["KOKOGRAM_SERVER"] ?? "http://127.0.0.1:18090"
         let app = XCUIApplication()
         app.launchArguments = []
+        // Taken before the launch returns, so the line below can say how much of the wait was the runner getting the app
+        // under automation rather than the app drawing its screens.
+        let launched = Date()
         app.launch()
 
         // An account, so the second launch has a session to resume and a queue to seed. The permission dialog appears when
@@ -53,7 +56,10 @@ final class FirstRunNoticeUITests: XCTestCase {
         }
         step("pass the recovery gate") {
             let saved = app.switches.firstMatch
-            XCTAssertTrue(saved.waitForExistence(timeout: 60), "the recovery phrase screen did not offer its switch")
+            // Two minutes, and the wait reports itself either way: the condition is the switch, not the clock, and a run that
+            // spends its time on the runner says so in the same line instead of reading as an app that never drew the screen.
+            XCTAssertTrue(waitSayingHowLong("recovery-gate", saved, timeout: 120, since: launched),
+                          "the recovery phrase screen did not offer its switch")
             saved.tap()
             let cont = app.buttons["Continue"]
             XCTAssertTrue(cont.waitForExistence(timeout: 10), "the recovery gate offered no 'Continue'")

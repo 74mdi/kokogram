@@ -70,6 +70,21 @@ extension XCTestCase {
                        "a system alert was still in front of the app when the scene was about to wait")
     }
 
+    /// Waits for something to exist and says, in one line, how long the wait took and how long the runner spent before the
+    /// first query could be asked at all.
+    ///
+    /// A fixed sixty second wait cannot tell a slow app from a slow machine: the run that failed here had every interaction
+    /// taking three to five seconds, with twenty-four of them spent setting the automation session up before the app was
+    /// touched. Two numbers on one line make that visible without a second run to compare against.
+    func waitSayingHowLong(_ what: String, _ element: XCUIElement, timeout: TimeInterval, since launch: Date) -> Bool {
+        let began = Date()
+        let found = element.waitForExistence(timeout: timeout)
+        let waited = String(format: "%.1f", Date().timeIntervalSince(began))
+        let before = String(format: "%.1f", began.timeIntervalSince(launch))
+        print("WAIT \(what) found=\(found ? "yes" : "no") waited=\(waited)s runner-before-first-query=\(before)s")
+        return found
+    }
+
     /// Every step says which one it could not take, so a failure reads as "the app's screens do not offer this" rather
     /// than as a timeout somewhere in a forty-line test.
     func step<T>(_ what: String, _ body: () throws -> T) rethrows -> T {

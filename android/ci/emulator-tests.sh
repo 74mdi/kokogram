@@ -150,6 +150,17 @@ if ! ./gradlew connectedDebugAndroidTest --no-daemon "$LEAVE" -Pandroid.testInst
   echo "::endgroup::"
   # A half that failed still shows what it drew: pull before the exit takes the device away.
   pull_frame pin-sheet.png
+  # And when the pull finds nothing - the normal case, because the orchestrator wipes the app's data between tests - the
+  # picture still comes out of logcat on a failing run. A capture that exists only when things go well is missing exactly
+  # when it is needed: the first emulator run of the refusal scene failed and reported "pin-sheet.png not taken" while the
+  # pin test had passed and its emission was sitting in the buffer. The copy carries a name that says this run failed, so
+  # a picture in a red run's artifacts cannot be read as one from a green run.
+  if [ ! -s "$SHOTS/pin-sheet.png" ]; then rebuild_pin_shot; fi
+  if [ -s "$SHOTS/pin-sheet.png" ]; then
+    cp "$SHOTS/pin-sheet.png" "$SHOTS/pin-sheet-failed.png"
+    frame_taken pin-sheet-failed.png
+    echo "frame pin-sheet-failed.png taken (the same bytes, under a name that says this run failed)" | tee -a "$SHOTS/frames.txt"
+  fi
   rebuild_tagged_shot kokogram-shot-privacy privacy-online
   pull_text pin-sheet-error.txt
   pull_text session-check.txt
