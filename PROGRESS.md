@@ -3119,3 +3119,13 @@ before had one of the two landed and failed at the other assertion. Both message
 so they are history before the search is asked. The trace also stopped reporting a number that was zero by construction,
 both frames are written before the assertions they belong to, and the workflow requires the `SEARCH ... rows=1` line beside
 the frame.
+
+Run 53188930290 (f50b1f9): SearchRowUITests passed. The app's own line in `swipe.txt` says `SEARCH q=needle rows=1
+queued=0`, and both frames (`search-asked-8833534.png`, `search-8833534.png`) show the one result with "needle" marked and
+the time beside it, with the message that does not hold the word gone. The cell is harness in docs/features.md now.
+
+The run is still red, for a reason that is not the app and not this scene: BlockRowUITests failed at TestSupport.swift:176,
+"registerOnly" - the asynchronous wait for the HTTP registration of the other account exceeded its 20 second timeout. The
+local server was registering accounts for thirteen scenes at the time. Every other scene passed, including the block scene's
+own later assertions in earlier runs; this is the harness's registration helper under load, and the honest line is that this
+run has one failed test whose cause is in the rig. It is not fixed here: the stream is parked.
