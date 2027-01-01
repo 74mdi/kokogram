@@ -57,7 +57,19 @@ class AvatarRowTest {
 
         registerOnly(server, other)
         val alice = KokogramCore.open(null, false)
-        runBlocking { alice.signIn(server, other, "password123", false, "second") }
+        runBlocking {
+            alice.signIn(server, other, "password123", false, "second")
+            alice.`openChat`(me)
+        }
+
+        // The chat exists before any picture is published: a profile picture travels to the people this account has a
+        // conversation with, and the first version of this scene published into an account with no chats and then waited
+        // ninety seconds for a picture that had nowhere to go. The failure was the scene's, not the app's.
+        model.startChat(other)
+        rule.waitUntil(20_000) { model.chatId != null }
+        rule.waitUntil(20_000) { rule.onAllNodesWithText(other).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodesWithText(other)[0].performClick()
+        rule.waitUntil(20_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
 
         // They publish a picture of their own. Its colour is the marker the frame is measured with.
         val theirs = aPicture(64, 64, Color.rgb(200, 70, 30))
@@ -72,12 +84,8 @@ class AvatarRowTest {
         }
         assertTrue("the other account's profile picture never reached this one", held != null)
 
-        // And it is drawn: a chat with them, then the frame.
-        model.startChat(other)
-        rule.waitUntil(20_000) { model.chatId != null }
-        rule.waitUntil(20_000) { rule.onAllNodesWithText(other).fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodesWithText(other)[0].performClick()
-        rule.waitUntil(20_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        // And it is drawn. The chat is already open; the question is whether the screen redraws when a picture lands, which
+        // is why the frame comes after the bytes rather than instead of them.
         rule.waitForIdle()
         rule.shot("avatar-received-$stamp", "kokogram-shot-avatar")
 
