@@ -50,6 +50,31 @@ final class OutboxRowTests: XCTestCase {
         XCTAssertFalse(PendingRow.canDiscard(failed: false, waiting: nil), "one that is on its way has nothing to discard")
     }
 
+    /// The state this release adds: a row this file could not record a preparation for.
+    ///
+    /// It is not a wait and it is not a failure. Nothing is on its way, nothing will be until the file can say otherwise,
+    /// and "this will go when they open Kokogram on a device" would be a promise this row cannot keep - so it says what
+    /// happened and offers the one thing a person can do about it.
+    func testARowThisFileCouldNotPrepareSaysSoAndCanBeDiscarded() {
+        XCTAssertEqual(PendingRow.state(failed: false, waiting: nil, prep: "unprepared"), "could not be prepared")
+        XCTAssertTrue(PendingRow.canDiscard(failed: false, waiting: nil, prep: "unprepared"), "nothing will send it, so it has to be removable")
+        XCTAssertFalse(PendingRow.isRetry(failed: false, waiting: nil, prep: "unprepared"), "there is nothing to retry: nothing was sent")
+        XCTAssertEqual(
+            PendingRow.state(failed: false, waiting: "this will go when alice opens Kokogram on a device", prep: "unprepared"),
+            "could not be prepared",
+            "the promise a waiting row makes is the one thing this row must not say",
+        )
+        XCTAssertEqual(PendingRow.unprepared, "could not be prepared", "the words the other two clients carry")
+    }
+
+    /// And the states that claim nothing keep the words they had before this fact existed.
+    func testTheStatesThatClaimNothingDrawAsTheyAlwaysDid() {
+        for prep in ["prepared", "queued", "unknown"] {
+            XCTAssertEqual(PendingRow.state(failed: false, waiting: nil, prep: prep), "sending", "\(prep) must draw as it always did")
+            XCTAssertFalse(PendingRow.canDiscard(failed: false, waiting: nil, prep: prep), "\(prep) must offer nothing")
+        }
+    }
+
     func testTheDraftIsClearedOnlyWhenTheCoreTookIt() {
         XCTAssertTrue(Composer.tookDraft({}), "a send the core accepted clears the field")
         XCTAssertFalse(

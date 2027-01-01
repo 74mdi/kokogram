@@ -70,6 +70,81 @@ extension XCTestCase {
                        "a system alert was still in front of the app when the scene was about to wait")
     }
 
+    /// Every step says which one it could not take, so a failure reads as "the app's screens do not offer this" rather
+    /// than as a timeout somewhere in a forty-line test.
+    func step<T>(_ what: String, _ body: () throws -> T) rethrows -> T {
+        do { return try body() } catch { XCTFail("could not \(what): \(error)"); throw error }
+    }
+
+    /// Signs a new account up on the test server and leaves the app on its chat list.
+    ///
+    /// The environment it asserts is part of the fixture, not decoration: a notice already on screen during the sign-up
+    /// launch means an earlier test left its fixture behind, and the account has already been told - which a relaunch would
+    /// then report as "the app never said it could not seal the queue", reading like an app defect instead of a teardown
+    /// that failed.
+    func signUp(_ app: XCUIApplication, name: String) throws {
+        let server = ProcessInfo.processInfo.environment["KOKOGRAM_SERVER"] ?? "http://127.0.0.1:18090"
+        app.launchArguments = []
+        app.launch()
+        // The simulator keeps the previous test's session and the app resumes it, so a sign-up starts by leaving it: the
+        // settings item, the "sign out" row, and the form behind them.
+        signOutIfSignedIn(app)
+
+        step("find the sign-in form") {
+            XCTAssertTrue(app.textFields.element(boundBy: 0).waitForExistence(timeout: 30), "no server field appeared")
+        }
+        let fields = app.textFields
+        fields.element(boundBy: 0).tap()
+        fields.element(boundBy: 0).typeText(server)
+        fields.element(boundBy: 1).tap()
+        fields.element(boundBy: 1).typeText(name)
+        let secure = app.secureTextFields.element(boundBy: 0)
+        secure.tap()
+        secure.typeText("password123")
+        step("tap create account") {
+            let create = app.buttons["create account"]
+            XCTAssertTrue(create.waitForExistence(timeout: 10), "no button reading 'create account'")
+            create.tap()
+        }
+        step("pass the recovery gate") {
+            let saved = app.switches.firstMatch
+            XCTAssertTrue(saved.waitForExistence(timeout: 60), "the recovery phrase screen did not offer its switch")
+            saved.tap()
+            let cont = app.buttons["Continue"]
+            XCTAssertTrue(cont.waitForExistence(timeout: 10), "the recovery gate offered no 'Continue'")
+            cont.tap()
+        }
+        step("reach the chat list") {
+            XCTAssertTrue(waitForChatList(app), "the chat list never appeared")
+        }
+        // Answered here, once, so the launch under test is not covered by a permission alert the app asked for.
+        clearSystemAlerts()
+        // A fresh account's queue is sealed, so nothing has been said about it yet.
+        let stale = app.alerts.firstMatch
+        if stale.exists {
+            let said = noticeText(stale)
+            stale.buttons["later"].tap()
+            XCTFail("a notice was already up on the sign-up launch, so an earlier test's fixture was still there: \(said)")
+        }
+    }
+
+    /// The app's own alert, waited for as an alert.
+    ///
+    /// XCTest's default interruption handling treats an alert presented by the app under test as an interruption: the
+    /// moment any other query runs, it taps the alert's cancel button and the alert is gone. Three runs of the scene found
+    /// nothing that way while the app had already shown the line - the queue-check file said `shown=true` and the screen
+    /// was empty by the time it was asked.
+    func notice(_ app: XCUIApplication, timeout: TimeInterval) -> XCUIElement {
+        let alert = app.alerts.firstMatch
+        guard alert.waitForExistence(timeout: timeout) else { return alert }
+        return alert
+    }
+
+    /// What an alert says, in its own words.
+    func noticeText(_ alert: XCUIElement) -> [String] {
+        alert.staticTexts.allElementsBoundByIndex.map { $0.label }
+    }
+
     /// Puts an account on the server without a device: registering over HTTP makes no device, which is the whole point of
     /// every scene that needs someone the queue cannot reach.
     func registerOnly(server: String, name: String) throws {

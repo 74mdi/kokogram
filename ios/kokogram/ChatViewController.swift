@@ -377,8 +377,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         cell.body.textColor = pal.ink2
         let why = waiting[p.clientId]
         cell.showState(
-            PendingRow.state(failed: p.failed, waiting: why, online: Core.shared.core?.isOnline() == true),
-            color: p.failed ? pal.danger : pal.ink3, wraps: why != nil,
+            PendingRow.state(failed: p.failed, waiting: why, online: Core.shared.core?.isOnline() == true, prep: p.prep),
+            color: p.failed ? pal.danger : pal.ink3, wraps: why != nil || p.prep == "unprepared",
         )
         cell.selectionStyle = .none
         return cell
@@ -389,7 +389,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
         guard indexPath.row >= messages.count else { return nil }
         let p = pending[indexPath.row - messages.count]
-        guard PendingRow.canDiscard(failed: p.failed, waiting: waiting[p.clientId]) else { return nil }
+        guard PendingRow.canDiscard(failed: p.failed, waiting: waiting[p.clientId], prep: p.prep) else { return nil }
         let discard = UIContextualAction(style: .destructive, title: "discard") { [weak self] _, _, done in
             let ok = Core.shared.core?.discardSend(clientId: p.clientId) ?? false
             if ok { self?.reload() }

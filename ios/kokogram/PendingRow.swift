@@ -11,15 +11,22 @@ enum PendingRow {
     static let waiting = "waiting"
     /// The link is not there, so nothing is on its way. The same sentence as the web and Android rows.
     static let waitingForLink = "waiting for the connection"
+    /// This file cannot say it prepared the message. Nothing is on its way, nothing will be until it can, and no promise
+    /// about the other person's device would be true - so this says what actually happened and offers the only way out.
+    static let unprepared = "could not be prepared"
 
     /// What the row says about a message in the outbox. `waiting` carries the reason when the message is waiting for
     /// something that is not the network - someone who has not opened Kokogram on a device yet - and is nil otherwise.
     /// Waiting is not sending: nothing is on its way, and the sentence says who it is waiting for.
-    static func state(failed: Bool, waiting reason: String?, online: Bool = true) -> String {
+    static func state(failed: Bool, waiting reason: String?, online: Bool = true, prep: String = "unknown") -> String {
         if failed { return refused }
-        // A reason is a fact about the message, and it outranks the link: the message cannot go even once the link is
-        // back, so telling the person to wait for the connection would be true and useless.
+        // A reason is a fact about the message, and it outranks both the link and this file's record of a preparation: the
+        // message cannot go even once the link is back, so telling the person to wait for the connection would be true and
+        // useless, and a reason means the core knows who it is waiting for, which is a promise the row can keep.
         if let reason = reason { return "\(waiting) · \(reason)" }
+        // With nothing recorded and no reason, this file cannot say it prepared the message: nothing is on its way and
+        // nothing will be until it can. The other three values - prepared, queued and unknown - draw as they always did.
+        if prep == "unprepared" { return unprepared }
         if !online { return waitingForLink }
         return sending
     }
@@ -30,5 +37,7 @@ enum PendingRow {
 
     /// A message that can neither go nor be retried has to be removable, or it sits in the chat for ever as something
     /// the person can neither finish nor take back. A refused one can be discarded for the same reason.
-    static func canDiscard(failed: Bool, waiting reason: String?) -> Bool { failed || reason != nil }
+    static func canDiscard(failed: Bool, waiting reason: String?, prep: String = "unknown") -> Bool {
+        failed || reason != nil || prep == "unprepared"
+    }
 }

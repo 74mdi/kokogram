@@ -28,6 +28,11 @@ enum SeededQueue {
     /// before anyone can photograph it.
     static let argumentIn = "-seed-unsealed-queue-in"
 
+    /// Which of the four preparation states the seeded row is written in: 'unknown' (the column's own default, which draws
+    /// as the app always drew), 'queued', 'unprepared' or 'prepared'. A fixture has to be able to build the state, or the
+    /// sentence for it has nothing to photograph.
+    static let argumentPrep = "-seed-prep"
+
     private static var dir: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("kokogram")
     }
@@ -46,7 +51,7 @@ enum SeededQueue {
         // its name, seeds nothing, and leaves whatever was there alone - the same branch as a fixture that was asked and
         // could not, and the workflow fails the run on that line by name.
         let asked = ProcessInfo.processInfo.arguments
-        let known = [argument, argumentIn]
+        let known = [argument, argumentIn, argumentPrep]
         if let unknown = asked.first(where: { $0.hasPrefix("-seed-") && !known.contains($0) }) {
             note("SEED unrecognised argument \(unknown): this fixture knows \(known.joined(separator: " and ")) and will not guess")
             return false
@@ -64,6 +69,17 @@ enum SeededQueue {
         // it again: the app's own open is what has to find the fixture. When the row is asked for in a real chat, the same
         // open is what names it: the chat is looked up by the peer the run asked for, and a peer this account has no chat
         // with seeds nothing and says so rather than quietly using the default chat.
+        // The row's preparation state. It is written by this fixture rather than reached by breaking a write: a fixture
+        // that had to make the disk refuse would be photographing its own damage, and the state a person meets is a row the
+        // file could not record a preparation for.
+        var prep = "unknown"
+        if let i = asked.firstIndex(of: argumentPrep), asked.count > i + 1 {
+            prep = asked[i + 1]
+        }
+        guard ["unknown", "queued", "unprepared", "prepared"].contains(prep) else {
+            note("SEED unknown preparation state '\(prep)': it must be one of unknown, queued, unprepared, prepared")
+            return false
+        }
         var chatId: Int64 = 900000000
         if let i = asked.firstIndex(of: argumentIn) {
             let peer = asked.count > i + 1 ? asked[i + 1] : ""
@@ -99,9 +115,9 @@ enum SeededQueue {
             // find a chat it does not have and leaves the row alone. `-seed-unsealed-queue-in <peer>` names a real chat
             // instead, for the one picture that needs one: the notice offering to open the chat it is about. It is only
             // safe against a peer with no device, because that is what stops the queue sending the row.
-            "INSERT OR REPLACE INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created) " +
+            "INSERT OR REPLACE INTO outbox(client_id,chat_id,kind,content,reply_to,payload,prepared,created,prep) " +
                 "VALUES('seeded-fixture',\(chatId),'msg','the words that never got sealed',NULL," +
-                "'{\"text\":\"the words that never got sealed\"}',NULL,1)",
+                "'{\"text\":\"the words that never got sealed\"}',NULL,1,'\(prep)')",
             "CREATE TRIGGER IF NOT EXISTS seal_refused BEFORE UPDATE ON outbox BEGIN SELECT RAISE(ABORT,'refused'); END",
             "DELETE FROM kv WHERE k='queue-sealed'",
         ]
@@ -119,7 +135,7 @@ enum SeededQueue {
             }
         }
         let n = unsealed(db)
-        note("SEED ok: \(n) queued row(s) hold their text in the clear")
+        note("SEED ok: \(n) queued row(s) hold their text in the clear, prep=\(prep)")
         if n <= 0 {
             // The row is the state; without it the notice would be about a marker the fixture deleted and nothing else.
             _ = sqlite3_exec(db, "INSERT OR REPLACE INTO kv(k,v) VALUES('queue-sealed','1')", nil, nil, nil)

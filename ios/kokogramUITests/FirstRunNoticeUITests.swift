@@ -26,10 +26,6 @@ final class FirstRunNoticeUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func step<T>(_ what: String, _ body: () throws -> T) rethrows -> T {
-        do { return try body() } catch { XCTFail("could not \(what): \(error)"); throw error }
-    }
-
     func testANoticeBehindThePermissionDialogSurvivesIt() throws {
         let stamp = String(Int(Date().timeIntervalSince1970)).suffix(7)
         let server = ProcessInfo.processInfo.environment["KOKOGRAM_SERVER"] ?? "http://127.0.0.1:18090"

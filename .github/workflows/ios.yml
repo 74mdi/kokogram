@@ -70,7 +70,7 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           mkdir -p renders
-          find "$HOME/Library/Developer/CoreSimulator/Devices" \( -name 'waiting-*.png' -o -name 'queue-notice-*.png' -o -name 'first-run-*.png' -o -name 'queue-check*.txt' -o -name 'seed.txt' \) -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
+          find "$HOME/Library/Developer/CoreSimulator/Devices" \( -name 'waiting-*.png' -o -name 'queue-notice-*.png' -o -name 'first-run-*.png' -o -name 'unprepared-*.png' -o -name 'unknown-*.png' -o -name 'queue-check*.txt' -o -name 'seed.txt' \) -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
           ls -l renders || true
           # What the app decided, in its own words, beside what the screen showed. A simulator app's stdout never reaches
           # this log, so the line is written to a file and read here.
@@ -115,6 +115,23 @@ jobs:
               exit 1
             fi
           done
+          # The two preparation states, each photographed in its own run: the row that says it could not be prepared and the
+          # row from a file that predates the fact. The state each run built is checked in the fixture's own file, so a
+          # frame cannot be of the wrong state.
+          for f in unprepared-row-shown unprepared-row-discarded unknown-row-shown unknown-row-swiped; do
+            if ! ls renders/$f-*.png >/dev/null 2>&1; then
+              echo "no $f frame was written; the preparation-state row has no picture of that state in this run"
+              exit 1
+            fi
+          done
+          if ! grep -q 'prep=unprepared' renders/seed.txt 2>/dev/null; then
+            echo "no launch seeded a row in the unprepared state, so the unprepared frames are of something else"
+            exit 1
+          fi
+          if ! grep -q 'prep=unknown' renders/seed.txt 2>/dev/null; then
+            echo "no launch seeded a row in the unknown state, so the unknown frame is of something else"
+            exit 1
+          fi
           exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()

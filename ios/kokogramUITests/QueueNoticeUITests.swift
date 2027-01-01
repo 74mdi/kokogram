@@ -29,60 +29,6 @@ final class QueueNoticeUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func step<T>(_ what: String, _ body: () throws -> T) rethrows -> T {
-        do { return try body() } catch { XCTFail("could not \(what): \(error)"); throw error }
-    }
-
-    /// Signs a new account up on the test server and leaves the app on its chat list. Returns the app and the username.
-    private func signedIn(_ app: XCUIApplication, name: String) throws {
-        let server = ProcessInfo.processInfo.environment["KOKOGRAM_SERVER"] ?? "http://127.0.0.1:18090"
-        app.launchArguments = []
-        app.launch()
-        // The simulator keeps the previous test's session and the app resumes it, so a sign-up starts by leaving it: the
-        // settings item, the "sign out" row, and the form behind them.
-        signOutIfSignedIn(app)
-
-        step("find the sign-in form") {
-            XCTAssertTrue(app.textFields.element(boundBy: 0).waitForExistence(timeout: 30), "no server field appeared")
-        }
-        let fields = app.textFields
-        fields.element(boundBy: 0).tap()
-        fields.element(boundBy: 0).typeText(server)
-        fields.element(boundBy: 1).tap()
-        fields.element(boundBy: 1).typeText(name)
-        let secure = app.secureTextFields.element(boundBy: 0)
-        secure.tap()
-        secure.typeText("password123")
-        step("tap create account") {
-            let create = app.buttons["create account"]
-            XCTAssertTrue(create.waitForExistence(timeout: 10), "no button reading 'create account'")
-            create.tap()
-        }
-        step("pass the recovery gate") {
-            let saved = app.switches.firstMatch
-            XCTAssertTrue(saved.waitForExistence(timeout: 60), "the recovery phrase screen did not offer its switch")
-            saved.tap()
-            let cont = app.buttons["Continue"]
-            XCTAssertTrue(cont.waitForExistence(timeout: 10), "the recovery gate offered no 'Continue'")
-            cont.tap()
-        }
-        step("reach the chat list") {
-            XCTAssertTrue(waitForChatList(app), "the chat list never appeared")
-        }
-        // Answered here, once, so the launch under test is not covered by a permission alert the app asked for.
-        clearSystemAlerts()
-        // The environment this test needs, asserted where the message can name it: a fresh account whose queue nothing has
-        // been said about yet. A notice on this launch means an earlier test left its fixture behind, and the account has
-        // already been told - which the relaunch below would then report as "the app never said it could not seal the
-        // queue", reading like an app defect instead of a teardown that failed.
-        let stale = app.alerts.firstMatch
-        if stale.exists {
-            let said = stale.staticTexts.allElementsBoundByIndex.map { $0.label }
-            stale.buttons["later"].tap()
-            XCTFail("a notice was already up on the sign-up launch, so an earlier test's fixture was still there: \(said)")
-        }
-    }
-
     /// Relaunches the app on the account it already has, so a fixture written at launch survives to be read.
     ///
     /// The relaunch opens on the chat list because the app resumes the session the core restored - the same path a person
@@ -94,27 +40,10 @@ final class QueueNoticeUITests: XCTestCase {
         app.launch()
     }
 
-    /// The notice, looked for as an alert rather than as a label somewhere in the app.
-    ///
-    /// XCTest's default interruption handling treats an alert presented by the app under test as an interruption: the
-    /// moment any other query runs, it taps the alert's cancel button and the alert is gone. Three runs of this scene
-    /// found nothing that way while the app had already shown the line - the queue-check file said `shown=true` and the
-    /// screen was empty by the time it was asked. So the alert is waited for as an alert, read, photographed and then
-    /// dismissed by the test itself.
-    private func notice(_ app: XCUIApplication, timeout: TimeInterval) -> XCUIElement {
-        let alert = app.alerts.firstMatch
-        guard alert.waitForExistence(timeout: timeout) else { return alert }
-        return alert
-    }
-
-    private func saidIn(_ alert: XCUIElement) -> [String] {
-        alert.staticTexts.allElementsBoundByIndex.map { $0.label }
-    }
-
     func testADeviceThatCannotSealItsQueueSaysSo() throws {
         let stamp = String(Int(Date().timeIntervalSince1970)).suffix(7)
         let app = XCUIApplication()
-        try signedIn(app, name: "qn\(stamp)")
+        try signUp(app, name: "qn\(stamp)")
 
         // The seeded row and the refusing trigger go in on this launch, on the account that already exists.
         relaunch(app, seeded: true)
@@ -127,8 +56,8 @@ final class QueueNoticeUITests: XCTestCase {
         let alert = notice(app, timeout: 90)
         step("see the line") {
             XCTAssertTrue(alert.exists, "the app never said it could not seal the queue: either the relaunch did not reach the chat list, or the notice was not presented")
-            XCTAssertTrue(saidIn(alert).contains { $0.contains(wanted) },
-                          "the notice did not carry the words every client says; it said \(saidIn(alert))")
+            XCTAssertTrue(noticeText(alert).contains { $0.contains(wanted) },
+                          "the notice did not carry the words every client says; it said \(noticeText(alert))")
         }
 
         // The name carries how the state was made, so nobody has to guess from the picture whether a real device could be
@@ -163,7 +92,7 @@ final class QueueNoticeUITests: XCTestCase {
         try registerOnly(server: server, name: other)
 
         let app = XCUIApplication()
-        try signedIn(app, name: "qo\(stamp)")
+        try signUp(app, name: "qo\(stamp)")
 
         step("start a chat with the person who has no device") {
             let add = app.navigationBars.buttons["Add"].exists ? app.navigationBars.buttons["Add"] : app.navigationBars.buttons.element(boundBy: 0)
@@ -210,8 +139,8 @@ final class QueueNoticeUITests: XCTestCase {
         let alert = notice(app, timeout: 90)
         step("see the notice") {
             XCTAssertTrue(alert.exists, "the app never said it could not seal the queue: either the relaunch did not reach the chat list, or the notice was not presented")
-            XCTAssertTrue(saidIn(alert).contains { $0.contains(wanted) },
-                          "the notice did not carry the words every client says; it said \(saidIn(alert))")
+            XCTAssertTrue(noticeText(alert).contains { $0.contains(wanted) },
+                          "the notice did not carry the words every client says; it said \(noticeText(alert))")
         }
 
         let open = alert.buttons["open chat"]
@@ -237,7 +166,7 @@ final class QueueNoticeUITests: XCTestCase {
     func testBSealedQueueSaysNothing() throws {
         let stamp = String(Int(Date().timeIntervalSince1970)).suffix(7)
         let app = XCUIApplication()
-        try signedIn(app, name: "qs\(stamp)")
+        try signUp(app, name: "qs\(stamp)")
         relaunch(app, seeded: false)
         step("reach the chat list again") {
             XCTAssertTrue(waitForChatList(app), "the chat list never came back")
@@ -246,6 +175,6 @@ final class QueueNoticeUITests: XCTestCase {
         // to draw it in the other test, and an alert is what would appear: a label query here would also pass on a notice
         // that had already been dismissed by an interruption handler.
         let alert = notice(app, timeout: 20)
-        XCTAssertFalse(alert.exists, "a sealed queue said something, so the line means nothing: \(saidIn(alert))")
+        XCTAssertFalse(alert.exists, "a sealed queue said something, so the line means nothing: \(noticeText(alert))")
     }
 }

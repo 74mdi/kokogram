@@ -20,12 +20,6 @@ final class WaitingRowUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// Every step says which one it could not take, so a failure here reads as "the app's screens do not offer this"
-    /// rather than as a timeout somewhere in a forty-line test.
-    private func step<T>(_ what: String, _ body: () throws -> T) rethrows -> T {
-        do { return try body() } catch { XCTFail("could not \(what): \(error)"); throw error }
-    }
-
     func testAMessageWaitingForSomeoneWithNoDeviceSaysWhoItWaitsFor() throws {
         let stamp = String(Int(Date().timeIntervalSince1970)).suffix(7)
         let me = "wr\(stamp)"
