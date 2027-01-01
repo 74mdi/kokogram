@@ -115,11 +115,21 @@ rebuild_tagged_shot() {
   local tag=$1 name=$2
   # The file first: a picture pulled whole cannot be a picture that was cut off. The logcat path stays as the fallback for
   # the case the platform refuses the collection, and it is the fallback that carries the chunk count.
-  if adb pull "$SHOTS_DIR/$name-$RUNID.png" "$SHOTS/$name.png" >/dev/null 2>&1 \
+  # The device name carries the test's own stamp as well as the run id, so the pull asks for this name in this run rather
+  # than for one exact path. Exactly one file has to match: two would mean the name was taken twice in one run, which is a
+  # thing to say rather than to pick from.
+  local ondevice
+  ondevice=$(adb shell ls "$SHOTS_DIR" 2>/dev/null | tr -d '\r' | grep -E "^$name-.*-$RUNID\.png$" || true)
+  local matches
+  matches=$(printf '%s' "$ondevice" | grep -c . || true)
+  if [ "$matches" = "1" ] && adb pull "$SHOTS_DIR/$ondevice" "$SHOTS/$name.png" >/dev/null 2>&1 \
      && [ "$(head -c 8 "$SHOTS/$name.png" | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a" ]; then
     frame_taken "$name.png"
-    echo "frame $name.png taken ($(wc -c < "$SHOTS/$name.png") bytes, pulled from the device as a file)" | tee -a "$SHOTS/frames.txt"
+    echo "frame $name.png taken ($(wc -c < "$SHOTS/$name.png") bytes, pulled from the device as a file: $ondevice)" | tee -a "$SHOTS/frames.txt"
     return 0
+  fi
+  if [ "$matches" != "0" ]; then
+    echo "frame $name.png: $matches files on the device matched this name in run $RUNID, so none was chosen: $ondevice" | tee -a "$SHOTS/frames.txt"
   fi
   adb logcat -d -s "$tag":I > "$SHOTS/$name-logcat.txt" 2>/dev/null || true
   if python3 "$root/android/ci/reassemble-shot.py" "$SHOTS/$name-logcat.txt" "$SHOTS/$name.png" > "$SHOTS/$name-rebuild.txt" 2>&1; then
