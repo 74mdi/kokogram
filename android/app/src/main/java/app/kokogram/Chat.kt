@@ -104,7 +104,7 @@ fun ChatScreen(m: Model, onBack: (() -> Unit)?) {
                 items(m.pending.asReversed(), key = { "out-${it.clientId}" }) { item ->
                     PendingItem(
                         item.content, item.failed, waiting[item.clientId], onRetry = { m.retry(item.clientId) },
-                        onDiscard = { m.discard(item.clientId) }, waitingForLink = !m.online,
+                        onDiscard = { m.discard(item.clientId) }, waitingForLink = !m.online, prep = item.prep,
                     )
                 }
                 items(rows, key = { it.msg.clientId.ifEmpty { it.msg.id.toString() } }) { r ->
@@ -238,7 +238,7 @@ internal fun MessageItem(
  * the refused one is a control. Tapping it tries again, which is the one thing a person can do about it.
  */
 @Composable
-fun PendingItem(content: String, failed: Boolean, waiting: String?, onRetry: () -> Unit, onDiscard: () -> Unit = {}, waitingForLink: Boolean = false) {
+fun PendingItem(content: String, failed: Boolean, waiting: String?, onRetry: () -> Unit, onDiscard: () -> Unit = {}, waitingForLink: Boolean = false, prep: String = "unknown") {
     val c = Kokogram.colors
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Text(content, KokogramType.base, if (failed) c.ink2 else c.ink3, maxLines = 6)
@@ -265,6 +265,19 @@ fun PendingItem(content: String, failed: Boolean, waiting: String?, onRetry: () 
             // The reason is a line of its own: beside the status it runs off the end of a phone and takes the discard with
             // it, which is the one control a waiting row has.
             Text(waiting, KokogramType.xs, c.ink3, Modifier.padding(top = 1.dp), maxLines = 3)
+        } else if (prep == "unprepared") {
+            // This file cannot say it prepared the message. Nothing is on its way and nothing will be until it can, and the
+            // promise a waiting row makes - this will go when they open Kokogram on a device - is one this row cannot keep.
+            // So it says what happened, and offers the only thing a person can do about it. The same words as iOS and web.
+            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("could not be prepared", KokogramType.xs, c.ink2)
+                Text(
+                    "discard",
+                    KokogramType.xs,
+                    c.accent,
+                    Modifier.padding(start = 8.dp).clip(RoundedCornerShape(4.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onDiscard).padding(vertical = 2.dp),
+                )
+            }
         } else if (waitingForLink) {
             // The same fact the dot beside the title carries: nothing is on its way because this phone has no link. It is
             // not the "waiting" above, which is a message blocked by a reason a person can act on, and it is not a
