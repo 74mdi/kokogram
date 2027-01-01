@@ -87,5 +87,9 @@ final class BlockRowUITests: XCTestCase {
             XCTAssertTrue(refused, "the blocked account's message was not refused: the block did not reach the server")
         }
         try writeFrame("blocked-\(stamp)")
+        // This scene runs before FirstRunNoticeUITests, which expects the sign-in form: a scene that leaves the app signed
+        // in makes the next test fail at its first assertion for the state this one left.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        signOutIfSignedIn(app)
     }
 }
