@@ -1,3 +1,50 @@
+Kokogram 0.12.62 says what a queued message actually is, on every client, and stops two of them guessing.
+
+What is new:
+
+- A queued message now carries whether this device recorded a preparation for it. Prepared means the sealed envelopes are in
+  the file and the only thing left is the server's answer; unprepared means the queue went to prepare it and this file cannot
+  say it was prepared; a row from a build that predates the column reports unknown, which draws exactly as it always did,
+  because a migration that picked a side would be guessing with someone's messages. The reasoning is in the migration, where
+  the next person will find it.
+- The row for a message this device cannot confirm it prepared says so - "could not confirm it was prepared" - and offers a
+  discard. Not "could not be prepared": the envelopes and the record are one write, so the only window left is a message that
+  went out whose record write failed, and the words have to be true there too.
+- The order of the sentences is the same everywhere, and each client has a test that walks it with two facts present at every
+  step: a refusal, then a reason the core recorded, then this device's record, then the connection. A reason outranks the
+  record because a reason means the core knows who the row waits for, so its promise is one the row can keep.
+- The web's queue holds a message to someone who has not opened Kokogram on a device instead of failing it. It used to delete
+  the row and say the message had failed; nothing had failed, and the other two clients keep the message and say who it waits
+  for. The same sentence, in the same place, on all three.
+- The web also keeps a message the server refuses. It used to delete the row and show a banner where the message had been -
+  the one thing a messenger must not do. The row stays, says "not sent, tap to try again", and the words are the control.
+- One set of sentences, pinned by equality on every client. iOS said "not sent, tap to try again" while Android said "not sent
+  - tap to try again", and the iOS test checked a prefix and a verb, so it passed on both. Both suites now pin the strings, and
+  the web's live in one module with the same test.
+
+What was and was not run:
+
+- iOS: the scene ran on a simulator and passed (run 53068113657). The frames: the row saying it could not confirm a
+  preparation with the waiting row beside it, the same chat after the swipe's discard, the row from an older file still saying
+  "sending", and that row after a swipe that offered nothing. The app's own record backs the last two: "SWIPE
+  client=seeded-fixture state=sending discard=no" and "SWIPE client=seeded-fixture state=could not confirm it was prepared
+  discard=yes". A refused swipe leaves the screen exactly as it was, so the picture alone could not show the gesture arrived;
+  the record is what proves it.
+- Android: the scene ran on an emulator and passed (run 53069793607), with frames of the row and of the row gone. The state is
+  written into the app's own cache database, and the emulator's network is taken away through the instrumentation's shell first,
+  because an online queue retries a row it could not prepare and the retry records a reason, which outranks this state.
+- Web: the scene ran in a browser here and produced five frames - the waiting row, the row this store cannot confirm, that row
+  gone, a refused message with its words still on screen, and the same row after the retry, back in the queue waiting for a
+  peer who has no device. The frames are taken at 780, the narrowest column the desktop layout produces, because that is where
+  the state line and its control have to hold together.
+- The unknown state is photographed on iOS only. Online, Android and the web send such a row within the same tick, and offline
+  it reads "waiting for the connection", which is a different true sentence; building machinery whose only job is to hold a
+  state that is meant to vanish would be scaffolding outliving its subject. It is asserted on both instead.
+- Not run: any physical iPhone, iPad or phone. Every frame here is from a simulator or an emulator.
+
+Two notes for whoever reads the diff. The Kotlin bindings are edited by hand in the shape the generated file uses, because
+regenerating them here rewrites 869 unrelated lines: the committed file was produced by an older uniffi than the tree pins.
+And the web's queue now has three outcomes beside sent - waiting, refused, and unprepared - where it had two.
 Kokogram 0.12.61 finishes the queue-seal notice: it offers the chat holding the messages this device could not seal, and a
 drag now puts the keyboard away.
 
