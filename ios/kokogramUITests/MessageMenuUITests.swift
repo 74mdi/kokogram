@@ -142,8 +142,14 @@ final class MessageMenuUITests: XCTestCase {
         step("delete the edited message") {
             tapMessage(app, edited)
             menuItem(app, "delete").tap()
-            // The delete is held for a few seconds so a mistap can be taken back; the core sends nothing until it lands.
-            sleep(6)
+            // The delete is held for five seconds so a mistap can be taken back, and the core sends nothing until it lands.
+            // The first run of this scene slept six seconds and then failed on the *other* side, which left two possible
+            // causes that look identical from there: the delete never happened here, or it happened here and did not travel.
+            // So this asserts the local half first - the row is gone from this screen - and only then looks across.
+            let deadline = Date().addingTimeInterval(30)
+            while Date() < deadline && app.staticTexts[edited].exists { usleep(500_000) }
+            XCTAssertFalse(app.staticTexts[edited].exists,
+                           "the message is still on this screen after the hold: the delete did not happen here, so nothing was sent")
         }
         step("see it deleted there") {
             let deadline = Date().addingTimeInterval(60)
