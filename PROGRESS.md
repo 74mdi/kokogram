@@ -3,16 +3,16 @@
 Current state of the Kokogram build, kept honest. If something was not
 run, it is marked **untested** or **compile-only**.
 
-Last updated: 2026-12-31 (0.12.60 tagged: the iOS app compiles in the Release configuration again, and the tests job
-compiles Release on every push, so a break like that cannot reach a tag unnoticed; a brand-new account is no longer told its
-queue could not be sealed, because emptying the store writes the seal record back; the queue-seal notice offers to open the
-chat holding the unsent messages when they are all in one chat; and the reason for a missing IPA is written by the job that
-knows the packaged-app job's outcome rather than by one that cannot. 0.12.59 published without an IPA because its tree did
-not compile for release; its tag is untouched and its page says why. Two things landed on main after the tag and are
-**unproven until the next dispatched scene run**: the chat dismisses the keyboard on a drag (`.interactive` left the keyboard
-in both waiting-row frames) and the scene can seed the unsealed row into a chat the account has, which is the only way the
-notice's open-chat offer can be photographed. No frame exists yet of either. Still not claimed: iOS on a physical device,
-which no frame in this file has ever shown.)
+Last updated: 2027-01-01 (0.12.62 published: a queued message carries whether this device recorded a preparation for it, so a
+row whose own write was refused no longer sits at "sending" for ever - it says "could not confirm it was prepared" and offers a
+discard, in the same words and the same order on all three clients. The web's queue holds a message to someone who has not
+opened the app instead of failing and deleting it, and keeps a message the server refuses instead of deleting it and showing a
+banner. The sentences are pinned by equality on every client after iOS and Android were found a comma apart. Proof: iOS run
+53068113657 with the four preparation frames and the swipe record behind the ones a still image cannot prove; Android run
+53069793607 with the row and the row gone, the state written into the app's own database with the emulator's network taken away
+to hold it; the web scene run here with five frames. The unknown state is photographed on iOS only, because on Android and the
+web such a row is sent within the same tick or reads "waiting for the connection", and that reasoning is in the notes. Still not
+claimed: any physical device. Every frame in this file is a simulator or an emulator.)
 putting a TypeError where the password goes. 0.12.57 carried the browser's sealed queue and the queue-seal line. Still not
 claimed: iOS, whose seeded run is not green.)
 what an earlier build left in the clear at open, and says the queue-seal line once per account in the same words as the
