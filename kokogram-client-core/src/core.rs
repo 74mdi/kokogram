@@ -624,7 +624,7 @@ impl Inner {
             let (s, name) = (self.need_session().map_err(|_| Prep::Retry)?, u.clone());
             let list = match self.blocking(move || rest::device_keys(&s.server, &s.token, &name)).await {
                 Ok(l) => l,
-                Err(CoreError::Server(m)) => return Err(Prep::Fail(m)),
+                Err(CoreError::Server(m)) => return Err(Prep::Fail(Self::prep_sentence(&m))),
                 Err(_) => return Err(Prep::Retry),
             };
             if list.is_empty() && must_have_device == Some(u.as_str()) {
@@ -648,7 +648,7 @@ impl Inner {
                     Ok(b) => {
                         bundles.insert((u.clone(), *d), b);
                     }
-                    Err(CoreError::Server(m)) => return Err(Prep::Fail(m)),
+                    Err(CoreError::Server(m)) => return Err(Prep::Fail(Self::prep_sentence(&m))),
                     Err(_) => return Err(Prep::Retry),
                 }
             }
@@ -798,6 +798,21 @@ impl Inner {
         self.emit(Event::OutboxChanged { chat_id: o.chat_id });
         if o.kind != "read" && o.kind != "gkey" {
             self.emit(Event::SendFailed { client_id: o.client_id.clone(), chat_id: o.chat_id, message: message.to_string() });
+        }
+    }
+
+    /// What a person is told when the server refuses a request the queue made while preparing a message.
+    ///
+    /// The rule is the same one `refusal_sentence` states, and this path used to break it: the message went to a screen
+    /// verbatim, so a database string or a bare "internal error" could be the whole of what somebody read. Two server
+    /// sentences are written for a person - the block, which is the only refusal these two endpoints return, and the
+    /// group one - and those pass through. Everything else is the server's diagnostics, which belong in the log the
+    /// flush already writes and nowhere else.
+    fn prep_sentence(server_message: &str) -> String {
+        if server_message.starts_with("you cannot message this person") || server_message.contains("cannot be added to this group") {
+            server_message.to_string()
+        } else {
+            "the server would not take this message".to_string()
         }
     }
 
@@ -1967,6 +1982,13 @@ mod tests {
         assert_eq!(super::Inner::refusal_sentence("invalid", "the server refused this message"), "the server would not take this message");
         assert_eq!(super::Inner::refusal_sentence("invalid", "this message is too large to send to all the devices"), "this message is too large for the other devices to take");
         assert_eq!(super::Inner::refusal_sentence("forbidden", "forbidden"), "you cannot send to this chat");
+        // A refusal while preparing a message: the block sentence is the server's own and is written for a person, so it
+        // reaches the screen as it stands; a database string or a bare "internal error" never does.
+        assert_eq!(super::Inner::prep_sentence("you cannot message this person"), "you cannot message this person");
+        assert_eq!(super::Inner::prep_sentence("alice cannot be added to this group: one of you has blocked the other"),
+                   "alice cannot be added to this group: one of you has blocked the other");
+        assert_eq!(super::Inner::prep_sentence("SQLITE_CONSTRAINT: UNIQUE constraint failed"), "the server would not take this message");
+        assert_eq!(super::Inner::prep_sentence("internal error"), "the server would not take this message");
         assert_eq!(super::Inner::refusal_sentence("db", "SQLITE_CONSTRAINT: UNIQUE constraint failed"), "the server could not store the message");
         let unknown = super::Inner::refusal_sentence("weird", "rqlite returned 500 at /db/execute");
         assert!(!unknown.contains("rqlite") && !unknown.contains("500"), "an unknown code never pastes the server's text: {unknown}");

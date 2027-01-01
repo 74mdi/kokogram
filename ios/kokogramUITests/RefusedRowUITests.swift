@@ -76,8 +76,11 @@ final class RefusedRowUITests: XCTestCase {
             XCTAssertTrue(refusal.waitForExistence(timeout: 90), "the server refused and the app said nothing about it")
         }
         let said = noticeText(refusal).joined(separator: " | ")
-        // The core's mapping of the server's "forbidden", not a wrapper's rendering: the same sentence Android shows.
-        XCTAssertTrue(said.contains("you cannot send to this chat"), "the refusal read \"\(said)\"")
+        // The sentence the core delivered, whole, and the same one Android's scene asserts. It is the server's own: the
+        // refusal lands while the queue fetches the peer's devices, before an envelope is sent, so what reaches the screen is
+        // the server's sentence for a block. The core passes it through because it is written for a person - a database
+        // string on the same path does not get through (`prep_sentence`).
+        XCTAssertTrue(said.contains("you cannot message this person"), "the refusal read \"\(said)\"")
         try writeFrame("refused-server-\(stamp)")
 
         refusal.buttons["ok"].tap()

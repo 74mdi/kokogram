@@ -81,14 +81,17 @@ class RefusedRowTest {
         rule.waitForIdle()
         rule.onNodeWithContentDescription("send").performClick()
 
-        // The core's sentence, whole. It is the same string iOS now shows: the mapping from the server's "forbidden" lives in
-        // the core, so a client that worded its own refusal would be caught here.
-        rule.waitForText("you cannot send to this chat", 90_000)
+        // The sentence a refused send produces, whole. It is the server's own, and that is the point: the refusal happens
+        // while the queue is fetching the peer's devices, before any envelope is sent, so the message that reaches the row
+        // is the server's own sentence for a block rather than the core's mapping of a refused send. The core passes it
+        // through because it is written for a person; a database string on the same path would not be (see `prep_sentence`).
+        // Asserting "not sent" alone would pass whatever the reason had been.
+        rule.waitForText("you cannot message this person", 90_000)
         rule.shot("refused-server-$stamp", "kokogram-shot-refused")
 
         // And the row underneath, which can only say that it was not sent. The notice is dismissed first so the picture is of
         // the row rather than of the notice over it.
-        rule.onNodeWithText("you cannot send to this chat").performClick()
+        rule.onNodeWithText("you cannot message this person").performClick()
         rule.waitForText("not sent", 30_000)
         assertTrue(
             "the refused row has to be a failure, not a wait",

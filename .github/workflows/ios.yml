@@ -157,7 +157,7 @@ jobs:
             echo "no refusal was recorded, so the alert in the frame was not shown for a refusal this run received"
             exit 1
           fi
-          if ! grep -q 'sentence=you cannot send to this chat' renders/swipe.txt 2>/dev/null; then
+          if ! grep -q 'sentence=you cannot message this person' renders/swipe.txt 2>/dev/null; then
             echo "the recorded refusal does not carry the core's sentence for a blocked send, so the frame is not the server's words:"
             grep -h '^REFUSED ' renders/swipe.txt 2>/dev/null || echo "no REFUSED line at all"
             exit 1
