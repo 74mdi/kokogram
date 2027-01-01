@@ -738,6 +738,8 @@ export class Engine {
   private async flushOnce(): Promise<void> {
     for (const o of await this.outboxAll()) {
       if (!this.online || !this.conn) return;
+      // A refused row waits for the person, not for the next pass: it is not tried again on its own.
+      if (o.failed) continue;
       let envs = o.prepared;
       if (!envs) {
         await this.markTrying(o.client_id);
@@ -766,9 +768,26 @@ export class Engine {
   private async failOut(clientId: string, message: string): Promise<void> {
     const o = await this.outboxGet(clientId);
     if (!o) return;
-    await this.db.outboxDel(clientId);
+    // A message the person wrote is kept and marked, exactly as the core does it: dropping the row was how words a person
+    // had typed disappeared from the chat with nothing but a banner where they had been. The control kinds have nothing to
+    // show, so they are dropped as before.
+    if (o.kind === 'msg') {
+      await this.db.outboxPut({ ...o, failed: true });
+    } else {
+      await this.db.outboxDel(clientId);
+    }
     this.emit({ t: 'outbox', chat: o.chat_id });
     if (o.kind !== 'read' && o.kind !== 'receipt' && o.kind !== 'avatar' && o.kind !== 'gkey') this.emit({ t: 'send-failed', client_id: clientId, chat: o.chat_id, message });
+  }
+
+  /** Puts a refused message back in the queue. False when there was nothing refused to retry. */
+  async retrySend(clientId: string): Promise<boolean> {
+    const o = await this.outboxGet(clientId);
+    if (!o || !o.failed) return false;
+    await this.db.outboxPut({ ...o, failed: false, waiting: undefined });
+    this.emit({ t: 'outbox', chat: o.chat_id });
+    void this.flush();
+    return true;
   }
 
   private async outboxGet(clientId: string): Promise<OutRow | undefined> {

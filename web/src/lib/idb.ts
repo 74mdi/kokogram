@@ -40,6 +40,9 @@ export interface OutRow {
   prep?: 'prepared' | 'unprepared' | 'queued';
   /** Why this row cannot go yet, when the reason is not the connection: the person it is for has no device. */
   waiting?: string;
+  /** The server refused this one. It stays in the store so the screen can say so and offer a retry - a message a person
+   *  wrote must never be deleted to make a queue simpler. */
+  failed?: boolean;
 }
 
 const VERSION = 1;

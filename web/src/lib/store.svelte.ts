@@ -433,6 +433,13 @@ class Store {
     this.queued = await this.engine!.queued();
   }
 
+  /** Puts a refused message back in the queue. */
+  async retryPending(clientId: string): Promise<void> {
+    if (!this.engine) return;
+    await this.engine.retrySend(clientId);
+    await this.refreshPending();
+  }
+
   /** Takes a queued message off the screen and out of the store. The only thing a person can do with a row that cannot go. */
   async discardPending(clientId: string): Promise<void> {
     if (!this.engine) return;

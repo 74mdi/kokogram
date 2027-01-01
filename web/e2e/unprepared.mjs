@@ -26,7 +26,9 @@ mkdirSync(OUT, { recursive: true });
 let srv = null;
 async function startServer() {
   srv = spawn('bun', ['../server/src/main.ts'], {
-    env: { ...process.env, KOKOGRAM_CORS_ORIGIN: SITE, KOKOGRAM_BIND: SERVER.replace('http://', ''), KOKOGRAM_DB: DB },
+    // The burst is raised because this scene makes two accounts from one address, and the default limiter answers the
+    // second with "slow down" - a refusal that would read as a failure of the app rather than of the rig.
+    env: { ...process.env, KOKOGRAM_CORS_ORIGIN: SITE, KOKOGRAM_BIND: SERVER.replace('http://', ''), KOKOGRAM_DB: DB, KOKOGRAM_REG_BURST: '20' },
     stdio: 'ignore',
   });
   for (let i = 0; i < 60; i++) {
@@ -75,7 +77,11 @@ async function wait(selector, opts = {}) {
 await startServer();
 await registerOnly(other);
 
+// The site and the server are two origins here, as in the other suites: the app starts pointing at the page it was served
+// from, so the server is saved before the first load rather than clicked through a form that reloads under the click.
+await page.addInitScript((server) => localStorage.setItem('kokogram.server', server), SERVER);
 await page.goto(SITE + '/app/');
+await wait('input[name=username]');
 await page.click('text=Create an account');
 await page.fill('input[name=username]', me);
 await page.fill('input[name=password]', 'password123');
@@ -143,7 +149,57 @@ const left = await page.locator('.msg:has-text("could not confirm it was prepare
 assert.equal(left, 0, 'the row was still there after discard');
 await page.locator('.msgs').screenshot({ path: `${OUT}/unprepared-row-discarded-${stamp}.png` });
 
-assert.deepEqual(errors, [], 'the page reported errors: ' + errors.join(' | '));
+// A second message, written while the server is still down: it stays queued, and the next half marks it refused.
+const refusedWords = 'refused once ' + stamp;
+await page.fill('#msg', refusedWords);
+await page.press('#msg', 'Enter');
+await wait(`.msg:has-text("${refusedWords}")`);
+
+// The refused row. A message written while the server was down is still queued; marking it refused is the state the queue
+// writes when the server refuses one, and the row has to keep the words, say so and offer the retry.
+await page.evaluate(async () => {
+  const db = await new Promise((res, rej) => {
+    const r = indexedDB.open('kokogram');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  const tx = db.transaction('outbox', 'readwrite');
+  const store = tx.objectStore('outbox');
+  const rows = await new Promise((res) => {
+    const r = store.getAll();
+    r.onsuccess = () => res(r.result);
+  });
+  for (const row of rows) {
+    if (row.kind !== 'msg') continue;
+    row.failed = true;
+    delete row.waiting;
+    store.put(row);
+  }
+  await new Promise((res) => {
+    tx.oncomplete = res;
+  });
+  db.close();
+});
+await startServer();
+await page.reload();
+await wait('.shell');
+await page.click(`.chan:has-text("${other}")`);
+await wait('.msg button:has-text("not sent, tap to try again")');
+assert.equal(await page.locator(`.msg:has-text("${refusedWords}")`).count() > 0, true, 'a refused message lost the words the person wrote');
+await page.locator('.msgs').screenshot({ path: `${OUT}/refused-row-shown-${stamp}.png` });
+
+// The retry: the row goes back in the queue and is tried again. This peer has no device, so the honest outcome is the
+// waiting sentence rather than a sent message - what the frame shows is that the refusal is gone, the words are still the
+// person's, and the row is being handled again instead of having been thrown away.
+await page.locator('.msg button:has-text("not sent, tap to try again")').first().click();
+await page.waitForSelector(`.msg button:has-text("not sent, tap to try again")`, { state: 'detached', timeout: 60_000 });
+await wait(`.msg:has-text("${refusedWords}")`);
+await page.locator('.msgs').screenshot({ path: `${OUT}/refused-row-retried-${stamp}.png` });
+
+// The socket error is this scene's own doing: the server is stopped on purpose for the middle half, so the browser reports
+// a refused connection and reconnects when it comes back. Anything else on the console is a failure.
+const unexpected = errors.filter((e) => !/WebSocket|ERR_CONNECTION_REFUSED|Failed to load resource/i.test(e));
+assert.deepEqual(unexpected, [], 'the page reported errors: ' + unexpected.join(' | '));
 await browser.close();
 await stopServer();
-console.log(`frames: waiting-row-${stamp}.png unprepared-row-shown-${stamp}.png unprepared-row-discarded-${stamp}.png`);
+console.log(`frames: waiting-row-${stamp}.png unprepared-row-shown-${stamp}.png unprepared-row-discarded-${stamp}.png refused-row-shown-${stamp}.png refused-row-retried-${stamp}.png`);
