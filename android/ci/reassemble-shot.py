@@ -51,11 +51,17 @@ def main() -> int:
         print("no b64 begin line: the test never emitted a picture", file=sys.stderr)
         return 1
     if not ended:
-        print("no b64 end line: the emission was cut off", file=sys.stderr)
+        arrived = len(parts)
+        print(f"frame truncated, {arrived} of {total} chunks arrived and the end line never came: the emission was cut off",
+              file=sys.stderr)
         return 1
     missing = [i for i in range(total) if i not in parts]
     if missing:
-        print(f"missing chunks: {missing[:10]}{' ...' if len(missing) > 10 else ''}", file=sys.stderr)
+        # The sentence says which of the two things went wrong without anyone having to know this script: the picture was
+        # cut off in transit, and how much of it arrived. "missing chunks: [49, 50]" left the reader to work out that the
+        # transport was at fault and the app was not.
+        print(f"frame truncated, {total - len(missing)} of {total} chunks arrived (missing {missing[:10]}"
+              f"{' ...' if len(missing) > 10 else ''})", file=sys.stderr)
         return 1
     data = base64.b64decode("".join(parts[i] for i in range(total)))
     if size is not None and len(data) != size:

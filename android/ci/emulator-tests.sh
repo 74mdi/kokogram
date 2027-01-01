@@ -149,7 +149,10 @@ adb shell settings put secure anr_show_background 0 || true
 # A bigger ring buffer before anything runs: the privacy frame is a full-screen picture streamed through logcat as
 # base64, and on the default buffer the end of the emission was already gone when the run read it back ("no b64 end
 # line: the emission was cut off", run 52930744307). A frame that cannot be read back is a frame that is not there.
-adb logcat -G 16M || true
+# 64M, not 16M: a scene frame is a full-screen picture streamed as base64 and the privacy frame lost two chunks at 16M under
+# the load of sixteen tests. The buffer is the transport's only slack, and a frame that arrives short fails the run by name -
+# which is honest, and still a run lost. Nothing else here reads logcat, so the cost is device memory during the sweep.
+adb logcat -G 64M || true
 adb logcat -c || true
 
 cd "$(dirname "$0")/.."

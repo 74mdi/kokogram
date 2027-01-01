@@ -37,8 +37,10 @@ fun ComposeTestRule.waitForText(text: String, timeout: Long = 30_000) {
 
 /**
  * Writes the picture of what is on screen, then streams it out through logcat in bounded base64 chunks: adb cannot read the
- * app's files on Android 11+ and the orchestrator wipes them between tests. A capture that fails fails the test - a
- * swallowed exception here reads exactly like a missing frame.
+ * app's files on Android 11+ and the orchestrator wipes them between tests, so the file this writes is gone long before the
+ * workflow could pull it. That is why the picture travels through a ring buffer, and why the buffer is made large and the
+ * reassembler refuses a short emission by name - the transport can lose chunks under load, and the one thing it must never do
+ * is hand back a picture that looks whole.
  */
 fun ComposeTestRule.shot(name: String, tag: String) {
     try {
