@@ -1,17 +1,10 @@
 package app.kokogram
 
-import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -23,9 +16,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import uniffi.kokogram_ffi.KokogramCore
-import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * A message to someone who has not opened Kokogram on a device yet, on a real emulator.
@@ -42,39 +32,6 @@ import java.net.URL
 class WaitingRowTest {
     @get:Rule
     val rule = createComposeRule()
-
-    private fun waitForText(text: String, timeout: Long = 30_000) {
-        try {
-            rule.waitUntil(timeout) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
-        } catch (e: Throwable) {
-            // A wait that gives up has to say what was on the screen. The first two runs of this test failed with
-            // "Condition still not satisfied after 40000 ms" and nothing else, which leaves the next person guessing at
-            // which words the row actually drew.
-            // The words on the screen, one line per node and split into short pieces: the full semantics tree is one
-            // multi-line string, and the emulator's log kept only its first line - "Printing with useUnmergedTree" and
-            // nothing else - which is the same silence this print exists to end.
-            val texts = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
-                .flatMap { it.config.getOrNull(SemanticsProperties.Text)?.map { t -> t.text } ?: emptyList() }
-            val screen = texts.joinToString(" | ")
-            for ((i, c) in screen.chunked(300).withIndex()) println("KOKOGRAM-SCREEN ${i + 1}: $c")
-            throw AssertionError("no node reading \"$text\" within $timeout ms; the screen said: $screen", e)
-        }
-    }
-
-    /** Puts an account on the server without a device: registering over HTTP makes no device, which is the whole point. */
-    private fun registerOnly(server: String, name: String) {
-        val conn = (URL("$server/api/register").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json")
-            connectTimeout = 10_000
-            readTimeout = 10_000
-        }
-        conn.outputStream.use { it.write("""{"username":"$name","password":"password123"}""".toByteArray()) }
-        val code = conn.responseCode
-        conn.disconnect()
-        check(code == 200) { "registering $name returned $code, so this run would prove nothing" }
-    }
 
     @Test
     fun aMessageWaitingForSomeoneWithNoDeviceSaysSoAndThenGoesByItself() {
@@ -146,35 +103,4 @@ class WaitingRowTest {
         alice.close()
     }
 
-    /**
-     * The picture goes out the way the pin sheet's does: written to the app's files, then streamed through logcat in
-     * bounded base64 chunks, because adb cannot read the app's files on Android 11+ and the orchestrator wipes them
-     * between tests. A capture that fails fails the test - a swallowed exception here reads exactly like a missing frame.
-     */
-    private fun shot(name: String, tag: String) {
-        try {
-            val roots = rule.onAllNodes(isRoot()).fetchSemanticsNodes()
-            check(roots.isNotEmpty()) { "no compose root was found to capture" }
-            val image = rule.onAllNodes(isRoot())[roots.size - 1].captureToImage().asAndroidBitmap()
-            val dir = InstrumentationRegistry.getInstrumentation().targetContext.filesDir
-            val out = File(dir, "$name.png")
-            out.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            val png = out.readBytes()
-            check(png.size > 8 && png[0] == 0x89.toByte() && png[1] == 'P'.code.toByte() && png[2] == 'N'.code.toByte() && png[3] == 'G'.code.toByte()) {
-                "$name.png is not a PNG (${png.size} bytes)"
-            }
-            val b64 = android.util.Base64.encodeToString(png, android.util.Base64.NO_WRAP)
-            val chunk = 3000
-            val parts = (b64.length + chunk - 1) / chunk
-            android.util.Log.i(tag, "b64 begin $parts ${png.size}")
-            for (i in 0 until parts) {
-                val piece = b64.substring(i * chunk, minOf(b64.length, (i + 1) * chunk))
-                android.util.Log.i(tag, "b64 $i/$parts $piece")
-            }
-            android.util.Log.i(tag, "b64 end")
-        } catch (e: Throwable) {
-            android.util.Log.e(tag, "the $name picture failed: $e", e)
-            throw AssertionError("the $name picture was not written: $e", e)
-        }
-    }
 }

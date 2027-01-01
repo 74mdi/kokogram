@@ -167,6 +167,8 @@ if [ ! -s "$SHOTS/pin-sheet.png" ]; then rebuild_pin_shot; fi
 # orchestrator the file is always gone by now.
 rebuild_tagged_shot kokogram-shot-waiting waiting-row
 rebuild_tagged_shot kokogram-shot-done waiting-done
+rebuild_tagged_shot kokogram-shot-unprepared unprepared-row-shown
+rebuild_tagged_shot kokogram-shot-unprepared-done unprepared-row-discarded
 
 # The same card with the server gone: the switches must not be drawn as the account's, and the card must say it could
 # not ask. The online half above left a session on the device; this half runs in its own process, with the host's

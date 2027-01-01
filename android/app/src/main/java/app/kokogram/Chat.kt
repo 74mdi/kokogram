@@ -240,21 +240,38 @@ internal fun MessageItem(
 @Composable
 fun PendingItem(content: String, failed: Boolean, waiting: String?, onRetry: () -> Unit, onDiscard: () -> Unit = {}, waitingForLink: Boolean = false, prep: String = "unknown") {
     val c = Kokogram.colors
+    val state = PendingRow.state(failed, waiting, waitingForLink, prep)
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Text(content, KokogramType.base, if (failed) c.ink2 else c.ink3, maxLines = 6)
-        if (failed) {
-            Text(
-                "not sent - tap to try again",
+        when (state) {
+            PendingState.REFUSED -> Text(
+                PendingRow.refused,
                 KokogramType.xs,
                 c.danger,
                 Modifier.padding(top = 2.dp).clip(RoundedCornerShape(4.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onRetry).padding(vertical = 2.dp),
             )
-        } else if (waiting != null) {
-            // Waiting is not sending: nothing is on its way yet. It is not a failure either, so it is neither the danger
-            // colour nor a claim that the message is moving, and there is no retry because pressing cannot help until the
-            // reason stops being true. A message that can neither go nor be retried has to be removable, so it can.
-            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("waiting", KokogramType.xs, c.ink2)
+            PendingState.WAITING -> {
+                // Waiting is not sending: nothing is on its way yet. It is not a failure either, so it is neither the
+                // danger colour nor a claim that the message is moving, and there is no retry because pressing cannot help
+                // until the reason stops being true. A message that can neither go nor be retried has to be removable.
+                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(PendingRow.waiting, KokogramType.xs, c.ink2)
+                    Text(
+                        "discard",
+                        KokogramType.xs,
+                        c.accent,
+                        Modifier.padding(start = 8.dp).clip(RoundedCornerShape(4.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onDiscard).padding(vertical = 2.dp),
+                    )
+                }
+                // The reason is a line of its own: beside the status it runs off the end of a phone and takes the discard
+                // with it, which is the one control a waiting row has.
+                Text(waiting ?: "", KokogramType.xs, c.ink3, Modifier.padding(top = 1.dp), maxLines = 3)
+            }
+            PendingState.UNPREPARED -> Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                // The fact this file holds: no record that it prepared the message. Not "it was not prepared" - the
+                // envelopes and the record are one write, so the only window left is a message that went out whose record
+                // failed, and this sentence is true there too.
+                Text(PendingRow.unprepared, KokogramType.xs, c.ink2)
                 Text(
                     "discard",
                     KokogramType.xs,
@@ -262,29 +279,8 @@ fun PendingItem(content: String, failed: Boolean, waiting: String?, onRetry: () 
                     Modifier.padding(start = 8.dp).clip(RoundedCornerShape(4.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onDiscard).padding(vertical = 2.dp),
                 )
             }
-            // The reason is a line of its own: beside the status it runs off the end of a phone and takes the discard with
-            // it, which is the one control a waiting row has.
-            Text(waiting, KokogramType.xs, c.ink3, Modifier.padding(top = 1.dp), maxLines = 3)
-        } else if (prep == "unprepared") {
-            // The fact this file holds: no record that it prepared the message. Not "it was not prepared" - the envelopes
-            // and the record are one write, so the only window left is a message that went out whose record failed, and
-            // this sentence is true there too. The promise a waiting row makes is one this row cannot keep either way.
-            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("could not confirm it was prepared", KokogramType.xs, c.ink2)
-                Text(
-                    "discard",
-                    KokogramType.xs,
-                    c.accent,
-                    Modifier.padding(start = 8.dp).clip(RoundedCornerShape(4.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onDiscard).padding(vertical = 2.dp),
-                )
-            }
-        } else if (waitingForLink) {
-            // The same fact the dot beside the title carries: nothing is on its way because this phone has no link. It is
-            // not the "waiting" above, which is a message blocked by a reason a person can act on, and it is not a
-            // failure, so it is neither a control nor the danger colour. The queue drains by itself when the link returns.
-            Text("waiting for the connection", KokogramType.xs, c.ink3, Modifier.padding(top = 2.dp))
-        } else {
-            Text("sending", KokogramType.xs, c.ink3, Modifier.padding(top = 2.dp))
+            PendingState.WAITING_FOR_LINK -> Text(PendingRow.waitingForLink, KokogramType.xs, c.ink3, Modifier.padding(top = 2.dp))
+            PendingState.SENDING -> Text(PendingRow.sending, KokogramType.xs, c.ink3, Modifier.padding(top = 2.dp))
         }
     }
 }
