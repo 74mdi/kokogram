@@ -1710,3 +1710,26 @@ unpictured, and the workflow fails by name when either is missing.
 
 The rule underneath: when a picture is missing, read the fixture before the app. A fixture with one hard-coded state proves
 that state and nothing near it.
+
+## A grep on a built binary needs a positive control, and the file it reads is part of the proof
+
+The iOS release check that the packaged app carries no test fixture was `strings "$app" | grep -q
+'seed-unsealed-queue'`, one-sided. A grep that only ever fails to find something cannot tell "not
+there" from "cannot see", so it is not a guard. Two things made it blind, and both were found by
+running the other half of it:
+
+- **A short literal is in no string table.** Swift stores a string literal of 15 UTF-8 bytes or fewer
+  inline in the code as an immediate value, so `strings` cannot see it however much of the code was
+  compiled in. `-seed-prep` was 10 bytes. It is `-seed-prep-fixture` now, and `SeededQueue.swift`
+  says why the names are long.
+- **Xcode 16 splits a debug app in two.** The executable is a stub; the code and its literals are in
+  `kokogram.app/kokogram.debug.dylib`. The first run of the positive control grepped the stub and
+  found nothing - the same blind guard, one layer down. The same split was hit independently in
+  another tree the same night, which is as close to a second measurement of the same rule as this
+  gets.
+
+So both greps scan the whole `.app` bundle, not a chosen binary: a list of files is defeated by the
+next dylib, framework or plugin, and on the release side a debug dylib that leaked into a shipped
+bundle is exactly the file a grep of the executable would never look in. The Debug-side step runs
+right after the build, before the UI tests, so it is proved on every run whatever the simulator does
+with the tests; it prints the files it read and which one held each name.
