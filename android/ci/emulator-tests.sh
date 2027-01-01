@@ -119,7 +119,7 @@ rebuild_tagged_shot() {
   # than for one exact path. Exactly one file has to match: two would mean the name was taken twice in one run, which is a
   # thing to say rather than to pick from.
   local ondevice
-  ondevice=$(adb shell ls "$SHOTS_DIR" 2>/dev/null | tr -d '\r' | grep -E "^$name-.*-$RUNID\.png$" || true)
+  ondevice=$(adb shell ls "$SHOTS_DIR" 2>/dev/null | tr -d '\r' | grep -E "^$name(-.*)?-$RUNID\.png$" || true)
   local matches
   matches=$(printf '%s' "$ondevice" | grep -c . || true)
   if [ "$matches" = "1" ] && adb pull "$SHOTS_DIR/$ondevice" "$SHOTS/$name.png" >/dev/null 2>&1 \
@@ -223,14 +223,28 @@ if ! ./gradlew connectedDebugAndroidTest --no-daemon "$LEAVE" \
   pull_text session-check.txt
   exit 1
 fi
-pull_frame pin-sheet.png
+# The sheet and the privacy card publish to the Pictures collection as well, so the pull comes first for them too.
+pull_published() {
+  local name=$1 ondevice matches
+  ondevice=$(adb shell ls "$SHOTS_DIR" 2>/dev/null | tr -d '\r' | grep -E "^$name(-.*)?-$RUNID\.png$" || true)
+  matches=$(printf '%s' "$ondevice" | grep -c . || true)
+  if [ "$matches" = "1" ] && adb pull "$SHOTS_DIR/$ondevice" "$SHOTS/$name.png" >/dev/null 2>&1 \
+     && [ "$(head -c 8 "$SHOTS/$name.png" | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a" ]; then
+    frame_taken "$name.png"
+    echo "frame $name.png taken ($(wc -c < "$SHOTS/$name.png") bytes, pulled from the device as a file: $ondevice)" | tee -a "$SHOTS/frames.txt"
+    return 0
+  fi
+  return 1
+}
+pull_published pin-sheet || true
+if [ ! -s "$SHOTS/pin-sheet.png" ]; then pull_frame pin-sheet.png; fi
+if [ ! -s "$SHOTS/pin-sheet.png" ]; then rebuild_pin_shot; fi
+pull_published privacy-online || true
+if [ ! -s "$SHOTS/privacy-online.png" ]; then rebuild_tagged_shot kokogram-shot-privacy privacy-online; fi
 # Streamed from logcat like the waiting row: the orchestrator wipes the app's data between tests, so a file this test
 # writes is gone by the time the run ends - which is why this frame was reported missing while the test passed.
-rebuild_tagged_shot kokogram-shot-privacy privacy-online
 pull_text pin-sheet-error.txt
 pull_text session-check.txt
-# The pin picture is rebuilt from logcat when the pull finds nothing, which is the normal case under the orchestrator.
-if [ ! -s "$SHOTS/pin-sheet.png" ]; then rebuild_pin_shot; fi
 # What the publish path did, in its own words, before anything is pulled: an insert the collection refused and an empty
 # directory look identical from the pull's side, and the difference is the whole question.
 adb logcat -d -s kokogram-shot-publish:I 2>/dev/null | tail -20 | tee -a "$SHOTS/frames.txt" || true

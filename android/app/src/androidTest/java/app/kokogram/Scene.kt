@@ -84,28 +84,29 @@ fun ComposeTestRule.shot(name: String, tag: String) {
 }
 
 /** Puts a picture where `adb pull` can find it: the device's Pictures collection, under a directory of its own. */
-private fun publishToPictures(fileName: String, png: ByteArray) {
+fun publishToPictures(fileName: String, png: ByteArray) {
+    val base = fileName.removeSuffix(".png")
     try {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "$fileName.png")
+            put(MediaStore.Images.Media.DISPLAY_NAME, "$base.png")
             put(MediaStore.Images.Media.MIME_TYPE, "image/png")
             put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/kokogram-shots")
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
         val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
         if (uri == null) {
-            android.util.Log.e("kokogram-shot-publish", "$fileName: the collection refused an insert; the logcat copy is the only one")
+            android.util.Log.e("kokogram-shot-publish", "$base: the collection refused an insert; the logcat copy is the only one")
             return
         }
         ctx.contentResolver.openOutputStream(uri)?.use { it.write(png) }
         val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
         ctx.contentResolver.update(uri, done, null, null)
-        android.util.Log.i("kokogram-shot-publish", "$fileName: published as $uri")
+        android.util.Log.i("kokogram-shot-publish", "$base: published as $uri")
     } catch (e: Throwable) {
         // Not fatal: the logcat copy still exists, and the workflow falls back to it. But it says so, because a silent
         // failure here would look exactly like a frame that was never taken.
-        android.util.Log.e("kokogram-shot-publish", "$fileName: could not be published to Pictures: $e")
+        android.util.Log.e("kokogram-shot-publish", "$base: could not be published to Pictures: $e")
     }
 }
 

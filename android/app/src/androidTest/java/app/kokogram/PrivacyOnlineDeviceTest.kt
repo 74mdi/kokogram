@@ -48,6 +48,9 @@ class PrivacyOnlineDeviceTest {
         check(png.size > 8 && png[0] == 0x89.toByte() && png[1] == 'P'.code.toByte() && png[2] == 'N'.code.toByte() && png[3] == 'G'.code.toByte()) {
             "$name is not a PNG (${png.size} bytes)"
         }
+        // And where the job can pull it as a file: the Pictures collection survives the wipe the app's own directory does
+        // not, so this frame stops depending on a logcat buffer that can lose a chunk under load.
+        publishToPictures(name.removeSuffix(".png"), png)
         val b64 = android.util.Base64.encodeToString(png, android.util.Base64.NO_WRAP)
         val chunk = 3000
         val parts = (b64.length + chunk - 1) / chunk

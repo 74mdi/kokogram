@@ -137,6 +137,8 @@ class PinScreenTest {
             // Nothing can pull that file off the device on Android 11+, but logcat travels with the results, so the picture
             // goes out the same way the result does: bounded base64 lines with an index and a total, reassembled by
             // android/ci/reassemble-shot.py. Chunks stay well under logcat's per-line limit.
+            // The file the job can pull, in the collection that survives the orchestrator's wipe.
+            publishToPictures("pin-sheet", png)
             val b64 = android.util.Base64.encodeToString(png, android.util.Base64.NO_WRAP)
             val chunk = 3000
             val parts = (b64.length + chunk - 1) / chunk
