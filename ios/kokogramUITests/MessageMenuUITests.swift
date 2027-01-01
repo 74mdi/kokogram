@@ -163,12 +163,14 @@ final class MessageMenuUITests: XCTestCase {
             let down = (table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)),
                         table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
             let up = (down.1, down.0)
-            for _ in 0..<8 where app.staticTexts[edited].exists { down.0.press(forDuration: 0.05, thenDragTo: down.1) }
-            XCTAssertFalse(app.staticTexts[edited].exists, "the row never left the screen, so the scroll proved nothing about the hold")
+            // count, not exists: exists asks XCUITest for the element's hit point, and a row half off the screen has
+            // none - the first drag run died there with "Failed to determine hittability ... Activation point invalid".
+            for _ in 0..<8 where app.staticTexts[edited].count > 0 { down.0.press(forDuration: 0.05, thenDragTo: down.1) }
+            XCTAssertEqual(app.staticTexts[edited].count, 0, "the row never left the screen, so the scroll proved nothing about the hold")
             Thread.sleep(forTimeInterval: 8)
             // Back to the top: a hold that died with the cell leaves the message as it was.
-            for _ in 0..<8 where !app.staticTexts[edited].exists { up.0.press(forDuration: 0.05, thenDragTo: up.1) }
-            XCTAssertFalse(app.staticTexts[edited].exists,
+            for _ in 0..<8 where app.staticTexts[edited].count == 0 { up.0.press(forDuration: 0.05, thenDragTo: up.1) }
+            XCTAssertEqual(app.staticTexts[edited].count, 0,
                            "the message is still on this screen after the hold: the delete did not happen here, so nothing was sent")
             XCTAssertTrue(app.staticTexts["message deleted"].waitForExistence(timeout: 5),
                           "the row is gone but nothing says it was deleted: a message that vanished is not a tombstone")
