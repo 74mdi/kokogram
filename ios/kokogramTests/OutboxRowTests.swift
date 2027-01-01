@@ -50,15 +50,14 @@ final class OutboxRowTests: XCTestCase {
         XCTAssertFalse(PendingRow.canDiscard(failed: false, waiting: nil), "one that is on its way has nothing to discard")
     }
 
-    /// The state this release adds: a row this file could not record a preparation for.
+    /// The state this release adds: a row this file has no record of preparing.
     ///
-    /// It is not a wait and it is not a failure. Nothing is on its way, nothing will be until the file can say otherwise,
-    /// and "this will go when they open Kokogram on a device" would be a promise this row cannot keep - so it says what
-    /// happened and offers the one thing a person can do about it.
+    /// It is not a wait and it is not a failure. The sentence says what the file can say - not what happened, because a
+    /// message can go out whose record write failed - and it offers the one thing a person can do about it.
     func testARowThisFileCouldNotPrepareSaysSoAndCanBeDiscarded() {
         XCTAssertEqual(PendingRow.state(failed: false, waiting: nil, prep: "unprepared"), "could not confirm it was prepared")
         XCTAssertTrue(PendingRow.canDiscard(failed: false, waiting: nil, prep: "unprepared"), "nothing will send it, so it has to be removable")
-        XCTAssertFalse(PendingRow.isRetry(failed: false, waiting: nil, prep: "unprepared"), "there is nothing to retry: nothing was sent")
+        XCTAssertFalse(PendingRow.isRetry(failed: false, waiting: nil), "there is nothing to retry: nothing was sent")
         XCTAssertEqual(
             PendingRow.state(failed: false, waiting: "this will go when alice opens Kokogram on a device", prep: "unprepared"),
             "could not confirm it was prepared",
