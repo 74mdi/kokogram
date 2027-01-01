@@ -52,12 +52,20 @@ final class TypingRowUITests: XCTestCase {
             try second.signIn(server: server, username: other, password: "password123", register: false, device: "second")
             theirChat = try second.openChat(username: me)
         }
-        // They type. Nothing on this phone is touched from here.
-        try step("have them type") { second.typing(chatId: theirChat) }
-
+        // They type. Nothing on this phone is touched from here, and the signal is repeated rather than sent once: a single
+        // frame that went out while the second core's connection was still settling is a frame that went nowhere, and the
+        // line clears five seconds after the last one, so one signal would leave this scene waiting on nothing. The core
+        // keeps one frame per chat every three seconds, so repeating it costs nothing.
         let line = app.staticTexts["\(other) is typing"]
+        try step("have them type") {
+            let deadline = Date().addingTimeInterval(40)
+            while Date() < deadline && !line.exists {
+                second.typing(chatId: theirChat)
+                usleep(1_000_000)
+            }
+        }
         step("see the line") {
-            XCTAssertTrue(line.waitForExistence(timeout: 40), "the other person typed and this screen said nothing")
+            XCTAssertTrue(line.waitForExistence(timeout: 10), "the other person typed and this screen said nothing")
         }
         try writeFrame("typing-shown-\(stamp)")
 
