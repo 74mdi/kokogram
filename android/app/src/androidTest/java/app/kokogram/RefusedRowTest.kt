@@ -58,13 +58,23 @@ class RefusedRowTest {
         registerOnly(server, other)
         val alice = KokogramCore.open(null, false)
         runBlocking { alice.signIn(server, other, "password123", false, "second") }
-        runBlocking { alice.`block`(me) }
 
         model.startChat(other)
-        rule.waitUntil(20_000) { model.chatId != null }
+        try {
+            rule.waitUntil(20_000) { model.chatId != null }
+        } catch (e: Throwable) {
+            // The wait on its own said only "condition still not satisfied": opening a chat can fail with a sentence of its
+            // own, and that sentence is the thing worth knowing when it does.
+            throw AssertionError("opening a chat with $other never gave a chat id; the model held \"${model.error}\"", e)
+        }
         rule.waitUntil(20_000) { rule.onAllNodesWithText(other).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodesWithText(other)[0].performClick()
         rule.waitUntil(20_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+
+        // The block lands here, with the chat already open, because that is the path a person takes: the conversation
+        // exists, the other person blocks them, and they send into it. Blocking first and then opening the chat is a
+        // different sequence, and one the server refuses at the door.
+        runBlocking { alice.`block`(me) }
 
         val text = "refused on purpose $stamp"
         rule.onNode(hasSetTextAction()).performTextInput(text)

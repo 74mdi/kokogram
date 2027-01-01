@@ -28,9 +28,6 @@ final class RefusedRowUITests: XCTestCase {
         try step("sign the other person in on a device of their own") {
             try second.signIn(server: server, username: other, password: "password123", register: false, device: "second")
         }
-        try step("have them block this account") {
-            try second.block(username: me)
-        }
 
         let app = XCUIApplication()
         try signUp(app, name: me)
@@ -53,6 +50,12 @@ final class RefusedRowUITests: XCTestCase {
             let row = app.cells.staticTexts[other].firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 30), "the chat list never showed a row for \(other)")
             row.tap()
+        }
+        // The block happens here, with the chat already open, because that is the path a person takes: the conversation
+        // exists, the other person blocks them, and they send into it. Blocking first and then opening the chat is a
+        // different sequence, and one the server refuses at the door.
+        try step("have them block this account") {
+            try second.block(username: me)
         }
         step("send the message the server will refuse") {
             let field = app.textFields.firstMatch
