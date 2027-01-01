@@ -389,7 +389,17 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
         guard indexPath.row >= messages.count else { return nil }
         let p = pending[indexPath.row - messages.count]
-        guard PendingRow.canDiscard(failed: p.failed, waiting: waiting[p.clientId], prep: p.prep) else { return nil }
+        let why = waiting[p.clientId]
+        let state = PendingRow.state(failed: p.failed, waiting: why, online: Core.shared.core?.isOnline() == true, prep: p.prep)
+        let discardable = PendingRow.canDiscard(failed: p.failed, waiting: why, prep: p.prep)
+        #if DEBUG
+        // The swipe's own record. A refused swipe leaves the screen exactly as it was, so a picture of the row afterwards is a
+        // picture of nothing happening - "the state forbids it" and "the gesture never arrived" produce identical pixels. This
+        // line is the third fact: the handler ran, on this row, and this is what it decided. The workflow reads it beside the
+        // frames and fails the run unless it holds both a discard and a refusal.
+        swipeTrace("SWIPE client=\(p.clientId) state=\(state) discard=\(discardable ? "yes" : "no")")
+        #endif
+        guard discardable else { return nil }
         let discard = UIContextualAction(style: .destructive, title: "discard") { [weak self] _, _, done in
             let ok = Core.shared.core?.discardSend(clientId: p.clientId) ?? false
             if ok { self?.reload() }
@@ -397,6 +407,19 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
         return UISwipeActionsConfiguration(actions: [discard])
     }
+
+    #if DEBUG
+    /// Appends a line to the file the workflow copies out beside the frames.
+    ///
+    /// A simulator app's stdout never reaches the job's log, so a print here would be invisible exactly when it is needed -
+    /// the same reason the queue-seal line is written to a file.
+    private func swipeTrace(_ line: String) {
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let url = dir.appendingPathComponent("swipe.txt")
+        let before = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        try? (before + line + "\n").write(to: url, atomically: true, encoding: .utf8)
+    }
+    #endif
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         if indexPath.row >= messages.count {
