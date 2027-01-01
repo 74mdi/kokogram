@@ -105,7 +105,7 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           mkdir -p renders
-          find "$HOME/Library/Developer/CoreSimulator/Devices" \( -name 'waiting-*.png' -o -name 'queue-notice-*.png' -o -name 'first-run-*.png' -o -name 'unprepared-*.png' -o -name 'unknown-*.png' -o -name 'refused-*.png' -o -name 'typing-*.png' -o -name 'text-*.png' -o -name 'menu-*.png' -o -name 'receipt-*.png' -o -name 'blocked-*.png' -o -name 'queue-check*.txt' -o -name 'seed.txt' -o -name 'swipe.txt' \) -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
+          find "$HOME/Library/Developer/CoreSimulator/Devices" \( -name 'waiting-*.png' -o -name 'queue-notice-*.png' -o -name 'first-run-*.png' -o -name 'unprepared-*.png' -o -name 'unknown-*.png' -o -name 'refused-*.png' -o -name 'typing-*.png' -o -name 'text-*.png' -o -name 'menu-*.png' -o -name 'receipt-*.png' -o -name 'blocked-*.png' -o -name 'safety-*.png' -o -name 'queue-check*.txt' -o -name 'seed.txt' -o -name 'swipe.txt' \) -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
           ls -l renders || true
           # What the app decided, in its own words, beside what the screen showed. A simulator app's stdout never reaches
           # this log, so the line is written to a file and read here.
@@ -222,6 +222,11 @@ jobs:
           # The block is asserted in the server's refusal of the other account; the frame is the closed composer.
           if ! ls renders/blocked-*.png >/dev/null 2>&1; then
             echo "no blocked frame was written; the block scene has no picture of the chat in this run"
+            exit 1
+          fi
+          # Safety numbers: asserted against the other core's own numbers; the frame is the details screen.
+          if ! ls renders/safety-*.png >/dev/null 2>&1; then
+            echo "no safety frame was written; the safety number scene has no picture of the details screen in this run"
             exit 1
           fi
           if ! grep -q 'sentence=you cannot message this person' renders/swipe.txt 2>/dev/null; then
