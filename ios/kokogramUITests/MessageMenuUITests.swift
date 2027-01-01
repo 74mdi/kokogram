@@ -156,12 +156,18 @@ final class MessageMenuUITests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 10), "the edited message was not on the screen to delete")
             row.tap()
             menuItem(app, "delete").tap()
-            // Out of sight while the hold runs.
-            for _ in 0..<4 where app.staticTexts[edited].exists { app.tables.firstMatch.swipeUp() }
+            // Out of sight while the hold runs. A drag by coordinates, not swipeUp(): the swipe did not move this table
+            // on one run (four of them, and the row was still on screen), and a gesture that may do nothing cannot be
+            // the thing that puts the row out of sight.
+            let table = app.tables.firstMatch
+            let down = (table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)),
+                        table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
+            let up = (down.1, down.0)
+            for _ in 0..<8 where app.staticTexts[edited].exists { down.0.press(forDuration: 0.05, thenDragTo: down.1) }
             XCTAssertFalse(app.staticTexts[edited].exists, "the row never left the screen, so the scroll proved nothing about the hold")
             Thread.sleep(forTimeInterval: 8)
             // Back to the top: a hold that died with the cell leaves the message as it was.
-            for _ in 0..<12 where !app.staticTexts[edited].exists { app.tables.firstMatch.swipeDown() }
+            for _ in 0..<8 where !app.staticTexts[edited].exists { up.0.press(forDuration: 0.05, thenDragTo: up.1) }
             XCTAssertFalse(app.staticTexts[edited].exists,
                            "the message is still on this screen after the hold: the delete did not happen here, so nothing was sent")
             XCTAssertTrue(app.staticTexts["message deleted"].waitForExistence(timeout: 5),

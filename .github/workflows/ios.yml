@@ -105,7 +105,7 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           mkdir -p renders
-          find "$HOME/Library/Developer/CoreSimulator/Devices" \( -name 'waiting-*.png' -o -name 'queue-notice-*.png' -o -name 'first-run-*.png' -o -name 'unprepared-*.png' -o -name 'unknown-*.png' -o -name 'refused-*.png' -o -name 'typing-*.png' -o -name 'text-*.png' -o -name 'menu-*.png' -o -name 'queue-check*.txt' -o -name 'seed.txt' -o -name 'swipe.txt' \) -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
+          find "$HOME/Library/Developer/CoreSimulator/Devices" \( -name 'waiting-*.png' -o -name 'queue-notice-*.png' -o -name 'first-run-*.png' -o -name 'unprepared-*.png' -o -name 'unknown-*.png' -o -name 'refused-*.png' -o -name 'typing-*.png' -o -name 'text-*.png' -o -name 'menu-*.png' -o -name 'receipt-*.png' -o -name 'queue-check*.txt' -o -name 'seed.txt' -o -name 'swipe.txt' \) -newermt '-30 minutes' -exec cp {} renders/ \; 2>/dev/null || true
           ls -l renders || true
           # What the app decided, in its own words, beside what the screen showed. A simulator app's stdout never reaches
           # this log, so the line is written to a file and read here.
