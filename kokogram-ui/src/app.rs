@@ -2839,18 +2839,22 @@ impl App {
             row![container(gutter_time).width(TIME_W), container(gutter_user).width(self.who_w()), body_text].spacing(SPACE_2).align_y(iced::Top).into()
         };
         let mut body = Column::new().spacing(2);
-        if let Some(r) = m.reply_to.and_then(|id| self.msgs.iter().find(|x| x.id == id)) {
-            let one: String = r.content.lines().next().unwrap_or("").to_string();
-            let snip: String = if one.chars().count() > 70 { format!("{}…", one.chars().take(70).collect::<String>()) } else { one };
-            let ac = user_color(p, &r.author);
-            let q = row![text(r.author.clone()).size(TEXT_SM).color(ac), text(snip).size(TEXT_SM).color(p.ink2)].spacing(SPACE_2).align_y(iced::Center).height(18);
-            let chip = button(q).on_press(Msg::JumpTo(r.id)).padding([0.0, SPACE_2]).style(move |_, st| button::Style {
-                background: Some(if matches!(st, button::Status::Hovered) { lighten(p.surface2, 0.6) } else { p.surface2 }.into()),
-                text_color: p.ink,
-                border: iced::Border { radius: r_sm().into(), ..Default::default() },
-                ..Default::default()
-            });
-            body = body.push(container(chip).padding(iced::Padding { top: 4.0, right: 0.0, bottom: 2.0, left: if phone { 0.0 } else { self.gutter() } }));
+        // A tombstone is bare: what the deleted message was answering is a fact about the message somebody asked to
+        // stop existing. The web has always drawn it that way; the other three now do too.
+        if !m.deleted {
+            if let Some(r) = m.reply_to.and_then(|id| self.msgs.iter().find(|x| x.id == id)) {
+                let one: String = r.content.lines().next().unwrap_or("").to_string();
+                let snip: String = if one.chars().count() > 70 { format!("{}…", one.chars().take(70).collect::<String>()) } else { one };
+                let ac = user_color(p, &r.author);
+                let q = row![text(r.author.clone()).size(TEXT_SM).color(ac), text(snip).size(TEXT_SM).color(p.ink2)].spacing(SPACE_2).align_y(iced::Center).height(18);
+                let chip = button(q).on_press(Msg::JumpTo(r.id)).padding([0.0, SPACE_2]).style(move |_, st| button::Style {
+                    background: Some(if matches!(st, button::Status::Hovered) { lighten(p.surface2, 0.6) } else { p.surface2 }.into()),
+                    text_color: p.ink,
+                    border: iced::Border { radius: r_sm().into(), ..Default::default() },
+                    ..Default::default()
+                });
+                body = body.push(container(chip).padding(iced::Padding { top: 4.0, right: 0.0, bottom: 2.0, left: if phone { 0.0 } else { self.gutter() } }));
+            }
         }
         if self.selected_msg == Some(m.id) && !m.deleted {
             // One compact row: the actions sit at the right end of the message line, not on a line of their own.

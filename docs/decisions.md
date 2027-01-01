@@ -162,6 +162,23 @@ view's timer dies with its view, so the scene now fills the thread, scrolls the 
 while the five seconds run, and requires the delete to happen anyway; if that fails, the window moves
 to the model.
 
+## A tombstone is bare: a deleted reply does not keep its quote
+
+The iOS delete frame showed the tombstone still carrying the quote chip of the message it answered.
+That was not a decision: iOS, Android and the desktop drew the quote on any row with a reply, and
+the web alone drew it only on a live message. Decided now, for all four: a deleted message's row is
+"message deleted" and nothing else.
+
+The reason is the request itself. A delete asks for a message to stop existing, and the quote is a
+fact about that message - who it answered and what it said. Leaving it on the tombstone keeps a piece
+of the message the person asked to remove, and in a private messenger the safer reading of the request
+is the bare row. Signal's tombstone is bare too, and the spec is Signal-style. What the quote pointed
+at still exists, so nothing is lost to the reader: the message it answered is where it was.
+
+The web already behaved this way (`Row.svelte`: the quote sits inside the branch that a deleted row
+never takes). iOS (`ChatViewController.swift`), Android (`Chat.kt`) and the desktop (`app.rs`) now
+skip the quote when `deleted` is set.
+
 ## A blocked chat says so where the typing happens
 
 The web client shows a line in the transcript, because that is where its layout puts notices. On iOS

@@ -198,7 +198,9 @@ internal fun MessageItem(
                 .padding(horizontal = 4.dp, vertical = 2.dp),
         ) {
             if (menu && m != null) ActionsMenu(m, actions, mine) { menu = false }
-            val quoted = msg.replyTo?.let { id -> all.firstOrNull { it.msg.id == id }?.msg }
+            // A tombstone is bare: what the deleted message was answering is a fact about the message somebody
+            // asked to stop existing. The web has always drawn it that way; the other three now do too.
+            val quoted = if (msg.deleted) null else msg.replyTo?.let { id -> all.firstOrNull { it.msg.id == id }?.msg }
             if (quoted != null) Box(Modifier.padding(start = if (gutter) ((TIME_W + GAP) * fs + whoW + GAP).dp else 0.dp, top = 4.dp, bottom = 2.dp)) { Quote(quoted) { onQuote(quoted.id) } }
             val time = clock.format(java.time.Instant.ofEpochSecond(msg.created))
             // The core answers whether the text runs right to left. A row drawn without a model (the render test) has no core to ask.

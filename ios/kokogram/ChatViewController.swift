@@ -360,7 +360,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let rtl = !m.deleted && isRtl(text: m.content)
         cell.body.textAlignment = rtl ? .right : .left
         cell.author.textAlignment = rtl ? .right : .left
-        if let id = m.replyTo, let q = messages.first(where: { $0.id == id }) {
+        // A tombstone is bare: what the deleted message was answering is a fact about the message somebody asked
+        // to stop existing. The web has always drawn it that way; the other three now do too.
+        if !m.deleted, let id = m.replyTo, let q = messages.first(where: { $0.id == id }) {
             cell.showQuote("\(q.author)  \(q.content.split(separator: "\n").first.map(String.init) ?? "")", background: p.surface2, color: p.ink2) { [weak self] in
                 guard let self = self, let at = self.messages.firstIndex(where: { $0.id == id }) else { return }
                 self.table.scrollToRow(at: IndexPath(row: at, section: 0), at: .top, animated: Theme.shouldAnimate)
